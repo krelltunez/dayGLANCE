@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import NowLineMarker from '../NowLineMarker.jsx';
 import { BookOpen, Check, CheckCircle2, CheckSquare, ChevronUp, Clock, FileText, Pencil, Plus } from 'lucide-react';
 import { renderTitleWithoutTags, hasNotesOrSubtasks, hasOnlySubtasks, isObsidianNoteOnlyTask } from '../../utils/textFormatting.jsx';
 import DoNotesPanel from './DoNotesPanel.jsx';
@@ -392,7 +393,7 @@ export default function DoColumn({
           <div className="absolute left-0 right-0 pointer-events-none z-10" style={{ top: `${nowY}px` }}>
             {/* DAY's now line (dot, then line, centred), so the two sides
                 meet at exactly the same height and each starts at its dot. */}
-            <div className="flex items-center"><div className="w-2 h-2 bg-red-500 rounded-full -ml-1" /><div className="flex-1 h-0.5 bg-red-500" /></div>
+            <NowLineMarker />
           </div>
         )}
 

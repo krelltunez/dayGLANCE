@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import NowLineMarker, { NOW_DOT_CLASS } from '../NowLineMarker.jsx';
 import { AlertTriangle, ArrowLeftRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
@@ -125,7 +126,7 @@ function DoBars({ items, date, hourPx, selectedTaskId, onTap, ctx, t }) {
         // The timeline's now line (its dot, then the line, centred), so it
         // meets the Plan side's at the same height.
         <div className="absolute left-0 right-0 pointer-events-none z-10" style={{ top: `${nowY}px` }}>
-          <div className="flex items-center"><div className="w-2 h-2 bg-red-500 rounded-full -ml-1" /><div className="flex-1 h-0.5 bg-red-500" /></div>
+          <NowLineMarker />
         </div>
       )}
       {items.map((item) => {
@@ -370,7 +371,7 @@ export default function MobileJoboView({ stickyHeaderRef, gutterW = HOUR_GUTTER_
           <div
             data-jobo-now-dot
             aria-hidden="true"
-            className="absolute w-2 h-2 bg-red-500 rounded-full pointer-events-none z-20"
+            className={`absolute ${NOW_DOT_CLASS} pointer-events-none z-20`}
             style={{
               top: `${1 + (currentTime.getHours() * 60 + currentTime.getMinutes()) * hourPx / 60}px`,
               left: `${gutterW + sides.plan + DIVIDER_PX - 4}px`,

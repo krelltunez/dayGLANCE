@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import NowLineMarker from './NowLineMarker.jsx';
 import { useTranslation } from 'react-i18next';
 import { formatDuration } from '../utils/formatDuration.js';
 import { weekWindow, compactHourLabel, clippedCounts, gutterEdge } from '../utils/weekWindow.js';
@@ -283,10 +284,7 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
           className="absolute left-0 right-0 pointer-events-none z-10"
           style={{ top: `${nowY}px` }}
         >
-          <div className="flex items-center">
-            <div className="w-2 h-2 bg-red-500 rounded-full -ml-1 flex-shrink-0" />
-            <div className="flex-1 h-0.5 bg-red-500" />
-          </div>
+          <NowLineMarker />
         </div>
       )}
 

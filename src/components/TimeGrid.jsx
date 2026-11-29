@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useReducer, useRef } from 'react';
+import NowLineMarker from './NowLineMarker.jsx';
 import {
   Check, Clock, GripVertical, Inbox, MapPin, MoreHorizontal, Pencil,
   RefreshCw, Settings, SkipForward, Trash2,
@@ -347,10 +348,7 @@ const TimeGrid = () => {
               className="absolute left-0 right-0 pointer-events-none z-10"
               style={{ top: `${currentTimeTop}px` }}
             >
-              <div className="flex items-center">
-                <div className="w-2 h-2 bg-red-500 rounded-full -ml-1"></div>
-                <div className="flex-1 h-0.5 bg-red-500"></div>
-              </div>
+              <NowLineMarker />
             </div>
           )}
 
