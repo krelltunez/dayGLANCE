@@ -1,4 +1,5 @@
 import React from 'react';
+import NowLineMarker from './NowLineMarker.jsx';
 import {
   Check, Clock, FileText, GripVertical, Inbox, MoreHorizontal, RefreshCw,
   Settings, SkipForward, Trash2,
@@ -164,7 +165,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
               <div className="absolute left-0 right-0 pointer-events-none z-10" style={{ top: `${currentTimeTop}px` }}>
                 {/* The cards' now line without its dot, centred the same way,
                     so the two sides' lines meet. */}
-                <div className="flex items-center"><div className="w-2 h-2 -ml-1" /><div className="flex-1 h-0.5 bg-red-500" /></div>
+                <NowLineMarker dot="spacer" />
               </div>
             )}
             {barsOverlay}
@@ -302,10 +303,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
               className="absolute left-0 right-0 pointer-events-none z-10"
               style={{ top: `${currentTimeTop}px` }}
             >
-              <div className="flex items-center">
-                <div className="w-2 h-2 bg-red-500 rounded-full -ml-1"></div>
-                <div className="flex-1 h-0.5 bg-red-500"></div>
-              </div>
+              <NowLineMarker />
             </div>
           )}
 

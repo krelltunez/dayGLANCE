@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import NowLineMarker from './NowLineMarker.jsx';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { formatHourLabel } from '../utils/timeFormatting.jsx';
 import { dateToString } from '../utils/taskUtils.js';
@@ -293,10 +294,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
             className="absolute left-16 right-0 pointer-events-none z-10"
             style={{ top: `${nowY}px` }}
           >
-            <div className="flex items-center">
-              <div className="w-2 h-2 bg-red-500 rounded-full -ml-1" />
-              <div className="flex-1 h-0.5 bg-red-500" />
-            </div>
+            <NowLineMarker />
           </div>
         )}
 
