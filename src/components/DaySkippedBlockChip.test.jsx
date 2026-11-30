@@ -50,16 +50,16 @@ describe('DaySkippedBlockChip', () => {
   it('names the skipped block and counts the rows that lie only in it', () => {
     const r = render();
     // 06:00 and the previous night's piece to 01:00; 07:30 reaches a shown column.
-    expect(text(r)).toBe('settings.dayViewSkippedHidden[00–08] 2');
+    expect(text(r)).toBe('settings.dayViewSkippedHidden[00:00–08:00] 2');
     const button = r.root.findByProps({ 'data-testid': 'day-skipped-block-chip' });
     expect(button.props['aria-pressed']).toBe(false);
-    expect(button.props.title).toBe('settings.dayViewSkippedShow[00–08] · settings.dayViewSkippedCount(2)');
+    expect(button.props.title).toBe('settings.dayViewSkippedShow[00:00–08:00] · settings.dayViewSkippedCount(2)');
   });
 
   it('shows no count when nothing is in the block', () => {
     fixture.planner.getDayDisplayForDate = () => [{ startTime: '09:00', duration: 30 }];
     fixture.planner.getContinuationsForDate = () => [];
-    expect(text(render())).toBe('settings.dayViewSkippedHidden[00–08]');
+    expect(text(render())).toBe('settings.dayViewSkippedHidden[00:00–08:00]');
   });
 
   it('toggles the block, and while it shows offers to hide it with no count', () => {
@@ -71,7 +71,7 @@ describe('DaySkippedBlockChip', () => {
 
     Object.assign(fixture.planner, { showSkippedDayBlock: true, ...pageFor(0, true) });
     r = render();
-    expect(text(r)).toBe('settings.dayViewSkippedHide[00–08]');
+    expect(text(r)).toBe('settings.dayViewSkippedHide[00:00–08:00]');
     expect(r.root.findByProps({ 'data-testid': 'day-skipped-block-chip' }).props['aria-pressed']).toBe(true);
   });
 
@@ -80,6 +80,13 @@ describe('DaySkippedBlockChip', () => {
     const r = render();
     act(() => r.root.findByProps({ 'data-testid': 'day-skipped-block-chip' }).props.onClick({ stopPropagation }));
     expect(stopPropagation).toHaveBeenCalled();
+  });
+
+  it('follows the 12/24-hour setting in the form WEEK\'s hour toggle uses', () => {
+    expect(text(render())).toMatch(/^settings\.dayViewSkippedHidden\[00:00–08:00\]/);
+    fixture.planner.dayViewSkipBlock = 16;
+    Object.assign(fixture.planner, pageFor(16));
+    expect(text(render())).toMatch(/^settings\.dayViewSkippedHidden\[16:00–00:00\]/);
   });
 
   it('a 12-hour clock names the block the same way the gutter does', () => {

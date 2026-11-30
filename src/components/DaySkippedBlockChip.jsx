@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { countSkippedRows } from '../utils/dayViewColumns.js';
 import { continuationLayoutRow } from '../utils/continuations.js';
+import { compactHourLabel } from '../utils/weekWindow.js';
 
 const DaySkippedBlockChip = () => {
   const { t } = useTranslation();
@@ -32,14 +33,9 @@ const DaySkippedBlockChip = () => {
 
   if (dayViewSkipBlock === null || dayViewSkipBlock === undefined) return null;
 
-  const hour = (h) => {
-    const n = h % 24;
-    if (use24HourClock) return String(n).padStart(2, '0');
-    if (n === 0) return '12AM';
-    if (n === 12) return '12PM';
-    return n < 12 ? `${n}AM` : `${n - 12}PM`;
-  };
-  const range = `${hour(dayViewSkipBlock)}–${hour(dayViewSkipBlock + 8)}`;
+  // The compact form WEEK's hour toggle uses ("00:00", "12AM"), so the two
+  // toggles name hours alike and follow the 12/24-hour setting.
+  const range = `${compactHourLabel(dayViewSkipBlock, use24HourClock)}\u2013${compactHourLabel(dayViewSkipBlock + 8, use24HourClock)}`;
   const label = showSkippedDayBlock
     ? t('settings.dayViewSkippedHide', { range })
     : t('settings.dayViewSkippedHidden', { range });
