@@ -19,7 +19,7 @@ export default function useAppearanceTopic() {
     darkMode, themePref, setThemePref, textPrimary, textSecondary, hoverBg,
     use24HourClock, weekTimelineStartHour, setWeekTimelineStartHour,
     weekTimelineEndHour, setWeekTimelineEndHour, isMobile, isTablet, defaultView,
-    setDefaultView, hiddenViews, dayViewMode, setDayViewMode, weekViewMode,
+    setDefaultView, hiddenViews, dayViewMode, setDayViewMode, dayViewSkipBlock, setDayViewSkipBlock, weekViewMode,
     setWeekViewMode, canShowViewCycler, allDesktopViews = canShowViewCycler, schedOnlyCycler, setViewMode, glancePage,
     setGlancePage, mobileViewMode, setMobileViewMode, mobileDefaultView,
     setMobileDefaultView, listEndOfDayTime, setListEndOfDayTime, formatTime,
@@ -123,6 +123,26 @@ export default function useAppearanceTopic() {
                       {t('settings.viewRolling24')}
                     </button>
                   </div>
+                </div>
+                <div>
+                  <label className={`block text-xs ${textSecondary} mb-1.5`}>{t('settings.dayViewSkipBlock')}</label>
+                  <div className="flex flex-wrap gap-2">
+                    {[null, 0, 8, 16].map(h => (
+                      <button
+                        key={h ?? 'none'}
+                        onClick={() => setDayViewSkipBlock(h)}
+                        aria-pressed={(dayViewSkipBlock ?? null) === h}
+                        className={`px-3 py-1.5 text-xs rounded-lg transition-colors ${
+                          (dayViewSkipBlock ?? null) === h
+                            ? 'bg-blue-600 text-white'
+                            : `${darkMode ? 'bg-gray-700 text-gray-300' : 'bg-stone-200 text-stone-700'} ${hoverBg}`
+                        }`}
+                      >
+                        {h === null ? t('settings.dayViewSkipBlockNone') : `${formatHour(h)}\u2013${formatHour((h + 8) % 24)}`}
+                      </button>
+                    ))}
+                  </div>
+                  <p className={`text-xs ${textSecondary} mt-1.5`}>{t('settings.dayViewSkipBlockHint')}</p>
                 </div>
                 <div>
                   <label className={`block text-xs ${textSecondary} mb-1.5`}>{t('settings.weekViewMode')}</label>

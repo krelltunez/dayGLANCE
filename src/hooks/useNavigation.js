@@ -13,6 +13,7 @@ export default function useNavigation({
   weekViewMode = 'strict',
   weekStartDay = 0,
   dayViewMode = 'calendar-day',
+  dayViewSkipBlock = null,
   rollingDayPausedOn = null,
   setRollingDayPausedOn = () => {},
   selectedDate,
@@ -48,7 +49,7 @@ export default function useNavigation({
     // DAY: rolling-24 hides today's earlier hours, so today is two pages
     // (#2045). Both values change together, so this reads the rendered ones.
     if (effectiveViewMode === 'day') {
-      const step = stepDayView({ direction, selectedDate, dayViewMode, rollingPausedOn: rollingDayPausedOn });
+      const step = stepDayView({ direction, selectedDate, dayViewMode, rollingPausedOn: rollingDayPausedOn, skipBlock: dayViewSkipBlock });
       setRollingDayPausedOn(step.rollingPausedOn);
       setSelectedDate(step.selectedDate);
       return;
@@ -61,7 +62,7 @@ export default function useNavigation({
       return newDate;
     });
   }, [setSelectedDate, visibleDays, effectiveViewMode, monthViewActive, weekViewMode, weekStartDay,
-    dayViewMode, rollingDayPausedOn, setRollingDayPausedOn, selectedDate]);
+    dayViewMode, dayViewSkipBlock, rollingDayPausedOn, setRollingDayPausedOn, selectedDate]);
 
   const goToToday = useCallback(() => {
     const today = new Date();

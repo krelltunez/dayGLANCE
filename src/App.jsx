@@ -277,7 +277,7 @@ import { isTrayMode } from './utils/trayMode.js';
 import { shouldFetchNativeEvents } from './utils/trayFetchGate.js';
 import { nativeFetchWindowFor, windowDates, NATIVE_FETCH_RADIUS_DAYS } from './utils/nativeFetchWindow.js';
 import { weekViewDatesFor } from './utils/weekViewDates.js';
-import { dayViewColumnsFor } from './utils/dayViewColumns.js';
+import { dayViewColumnsFor, dayViewSkippedBlocksFor, normalizeSkipBlock } from './utils/dayViewColumns.js';
 import { schedRollingWindow } from './utils/schedAgenda.js';
 import useTrayPopupVisible from './hooks/useTrayPopupVisible.js';
 import { writeItem } from './utils/storageWrites.js';
@@ -492,6 +492,17 @@ const DayPlanner = () => {
   // Today's date while DAY's arrows have paged from rolling-24 back to today's
   // calendar day; session-only. See utils/dayViewColumns.js.
   const [rollingDayPausedOn, setRollingDayPausedOn] = useState(null);
+  // The 8-hour block DAY skips (0, 8 or 16; null: none), and whether the
+  // header's chip has it showing for now (session-only, like WEEK's "show all
+  // hours"). See utils/dayViewColumns.js (#2469).
+  const [dayViewSkipBlock, setDayViewSkipBlock] = useState(() => {
+    try { return normalizeSkipBlock(JSON.parse(localStorage.getItem('day-planner-day-view-skip-block'))); } catch { return null; }
+  });
+  useEffect(() => { writeItem('day-planner-day-view-skip-block', JSON.stringify(dayViewSkipBlock)); }, [dayViewSkipBlock]);
+  const [showSkippedDayBlock, setShowSkippedDayBlock] = useState(false);
+  // A new setting starts skipped: showing the old block is not a choice about the new one.
+  useEffect(() => { setShowSkippedDayBlock(false); }, [dayViewSkipBlock]);
+  const dayViewEffectiveSkip = showSkippedDayBlock ? null : dayViewSkipBlock;
   // Mobile view DEFAULT (what the app opens in) vs the LIVE mode (what the
   // header toggle switches during a session). Previously one persisted value
   // played both roles, so using SCHED for a while silently became the new
@@ -1800,6 +1811,7 @@ const DayPlanner = () => {
     weekViewMode,
     weekStartDay,
     dayViewMode,
+    dayViewSkipBlock: dayViewEffectiveSkip,
     rollingDayPausedOn,
     setRollingDayPausedOn,
     selectedDate,
@@ -5452,8 +5464,14 @@ const DayPlanner = () => {
   // Columns for DayView — three 8-hour windows; the rule (and why rolling-24
   // can be paused for today) is in utils/dayViewColumns.js.
   const dayViewColumns = useMemo(
-    () => dayViewColumnsFor({ selectedDate, dayViewMode, rollingPausedOn: rollingDayPausedOn, now: currentTime }),
-    [selectedDate, dayViewMode, rollingDayPausedOn, currentTime]);
+    () => dayViewColumnsFor({ selectedDate, dayViewMode, rollingPausedOn: rollingDayPausedOn, now: currentTime, skipBlock: dayViewEffectiveSkip }),
+    [selectedDate, dayViewMode, rollingDayPausedOn, currentTime, dayViewEffectiveSkip]);
+  // The skipped blocks this page leaves out, for the header chip's count. Taken
+  // against the setting, not the effective skip, so it is empty only when
+  // nothing is skipped; the chip shows no count while the block is showing.
+  const dayViewSkippedBlocks = useMemo(
+    () => dayViewSkippedBlocksFor({ selectedDate, dayViewMode, rollingPausedOn: rollingDayPausedOn, now: currentTime, skipBlock: dayViewSkipBlock }),
+    [selectedDate, dayViewMode, rollingDayPausedOn, currentTime, dayViewSkipBlock]);
   // Paged off the live rolling page onto today's calendar day: the header
   // offers Today to return to it.
   const dayViewRollingPaused = effectiveViewMode === 'day' && dayViewMode === 'rolling-24'
@@ -7079,6 +7097,7 @@ const DayPlanner = () => {
     hiddenViews, setViewHidden,
     dayViewMode, setDayViewMode,
     dayViewColumns, dayViewRollingPaused,
+    dayViewSkipBlock, setDayViewSkipBlock, showSkippedDayBlock, setShowSkippedDayBlock, dayViewSkippedBlocks,
     weekViewMode, setWeekViewMode,
     weekViewDates,
 
