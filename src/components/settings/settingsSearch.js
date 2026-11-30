@@ -11,7 +11,7 @@ export const SECTION_SEARCH = {
   sound: ['settings.sound', 'settings.enableUISounds'],
   weather: ['settings.weather', 'settings.showWeatherInHeader', 'settings.weatherTempUnit', 'settings.location'],
   dailyContent: ['settings.dailyContent', 'settings.showDailyContent'],
-  viewDefaults: ['settings.viewDefaults', 'settings.defaultViewOnLoad', 'settings.dayViewMode', 'settings.weekViewMode', 'settings.weekTimelineStart', 'settings.glanceDefault'],
+  viewDefaults: ['settings.viewDefaults', 'settings.defaultViewOnLoad', 'settings.dayViewMode', 'settings.dayViewSkipBlock', 'settings.weekViewMode', 'settings.weekTimelineStart', 'settings.glanceDefault'],
   mobileViewDefaults: ['settings.viewDefault', 'settings.endOfDay', 'settings.glanceDefault'],
   tabletViewDefaults: ['settings.viewDefaults', 'settings.portraitViewDefault', 'settings.landscapeViewDefault', 'settings.endOfDay'],
   timelineSize: ['timelineZoom.label'],

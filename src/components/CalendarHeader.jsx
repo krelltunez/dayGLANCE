@@ -10,6 +10,7 @@ import MonthStats from './month/MonthStats.jsx';
 import JoboStatsHeader from './jobo/JoboStatsHeader.jsx';
 import MobileJoboHeaderActions from './jobo/MobileJoboHeaderActions.jsx';
 import DayViewAllDaySection from './DayViewAllDaySection.jsx';
+import DaySkippedBlockChip from './DaySkippedBlockChip.jsx';
 import AllDayTaskCard from './AllDayTaskCard.jsx';
 import { WEEK_GUTTER_W } from './WeekView.jsx';
 import { isNativeAndroid, nativeUpdateEvent } from '../native.js';
@@ -302,15 +303,21 @@ const CalendarHeader = () => {
       const last = dateGroups[dateGroups.length - 1];
       if (last && last.dateStr === col.dateStr) {
         last.count++;
-        last.endHour = col.endHour;
+        // With the middle block skipped (#2469) a date's columns are 00-08 and
+        // 16-24: one group, two ranges, so it does not read as the full day.
+        const range = last.ranges[last.ranges.length - 1];
+        if (range.endHour === col.startHour) range.endHour = col.endHour;
+        else last.ranges.push({ startHour: col.startHour, endHour: col.endHour });
       } else {
-        dateGroups.push({ dateStr: col.dateStr, date: col.date, startHour: col.startHour, endHour: col.endHour, count: 1 });
+        dateGroups.push({ dateStr: col.dateStr, date: col.date, ranges: [{ startHour: col.startHour, endHour: col.endHour }], count: 1 });
       }
     }
     return dateGroups.map((group, idx) => {
       const isDateToday = group.dateStr === dateToString(new Date());
-      const fullDay = group.startHour === 0 && group.endHour === 24;
-      const timeRange = fullDay ? null : `${formatBoundHour(group.startHour, use24HourClock)} \u2013 ${formatBoundHour(group.endHour, use24HourClock)}`;
+      const fullDay = group.ranges.length === 1 && group.ranges[0].startHour === 0 && group.ranges[0].endHour === 24;
+      const timeRange = fullDay ? null : group.ranges
+        .map(r => `${formatBoundHour(r.startHour, use24HourClock)} \u2013 ${formatBoundHour(r.endHour, use24HourClock)}`)
+        .join(', ');
       const isDragOverThis = dragOverAllDay === group.dateStr;
       return (
         <div
@@ -345,6 +352,7 @@ const CalendarHeader = () => {
               <span className={`font-normal text-xs ${textSecondary}`}>· {timeRange}</span>
             )}
             <DayHeaderActions dateStr={group.dateStr} />
+            {idx === dateGroups.length - 1 && <DaySkippedBlockChip />}
           </div>
           <DayHabitRings dateStr={group.dateStr} />
         </div>
