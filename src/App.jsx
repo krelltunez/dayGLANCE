@@ -492,6 +492,12 @@ const DayPlanner = () => {
   // Today's date while DAY's arrows have paged from rolling-24 back to today's
   // calendar day; session-only. See utils/dayViewColumns.js.
   const [rollingDayPausedOn, setRollingDayPausedOn] = useState(null);
+  // DAY's all-day section condensed to WEEK-style counts. Device-local, kept
+  // across reloads, not synced.
+  const [dayAllDayCollapsed, setDayAllDayCollapsed] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('day-planner-day-all-day-collapsed')) === true; } catch { return false; }
+  });
+  useEffect(() => { writeItem('day-planner-day-all-day-collapsed', JSON.stringify(dayAllDayCollapsed)); }, [dayAllDayCollapsed]);
   // The 8-hour block DAY skips (0, 8 or 16; null: none), and whether the
   // header's chip has it showing for now (session-only, like WEEK's "show all
   // hours"). See utils/dayViewColumns.js (#2469).
@@ -7097,6 +7103,7 @@ const DayPlanner = () => {
     hiddenViews, setViewHidden,
     dayViewMode, setDayViewMode,
     dayViewColumns, dayViewRollingPaused,
+    dayAllDayCollapsed, setDayAllDayCollapsed,
     dayViewSkipBlock, setDayViewSkipBlock, showSkippedDayBlock, setShowSkippedDayBlock, dayViewSkippedBlocks,
     weekViewMode, setWeekViewMode,
     weekViewDates,
