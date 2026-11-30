@@ -492,6 +492,12 @@ const DayPlanner = () => {
   // Today's date while DAY's arrows have paged from rolling-24 back to today's
   // calendar day; session-only. See utils/dayViewColumns.js.
   const [rollingDayPausedOn, setRollingDayPausedOn] = useState(null);
+  // DAY's all-day section condensed to WEEK-style counts. Device-local, kept
+  // across reloads, not synced.
+  const [dayAllDayCollapsed, setDayAllDayCollapsed] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('day-planner-day-all-day-collapsed')) === true; } catch { return false; }
+  });
+  useEffect(() => { writeItem('day-planner-day-all-day-collapsed', JSON.stringify(dayAllDayCollapsed)); }, [dayAllDayCollapsed]);
   // Mobile view DEFAULT (what the app opens in) vs the LIVE mode (what the
   // header toggle switches during a session). Previously one persisted value
   // played both roles, so using SCHED for a while silently became the new
@@ -7079,6 +7085,7 @@ const DayPlanner = () => {
     hiddenViews, setViewHidden,
     dayViewMode, setDayViewMode,
     dayViewColumns, dayViewRollingPaused,
+    dayAllDayCollapsed, setDayAllDayCollapsed,
     weekViewMode, setWeekViewMode,
     weekViewDates,
 

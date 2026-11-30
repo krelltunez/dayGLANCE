@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  AlertCircle, Calendar, Check, GripVertical, Inbox, Pencil, Settings,
+  AlertCircle, Calendar, Check, ChevronDown, ChevronRight, GripVertical, Inbox, Pencil, Settings,
   SkipForward,
 } from 'lucide-react';
 import AllDayTaskCard from './AllDayTaskCard.jsx';
@@ -20,7 +20,10 @@ const MAX_H = CHIP_ROW_H * MAX_ROWS + ROW_GAP * (MAX_ROWS - 1);
 
 // ── GroupChips — horizontal flex-wrap with 2-row cap + "+N more" popover ─────
 
-const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, borderClass, cardBg }) => {
+// `collapsed` (DAY's condensed all-day row) draws WEEK-style counts instead of
+// the chips, each opening the same popover the "+N more" chip opens, with
+// every card in it: drag, right-click and the deadline actions still work.
+const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, borderClass, cardBg, collapsed = false }) => {
   const { t } = useTranslation();
   const {
     isTablet,
@@ -40,10 +43,15 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
 
   const ghostRef = useRef(null);
+  // The button that opened the popover: "+N more", or a collapsed count.
   const buttonRef = useRef(null);
   const popoverRef = useRef(null);
   const [limit, setLimit] = useState(null);
-  const [overflowOpen, setOverflowOpen] = useState(false);
+  // What the popover lists: 'overflow' (past the chips), 'tasks' or
+  // 'deadlines' (a collapsed count); null while it is closed.
+  const [popoverKind, setPopoverKind] = useState(null);
+  const overflowOpen = popoverKind !== null;
+  const setOverflowOpen = (open) => setPopoverKind(open ? 'overflow' : null);
   const [popoverPos, setPopoverPos] = useState({ top: 0, left: 0 });
 
   // Unified item list — tasks first, then deadline tasks
@@ -75,7 +83,12 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [tasks.length, deadlineTasks.length, allItems.length]);
+    // `collapsed`: the ghost is not drawn while collapsed, so expanding has
+    // to measure again.
+  }, [tasks.length, deadlineTasks.length, allItems.length, collapsed]);
+
+  // Collapsing or expanding closes a popover opened from the other form.
+  useEffect(() => { setPopoverKind(null); }, [collapsed]);
 
   useEffect(() => {
     if (!overflowOpen) return;
@@ -102,11 +115,28 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
       if (left + popoverWidth > window.innerWidth - margin) left = window.innerWidth - popoverWidth - margin;
       setPopoverPos({ top: rect.bottom + 4, left: Math.max(margin, left) });
     }
-    setOverflowOpen(v => !v);
+    setPopoverKind(kind => (kind ? null : 'overflow'));
+  };
+
+  // A collapsed count: the popover lists that kind, anchored on its button.
+  const toggleCountPopover = (kind, e) => {
+    e.stopPropagation();
+    if (popoverKind === kind) { setPopoverKind(null); return; }
+    buttonRef.current = e.currentTarget;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const popoverWidth = 400;
+    const margin = 8;
+    let left = rect.left;
+    if (left + popoverWidth > window.innerWidth - margin) left = window.innerWidth - popoverWidth - margin;
+    setPopoverPos({ top: rect.bottom + 4, left: Math.max(margin, left) });
+    setPopoverKind(kind);
   };
 
   const shown = limit !== null ? allItems.slice(0, limit) : allItems;
   const overflowItems = limit !== null ? allItems.slice(limit) : [];
+  const popoverItems = popoverKind === 'tasks' ? allItems.filter(i => i.type === 'task')
+    : popoverKind === 'deadlines' ? allItems.filter(i => i.type === 'deadline')
+    : overflowItems;
 
   // Right-click on an all-day card: the app's task menu, as on the timeline
   // and the multi-day header (#2263). AllDayTaskCard draws its own rename
@@ -255,6 +285,34 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
 
   return (
     <div className="relative">
+      {collapsed ? (
+        <div className="flex flex-wrap items-center gap-1">
+          {tasks.length > 0 && (
+            <button
+              type="button"
+              data-testid="all-day-count"
+              aria-expanded={popoverKind === 'tasks'}
+              onClick={(e) => toggleCountPopover('tasks', e)}
+              className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors
+                ${darkMode ? 'bg-blue-700/60 text-blue-200 hover:bg-blue-700' : 'bg-blue-100 text-blue-700 hover:bg-blue-200'}`}
+            >
+              {t('task.allDayCount', { count: tasks.length })}
+            </button>
+          )}
+          {deadlineTasks.length > 0 && (
+            <button
+              type="button"
+              data-testid="all-day-deadline-count"
+              aria-expanded={popoverKind === 'deadlines'}
+              onClick={(e) => toggleCountPopover('deadlines', e)}
+              className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors
+                ${darkMode ? 'bg-red-800/60 text-red-200 hover:bg-red-800' : 'bg-red-100 text-red-700 hover:bg-red-200'}`}
+            >
+              {t('sched.deadlineCount', { count: deadlineTasks.length })}
+            </button>
+          )}
+        </div>
+      ) : (<>
       {/* Ghost render for overflow measurement — invisible, no pointer events */}
       <div
         ref={ghostRef}
@@ -309,15 +367,16 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
           </div>
         )}
       </div>
+      </>)}
 
       {/* Overflow popover — fixed to viewport so it doesn't overlap the timeline */}
-      {overflowOpen && overflowItems.length > 0 && (
+      {overflowOpen && popoverItems.length > 0 && (
         <div
           ref={popoverRef}
           style={{ position: 'fixed', top: popoverPos.top, left: popoverPos.left, width: 400, zIndex: 200 }}
           className={`rounded-lg shadow-xl border ${borderClass} ${cardBg} p-2 flex flex-col gap-1 max-h-[60vh] overflow-y-auto`}
         >
-          {overflowItems.map(item => (
+          {popoverItems.map(item => (
             <div
               key={item.type === 'task' ? item.data.id : `deadline-${item.data.id}`}
               className={`notes-panel-container relative ${item.type === 'task' && item.data.completed && (!item.data.imported || item.data.isTaskCalendar) ? 'opacity-50' : ''}`}
@@ -361,11 +420,13 @@ const DayViewAllDaySection = () => {
     mobileDragPreviewTime,
     autoScrollInterval,
     handleMobileTaskTouchStart, handleMobileTaskTouchMove, handleMobileTaskTouchEnd,
+    dayAllDayCollapsed = false, setDayAllDayCollapsed,
   } = useDayPlannerCtx();
   const {
     projectFilter, routinesEnabled, todayRoutines, routineCompletions, toggleRoutineCompletion,
   } = useFeaturesCtx();
   const todayStr = dateToString(new Date());
+  const collapsed = !!dayAllDayCollapsed;
 
   // Build date groups (same logic as CalendarHeader day-mode header)
   const dateGroups = [];
@@ -398,19 +459,37 @@ const DayViewAllDaySection = () => {
           style={{ gridColumn: `span ${group.count}` }}
           className={`flex min-w-0 ${idx > 0 ? `border-l ${borderClass}` : ''}`}
         >
-          <div className={`w-16 flex-shrink-0 px-3 py-2 text-xs font-semibold uppercase ${textSecondary} border-r ${borderClass}`}>
-            {idx === 0 ? t('task.allDay') : ''}
+          <div className={`w-16 flex-shrink-0 border-r ${borderClass}`}>
+            {/* The label is the toggle: the section condenses to WEEK-style
+                counts and back, remembered on this device. */}
+            {idx === 0 && (
+              <button
+                type="button"
+                data-testid="all-day-collapse-toggle"
+                aria-expanded={!collapsed}
+                title={collapsed ? t('task.expandAllDay') : t('task.collapseAllDay')}
+                aria-label={collapsed ? t('task.expandAllDay') : t('task.collapseAllDay')}
+                onClick={() => setDayAllDayCollapsed?.(v => !v)}
+                className={`w-full h-full flex items-start gap-0.5 px-2 ${collapsed ? 'py-1' : 'py-2'} text-left text-xs font-semibold uppercase ${textSecondary} ${darkMode ? 'hover:bg-white/5' : 'hover:bg-black/5'} transition-colors`}
+              >
+                {collapsed
+                  ? <ChevronRight size={12} className="flex-shrink-0 mt-px" />
+                  : <ChevronDown size={12} className="flex-shrink-0 mt-px" />}
+                <span className={collapsed ? 'text-[10px] leading-tight' : ''}>{t('task.allDay')}</span>
+              </button>
+            )}
           </div>
           <div
-            className={`flex-1 min-w-0 p-2 ${dragOverAllDay === group.dateStr || (isTablet && mobileDragPreviewTime === 'all-day') ? (darkMode ? 'bg-green-700/50' : 'bg-green-100') : ''}`}
+            className={`flex-1 min-w-0 ${collapsed ? 'px-2 py-1 flex flex-wrap items-center gap-1' : 'p-2'} ${dragOverAllDay === group.dateStr || (isTablet && mobileDragPreviewTime === 'all-day') ? (darkMode ? 'bg-green-700/50' : 'bg-green-100') : ''}`}
             onDragOver={(e) => { e.preventDefault(); if (autoScrollInterval.current) { clearInterval(autoScrollInterval.current); autoScrollInterval.current = null; } }}
             onDragEnter={(e) => { e.preventDefault(); setDragOverAllDay(group.dateStr); setDragPreviewTime(null); }}
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragOverAllDay(null); }}
             onDrop={(e) => handleDropOnDateHeader(e, group.date)}
           >
             {(group.tasks.length > 0 || group.deadlineTasks.length > 0) && (
-              <div className="mb-1">
+              <div className={collapsed ? '' : 'mb-1'}>
                 <GroupChips
+                  collapsed={collapsed}
                   tasks={group.tasks}
                   deadlineTasks={group.deadlineTasks}
                   date={group.date}
@@ -434,7 +513,7 @@ const DayViewAllDaySection = () => {
                   onTouchMove: (e) => handleMobileTaskTouchMove(e),
                   onTouchEnd: (e) => handleMobileTaskTouchEnd(e, routine.id, 'allday'),
                 } : {})}
-                className={`rounded-full px-3 py-1 text-xs font-medium ${isTablet ? 'cursor-default select-none' : 'cursor-move'} inline-block mr-1 mb-1 ${darkMode ? 'bg-teal-700/80 text-teal-100' : 'bg-teal-600/80 text-white'} ${routineCompletions[routine.id] ? 'line-through opacity-75' : ''}`}
+                className={`rounded-full ${collapsed ? 'px-2 py-0.5 text-[10px]' : 'px-3 py-1 text-xs mr-1 mb-1'} font-medium ${isTablet ? 'cursor-default select-none' : 'cursor-move'} inline-block ${darkMode ? 'bg-teal-700/80 text-teal-100' : 'bg-teal-600/80 text-white'} ${routineCompletions[routine.id] ? 'line-through opacity-75' : ''}`}
                 style={isTablet ? { touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none' } : {}}
                 onClick={() => toggleRoutineCompletion(routine.id)}
               >

@@ -404,7 +404,7 @@ const CalendarHeader = () => {
               className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors
                 ${darkMode ? 'bg-blue-700/60 text-blue-200 hover:bg-blue-700' : 'bg-blue-100 text-blue-700 hover:bg-blue-200'}`}
             >
-              {allDayTasks.length} all day
+              {t('task.allDayCount', { count: allDayTasks.length })}
             </button>
           )}
           {weekDeadlineTasks.length > 0 && (
