@@ -13,6 +13,7 @@ Thanks for your interest in contributing! Whether you're fixing a typo, squashin
 - [Making a pull request](#making-a-pull-request)
 - [Reporting security issues](#reporting-security-issues)
 - [Reporting bugs](#reporting-bugs)
+- [Requesting features](#requesting-features)
 - [License](#license)
 
 ---
@@ -188,6 +189,16 @@ Please [open an issue](https://github.com/krelltunez/dayGLANCE/issues) and inclu
 - **Environment:** browser/OS, or Android version and device if it's an Android-specific issue
 
 If you're not sure whether something is a bug or by design, open an issue anyway and we'll figure it out together.
+
+## Requesting features
+
+Feature requests are welcome. Please [open an issue](https://github.com/krelltunez/dayGLANCE/issues) with a title starting `[Feature]`, and include:
+
+- **What you're trying to do**, and what gets in the way today. The problem matters more than a particular solution, since it may be solved some other way.
+- **Where it applies:** desktop, phone, tablet, or a specific view (DAY, WEEK, SCHED, and so on).
+- **What you've tried**, if anything, such as a setting that almost does it.
+
+There's no required format; a short description is fine. Please search the existing issues first, and add to one that already covers it rather than opening a second.
 
 ## License
 
