@@ -14,7 +14,7 @@ vi.mock('./AllDayTaskCard.jsx', () => ({ default: ({ task }) => <div data-card={
 vi.mock('./DeadlinePickerPopover.jsx', () => ({ default: () => null }));
 vi.mock('./NotesSubtasksPanel.jsx', () => ({ default: () => null }));
 
-import DayViewAllDaySection from './DayViewAllDaySection.jsx';
+import DayViewAllDaySection, { chipsBeforeMore } from './DayViewAllDaySection.jsx';
 
 globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
 // The popover's outside-click and Escape listeners, in a test with no DOM.
@@ -105,5 +105,80 @@ describe('DayViewAllDaySection collapse', () => {
     fixture.planner.getTasksForDate = () => [];
     fixture.planner.getDeadlineTasksForDate = () => [];
     expect(render().toJSON()).toBeNull();
+  });
+});
+
+describe('DayViewAllDaySection popover drag', () => {
+  const target = { getBoundingClientRect: () => ({ left: 100, bottom: 50 }) };
+  const openCount = (r) => act(() => byTestId(r, 'all-day-count')[0].props.onClick({ stopPropagation() {}, currentTarget: target }));
+  const popover = (r) => byTestId(r, 'all-day-popover')[0];
+  const popoverCard = (r, id) => popover(r).find(n => typeof n.type === 'string' && n.props.draggable !== undefined
+    && n.findAll(c => c.props['data-card'] === id).length > 0);
+
+  it('a card opened from a collapsed count drags like a chip', () => {
+    fixture.planner.dayAllDayCollapsed = true;
+    const r = render();
+    openCount(r);
+    const card = popoverCard(r, 'b');
+    expect(card.props.draggable).toBe(true);
+    const e = { dataTransfer: {} };
+    act(() => card.props.onDragStart(e));
+    expect(fixture.planner.handleDragStart).toHaveBeenCalledWith(allDay[1], 'calendar', e);
+  });
+
+  it('the popover lets a drag from it through, and closes when the drag ends', () => {
+    vi.useFakeTimers();
+    const listeners = {};
+    const add = vi.spyOn(document, 'addEventListener').mockImplementation((type, fn) => { (listeners[type] ??= new Set()).add(fn); });
+    const remove = vi.spyOn(document, 'removeEventListener').mockImplementation((type, fn) => { listeners[type]?.delete(fn); });
+    try {
+      fixture.planner.dayAllDayCollapsed = true;
+      const r = render();
+      openCount(r);
+      act(() => popoverCard(r, 'a').props.onDragStart({ dataTransfer: {} }));
+      // Still drawn while the browser takes the drag image.
+      expect(popover(r).props.style.pointerEvents).toBeUndefined();
+      act(() => vi.runAllTimers());
+      // Out of the way, but mounted: the drag's source has to stay on the page.
+      expect(popover(r).props.style).toMatchObject({ opacity: 0, pointerEvents: 'none' });
+      expect(cards(r)).toEqual(['a', 'b']);
+      act(() => [...(listeners.dragend ?? [])].forEach(fn => fn()));
+      expect(byTestId(r, 'all-day-popover')).toHaveLength(0);
+    } finally {
+      add.mockRestore(); remove.mockRestore(); vi.useRealTimers();
+    }
+  });
+
+  it('an imported event without a native event stays put in the popover too', () => {
+    fixture.planner.dayAllDayCollapsed = true;
+    fixture.planner.getTasksForDate = () => [{ ...allDay[0], imported: true }];
+    const r = render();
+    openCount(r);
+    expect(popoverCard(r, 'a').props.draggable).toBe(false);
+  });
+});
+
+describe('chipsBeforeMore (the 2-row cap)', () => {
+  it('everything in two rows: no "+N more"', () => {
+    expect(chipsBeforeMore([])).toBeNull();
+    expect(chipsBeforeMore([0, 0, 0])).toBeNull();
+    expect(chipsBeforeMore([0, 0, 44, 44])).toBeNull();
+  });
+
+  it('a third row: the chips of two rows, less one for the "+N more" chip', () => {
+    expect(chipsBeforeMore([0, 0, 0, 44, 44, 44, 88])).toBe(5);
+    expect(chipsBeforeMore([0, 44, 88, 132])).toBe(1);
+  });
+
+  it('counts rows from where the tops step down, not from heights (the ghost\'s chips have none)', () => {
+    // Empty ghost chips: rows only 4px apart (the gap). This is what the cap
+    // measured as "still inside two rows" for twenty rows of chips.
+    const ghost = Array.from({ length: 20 }, (_, i) => Math.floor(i / 5) * 4);
+    expect(chipsBeforeMore(ghost)).toBe(9);
+  });
+
+  it('takes another row limit', () => {
+    expect(chipsBeforeMore([0, 4, 8], 1)).toBe(0);
+    expect(chipsBeforeMore([0, 4, 8], 3)).toBeNull();
   });
 });
