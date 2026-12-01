@@ -501,10 +501,14 @@ export default function useDragDrop({
         if (parsed) {
           const { templateId, dateStr: origDateStr } = parsed;
           if (origDateStr === dropDateStr) {
-            // Same-date drag: store startTime override in exception
+            // Same-date drag: the occurrence's own exception takes the time. An
+            // all-day occurrence (the series', or this date's) leaves the
+            // all-day row, or it would stay there with a time it never shows.
+            // The touch drop writes the same.
+            const leavesAllDay = draggedTask.isAllDay ? { isAllDay: false } : {};
             setRecurringTasks(prev => prev.map(t => {
               if (t.id !== templateId) return t;
-              return { ...t, exceptions: { ...t.exceptions, [origDateStr]: { ...t.exceptions?.[origDateStr], startTime } }, lastModified: new Date().toISOString() };
+              return { ...t, exceptions: { ...t.exceptions, [origDateStr]: { ...t.exceptions?.[origDateStr], startTime, ...leavesAllDay } }, lastModified: new Date().toISOString() };
             }));
           } else {
             // Cross-date drag: mark deleted on old date, create regular task on new date
@@ -615,6 +619,15 @@ export default function useDragDrop({
 
     const dropDateStr = dateToString(targetDate);
 
+    // A recurring occurrence dropped on its own date stays in its series, as
+    // the touch drop keeps it: one already all-day is where it was dropped.
+    const sameDateOccurrence = dragSource === 'calendar' && draggedTask.isRecurring
+      && parseRecurringId(draggedTask.id)?.dateStr === dropDateStr;
+    if (sameDateOccurrence && draggedTask.isAllDay) {
+      setDraggedTask(null); setDragSource(null); setDragPreviewTime(null); setDragPreviewDate(null); setDragOverAllDay(null);
+      return;
+    }
+
     // All-day scheduling drops the same inbox-only fields; name a deadline.
     pushUndo({
       key: dropsDeadline(draggedTask, dragSource) ? 'scheduledDroppedDeadline' : (dragSource === 'inbox' ? 'scheduled' : 'moved'),
@@ -634,13 +647,22 @@ export default function useDragDrop({
         const parsed = parseRecurringId(draggedTask.id);
         if (parsed) {
           const { templateId, dateStr: origDateStr } = parsed;
-          // Detach: mark deleted on original date, create regular all-day task
-          setRecurringTasks(prev => prev.map(t => {
-            if (t.id !== templateId) return t;
-            return { ...t, exceptions: { ...t.exceptions, [origDateStr]: { ...t.exceptions?.[origDateStr], deleted: true } } };
-          }));
-          const { id, isRecurring, recurringTemplateId, ...taskData } = draggedTask;
-          setTasks(prev => [...prev, { ...taskData, id: crypto.randomUUID(), startTime: '00:00', date: dropDateStr, isAllDay: true }]);
+          if (sameDateOccurrence) {
+            // A timed occurrence onto its own date's all-day row: this date's
+            // exception makes it all-day.
+            setRecurringTasks(prev => prev.map(t => {
+              if (t.id !== templateId) return t;
+              return { ...t, exceptions: { ...t.exceptions, [origDateStr]: { ...t.exceptions?.[origDateStr], isAllDay: true } }, lastModified: new Date().toISOString() };
+            }));
+          } else {
+            // Another date: mark deleted on original date, create regular all-day task
+            setRecurringTasks(prev => prev.map(t => {
+              if (t.id !== templateId) return t;
+              return { ...t, exceptions: { ...t.exceptions, [origDateStr]: { ...t.exceptions?.[origDateStr], deleted: true } } };
+            }));
+            const { id, isRecurring, recurringTemplateId, ...taskData } = draggedTask;
+            setTasks(prev => [...prev, { ...taskData, id: crypto.randomUUID(), startTime: '00:00', date: dropDateStr, isAllDay: true }]);
+          }
         }
       } else {
         setTasks(prev => prev.map(t =>
