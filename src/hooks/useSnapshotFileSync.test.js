@@ -46,8 +46,17 @@ const makeStorage = () => {
   };
 };
 
+// Fixture stamps are hours after midnight UTC two days ago, not fixed dates:
+// the merge leaves out a remote-only row whose lastModified is past the 60-day
+// resurrection fence (mergeSync.js, tombstonePrunedBefore), so a fixed date
+// would age out of the test. The device clocks start at Date.now(), after all
+// of them.
+const DAY0 = Math.floor(Date.now() / 86400000) * 86400000 - 2 * 86400000;
+const at = (hours) => new Date(DAY0 + hours * 3600000).toISOString();
+const DAY0_DATE = at(0).slice(0, 10);
+
 const task = (id, title, lastModified) => ({
-  id, title, date: '2026-10-01', completed: false, notes: '', subtasks: [], lastModified,
+  id, title, date: DAY0_DATE, completed: false, notes: '', subtasks: [], lastModified,
 });
 
 /**
@@ -138,7 +147,7 @@ describe('useSnapshotFileSync: save → write → read → apply across two devi
     const folder = makeFolder();
 
     // Device A has a task and has never synced: the startup effect seeds the folder.
-    const a = mountDevice('A', folder, { tasks: [task('t1', 'Write plan', '2026-10-01T09:00:00.000Z')] });
+    const a = mountDevice('A', folder, { tasks: [task('t1', 'Write plan', at(9))] });
     globalThis.localStorage = a.storage;
     a.runEffects();
     await vi.waitFor(() => expect(folder.writes).toBe(1));
@@ -168,7 +177,7 @@ describe('useSnapshotFileSync: save → write → read → apply across two devi
     // B edits the task (a newer lastModified, as a save stamps it). The next
     // cycle on B merges and writes the folder at once, as the change was
     // made there; A's next cycle applies it.
-    b.edit([task('t1', 'Write plan (edited)', '2026-10-01T10:00:00.000Z')]);
+    b.edit([task('t1', 'Write plan (edited)', at(10))]);
     await b.sync();
     expect(parse(folder).data.tasks[0].title).toBe('Write plan (edited)');
 
@@ -178,7 +187,7 @@ describe('useSnapshotFileSync: save → write → read → apply across two devi
     expect(a.storage.getItem('fake-last-synced')).toBeTruthy();
 
     // And back: A adds a task, B picks it up without losing its own edit.
-    a.edit([...a.tasks, task('t2', 'Second', '2026-10-01T11:00:00.000Z')]);
+    a.edit([...a.tasks, task('t2', 'Second', at(11))]);
     await a.sync();
     await b.sync();
     expect(b.tasks.map((t) => t.id).sort()).toEqual(['t1', 't2']);
@@ -187,7 +196,7 @@ describe('useSnapshotFileSync: save → write → read → apply across two devi
 
   it('declining the restore makes the device inert: nothing read, nothing written', async () => {
     const folder = makeFolder();
-    folder.text = JSON.stringify({ version: 2, lastModified: '2026-10-02T00:00:00.000Z', data: { tasks: [task('t1', 'x', '2026-10-01T00:00:00.000Z')], unscheduledTasks: [] } });
+    folder.text = JSON.stringify({ version: 2, lastModified: at(24), data: { tasks: [task('t1', 'x', at(0))], unscheduledTasks: [] } });
     const c = mountDevice('C', folder, { decided: false });
     await c.sync();
     expect(c.firstRunSlot.value?.taskCount).toBe(1);
@@ -209,7 +218,7 @@ describe('useSnapshotFileSync: synchronous guards', () => {
 
   it('skips under the shared mutex and raises the pending flag; releases the mutex after a cycle', async () => {
     const folder = makeFolder();
-    const d = mountDevice('D', folder, { tasks: [task('t', 'x', '2026-10-01T00:00:00.000Z')] });
+    const d = mountDevice('D', folder, { tasks: [task('t', 'x', at(0))] });
     d.mutex.current = true;
     await d.sync();
     expect(d.reads).toBe(0);
@@ -224,7 +233,7 @@ describe('useSnapshotFileSync: synchronous guards', () => {
 
   it('does nothing while a reset is in flight, or when the transport is off or unreachable', async () => {
     const folder = makeFolder();
-    const d = mountDevice('E', folder, { tasks: [task('t', 'x', '2026-10-01T00:00:00.000Z')] });
+    const d = mountDevice('E', folder, { tasks: [task('t', 'x', at(0))] });
 
     d.resetting = true;
     await d.sync();
@@ -257,7 +266,7 @@ describe('useSnapshotFileSync: synchronous guards', () => {
     const folder = makeFolder();
     // The real envelope shape (@glance-apps/sync isEncryptedEnvelope); no key is cached here.
     folder.text = JSON.stringify({ v: 1, enc: 'AES-GCM-256', salt: 'abc', iv: 'def', data: 'ghi' });
-    const d = mountDevice('F2', folder, { tasks: [task('t', 'x', '2026-10-01T00:00:00.000Z')] });
+    const d = mountDevice('F2', folder, { tasks: [task('t', 'x', at(0))] });
     d.transport.allowsPlaintextReseed = false;
     const encrypted = vi.fn();
     const keyNeeded = vi.fn();
@@ -280,7 +289,7 @@ describe('useSnapshotFileSync: synchronous guards', () => {
   it('guard (2026-10-10): a device whose cached key restores is never asked; the cycle runs again with it at once', async () => {
     const folder = makeFolder();
     folder.text = JSON.stringify({ v: 1, enc: 'AES-GCM-256', salt: 'abc', iv: 'def', data: 'ghi' });
-    const d = mountDevice('F2b', folder, { tasks: [task('t', 'x', '2026-10-01T00:00:00.000Z')] });
+    const d = mountDevice('F2b', folder, { tasks: [task('t', 'x', at(0))] });
     d.transport.allowsPlaintextReseed = false;
     const keyNeeded = vi.fn();
     d.io.onKeyNeeded = keyNeeded;
@@ -290,7 +299,7 @@ describe('useSnapshotFileSync: synchronous guards', () => {
     readyImpl = () => restored;                                       // as initSessionKey leaves the real module
     decryptImpl = async () => {
       if (!restored) { const e = new Error('Encryption key not available'); e.code = 'PASSPHRASE_REQUIRED'; throw e; }
-      return { version: 2, lastModified: '2026-10-02T00:00:00.000Z', data: { tasks: [task('r', 'remote', '2026-10-02T00:00:00.000Z')], unscheduledTasks: [] } };
+      return { version: 2, lastModified: at(24), data: { tasks: [task('r', 'remote', at(24))], unscheduledTasks: [] } };
     };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try { await d.sync(); } finally { warn.mockRestore(); decryptImpl = null; readyImpl = null; }
@@ -303,7 +312,7 @@ describe('useSnapshotFileSync: synchronous guards', () => {
   it('an encrypted file the key in memory cannot open is surfaced through onEncryptedUnreadable, untouched', async () => {
     const folder = makeFolder();
     folder.text = JSON.stringify({ v: 1, enc: 'AES-GCM-256', salt: 'abc', iv: 'def', data: 'ghi' });
-    const d = mountDevice('F3', folder, { tasks: [task('t', 'x', '2026-10-01T00:00:00.000Z')] });
+    const d = mountDevice('F3', folder, { tasks: [task('t', 'x', at(0))] });
     d.transport.allowsPlaintextReseed = false;
     const encrypted = vi.fn();
     const keyNeeded = vi.fn();
@@ -320,7 +329,7 @@ describe('useSnapshotFileSync: synchronous guards', () => {
 
   it('a device whose switch is on with no key in memory holds its write and asks (onKeyNeeded), on seed and on merge', async () => {
     const folder = makeFolder();
-    const d = mountDevice('F4', folder, { tasks: [task('t', 'x', '2026-10-01T00:00:00.000Z')] });
+    const d = mountDevice('F4', folder, { tasks: [task('t', 'x', at(0))] });
     d.transport.encryptsWrites = () => true;
     const keyNeeded = vi.fn();
     d.io.onKeyNeeded = keyNeeded;
@@ -329,7 +338,7 @@ describe('useSnapshotFileSync: synchronous guards', () => {
     expect(keyNeeded).toHaveBeenCalledTimes(1);
     expect(folder.writes).toBe(0);
     expect(folder.text).toBeNull();
-    folder.text = JSON.stringify({ version: 2, lastModified: '2026-10-02T00:00:00.000Z', data: { tasks: [], unscheduledTasks: [] } });
+    folder.text = JSON.stringify({ version: 2, lastModified: at(24), data: { tasks: [], unscheduledTasks: [] } });
     await d.sync();                                                   // merge: the plaintext is read, the upgrade is held
     expect(keyNeeded).toHaveBeenCalledTimes(2);
     expect(folder.writes).toBe(0);
@@ -353,7 +362,7 @@ describe('useSnapshotFileSync: scheduling', () => {
 
   it('polls on the transport cadence and stops on cleanup', async () => {
     const folder = makeFolder();
-    const d = mountDevice('H', folder, { tasks: [task('t', 'x', '2026-10-01T00:00:00.000Z')] });
+    const d = mountDevice('H', folder, { tasks: [task('t', 'x', at(0))] });
     globalThis.localStorage = d.storage;
     d.runEffects();
     await vi.advanceTimersByTimeAsync(0);
@@ -371,7 +380,7 @@ describe('useSnapshotFileSync: scheduling', () => {
 
   it('a change event runs a cycle at once, or 2 s later if one is in flight', async () => {
     const folder = makeFolder();
-    const d = mountDevice('I', folder, { tasks: [task('t', 'x', '2026-10-01T00:00:00.000Z')] });
+    const d = mountDevice('I', folder, { tasks: [task('t', 'x', at(0))] });
     globalThis.localStorage = d.storage;
     d.runEffects();
     await vi.advanceTimersByTimeAsync(0);
@@ -396,8 +405,8 @@ describe('useSnapshotFileSync: scheduling', () => {
     // tick fires first and holds the mutex through its read; Direct Access's
     // tick lands microseconds later. Without the retry it never ran.
     const mutex = { current: false };
-    const a = mountDevice('A', makeFolder(), { tasks: [task('t', 'x', '2026-10-01T00:00:00.000Z')], mutex, readDelayMs: 5 });
-    const b = mountDevice('B', makeFolder(), { tasks: [task('t', 'x', '2026-10-01T00:00:00.000Z')], mutex });
+    const a = mountDevice('A', makeFolder(), { tasks: [task('t', 'x', at(0))], mutex, readDelayMs: 5 });
+    const b = mountDevice('B', makeFolder(), { tasks: [task('t', 'x', at(0))], mutex });
     globalThis.localStorage = a.storage;
     a.runEffects();
     b.runEffects();
@@ -424,7 +433,7 @@ describe('useSnapshotFileSync: scheduling', () => {
   });
 
   it('a retry that still finds the lock held does not chain; the next poll tick is the next attempt', async () => {
-    const d = mountDevice('K', makeFolder(), { tasks: [task('t', 'x', '2026-10-01T00:00:00.000Z')] });
+    const d = mountDevice('K', makeFolder(), { tasks: [task('t', 'x', at(0))] });
     globalThis.localStorage = d.storage;
     d.runEffects();
     await vi.advanceTimersByTimeAsync(0);
