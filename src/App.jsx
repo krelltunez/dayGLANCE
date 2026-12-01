@@ -136,6 +136,7 @@ import useWindowColumns from './hooks/useWindowColumns.js';
 import { desktopViewState } from './utils/desktopColumns.js';
 import useSidePanelCollapse from './hooks/useSidePanelCollapse.js';
 import useDeviceType from './hooks/useDeviceType.js';
+import useTouchDragBridge, { touchDragBridgeEnabled } from './hooks/useTouchDragBridge.js';
 import useIsLandscape from './hooks/useIsLandscape.js';
 import useMobileTabBack from './hooks/useMobileTabBack.js';
 import useAudio from './hooks/useAudio.js';
@@ -357,7 +358,9 @@ const DayPlanner = () => {
     location.reload();
   };
   const windowCols = useWindowColumns();
-  const { isPhone, isMobile, isTablet } = useDeviceType();
+  const { isPhone, isMobile, isTablet, touchPrimary } = useDeviceType();
+  // A touch screen laid out as a desktop drags by long press (#2450 gave it DAY).
+  useTouchDragBridge(touchDragBridgeEnabled({ touchPrimary, isMobile, isTablet }));
   const isLandscape = useIsLandscape();
 
   // Ref for the mobile bottom tab bar. With windowSoftInputMode="adjustNothing" the
