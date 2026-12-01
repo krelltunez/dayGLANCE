@@ -114,6 +114,26 @@ const ACK = {
     reason: 'Some patterns expand into a costly number of glob parts. Only eslint and the build tools match, against our own config and file globs on a dev or build machine, never outside input. Fixed in 11.0.1, a major above the 3, 5, 9 and 10 their parents depend on.',
     review: '2026-12-31',
   },
+  // Published 2026-11-28 to 2026-12-01, all build-only (`npm ls glob minimatch
+  // tar --omit=dev` finds none), and each fixed only a major above what its
+  // parents depend on. The same day's cross-spawn, terser and ws advisories
+  // are FIXED in-range (7.1.2, 5.51.4, 8.23.1); ws ships in the desktop app,
+  // so package.json now asks for ^8.23.0.
+  'GHSA-qxr8-q827-836c': {
+    disposition: 'accept', pkg: 'glob (via vite-plugin-pwa: workbox-build)',
+    reason: "An `ignore` pattern is not held to the braceExpandMax limit that applies to `pattern`, so one can expand at length. Only the PWA build globs, with workbox-build's own ignore patterns over our build output on the build machine, never outside input. Affects 13.0.5 to 14.0.5; the 13 workbox-build depends on (package.json override) has no fix; 14.0.6 is a major above.",
+    review: '2026-12-31',
+  },
+  'GHSA-c859-jr93-m5j4': {
+    disposition: 'accept', pkg: 'minimatch (via electron-builder: app-builder-lib, @electron/universal; workbox-build glob)',
+    reason: 'minimatch.escape() output can match more or less than the literal it escaped. Only the desktop packager and the PWA build match, against our own file globs on the build machine; nothing escapes outside input. Affects 7.4.0 to 11.0.7: the 9 and 10 their parents depend on have no fix; 11.0.8 is a major above.',
+    review: '2026-12-31',
+  },
+  'GHSA-25mm-r35j-6hgm': {
+    disposition: 'accept', pkg: 'tar (via electron-builder: app-builder-lib, @electron/rebuild node-gyp)',
+    reason: "A synchronous unpack that hits a failing entry never completes. Only the desktop packager unpacks, and only Electron's and node-gyp's own downloads on the build machine; at worst a build hangs. Affects 7.5.22 up to 8: fixed in 8.0, a major above the ^7 their parents ask for (7.5.21 predates the bug, but pinning the packager's tar back would undo its later fixes).",
+    review: '2026-12-31',
+  },
   // Build/dev-only (`npm ls picomatch --omit=dev` finds none), and there is no
   // patched release at all yet: the advisory covers every version up to the
   // latest, 4.0.7. Revisit when a fixed picomatch ships.
