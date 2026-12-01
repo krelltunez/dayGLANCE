@@ -132,6 +132,42 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
     setPopoverKind(kind);
   };
 
+  // A drag out of the popover. The popover lies over the timeline, so once the
+  // drag has begun it lets the pointer through to the drop zones under it and
+  // goes out of sight. It stays mounted until the drag ends: the browser drops
+  // a drag whose source element leaves the page, and never sends its dragend.
+  const [popoverDragging, setPopoverDragging] = useState(false);
+  useEffect(() => {
+    if (!popoverDragging) return;
+    const finish = () => { setPopoverDragging(false); setPopoverKind(null); };
+    document.addEventListener('drop', finish);
+    document.addEventListener('dragend', finish);
+    return () => {
+      document.removeEventListener('drop', finish);
+      document.removeEventListener('dragend', finish);
+    };
+  }, [popoverDragging]);
+
+  // What makes an all-day task card draggable, on a chip and in the popover
+  // alike. An imported event moves only when it has a native event to write
+  // back to; a tablet drags by touch (AllDayTaskCard).
+  const taskDragProps = (task, { fromPopover = false } = {}) => {
+    const canDrag = (!task.imported || !!task.nativeEventId) && !isTablet;
+    return {
+      draggable: canDrag,
+      onDragStart: (e) => {
+        if (!canDrag) return;
+        handleDragStart(task, 'calendar', e);
+        // After the browser has taken the drag image from the card.
+        if (fromPopover) setTimeout(() => setPopoverDragging(true), 0);
+      },
+      onDragEnd: handleDragEnd,
+      onDragOver: (e) => { e.preventDefault(); updateDragAutoScroll(e); },
+      onDragEnter: (e) => { e.preventDefault(); setDragOverAllDay(dateStr); setDragPreviewTime(null); },
+      onDrop: (e) => handleDropOnDateHeader(e, date),
+    };
+  };
+
   const shown = limit !== null ? allItems.slice(0, limit) : allItems;
   const overflowItems = limit !== null ? allItems.slice(limit) : [];
   const popoverItems = popoverKind === 'tasks' ? allItems.filter(i => i.type === 'task')
@@ -334,12 +370,7 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
             key={item.data.id}
             data-ctx-menu
             onContextMenu={(e) => openAllDayMenu(e, item.data)}
-            draggable={(!item.data.imported || !!item.data.nativeEventId) && !isTablet}
-            onDragStart={(e) => (!item.data.imported || !!item.data.nativeEventId) && handleDragStart(item.data, 'calendar', e)}
-            onDragEnd={handleDragEnd}
-            onDragOver={(e) => { e.preventDefault(); updateDragAutoScroll(e); }}
-            onDragEnter={(e) => { e.preventDefault(); setDragOverAllDay(dateStr); setDragPreviewTime(null); }}
-            onDrop={(e) => handleDropOnDateHeader(e, date)}
+            {...taskDragProps(item.data)}
             className={`notes-panel-container relative grow shrink-0 basis-[200px] max-w-[400px] ${item.data.completed && (!item.data.imported || item.data.isTaskCalendar) ? 'opacity-50' : ''}`}
           >
             <AllDayTaskCard task={item.data} fillWidth={false} />
@@ -373,7 +404,11 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
       {overflowOpen && popoverItems.length > 0 && (
         <div
           ref={popoverRef}
-          style={{ position: 'fixed', top: popoverPos.top, left: popoverPos.left, width: 400, zIndex: 200 }}
+          data-testid="all-day-popover"
+          style={{
+            position: 'fixed', top: popoverPos.top, left: popoverPos.left, width: 400, zIndex: 200,
+            ...(popoverDragging ? { opacity: 0, pointerEvents: 'none' } : {}),
+          }}
           className={`rounded-lg shadow-xl border ${borderClass} ${cardBg} p-2 flex flex-col gap-1 max-h-[60vh] overflow-y-auto`}
         >
           {popoverItems.map(item => (
@@ -383,6 +418,7 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
               onClick={() => setOverflowOpen(false)}
               data-ctx-menu={item.type === 'task' ? true : undefined}
               onContextMenu={item.type === 'task' ? (e) => openAllDayMenu(e, item.data) : undefined}
+              {...(item.type === 'task' ? taskDragProps(item.data, { fromPopover: true }) : {})}
             >
               {item.type === 'task' ? (
                 <AllDayTaskCard task={item.data} fillWidth={false} />

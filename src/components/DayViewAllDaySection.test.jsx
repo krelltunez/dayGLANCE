@@ -107,3 +107,53 @@ describe('DayViewAllDaySection collapse', () => {
     expect(render().toJSON()).toBeNull();
   });
 });
+
+describe('DayViewAllDaySection popover drag', () => {
+  const target = { getBoundingClientRect: () => ({ left: 100, bottom: 50 }) };
+  const openCount = (r) => act(() => byTestId(r, 'all-day-count')[0].props.onClick({ stopPropagation() {}, currentTarget: target }));
+  const popover = (r) => byTestId(r, 'all-day-popover')[0];
+  const popoverCard = (r, id) => popover(r).find(n => typeof n.type === 'string' && n.props.draggable !== undefined
+    && n.findAll(c => c.props['data-card'] === id).length > 0);
+
+  it('a card opened from a collapsed count drags like a chip', () => {
+    fixture.planner.dayAllDayCollapsed = true;
+    const r = render();
+    openCount(r);
+    const card = popoverCard(r, 'b');
+    expect(card.props.draggable).toBe(true);
+    const e = { dataTransfer: {} };
+    act(() => card.props.onDragStart(e));
+    expect(fixture.planner.handleDragStart).toHaveBeenCalledWith(allDay[1], 'calendar', e);
+  });
+
+  it('the popover lets a drag from it through, and closes when the drag ends', () => {
+    vi.useFakeTimers();
+    const listeners = {};
+    const add = vi.spyOn(document, 'addEventListener').mockImplementation((type, fn) => { (listeners[type] ??= new Set()).add(fn); });
+    const remove = vi.spyOn(document, 'removeEventListener').mockImplementation((type, fn) => { listeners[type]?.delete(fn); });
+    try {
+      fixture.planner.dayAllDayCollapsed = true;
+      const r = render();
+      openCount(r);
+      act(() => popoverCard(r, 'a').props.onDragStart({ dataTransfer: {} }));
+      // Still drawn while the browser takes the drag image.
+      expect(popover(r).props.style.pointerEvents).toBeUndefined();
+      act(() => vi.runAllTimers());
+      // Out of the way, but mounted: the drag's source has to stay on the page.
+      expect(popover(r).props.style).toMatchObject({ opacity: 0, pointerEvents: 'none' });
+      expect(cards(r)).toEqual(['a', 'b']);
+      act(() => [...(listeners.dragend ?? [])].forEach(fn => fn()));
+      expect(byTestId(r, 'all-day-popover')).toHaveLength(0);
+    } finally {
+      add.mockRestore(); remove.mockRestore(); vi.useRealTimers();
+    }
+  });
+
+  it('an imported event without a native event stays put in the popover too', () => {
+    fixture.planner.dayAllDayCollapsed = true;
+    fixture.planner.getTasksForDate = () => [{ ...allDay[0], imported: true }];
+    const r = render();
+    openCount(r);
+    expect(popoverCard(r, 'a').props.draggable).toBe(false);
+  });
+});
