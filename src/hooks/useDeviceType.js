@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 // small desktop/laptop screens that happen to be under 1200px wide.
 const useDeviceType = () => {
   const compute = () => {
-    if (typeof window === 'undefined') return { isPhone: false, isMobile: false, isTablet: false };
+    if (typeof window === 'undefined') return { isPhone: false, isMobile: false, isTablet: false, touchPrimary: false };
     const w = window.innerWidth;
     const touchPrimary = window.matchMedia('(pointer: coarse) and (hover: none)').matches
       || (navigator.maxTouchPoints > 0 && !window.matchMedia('(pointer: fine)').matches);
@@ -15,7 +15,10 @@ const useDeviceType = () => {
     const isPhone = touchPrimary && shortSide < 600;
     const isMobile = isPhone || w < 721;
     const isTablet = !isPhone && touchPrimary && w >= 721 && w < 1200;
-    return { isPhone, isMobile, isTablet };
+    // touchPrimary is the input, not the layout: a touch screen 1200px or
+    // wider is laid out as a desktop but still has no mouse to drag with
+    // (utils/touchDragBridge.js).
+    return { isPhone, isMobile, isTablet, touchPrimary };
   };
 
   const [device, setDevice] = useState(compute);
@@ -28,7 +31,7 @@ const useDeviceType = () => {
     // on every keyboard open/close.
     const update = () => setDevice(prev => {
       const next = compute();
-      if (prev.isPhone === next.isPhone && prev.isMobile === next.isMobile && prev.isTablet === next.isTablet) {
+      if (prev.isPhone === next.isPhone && prev.isMobile === next.isMobile && prev.isTablet === next.isTablet && prev.touchPrimary === next.touchPrimary) {
         return prev;
       }
       return next;
