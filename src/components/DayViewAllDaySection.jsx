@@ -13,10 +13,26 @@ import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { useSyncCtx } from '../context/SyncContext.jsx';
 import { useTranslation } from 'react-i18next';
 
-const CHIP_ROW_H = 40; // approximate AllDayTaskCard height in px
-const ROW_GAP = 4;     // gap-1 = 4px
 const MAX_ROWS = 2;
-const MAX_H = CHIP_ROW_H * MAX_ROWS + ROW_GAP * (MAX_ROWS - 1);
+
+// How many chips to draw before "+N more", from the top edge of each chip in
+// the ghost row (offsetTop, in order), or null when every chip fits in
+// `maxRows` rows. A row is counted where a chip's top edge moves down, never
+// from a height: the ghost's chips are empty boxes with no height of their
+// own. One chip from the last row gives way to the "+N more" chip (a chip is
+// at least 200px wide; the button far less).
+export const chipsBeforeMore = (tops, maxRows = MAX_ROWS) => {
+  let rows = 0;
+  let rowTop = null;
+  for (let i = 0; i < tops.length; i++) {
+    if (rowTop === null || tops[i] > rowTop) {
+      rows += 1;
+      rowTop = tops[i];
+      if (rows > maxRows) return Math.max(0, i - 1);
+    }
+  }
+  return null;
+};
 
 // ── GroupChips — horizontal flex-wrap with 2-row cap + "+N more" popover ─────
 
@@ -67,16 +83,7 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
     const measure = () => {
       const chips = Array.from(el.children);
       if (!chips.length || !allItems.length) { setLimit(null); return; }
-      const rowTop = chips[0].offsetTop;
-      const maxBottom = rowTop + MAX_H;
-      let lastFit = chips.length;
-      for (let i = 0; i < chips.length; i++) {
-        if (chips[i].offsetTop + chips[i].offsetHeight > maxBottom + 2) {
-          lastFit = i;
-          break;
-        }
-      }
-      setLimit(lastFit < chips.length ? Math.max(0, lastFit - 1) : null);
+      setLimit(chipsBeforeMore(chips.map(c => c.offsetTop)));
     };
 
     measure();

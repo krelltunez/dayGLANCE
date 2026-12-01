@@ -14,7 +14,7 @@ vi.mock('./AllDayTaskCard.jsx', () => ({ default: ({ task }) => <div data-card={
 vi.mock('./DeadlinePickerPopover.jsx', () => ({ default: () => null }));
 vi.mock('./NotesSubtasksPanel.jsx', () => ({ default: () => null }));
 
-import DayViewAllDaySection from './DayViewAllDaySection.jsx';
+import DayViewAllDaySection, { chipsBeforeMore } from './DayViewAllDaySection.jsx';
 
 globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
 // The popover's outside-click and Escape listeners, in a test with no DOM.
@@ -155,5 +155,30 @@ describe('DayViewAllDaySection popover drag', () => {
     const r = render();
     openCount(r);
     expect(popoverCard(r, 'a').props.draggable).toBe(false);
+  });
+});
+
+describe('chipsBeforeMore (the 2-row cap)', () => {
+  it('everything in two rows: no "+N more"', () => {
+    expect(chipsBeforeMore([])).toBeNull();
+    expect(chipsBeforeMore([0, 0, 0])).toBeNull();
+    expect(chipsBeforeMore([0, 0, 44, 44])).toBeNull();
+  });
+
+  it('a third row: the chips of two rows, less one for the "+N more" chip', () => {
+    expect(chipsBeforeMore([0, 0, 0, 44, 44, 44, 88])).toBe(5);
+    expect(chipsBeforeMore([0, 44, 88, 132])).toBe(1);
+  });
+
+  it('counts rows from where the tops step down, not from heights (the ghost\'s chips have none)', () => {
+    // Empty ghost chips: rows only 4px apart (the gap). This is what the cap
+    // measured as "still inside two rows" for twenty rows of chips.
+    const ghost = Array.from({ length: 20 }, (_, i) => Math.floor(i / 5) * 4);
+    expect(chipsBeforeMore(ghost)).toBe(9);
+  });
+
+  it('takes another row limit', () => {
+    expect(chipsBeforeMore([0, 4, 8], 1)).toBe(0);
+    expect(chipsBeforeMore([0, 4, 8], 3)).toBeNull();
   });
 });
