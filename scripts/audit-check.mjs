@@ -134,6 +134,22 @@ const ACK = {
     reason: "A synchronous unpack that hits a failing entry never completes. Only the desktop packager unpacks, and only Electron's and node-gyp's own downloads on the build machine; at worst a build hangs. Affects 7.5.22 up to 8: fixed in 8.0, a major above the ^7 their parents ask for (7.5.21 predates the bug, but pinning the packager's tar back would undo its later fixes).",
     review: '2026-12-31',
   },
+  // tar, eight more, published 2026-12-02: symlink and linkpath escapes from
+  // the extraction directory, and a deadlocking extract. Every 7.x is affected
+  // by some of them and only tar 8 fixes them. Deferred, not forced with an
+  // override: tar 8 is a rewrite in which extract() without `file` returns a
+  // Promise instead of a stream, and node-gyp (via @electron/rebuild) pipes its
+  // header download into exactly that stream, so the packager's native-module
+  // rebuild would break. Revisit when electron-builder and node-gyp depend on
+  // tar 8 (both still ask for ^7.5.7 at their latest, 26.18.0 and 13.1.0).
+  ...Object.fromEntries([
+    'GHSA-mhqm-9wj8-w7r4', 'GHSA-jmj2-9c5q-vw73', 'GHSA-hqgx-p3r3-2cfg', 'GHSA-gvrf-jx37-rjv5',
+    'GHSA-6wwr-g865-f46r', 'GHSA-4pf9-5fpx-xmr6', 'GHSA-3wwj-8j6r-q339', 'GHSA-98v3-7xjr-fg83',
+  ].map((id) => [id, {
+    disposition: 'defer', pkg: 'tar (via electron-builder: app-builder-lib, @electron/rebuild node-gyp)',
+    reason: "A crafted archive can place links outside the extraction directory, or hang the extract. Build-only (`npm ls tar --omit=dev` finds none): the desktop packager extracts only Electron's own download and node-gyp the Node headers, both from their publishers over HTTPS and checked against SHA-256 sums. Fixed only in tar 8, which the packager's tools cannot take yet (see above).",
+    review: '2026-12-31',
+  }])),
   // Build/dev-only (`npm ls picomatch --omit=dev` finds none), and there is no
   // patched release at all yet: the advisory covers every version up to the
   // latest, 4.0.7. Revisit when a fixed picomatch ships.
