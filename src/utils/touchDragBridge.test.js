@@ -1,7 +1,8 @@
 // The touch drag bridge's rules (utils/touchDragBridge.js), on fake elements:
 // a long press on a draggable runs the browser's drag sequence, a tap or a
-// scroll does not, a drop goes only where the last dragover was accepted, and
-// a drag the browser starts itself is left to it. The real thing is checked
+// scroll does not, a drop goes only where the last dragover was accepted, the
+// browser's own drag and long-press menu never take the gesture over, and a
+// hold let go without moving opens the card's menu. The real thing is checked
 // in Chromium with touch emulation (see the PR).
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { installTouchDragBridge, draggableFor } from './touchDragBridge.js';
@@ -17,6 +18,10 @@ const makeTarget = (name, { accepts = false, draggable = false, editable = false
       if (ev.type === 'dragstart' && el.cancelStart) return false;
       return true;
     },
+    attrs: draggable ? { draggable: 'true' } : {},
+    getAttribute: (k) => (k in el.attrs ? el.attrs[k] : null),
+    setAttribute: (k, v) => { el.attrs[k] = String(v); },
+    removeAttribute: (k) => { delete el.attrs[k]; },
     getBoundingClientRect: () => ({ left: 100, top: 50, width: 200, height: 40 }),
     closest(sel) {
       for (let n = el; n; n = n.parent) {
@@ -63,6 +68,7 @@ beforeEach(() => {
   uninstall = installTouchDragBridge(doc, win, {
     elementFromPoint: () => under,
     makeEvent: (type, init) => ({ type, ...init }),
+    makeMenuEvent: (init) => ({ type: 'contextmenu', ...init }),
     makeDataTransfer: () => ({ dt: true }),
     createGhost: () => { ghost = { moves: [], moveTo: (x, y) => ghost.moves.push([x, y]), remove: vi.fn() }; return ghost; },
     setTimeout: (fn) => { timers.push({ fn }); return timers.length; },
@@ -169,21 +175,70 @@ describe('touch drag bridge', () => {
     expect(log.slice(-2)).toEqual(['drop:slot', 'dragend:document']);
   });
 
-  it('a drag the browser starts itself is left to it', () => {
+  it('a drag the browser starts itself during the hold is cancelled, and the bridge\'s starts at once', () => {
+    // Android's WebView lifts a long-pressed draggable and never delivers it.
     const card = makeTarget('card', { draggable: true });
-    start(card);
-    fire('dragstart', { isTrusted: true });
-    hold();
-    expect(log).toEqual([]);
-    // Our own dragstart is not mistaken for the browser's.
-    start(card); under = card; hold();
-    fire('dragstart', { isTrusted: false });
-    move(300, 300);
-    expect(log).toContain('dragover:card');
+    const slot = makeTarget('slot', { accepts: true });
+    start(card); under = card;
+    const native = fire('dragstart', { isTrusted: true });
+    expect(native.defaultPrevented).toBe(true);
+    expect(log).toEqual(['dragstart:card', 'dragenter:card', 'dragover:card']);
+    expect(timers).toEqual([]); // the hold timer is spent
+    under = slot; move(400, 300); end(400, 300);
+    expect(log.slice(-2)).toEqual(['drop:slot', 'dragend:card']);
   });
 
-  it('uninstalling removes every listener', () => {
+  it('the long-press menu during the hold is held back, and is the hold completing', () => {
+    const card = makeTarget('card', { draggable: true });
+    start(card); under = card;
+    const menu = fire('contextmenu', {});
+    expect(menu.defaultPrevented).toBe(true);
+    expect(log[0]).toBe('dragstart:card');
+  });
+
+  it('a mouse or trackpad drag, and a right click, with no touch down, are left alone', () => {
+    expect(fire('dragstart', { isTrusted: true }).defaultPrevented).toBe(false);
+    expect(fire('contextmenu', {}).defaultPrevented).toBe(false);
+    expect(fire('selectstart', {}).defaultPrevented).toBe(false);
+  });
+
+  it('the card\'s own drag is off while the finger is down, and back after a tap, a scroll or a drag', () => {
+    const card = makeTarget('card', { draggable: true });
+    start(card);
+    expect(card.attrs.draggable).toBe('false');
+    end(150, 70);
+    expect(card.attrs.draggable).toBe('true');
+    start(card); move(150, 120);
+    expect(card.attrs.draggable).toBe('true');
+    start(card); under = card; hold(); move(300, 300);
+    expect(card.attrs.draggable).toBe('false');
+    end(300, 300);
+    expect(card.attrs.draggable).toBe('true');
+    // Our own dragstart is not mistaken for the browser's.
+    expect(log.filter(l => l === 'dragstart:card')).toHaveLength(1);
+  });
+
+  it('held and let go without moving: no drop, and the card\'s menu opens', () => {
+    const card = makeTarget('card', { draggable: true, accepts: true });
+    start(card); under = card; hold();
+    end(152, 72); // within the slop
+    expect(log).not.toContain('drop:card');
+    expect(log.slice(-2)).toEqual(['dragend:card', 'contextmenu:card']);
+  });
+
+  it('a drag that moved opens no menu', () => {
+    const card = makeTarget('card', { draggable: true });
+    const slot = makeTarget('slot', { accepts: true });
+    start(card); under = card; hold();
+    under = slot; move(400, 300); end(400, 300);
+    expect(log).not.toContain('contextmenu:card');
+  });
+
+  it('uninstalling removes every listener and gives a held card its drag back', () => {
+    const card = makeTarget('card', { draggable: true });
+    start(card);
     uninstall();
+    expect(card.attrs.draggable).toBe('true');
     expect(Object.values(listeners).every(set => set.size === 0)).toBe(true);
   });
 });
