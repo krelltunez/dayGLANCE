@@ -63,6 +63,25 @@ describe('initStartupLog / logStartup', () => {
     expect(contents.length).toBeLessThan(MAX_LOG_BYTES);
   });
 
+  it('logs the first launch of a fresh install, when userData does not exist yet', () => {
+    // main.ts calls this at module load, before Electron has created the
+    // directory. The first session is the one a failed first launch leaves.
+    const fresh = path.join(dir, 'not', 'created', 'yet');
+    const p = initStartupLog(fresh);
+    expect(p).toBe(path.join(fresh, STARTUP_LOG_FILENAME));
+    logStartup('first launch');
+    expect(fs.readFileSync(p!, 'utf-8')).toMatch(/\[.+\] first launch\n/);
+  });
+
+  it('stays quiet when the directory cannot be created', () => {
+    // A file where the directory should be: mkdir fails, nothing throws.
+    const blocked = path.join(dir, 'a-file');
+    fs.writeFileSync(blocked, '');
+    expect(initStartupLog(path.join(blocked, 'userData'))).toBeNull();
+    expect(() => logStartup('ignored')).not.toThrow();
+    expect(startupLogPath()).toBeNull();
+  });
+
   it('logStartup is a no-op (no throw) before init', () => {
     expect(() => logStartup('should be ignored')).not.toThrow();
     expect(startupLogPath()).toBeNull();
