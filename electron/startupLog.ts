@@ -35,6 +35,11 @@ function stamp(): string {
 export function initStartupLog(userDataDir: string): string | null {
   try {
     const target = path.join(userDataDir, STARTUP_LOG_FILENAME);
+    // On the first launch of a fresh install the directory is not there yet:
+    // this runs at module load, before Electron creates it. Without this the
+    // write below fails and the whole first session goes unlogged, which is
+    // the session an "installs but never launches" report is about.
+    fs.mkdirSync(userDataDir, { recursive: true });
     let prior = '';
     try {
       if (fs.statSync(target).size <= MAX_LOG_BYTES) {

@@ -90,12 +90,34 @@ module.exports = {
   // walks are unioned). Worse, a negation-only per-target array gets '**/*'
   // prepended, which drags the whole project directory into app.asar.
   // scripts/verify-mas-compileout.mjs asserts both properties on built artifacts.
+  //
+  // The in-app updater (electron/appUpdater.ts) is excluded the same way, with
+  // the library it drives: the Mac App Store delivers its own updates and an
+  // app that carries another mechanism is rejected. main.ts loads the module
+  // dynamically, so its absence is a no-op (docs/desktop-auto-update.md).
   files: [
     'dist/**/*',
     'dist-electron/**/*',
     '!**/*.map',
-    ...(isMasBuild ? ['!dist-electron/mcpDesktopSetup*', '!dist-electron/mcpDesktopConfig*'] : []),
+    ...(isMasBuild ? [
+      '!dist-electron/mcpDesktopSetup*',
+      '!dist-electron/mcpDesktopConfig*',
+      '!dist-electron/appUpdater*',
+      '!**/node_modules/electron-updater/**',
+    ] : []),
   ],
+  // Where the in-app updater looks for a newer version: this repository's
+  // GitHub releases. Declaring it does two things at build time, and neither
+  // is an upload (CI passes --publish never; the release job attaches the
+  // files). It writes resources/app-update.yml into the app, which is how the
+  // packaged updater knows the feed, and it writes the update metadata beside
+  // the installers: latest.yml (Windows), latest-mac.yml, latest-linux.yml and
+  // latest-linux-arm64.yml. Those name each installer with its size and
+  // sha512, and the release must carry them or installed apps cannot update
+  // (RELEASING.md).
+  //
+  // null for the Mac App Store build: no feed is written into that bundle.
+  publish: isMasBuild ? null : { provider: 'github', owner: 'krelltunez', repo: 'dayGLANCE' },
   mac: {
     // null → ad-hoc (dev); undefined → electron-builder auto-selects the signing
     // cert from the Keychain (Developer ID when CSC_LINK is set; the Apple
@@ -254,6 +276,15 @@ module.exports = {
     // (electron/windowsAppId.ts, #2446). Kept under electron/ rather than
     // buildResources: that is public/, which the web build ships.
     include: 'electron/resources/installer.nsh',
+    // No spaces in the installer's name, and that is load-bearing for updates.
+    // The default is "dayGLANCE Setup 5.18.1.exe". GitHub renames an uploaded
+    // asset with spaces (to dayGLANCE.Setup.5.18.1.exe), while latest.yml,
+    // written at build time, would name it dayGLANCE-Setup-5.18.1.exe: the
+    // updater would then ask for a file the release does not have. This
+    // pattern is the name the release assets have always ended up with, so the
+    // file, latest.yml and the published asset agree, and existing download
+    // links keep working.
+    artifactName: '${productName}.Setup.${version}.${ext}',
   },
   // Per-target options. artifactName lives HERE rather than on the target entry
   // or the linux block. TargetConfiguration is additionalProperties:false with

@@ -1,0 +1,369 @@
+// In-app updates for the direct-download desktop builds: the decisions, with
+// no Electron import, so they are tested without booting it. appUpdater.ts
+// binds this to electron-updater and to IPC; docs/desktop-auto-update.md is
+// the design.
+//
+// Both files are named appUpdater* on purpose: electron-builder.config.cjs
+// excludes that prefix from the Mac App Store build, where the store delivers
+// updates and a second mechanism is not allowed.
+
+/** Whether this build replaces itself ('auto') or leaves updating to the user or a store ('none'). */
+export type UpdateMode = 'auto' | 'none';
+
+export interface UpdateModeInput {
+  platform: NodeJS.Platform;
+  isPackaged: boolean;
+  /** Mac App Store build (process.mas). */
+  isMas: boolean;
+  /** Microsoft Store build (process.windowsStore). */
+  isWindowsStore: boolean;
+  /** Running from an AppImage (the APPIMAGE environment variable is set). */
+  isAppImage: boolean;
+  /** A development run pointed at a test feed (DAYGLANCE_UPDATE_FEED, unpackaged only). */
+  devFeed: boolean;
+}
+
+/**
+ * Which builds update themselves.
+ *
+ *  - Store builds: never. The store owns their updates.
+ *  - Windows (NSIS installer) and macOS (signed, from the zip): yes.
+ *  - Linux: only the AppImage, which is one file the user owns. A .deb belongs
+ *    to the package manager, and replacing it means asking for root, so it
+ *    keeps the notice that links to the release.
+ *  - An unpackaged run: only against a test feed.
+ */
+export function updateMode(o: UpdateModeInput): UpdateMode {
+  if (o.isMas || o.isWindowsStore) return 'none';
+  if (!o.isPackaged) return o.devFeed ? 'auto' : 'none';
+  if (o.platform === 'win32' || o.platform === 'darwin') return 'auto';
+  if (o.platform === 'linux') return o.isAppImage ? 'auto' : 'none';
+  return 'none';
+}
+
+/**
+ * The test feed for a development run, or null. Ignored in a packaged app: an
+ * environment variable must not be able to point an installed copy at another
+ * server. Loopback only, for the same reason.
+ */
+export function devFeedUrl(isPackaged: boolean, env: Record<string, string | undefined>): string | null {
+  if (isPackaged) return null;
+  const raw = env.DAYGLANCE_UPDATE_FEED;
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+export type UpdatePhase =
+  /** Nothing checked yet in this session. */
+  | 'idle'
+  | 'checking'
+  /** A newer version exists and nothing has been downloaded. */
+  | 'available'
+  | 'downloading'
+  /** Downloaded and verified: installs on restart, or on the next quit. */
+  | 'ready'
+  /** The last check found nothing newer. */
+  | 'current'
+  /** Something the user started has failed. */
+  | 'error';
+
+export interface UpdateState {
+  phase: UpdatePhase;
+  /** The newer version, once one is known. */
+  version: string | null;
+  /** Download progress, 0 to 100. */
+  percent: number | null;
+  /** One line of the failure, for a bug report. */
+  error: string | null;
+  /** When a check last completed (epoch ms). */
+  checkedAt: number | null;
+  /** The running operation was started by the user, so its failure is shown. */
+  manual: boolean;
+  /**
+   * The last check did not get an answer from the feed. The page then falls
+   * back to its own release notice, so a feed that is down or broken costs
+   * the in-app install, not the news that a version exists.
+   */
+  checkFailed: boolean;
+}
+
+export const INITIAL_UPDATE_STATE: UpdateState = {
+  phase: 'idle', version: null, percent: null, error: null, checkedAt: null, manual: false, checkFailed: false,
+};
+
+export type UpdateEvent =
+  | { type: 'checking'; manual: boolean }
+  | { type: 'available'; version: string; at: number }
+  | { type: 'not-available'; at: number }
+  | { type: 'download-started'; manual: boolean }
+  | { type: 'progress'; percent: number }
+  | { type: 'downloaded'; version: string }
+  | { type: 'error'; message: string };
+
+/** The first line of an error, bounded: electron-updater's messages carry a stack and, for a feed, the whole response. */
+export function errorLine(message: unknown): string {
+  const text = message instanceof Error ? message.message : String(message ?? '');
+  const line = text.split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? '';
+  return line.length > 200 ? `${line.slice(0, 199)}…` : line;
+}
+
+function clampPercent(percent: number): number {
+  if (!Number.isFinite(percent)) return 0;
+  return Math.max(0, Math.min(100, Math.round(percent)));
+}
+
+/**
+ * What the app shows after an updater event. The rules that are not obvious:
+ *
+ *  - A downloaded update stays 'ready'. The checks that keep running in the
+ *    background must not take the Restart button away, whether they find the
+ *    same version, nothing, or fail.
+ *  - A failure is shown only when the user asked for the operation. A check
+ *    the app made on its own goes back to where it was (a laptop offline at
+ *    startup is not an error to report), and a download the app started falls
+ *    back to 'available', so the update is still offered.
+ */
+export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateState {
+  switch (event.type) {
+    case 'checking':
+      if (state.phase === 'ready' || state.phase === 'downloading') return state;
+      // A background check leaves an update that is on offer where it is.
+      if (!event.manual && state.phase === 'available') return state;
+      return { ...state, phase: 'checking', error: null, percent: null, manual: event.manual };
+    case 'available':
+      if (state.phase === 'ready' && state.version === event.version) return { ...state, checkedAt: event.at, checkFailed: false };
+      if (state.phase === 'downloading' && state.version === event.version) return { ...state, checkedAt: event.at, checkFailed: false };
+      return { ...state, phase: 'available', version: event.version, percent: null, error: null, checkedAt: event.at, checkFailed: false };
+    case 'not-available':
+      if (state.phase === 'ready' || state.phase === 'downloading') return { ...state, checkedAt: event.at, checkFailed: false };
+      return { ...state, phase: 'current', version: null, percent: null, error: null, checkedAt: event.at, manual: false, checkFailed: false };
+    case 'download-started':
+      if (state.phase === 'ready') return state;
+      return { ...state, phase: 'downloading', percent: state.phase === 'downloading' ? state.percent : 0, error: null, manual: event.manual };
+    case 'progress':
+      if (state.phase !== 'downloading') return state;
+      return { ...state, percent: clampPercent(event.percent) };
+    case 'downloaded':
+      return { ...state, phase: 'ready', version: event.version, percent: 100, error: null, manual: false };
+    case 'error': {
+      if (state.phase === 'ready') return state;
+      const error = errorLine(event.message);
+      // Only a failed check means the feed did not answer. A failed download
+      // had its answer: the update is known, and stays on offer.
+      const checkFailed = state.phase === 'checking' ? true : state.checkFailed;
+      if (state.manual) return { ...state, phase: 'error', percent: null, error, manual: false, checkFailed };
+      if (state.phase === 'downloading') return { ...state, phase: 'available', percent: null, error: null };
+      if (state.phase === 'checking') {
+        return { ...state, phase: state.version ? 'available' : 'idle', percent: null, error: null, checkFailed };
+      }
+      return state;
+    }
+    default:
+      return state;
+  }
+}
+
+/** The part of electron-updater's autoUpdater this drives. A fake stands in for it under test. */
+export interface UpdaterLike {
+  autoDownload: boolean;
+  autoInstallOnAppQuit: boolean;
+  on(event: string, listener: (...args: any[]) => void): unknown;
+  /**
+   * Resolves to the check's result. With autoDownload on and a version found,
+   * that result carries `downloadPromise`: the download the library started
+   * and awaits nowhere itself.
+   */
+  checkForUpdates(): Promise<unknown>;
+  downloadUpdate(): Promise<unknown>;
+  quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
+}
+
+export interface UpdateSnapshot extends Omit<UpdateState, 'manual'> {
+  /** This build updates itself. False means the page keeps its own notice. */
+  supported: boolean;
+  autoDownload: boolean;
+  currentVersion: string;
+  /** The release page for `version`, or the releases list. */
+  releaseUrl: string;
+}
+
+export const RELEASES_URL = 'https://github.com/krelltunez/dayGLANCE/releases';
+
+export function releaseUrlFor(version: string | null): string {
+  return version ? `${RELEASES_URL}/tag/v${version}` : `${RELEASES_URL}/latest`;
+}
+
+/** First check a little after startup, so it never competes with the launch. */
+export const FIRST_CHECK_DELAY_MS = 15 * 1000;
+/** Then at the interval the app's update notice has always used. */
+export const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+/** Sooner after a check that got no answer: a laptop opened offline is usually online within minutes. */
+export const RETRY_INTERVAL_MS = 15 * 60 * 1000;
+
+/** How long to wait before the next background check. */
+export function nextCheckDelay(snapshot: { checkFailed: boolean }): number {
+  return snapshot.checkFailed ? RETRY_INTERVAL_MS : CHECK_INTERVAL_MS;
+}
+
+export interface UpdateControllerDeps {
+  /** The updater, or null where this build does not update itself. */
+  updater: UpdaterLike | null;
+  currentVersion: string;
+  getAutoDownload(): boolean;
+  setAutoDownload(value: boolean): void;
+  /** Called on every change, with what the page should show. */
+  onChange(snapshot: UpdateSnapshot): void;
+  log(message: string): void;
+  now(): number;
+}
+
+export interface UpdateController {
+  snapshot(): UpdateSnapshot;
+  /** A check the user asked for: its failure is shown. */
+  check(): Promise<UpdateSnapshot>;
+  /** A check the app makes on its own schedule: its failure is logged. */
+  backgroundCheck(): Promise<void>;
+  /** Download the update on offer (auto-download off, or after a failure). */
+  download(): Promise<UpdateSnapshot>;
+  /** Quit, install and reopen. False when nothing is ready. */
+  install(): boolean;
+  setAutoDownload(value: boolean): UpdateSnapshot;
+  /** A downloaded update is waiting (for the tray menu). */
+  readyVersion(): string | null;
+}
+
+/**
+ * The updater's state machine and the only caller of electron-updater.
+ *
+ * With auto-download on (the default) a check that finds a version downloads
+ * it, and the page offers a restart; either way it installs when the app next
+ * quits. With it off, the check only reports, and nothing is fetched until
+ * the user asks.
+ */
+export function createUpdateController(deps: UpdateControllerDeps): UpdateController {
+  const { updater } = deps;
+  let state: UpdateState = { ...INITIAL_UPDATE_STATE };
+
+  const snapshot = (): UpdateSnapshot => {
+    const { manual: _manual, ...shown } = state;
+    return {
+      ...shown,
+      supported: updater != null,
+      autoDownload: deps.getAutoDownload(),
+      currentVersion: deps.currentVersion,
+      releaseUrl: releaseUrlFor(state.version),
+    };
+  };
+
+  const apply = (event: UpdateEvent): void => {
+    const next = reduceUpdate(state, event);
+    if (next === state) return;
+    state = next;
+    deps.onChange(snapshot());
+  };
+
+  if (updater) {
+    updater.autoDownload = deps.getAutoDownload();
+    // A downloaded update goes in when the app quits, without a restart being
+    // asked for: the user who never opens Settings is still kept current.
+    updater.autoInstallOnAppQuit = true;
+
+    updater.on('update-available', (info: { version?: unknown }) => {
+      const version = typeof info?.version === 'string' ? info.version : '';
+      if (!version) return;
+      deps.log(`update: ${version} is available`);
+      apply({ type: 'available', version, at: deps.now() });
+      // electron-updater starts the download itself when autoDownload is on.
+      if (updater.autoDownload) apply({ type: 'download-started', manual: state.manual });
+    });
+    updater.on('update-not-available', () => apply({ type: 'not-available', at: deps.now() }));
+    updater.on('download-progress', (progress: { percent?: unknown }) => {
+      if (typeof progress?.percent === 'number') apply({ type: 'progress', percent: progress.percent });
+    });
+    updater.on('update-downloaded', (info: { version?: unknown }) => {
+      const version = typeof info?.version === 'string' ? info.version : state.version ?? '';
+      deps.log(`update: ${version} downloaded, installs on restart or quit`);
+      apply({ type: 'downloaded', version });
+    });
+    updater.on('error', (err: unknown) => {
+      deps.log(`update: ${errorLine(err)}`);
+      apply({ type: 'error', message: errorLine(err) });
+    });
+  }
+
+  const runCheck = async (manual: boolean): Promise<void> => {
+    if (!updater) return;
+    // One operation at a time: electron-updater shares a single check promise,
+    // and a check during a download would only report what is already known.
+    if (state.phase === 'checking' || state.phase === 'downloading') return;
+    apply({ type: 'checking', manual });
+    try {
+      const result = await updater.checkForUpdates() as { downloadPromise?: unknown } | null;
+      // The download electron-updater starts on its own is handed back and
+      // otherwise left alone. Its failure arrives as an 'error' event like any
+      // other; this only keeps the rejection from going unhandled in the main
+      // process. Not awaited: a check answers when the check is done.
+      const download = result?.downloadPromise;
+      if (download instanceof Promise) download.catch(() => {});
+    } catch {
+      // Reported through the 'error' event, which every failed check emits.
+    }
+  };
+
+  return {
+    snapshot,
+    async check() {
+      await runCheck(true);
+      return snapshot();
+    },
+    async backgroundCheck() {
+      await runCheck(false);
+    },
+    async download() {
+      if (!updater || (state.phase !== 'available' && state.phase !== 'error') || !state.version) return snapshot();
+      apply({ type: 'download-started', manual: true });
+      try {
+        await updater.downloadUpdate();
+      } catch {
+        // Reported through the 'error' event.
+      }
+      return snapshot();
+    },
+    install() {
+      if (!updater || state.phase !== 'ready') return false;
+      deps.log(`update: restarting to install ${state.version ?? ''}`);
+      try {
+        // Not silent: on Windows the installer shows its short progress
+        // window, which is the only sign that anything is happening between
+        // the app closing and reopening. It reopens the app either way.
+        //
+        // The windows are told a quit is coming by appUpdater.ts, from the
+        // event Electron emits when the quit really starts, not from here:
+        // this call can decline (no installer on disk) without throwing.
+        updater.quitAndInstall(false, true);
+        return true;
+      } catch (err) {
+        deps.log(`update: could not start the install: ${errorLine(err)}`);
+        state = { ...state, manual: true };
+        apply({ type: 'error', message: errorLine(err) });
+        return false;
+      }
+    },
+    setAutoDownload(value: boolean) {
+      deps.setAutoDownload(value);
+      if (updater) updater.autoDownload = value;
+      deps.onChange(snapshot());
+      return snapshot();
+    },
+    readyVersion() {
+      return state.phase === 'ready' ? state.version : null;
+    },
+  };
+}

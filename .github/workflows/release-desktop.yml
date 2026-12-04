@@ -66,16 +66,32 @@ jobs:
         if: runner.os != 'macOS'
         run: npm run build:electron -- --publish never
 
+      # The in-app updater reads latest*.yml from the release and downloads
+      # the installer it names, so the two have to agree: every name in the
+      # feed is a file that was built, under a name GitHub will keep as
+      # uploaded, with the recorded size and checksum, and the packaged app
+      # knows where its feed is (docs/desktop-auto-update.md). Checked here,
+      # on the host that built them, so a manual dispatch catches a packaging
+      # change that would stop installed apps from updating.
+      - name: Verify update metadata
+        run: node scripts/verify-update-metadata.mjs --build
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}
+          # latest*.yml and the blockmaps are part of the release, not build
+          # leftovers: without latest*.yml an installed app cannot update, and
+          # the blockmaps let it download only what changed.
           path: |
             dist-app/*.dmg
             dist-app/*-mac.zip
             dist-app/*.exe
             dist-app/*.AppImage
             dist-app/*.deb
+            dist-app/latest*.yml
+            dist-app/*.exe.blockmap
+            dist-app/*-mac.zip.blockmap
           if-no-files-found: ignore
 
   release:
@@ -94,11 +110,22 @@ jobs:
       contents: write
 
     steps:
+      # Only for scripts/: the check below has no dependencies to install.
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
+
+      # All four feeds (Windows, macOS, Linux x64 and arm64), each naming
+      # installers that are in this set under exactly these names. A draft
+      # that fails this would, once published, leave installed apps unable to
+      # update, so no draft is created.
+      - name: Verify the release can update installed apps
+        run: node scripts/verify-update-metadata.mjs --release artifacts
 
       - name: Create draft release
         uses: softprops/action-gh-release@v2

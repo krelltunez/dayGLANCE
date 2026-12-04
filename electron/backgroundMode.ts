@@ -36,10 +36,15 @@ export interface DesktopSettings {
   openAtLogin: boolean;
   /** The "still running" notice has been shown once. */
   backgroundNoticeShown: boolean;
+  /**
+   * Download a newer version when a check finds one (appUpdaterController.ts).
+   * Off still checks and offers it; nothing is fetched until the user asks.
+   */
+  autoDownloadUpdates: boolean;
 }
 
 export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
-  keepRunning: true, openAtLogin: false, backgroundNoticeShown: false,
+  keepRunning: true, openAtLogin: false, backgroundNoticeShown: false, autoDownloadUpdates: true,
 };
 
 /** The platforms with a tray icon and popup. */
@@ -65,6 +70,7 @@ export function parseDesktopSettings(raw: unknown): DesktopSettings {
     keepRunning: bool('keepRunning'),
     openAtLogin: bool('openAtLogin'),
     backgroundNoticeShown: bool('backgroundNoticeShown'),
+    autoDownloadUpdates: bool('autoDownloadUpdates'),
   };
 }
 

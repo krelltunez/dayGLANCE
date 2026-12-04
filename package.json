@@ -46,6 +46,7 @@
     "@glance-apps/sync": "2.4.0",
     "@modelcontextprotocol/node": "2.1.1",
     "@modelcontextprotocol/server": "2.3.1",
+    "electron-updater": "6.8.11",
     "hono": "^4.13.16",
     "i18next": "^26.7.2",
     "i18next-browser-languagedetector": "^8.2.1",

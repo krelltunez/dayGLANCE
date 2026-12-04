@@ -14,7 +14,10 @@
 //   MAS:    dist-electron/mcpDesktopSetup.js and mcpDesktopConfig.js absent
 //           from app.asar; the setup button string absent from the renderer
 //           assets inside app.asar; no Resources/mcp-bridge directory.
-//   direct: all three present.
+//           Also the in-app updater (docs/desktop-auto-update.md): its two
+//           main-process modules and the electron-updater package absent
+//           from app.asar, and no Resources/app-update.yml (the feed).
+//   direct: all of them present.
 //   both:   no project directory in app.asar, and (macOS) no .lproj locale
 //           folder beyond the languages mac.electronLanguages asks to keep.
 //
@@ -59,6 +62,16 @@ const check = (name, present) => {
 check('dist-electron/mcpDesktopSetup.js in app.asar', asarList.includes('/dist-electron/mcpDesktopSetup.js'));
 check('dist-electron/mcpDesktopConfig.js in app.asar', asarList.includes('/dist-electron/mcpDesktopConfig.js'));
 check('Resources/mcp-bridge bundled bridge', existsSync(join(resourcesDir, 'mcp-bridge', 'bridge.js')));
+
+// The in-app updater. The Mac App Store delivers its own updates and rejects
+// an app that carries another mechanism, so the store artifact has none of
+// it: not the modules, not the library, not the feed they would read. A
+// direct build without any one of these would install and never update.
+const asarFiles = new Set(asarList.split('\n').map((l) => l.trim()));
+check('dist-electron/appUpdater.js in app.asar', asarFiles.has('/dist-electron/appUpdater.js'));
+check('dist-electron/appUpdaterController.js in app.asar', asarFiles.has('/dist-electron/appUpdaterController.js'));
+check('node_modules/electron-updater in app.asar', asarFiles.has('/node_modules/electron-updater/package.json'));
+check('Resources/app-update.yml update feed', existsSync(join(resourcesDir, 'app-update.yml')));
 
 // Bundled Swift helpers, both modes. Each is declared in mac.extraResources and
 // silently absent from the artifact if its build step was skipped: the calendar

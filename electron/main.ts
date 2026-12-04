@@ -80,6 +80,7 @@ import { decideRecovery } from './rendererRecovery.js';
 import { buildApplicationMenuTemplate, isApplicationMenuLabels, supportsCustomApplicationMenu, type ApplicationMenuLabels } from './applicationMenu.js';
 import { MENU_BAR_GLYPH_DROP_PT, MENU_BAR_GLYPH_PT, MENU_BAR_PT, padSquareBitmap } from './trayIcon.js';
 import { isClickAfterBlurHide, popupPosition, trayTooltip, WINDOWS_TRAY_SCALES } from './trayPopup.js';
+import type { AppUpdaterHandle } from './appUpdater.js';
 import {
   closeAction, DEFAULT_DESKTOP_SETTINGS, hasTray, launchedHidden, loadDesktopSettings, loginItemQuery, loginItemSettings,
   openAtLoginState, quitOnMainWindowClose, saveDesktopSettings, supportsBackgroundSettings, supportsKeepRunning,
@@ -161,6 +162,9 @@ let trayReloadTimer: ReturnType<typeof setTimeout> | null = null;
 let lastMcpWriteAt: number | null = null;
 let registeredHotkey: string | null = null;
 let registeredMainWindowHotkey: string | null = null;
+// In-app updates (appUpdater.ts), once the module has loaded. Null in the Mac
+// App Store build, which does not contain it.
+let appUpdater: AppUpdaterHandle | null = null;
 let applicationMenuSignature: string | null = null;
 
 // Tray menu bar title: focus countdown takes priority over the reminder dot.
@@ -660,6 +664,15 @@ function createTray(): void {
         { type: 'separator' },
         { label: mcpIndicator(gates).label, enabled: false },
         { label: 'Turn off MCP server', click: () => killMcpServer() },
+      );
+    }
+    // A downloaded update installs on quit anyway; this is the way to take it
+    // now for someone whose window stays closed to the tray.
+    const readyVersion = appUpdater?.readyVersion();
+    if (readyVersion) {
+      template.push(
+        { type: 'separator' },
+        { label: `Restart to update to ${readyVersion}`, click: () => { appUpdater?.install(); } },
       );
     }
     template.push({ type: 'separator' }, { label: 'Quit', click: () => app.quit() });
@@ -1926,6 +1939,26 @@ app.whenReady().then(async () => {
     .catch((err: NodeJS.ErrnoException) => {
       if (err?.code === 'ERR_MODULE_NOT_FOUND' || err?.code === 'MODULE_NOT_FOUND') return;
       logStartup(`mcpDesktopSetup failed to load; the setup button will not work: ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
+    });
+  // In-app updates, loaded dynamically for the same reason: the Mac App Store
+  // build excludes the module (and electron-updater with it), since the store
+  // delivers its own updates. Absent there by design; any other failure is
+  // logged, and the page then finds no updater and keeps its release notice.
+  import('./appUpdater.js')
+    .then((m) => m.registerAppUpdater({
+      mainWebContents: () => live(mainWindow)?.webContents ?? null,
+      getAutoDownload: () => desktopSettings.autoDownloadUpdates,
+      setAutoDownload: (value) => {
+        desktopSettings = { ...desktopSettings, autoDownloadUpdates: value };
+        saveDesktopSettings(app.getPath('userData'), desktopSettings);
+      },
+      prepareToQuit: () => { isQuitting = true; },
+      log: logStartup,
+    }))
+    .then((handle) => { appUpdater = handle; })
+    .catch((err: NodeJS.ErrnoException) => {
+      if (err?.code === 'ERR_MODULE_NOT_FOUND' || err?.code === 'MODULE_NOT_FOUND') return;
+      logStartup(`appUpdater failed to load; this build will not update itself: ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
     });
   if (integrationsConfig.streamDeck.enabled) startStreamDeckListener();
   startMcpListener();

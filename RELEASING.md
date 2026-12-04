@@ -94,6 +94,22 @@ Run these once each on real hardware or a representative simulator:
   build. Until this check existed, nothing in the release path would have
   noticed desktop voice input being dead.
 
+In-app updates (Electron), whenever `electron/appUpdater*`, the `publish` or
+`artifactName` options, or `release-desktop.yml` has changed
+(`docs/desktop-auto-update.md`, "The real thing"):
+
+- Dispatch `release-desktop.yml` by hand on the branch first. It builds every
+  platform, touches no release, and runs `verify-update-metadata` on each
+  build host. This is the only check of the Windows and macOS update files
+  before the release itself.
+- From the previous release, installed on Windows, on a Mac and as an
+  AppImage: the new one is found, downloaded, and installed both ways (the
+  Restart button, and quitting with it waiting).
+- Windows, with the window closed to the tray: the tray menu offers the
+  restart.
+- The MAS build has no updater: no "Check for updates" in Settings › About,
+  and `verify-mas-compileout.mjs --mas` passes.
+
 Local integrations (Electron), whenever the MCP surface has changed:
 
 - Fresh install has the server off and nothing bound on 7893.
@@ -164,6 +180,14 @@ Handled by CI. `.github/workflows/release-desktop.yml` runs on a `v*` tag push
 `MAC_PROVISIONING_PROFILE`), the Windows `.exe`, and the Linux `.AppImage`,
 then attaches them to a DRAFT GitHub release.
 
+It also attaches the update files installed apps read: `latest.yml`,
+`latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml`, and the
+`.blockmap` files. They are part of the release, not build leftovers. Each
+`latest*.yml` names its installers with their size and checksum, and CI
+refuses to create the draft unless all four are present and agree with the
+files beside them (`scripts/verify-update-metadata.mjs`). See
+`docs/desktop-auto-update.md`.
+
 ### Electron Mac App Store (MAS)
 
 Built locally (not in CI):
@@ -232,7 +256,7 @@ the moment the desktop builds land.
 
 1. Push the version tag: `git tag v4.0.0 && git push origin v4.0.0`.
 2. CI (`release-desktop.yml`) builds the desktop apps and creates a DRAFT
-   release with the DMG/zip/exe/AppImage attached.
+   release with the DMG/zip/exe/AppImage and the update files attached.
 3. Manually attach the Android GitHub APK (`outputs/dayglance-github.apk`) to
    the draft.
 4. Write the release notes.
@@ -241,6 +265,28 @@ the moment the desktop builds land.
      GHCR (tags: semver, major.minor, latest).
    - `trigger-site-rebuild.yml`: POSTs the Vercel deploy hook to rebuild
      glance-apps.com so the site reflects the new release.
+   - The in-app updater: installed desktop apps find the release at their
+     next check (within six hours) and download it. Nothing sees a draft, so
+     this is the moment a desktop release ships.
+
+Because installed apps now download straight from the release, three things
+that used to be harmless are not:
+
+- **Do not rename, replace or delete a desktop asset or a `latest*.yml` on a
+  release**, draft or published. The update files record each installer's
+  exact name, size and checksum, and an app refuses a download that does not
+  match. If an installer has to change, rebuild: delete the draft, move the
+  tag, let CI produce a consistent set.
+- **Only a desktop release may be the repository's "latest" release.** The
+  updater asks GitHub for the latest release and reads the update files from
+  it. When publishing anything else here (an Android-only release such as
+  `android-5.8.1`), untick **Set as the latest release**. Otherwise every
+  desktop app's update check fails until the next desktop release; they fall
+  back to the old "update available" notice in the meantime.
+- **A bad desktop release now reaches people without their doing anything.**
+  To stop one, publish a fixed version above it. Deleting the release also
+  stops further downloads, but cannot recall the ones already installed, and
+  the updater does not downgrade.
 
 Submit the App Store (iOS + MAS) and Play Store builds for review in parallel;
 their approval timelines are independent of the GitHub release.
@@ -253,7 +299,10 @@ their approval timelines are independent of the GitHub release.
 - GHCR image published: `ghcr.io/<owner>/dayglance:4.0.0` and `:latest`
   pulled and run.
 - glance-apps.com rebuilt and shows the new release.
-- GitHub release has all desktop artifacts plus the Android APK attached.
+- GitHub release has all desktop artifacts plus the Android APK attached,
+  and the four `latest*.yml` update files.
+- A desktop app on the previous version finds the release: **Settings › About
+  & Help › Check for updates** offers it (or has already downloaded it).
 
 ---
 
