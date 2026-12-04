@@ -70,12 +70,14 @@
     "undici@6": "^6.29.1",
     "undici@7": "^7.30.1",
     "workbox-build": {
-      "glob": "^13.0.6",
+      "glob": "^14.0.6",
       "source-map": "^0.8.0",
       "source-map-support": {
         "source-map": "^0.6.1"
       }
-    }
+    },
+    "minimatch@9": "^11.0.10",
+    "minimatch@10": "^11.0.10"
   },
   "devDependencies": {
     "@electron/notarize": "^3.1.1",
