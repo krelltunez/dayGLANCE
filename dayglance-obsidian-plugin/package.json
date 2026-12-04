@@ -8,7 +8,7 @@
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
     "build:stamped": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production --stamp",
     "dev": "node esbuild.config.mjs",
-    "lint": "eslint ."
+    "lint": "eslint . --max-warnings 0"
   },
   "devDependencies": {
     "@codemirror/state": "^6.5.0",

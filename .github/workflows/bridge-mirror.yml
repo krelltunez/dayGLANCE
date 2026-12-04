@@ -81,7 +81,7 @@ jobs:
           cmp main.js "$RUNNER_TEMP/main.first.js" || { echo "::error::Two builds of the same source produced different main.js files"; exit 1; }
 
       # Obsidian's own lint rules, the ones the community directory's automated
-      # review is built on. An error fails here; warnings are only reported.
+      # review is built on. `npm run lint` allows no warnings, so either fails.
       - name: Lint with Obsidian's rules
         working-directory: ${{ runner.temp }}/build
         run: npm run lint

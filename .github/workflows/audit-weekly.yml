@@ -1,0 +1,30 @@
+name: Audit (weekly)
+
+# CI runs `npm run audit` only when something is pushed, so an advisory
+# published in a quiet week would wait for whichever PR came next, and fail
+# that PR. This runs the same check (scripts/audit-check.mjs: the app, the
+# Stream Deck plugin and the Obsidian plugin) every Monday morning, Mountain
+# Time. It reads the lockfiles only, so it needs no install. GitHub emails a
+# failed scheduled run to whoever last changed the schedule below.
+on:
+  schedule:
+    - cron: '17 15 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Audit dependencies
+        run: npm run audit
