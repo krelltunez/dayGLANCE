@@ -61,37 +61,20 @@ const ACK = {
   // GHSA-r825-w8mm-5pxw) and esbuild's (GHSA-67mh-4wv8-2f99) were deferred here
   // until the vite 5 -> 8 upgrade. They are FIXED by it: vite 8.3.5 is patched,
   // and it builds with rolldown, so esbuild is no longer in the tree.
+  //
+  // GHSA-vfj7-8cjw-p6xm (braces), GHSA-ch52-4w7c-c8xp (http-cache-semantics),
+  // GHSA-gcqx-w48m-w2h4 (deepmerge), GHSA-hp3w-g68c-fv3c (sprintf-js) and
+  // GHSA-fc5q-39xc-vjpf (picomatch) were accepted here with no patched
+  // release. By 2026-12-04 the registry no longer reports any of them for the
+  // versions installed (braces 3.0.3, http-cache-semantics 4.2.0, deepmerge
+  // 4.3.1, sprintf-js 1.1.3, picomatch 4.0.7): withdrawn upstream, so dropped.
 
-  // Both published 2026-10 with no patched release (every version affected),
-  // so there is nothing to upgrade or override to yet. Both are build-time
-  // only: `npm ls --omit=dev` finds neither. Revisit when a fix ships.
-  'GHSA-vfj7-8cjw-p6xm': {
-    disposition: 'accept', pkg: 'braces (via tailwindcss: chokidar, micromatch)',
-    reason: 'Stack-exhaustion DoS from deeply nested patterns. Tailwind runs at build time on the glob patterns in our own config, never on outside input. No patched version (all <=3.0.3).',
-    review: '2026-11-30',
-  },
-  'GHSA-ch52-4w7c-c8xp': {
-    disposition: 'accept', pkg: 'http-cache-semantics (via electron-builder: @electron/get, got, cacheable-request)',
-    reason: 'max-stale handling can serve one user\'s cached response to another. Only the desktop packager uses it, to download Electron on the build machine: a single user, no shared cache. No patched version (all <=4.2.0).',
-    review: '2026-11-30',
-  },
   // Published 2026-10-06. GHSA-68fv-2mgg-jv7q (source-map-js, via postcss) is
   // FIXED by the package.json override to ^1.2.2 (postcss 8.5 asks for
-  // ^1.2.1, so the pin is in-major). These two have no in-major fix:
+  // ^1.2.1, so the pin is in-major). This one has no in-major fix:
   'GHSA-rj75-hqrm-r3gf': {
     disposition: 'accept', pkg: 'postcss-selector-parser (via tailwindcss 3: postcss-nested)',
     reason: 'Quadratic selector parsing can exhaust CPU. Tailwind 3 runs at build time over our own stylesheets, never over outside input. The fix is 7.1.6, a major above the ^6 tailwindcss 3 depends on; revisit with the tailwind 4 upgrade.',
-    review: '2026-12-31',
-  },
-  // Published 2026-10-28, every release affected (latest is 4.3.1, from 2023).
-  'GHSA-gcqx-w48m-w2h4': {
-    disposition: 'accept', pkg: 'deepmerge (via vite-plugin-pwa: workbox-build, @rollup/plugin-node-resolve)',
-    reason: 'mergeObject() can return objects with a poisoned prototype. Only the PWA build uses it, merging rollup\'s own resolver options on the build machine, never outside input; `npm ls --omit=dev` finds none. No patched version (all >=4.2.0 <=4.3.1); npm\'s only offer is vite-plugin-pwa 0.2.1, a major downgrade.',
-    review: '2026-12-31',
-  },
-  'GHSA-hp3w-g68c-fv3c': {
-    disposition: 'accept', pkg: 'sprintf-js (via electron-builder: @electron/get, global-agent, roarr)',
-    reason: 'Unbounded precision specifiers in a format string can hang the process. Only the desktop packager\'s logger uses it, on the build machine, with its own format strings. No patched version (every release affected).',
     review: '2026-12-31',
   },
   // GHSA-mrhx-c7xc-m3w5 (zod, published 2026-10-23) is FIXED: the zod that
@@ -102,33 +85,17 @@ const ACK = {
   // move to ^43.7.6; GHSA-jr5w-w6x2-84p9 (electron, high, the compromised
   // eMudhra intermediates), published hours later, by ^43.8.1 (43.8.3 resolved).
   //
-  // Both build/dev-only (`npm ls glob minimatch --omit=dev` finds none), and
-  // neither has a fix inside the majors their parents depend on:
-  'GHSA-3g3m-2fjr-6pw4': {
-    disposition: 'accept', pkg: 'glob (via electron-builder: @electron/asar, temp/rimraf; vite-plugin-pwa: workbox-build)',
-    reason: 'An aborted glob can keep walking the filesystem after its timeout. Only the desktop packager and the PWA build glob, over our own build output on the build machine, never outside patterns. Fixed in 14.0.2, a major above the 7 and 13 their parents depend on.',
-    review: '2026-12-31',
-  },
-  'GHSA-g3hv-75wg-m249': {
-    disposition: 'accept', pkg: 'minimatch (via eslint, electron-builder, workbox-build glob)',
-    reason: 'Some patterns expand into a costly number of glob parts. Only eslint and the build tools match, against our own config and file globs on a dev or build machine, never outside input. Fixed in 11.0.1, a major above the 3, 5, 9 and 10 their parents depend on.',
-    review: '2026-12-31',
-  },
-  // Published 2026-11-28 to 2026-12-01, all build-only (`npm ls glob minimatch
-  // tar --omit=dev` finds none), and each fixed only a major above what its
-  // parents depend on. The same day's cross-spawn, terser and ws advisories
-  // are FIXED in-range (7.1.2, 5.51.4, 8.23.1); ws ships in the desktop app,
-  // so package.json now asks for ^8.23.0.
-  'GHSA-qxr8-q827-836c': {
-    disposition: 'accept', pkg: 'glob (via vite-plugin-pwa: workbox-build)',
-    reason: "An `ignore` pattern is not held to the braceExpandMax limit that applies to `pattern`, so one can expand at length. Only the PWA build globs, with workbox-build's own ignore patterns over our build output on the build machine, never outside input. Affects 13.0.5 to 14.0.5; the 13 workbox-build depends on (package.json override) has no fix; 14.0.6 is a major above.",
-    review: '2026-12-31',
-  },
-  'GHSA-c859-jr93-m5j4': {
-    disposition: 'accept', pkg: 'minimatch (via electron-builder: app-builder-lib, @electron/universal; workbox-build glob)',
-    reason: 'minimatch.escape() output can match more or less than the literal it escaped. Only the desktop packager and the PWA build match, against our own file globs on the build machine; nothing escapes outside input. Affects 7.4.0 to 11.0.7: the 9 and 10 their parents depend on have no fix; 11.0.8 is a major above.',
-    review: '2026-12-31',
-  },
+  // GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c (glob) and GHSA-g3hv-75wg-m249,
+  // GHSA-c859-jr93-m5j4 (minimatch), all build/dev-only, are FIXED by
+  // package.json overrides to glob ^14.0.6 under workbox-build and minimatch
+  // ^11.0.10 for the 9 and 10 lines (app-builder-lib, @electron/universal and
+  // glob itself). Verified: the precache list, the app.asar file list
+  // and eslint's findings are the same before and after.
+  //
+  // Published 2026-12-01, build-only (`npm ls tar --omit=dev` finds none), and
+  // fixed only a major above what its parents depend on. The same day's
+  // cross-spawn, terser and ws advisories are FIXED in-range (7.1.2, 5.51.4,
+  // 8.23.1); ws ships in the desktop app, so package.json now asks for ^8.23.0.
   'GHSA-25mm-r35j-6hgm': {
     disposition: 'accept', pkg: 'tar (via electron-builder: app-builder-lib, @electron/rebuild node-gyp)',
     reason: "A synchronous unpack that hits a failing entry never completes. Only the desktop packager unpacks, and only Electron's and node-gyp's own downloads on the build machine; at worst a build hangs. Affects 7.5.22 up to 8: fixed in 8.0, a major above the ^7 their parents ask for (7.5.21 predates the bug, but pinning the packager's tar back would undo its later fixes).",
@@ -157,14 +124,6 @@ const ACK = {
     reason: "A crafted archive can place links outside the extraction directory, forge entry attributes, or hang or crash the extract. Build-only (`npm ls tar --omit=dev` finds none): the desktop packager extracts only Electron's own download and node-gyp the Node headers, both from their publishers over HTTPS and checked against SHA-256 sums. Fixed only in tar 8, which the packager's tools cannot take yet (see above).",
     review: '2026-12-31',
   }])),
-  // Build/dev-only (`npm ls picomatch --omit=dev` finds none), and there is no
-  // patched release at all yet: the advisory covers every version up to the
-  // latest, 4.0.7. Revisit when a fixed picomatch ships.
-  'GHSA-fc5q-39xc-vjpf': {
-    disposition: 'accept', pkg: 'picomatch (via vite, vitest, @rollup/pluginutils, tinyglobby, chokidar/anymatch/readdirp, micromatch)',
-    reason: 'A pattern with a single-branch repeated extglob can backtrack for a long time. Only the bundler, the test runner and the file watchers match, against our own config and file globs on a dev or build machine, never outside input. No fixed version exists (<=4.0.7, the latest, is affected).',
-    review: '2026-12-31',
-  },
 };
 
 const res = spawnSync('npm', ['audit', '--json'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
