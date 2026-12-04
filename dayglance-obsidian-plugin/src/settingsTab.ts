@@ -215,7 +215,7 @@ export class BridgeSettingTab extends PluginSettingTab {
       .setName('Sync passphrase')
       .setDesc('Your dayGLANCE database-sync passphrase. Needed once per device so the agenda view can decrypt your tasks. It is used to derive a key and then discarded.')
       .addText((text) => {
-        text.setPlaceholder('passphrase').onChange((v) => { passphrase = v; });
+        text.setPlaceholder('Passphrase').onChange((v) => { passphrase = v; });
         text.inputEl.type = 'password';
         text.inputEl.autocomplete = 'off';
         text.inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') void submit(); });
