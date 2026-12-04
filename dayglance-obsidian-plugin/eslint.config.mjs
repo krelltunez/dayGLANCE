@@ -1,6 +1,8 @@
 // Obsidian's own lint rules (eslint-plugin-obsidianmd), the ones the
-// community directory's automated review is built on. Errors fail CI (the
-// Bridge mirror workflow runs `npm run lint`); warnings are reported only.
+// community directory's automated review is built on. The Bridge mirror
+// workflow runs `npm run lint`, which allows no warnings (--max-warnings 0):
+// fix a new one, or settle it in this file, since Obsidian's rules cannot be
+// disabled inline.
 import { defineConfig } from 'eslint/config';
 import obsidianmd from 'eslint-plugin-obsidianmd';
 // The rule's own brand list (the package has no exports map; this is the
@@ -34,6 +36,25 @@ export default defineConfig([
         // code's format, and folder and tag examples one per line, where case
         // is part of the value.
         ignoreRegex: ['^x{4}-x{4}-x{5}$', '^\\S+(\\n\\S+)+$'],
+      }],
+    },
+  },
+  // The settings tab supports Obsidian from 1.7.2 (manifest.json's
+  // minAppVersion), but what replaces its two deprecated calls only exists
+  // from 1.13.0: getSettingDefinitions() for display(), setDestructive() for
+  // setWarning(). Exempt exactly those, here, because Obsidian's rules forbid
+  // an inline disable; any other deprecation still warns. Remove this block
+  // when minAppVersion reaches 1.13.0 and the tab moves to the declarative API.
+  {
+    files: ['src/settingsTab.ts'],
+    rules: {
+      'obsidianmd/settings-tab/prefer-setting-definitions': 'off',
+      '@typescript-eslint/no-deprecated': ['warn', {
+        allow: [
+          { from: 'package', package: 'obsidian', name: ['display', 'setWarning'] },
+          // this.display(), which resolves to the tab's own override.
+          { from: 'file', path: 'src/settingsTab.ts', name: 'display' },
+        ],
       }],
     },
   },
