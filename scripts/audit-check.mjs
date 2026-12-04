@@ -14,7 +14,9 @@
 //
 // Run with:  npm run audit
 //
-// All of these are build/dev-time only (bundler, linter, desktop packager) and
+// It audits every lockfile in the repo (the app's, the Stream Deck plugin's
+// and the Obsidian plugin's) from the lockfiles alone (--package-lock-only),
+// so the plugins need no install. All of these are build/dev-time only (bundler, linter, desktop packager) and
 // never ship to users or the Docker runtime — see the reasons below.
 
 import { spawnSync } from 'node:child_process';
@@ -125,25 +127,29 @@ const ACK = {
   }])),
 };
 
-const res = spawnSync('npm', ['audit', '--json'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
-let data;
-try {
-  data = JSON.parse(res.stdout);
-} catch {
-  console.error('Could not parse `npm audit --json` output:\n' + (res.stderr || res.stdout));
-  process.exit(2);
-}
+const PROJECTS = ['.', 'stream-deck-plugin', 'dayglance-obsidian-plugin'];
 
-// Collapse the per-package vulnerability list into unique advisories.
+// Collapse the per-package vulnerability lists into unique advisories.
 const present = new Map(); // id -> { severity, title, pkgs:Set }
-for (const [pkg, info] of Object.entries(data.vulnerabilities ?? {})) {
-  for (const v of info.via ?? []) {
-    if (typeof v !== 'object') continue;
-    const id = (v.url ?? '').split('/').pop() || v.title;
-    if (!id) continue;
-    const e = present.get(id) ?? { severity: v.severity, title: v.title, pkgs: new Set() };
-    e.pkgs.add(v.name ?? pkg);
-    present.set(id, e);
+for (const dir of PROJECTS) {
+  const res = spawnSync('npm', ['audit', '--json', '--package-lock-only'], { cwd: dir, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  let data;
+  try {
+    data = JSON.parse(res.stdout);
+  } catch {
+    console.error(`Could not parse \`npm audit --json\` output in ${dir}:\n` + (res.stderr || res.stdout));
+    process.exit(2);
+  }
+  const where = dir === '.' ? '' : `${dir}: `;
+  for (const [pkg, info] of Object.entries(data.vulnerabilities ?? {})) {
+    for (const v of info.via ?? []) {
+      if (typeof v !== 'object') continue;
+      const id = (v.url ?? '').split('/').pop() || v.title;
+      if (!id) continue;
+      const e = present.get(id) ?? { severity: v.severity, title: v.title, pkgs: new Set() };
+      e.pkgs.add(where + (v.name ?? pkg));
+      present.set(id, e);
+    }
   }
 }
 
@@ -176,6 +182,11 @@ if (accepted.length) {
     console.log(`  ${id} (${ack.pkg})` + (overdue(ack.review) ? `  [review overdue: ${ack.review}]` : ''));
   }
 }
+
+// An entry for an advisory that is no longer present is stale: say so, so the
+// list does not keep vouching for something that is gone.
+const stale = Object.keys(ACK).filter((id) => !present.has(id));
+if (stale.length) console.log(`\nNo longer present, remove from the ACK list: ${stale.join(', ')}`);
 
 if (unacked.length) {
   unacked.sort((a, b) => (rank[b[1].severity] || 0) - (rank[a[1].severity] || 0));
