@@ -92,6 +92,33 @@ blocks, day occupancy, multi-user scoping, stamps, note links) are in
 `packages/agenda-core`; `src/utils/bucketList.js` and `dayOccupancy.js` are
 re-export shims.
 
+# Desktop in-app updates
+
+The direct-download desktop builds update themselves from this repository's
+GitHub releases with electron-updater (`docs/desktop-auto-update.md`). The
+rules that are load-bearing:
+
+- **The Mac App Store build contains no updater.** Everything that touches it
+  is in `electron/appUpdater*.ts`, which `electron-builder.config.cjs` excludes
+  from the store build together with the `electron-updater` package, and
+  `main.ts` loads it with a dynamic `import()`. Never import those modules
+  statically from anything else: it compiles, passes every direct-build test,
+  and crashes the store build at launch. `electron/updatePackaging.test.ts`
+  guards it.
+- **The decisions are in `appUpdaterController.ts`**, with no Electron import,
+  and it is the only caller of the library. A downloaded update stays ready
+  through the background checks; a failure is shown only when the user asked
+  for the operation; a feed that does not answer sets `checkFailed`, and the
+  page then falls back to the release notice (`src/hooks/useAppUpdates.js`).
+- **The names in `latest*.yml` must be the release assets' names, byte for
+  byte.** The feed is written before the upload and GitHub rewrites a name
+  with a space, which is why `nsis.artifactName` exists. A new target or a
+  changed `artifactName` goes through `scripts/verify-update-metadata.mjs`
+  (run by `release-desktop.yml` on every build host and again before the
+  draft is created); extend `scripts/update-metadata-lib.mjs` with it.
+- **Only the AppImage updates itself on Linux.** A `.deb` belongs to the
+  package manager and keeps the release notice.
+
 # Todoist integration
 
 `src/todoist/` is a read-source integration: Todoist supplies tasks, dayGLANCE

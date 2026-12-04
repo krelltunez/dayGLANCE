@@ -141,6 +141,8 @@ Native builds for macOS, Windows and Linux are on the [releases page](https://gi
 | Linux | `dayglance_<version>_amd64.deb`, `dayglance_<version>_arm64.deb` | x64 and arm64 |
 | Linux | `dayGLANCE-<version>-x64.AppImage`, `dayGLANCE-<version>-arm64.AppImage` | x64 and arm64 |
 
+The Windows installer, the macOS app and the Linux AppImage update themselves: a new release is downloaded in the background and installed when you restart or quit, and **Settings › About & Help** has the switch and a manual check. The `.deb` is updated the way you installed it, and tells you when a new one is out.
+
 Every Linux artifact names its architecture. Check yours with `uname -m`: `x86_64` takes the `x64` AppImage or the `amd64` deb, `aarch64` takes either `arm64` file. Debian and AppImage spell 64-bit Intel differently, `amd64` versus `x64`, but they mean the same thing. Running the wrong architecture fails with `cannot execute binary file: exec format error`.
 
 The arm64 AppImage covers 64-bit Raspberry Pi OS and other aarch64 desktops. 32-bit systems reporting `armv7l` are not covered. If you only want the planner itself on an ARM board rather than the desktop features, the Docker image above is lighter.

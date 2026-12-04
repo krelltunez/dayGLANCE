@@ -89,13 +89,20 @@ describe('open at login', () => {
 });
 
 describe('the settings file', () => {
-  it('defaults to keep running on and open at login off', () => {
-    expect(DEFAULT_DESKTOP_SETTINGS).toEqual({ keepRunning: true, openAtLogin: false, backgroundNoticeShown: false });
+  it('defaults to keep running on, open at login off, and updates downloading on their own', () => {
+    expect(DEFAULT_DESKTOP_SETTINGS).toEqual({
+      keepRunning: true, openAtLogin: false, backgroundNoticeShown: false, autoDownloadUpdates: true,
+    });
     expect(loadDesktopSettings(temp())).toEqual(DEFAULT_DESKTOP_SETTINGS);
+  });
+  it('a file written before the updater existed downloads updates automatically', () => {
+    const d = temp();
+    fs.writeFileSync(path.join(d, 'desktop-settings.json'), JSON.stringify({ keepRunning: false, openAtLogin: true, backgroundNoticeShown: true }));
+    expect(loadDesktopSettings(d)).toEqual({ keepRunning: false, openAtLogin: true, backgroundNoticeShown: true, autoDownloadUpdates: true });
   });
   it('round-trips, and a malformed field falls back to its default', () => {
     const d = temp();
-    const saved = { keepRunning: false, openAtLogin: true, backgroundNoticeShown: true };
+    const saved = { keepRunning: false, openAtLogin: true, backgroundNoticeShown: true, autoDownloadUpdates: false };
     saveDesktopSettings(d, saved);
     expect(loadDesktopSettings(d)).toEqual(saved);
     expect(parseDesktopSettings({ keepRunning: 'no', openAtLogin: true })).toEqual({ ...DEFAULT_DESKTOP_SETTINGS, openAtLogin: true });

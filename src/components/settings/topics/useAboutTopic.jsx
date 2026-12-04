@@ -5,6 +5,7 @@
 import React from 'react';
 import { AlertTriangle, ExternalLink, ListChecks, X } from 'lucide-react';
 import HelpLinks from '../../HelpLinks.jsx';
+import DesktopUpdateSection from '../../DesktopUpdateSection.jsx';
 import SettingsCard from '../SettingsCard.jsx';
 import { getStorageUsage, formatBytes } from '../../../utils/storage.js';
 import { useTranslation } from 'react-i18next';
@@ -16,10 +17,15 @@ export default function useAboutTopic() {
   const {
     updateInfo, setUpdateInfo, setUpdateDismissedVersion, darkMode, textPrimary,
     textSecondary, borderClass, gettingStartedDismissed, setGettingStartedDismissed,
-    setShowSettings,
+    setShowSettings, desktopUpdater,
   } = useDayPlannerCtx();
   const { setShowStorageBreakdown } = useSyncCtx();
   const updateVisible = !!updateInfo && !(typeof window !== 'undefined' && window.electronAPI?.isMAS === true);
+  // A desktop build that updates itself shows the updater. The notice that
+  // links to the release is for the builds that do not, and for when the
+  // updater's feed is not answering (useAppUpdates.js).
+  const selfUpdating = desktopUpdater?.supported === true;
+  const releaseNotice = updateVisible && updateInfo.source !== 'updater';
 
   return {
     about: {
@@ -29,8 +35,9 @@ export default function useAboutTopic() {
         <div className="space-y-5">
           {/* No heading of its own: the page is the section, and the phone's
               page title already names it. */}
-          {updateVisible && (
-              <div className={`p-3 rounded-lg border ${darkMode ? 'bg-blue-900/20 border-blue-800' : 'bg-blue-50 border-blue-200'}`}>
+          {selfUpdating && <DesktopUpdateSection />}
+          {releaseNotice && (
+              <div data-release-notice className={`p-3 rounded-lg border ${darkMode ? 'bg-blue-900/20 border-blue-800' : 'bg-blue-50 border-blue-200'}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1">
                     <div className={`text-sm font-medium ${darkMode ? 'text-blue-300' : 'text-blue-800'}`}>

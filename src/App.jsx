@@ -11,7 +11,7 @@ import { installKeyboardInset } from './utils/keyboardInset.js';
 import { isStreamPosture } from './utils/obsidianVaultPosture.js';
 import { loadAIConfig, saveAIConfig, aiComplete, aiJSON, testConnection, DEFAULT_CONFIG, PROVIDER_MODELS, PROVIDER_LABELS, aiFeatureOn } from './ai.js';
 import { taskSuggestSystemPrompt, taskSuggestUserPrompt, frameNudgeSystemPrompt, frameNudgeUserPrompt, rescheduleSystemPrompt, rescheduleUserPrompt, aiSubtasksSystemPrompt, aiSubtasksUserPrompt, weeklySummarySystemPrompt, weeklySummaryUserPrompt, smartScheduleSystemPrompt, smartScheduleUserPrompt } from './ai-prompts.js';
-import { checkForUpdate } from './versionCheck.js';
+import useAppUpdates from './hooks/useAppUpdates.js';
 import { getStorageUsage, formatBytes } from './utils/storage.js';
 import { tombstoneCutoff, pruneCompletedTaskUids } from '@glance-apps/dayglance-vault';
 import { readMinimizedSections, readUse24HourClock, readWeekStartDay, readBucketConfig, readDailyNotes, readMultiUserEnabled, readUsers, readMeUserSyncId, readCalendarFilter, readNativeTimeOverrides, readJoboEnabled } from './utils/storedSlices.js';
@@ -2126,25 +2126,9 @@ const DayPlanner = () => {
     }
   }, [isPhone]);
 
-  // Check for app updates on mount and every 6 hours
-  useEffect(() => {
-    if (isTrayMode) return;
-    // Skip the update check on Mac App Store (sandboxed) builds — the banner links to
-    // GitHub releases, which is not permitted under App Store review guidelines.
-    if (typeof window !== 'undefined' && window.electronAPI?.isMAS === true) return;
-    const currentVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0';
-    const doCheck = async () => {
-      const result = await checkForUpdate(currentVersion);
-      if (result.updateAvailable && result.latestVersion !== updateDismissedVersion) {
-        setUpdateInfo(result);
-      } else {
-        setUpdateInfo(null);
-      }
-    };
-    doCheck();
-    const interval = setInterval(doCheck, 6 * 60 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, [updateDismissedVersion]);
+  // Newer versions: the in-app updater in the desktop builds that have one,
+  // the release notice everywhere else (useAppUpdates.js).
+  const desktopUpdater = useAppUpdates({ isTrayMode, updateDismissedVersion, setUpdateInfo });
 
   // Track mouse vs keyboard input to suppress focus rings after mouse clicks
   useEffect(() => {
@@ -7198,6 +7182,7 @@ const DayPlanner = () => {
     soundEnabled, setSoundEnabled,
     updateInfo, setUpdateInfo,
     updateDismissedVersion, setUpdateDismissedVersion,
+    desktopUpdater,
     inboxPriorityFilter, setInboxPriorityFilter,
     hideCompletedInbox, setHideCompletedInbox,
     hideProjectTasksInbox, setHideProjectTasksInbox,

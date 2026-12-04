@@ -11,8 +11,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setApplicationMenuLabels: (labels: Record<string, string>) => ipcRenderer.send('application-menu:set-labels', labels),
   // True only in the Mac App Store (sandboxed) build. Electron sets process.mas
   // for the `mas` target. Used to suppress behavior App Store review disallows —
-  // today that is the GitHub-releases update check (App.jsx) and its update
-  // banner (SettingsModal.jsx). NOTE: it does NOT gate Obsidian vault access.
+  // today that is the GitHub-releases update check and the in-app updater
+  // (src/hooks/useAppUpdates.js) and their notice in Settings
+  // (useAboutTopic.jsx). NOTE: it does NOT gate Obsidian vault access.
   // ALL Electron builds (dev, Developer ID, MAS) route the vault through the
   // main process; the renderer keys that solely on the presence of
   // window.electronAPI.obsidian, exposed unconditionally below. Only the
@@ -264,6 +265,28 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getBackgroundSettings: () => ipcRenderer.invoke('shell:get-background-settings'),
   setBackgroundSettings: (patch: { keepRunning?: boolean; openAtLogin?: boolean }) =>
     ipcRenderer.invoke('shell:set-background-settings', patch),
+
+  // In-app updates (direct-download builds; electron/appUpdater.ts). The main
+  // process owns the updater: the page reads a snapshot and asks for a check,
+  // a download, or a restart, and only the main window is answered. Every call
+  // resolves to the snapshot { supported, phase, version, percent, error,
+  // checkedAt, checkFailed, autoDownload, currentVersion, releaseUrl };
+  // `supported: false`
+  // is a build that does not update itself (a .deb, a development run).
+  // The Mac App Store build has no listener behind these channels at all, and
+  // the page does not call them there (src/hooks/useAppUpdates.js).
+  updater: {
+    get: (): Promise<unknown> => ipcRenderer.invoke('updater:get'),
+    check: (): Promise<unknown> => ipcRenderer.invoke('updater:check'),
+    download: (): Promise<unknown> => ipcRenderer.invoke('updater:download'),
+    install: (): Promise<boolean> => ipcRenderer.invoke('updater:install'),
+    setAutoDownload: (value: boolean): Promise<unknown> => ipcRenderer.invoke('updater:set-auto-download', value),
+    onState: (callback: (snapshot: unknown) => void) => {
+      const handler = (_: Electron.IpcRendererEvent, snapshot: unknown) => callback(snapshot);
+      ipcRenderer.on('updater:state', handler);
+      return () => ipcRenderer.removeListener('updater:state', handler);
+    },
+  },
 
   // Subscriptions — StoreKit 2 via inAppPurchase + RevenueCat entitlement checks.
   // macOS only; always returns { active: false } on non-macOS platforms.
