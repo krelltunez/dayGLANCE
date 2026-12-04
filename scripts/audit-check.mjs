@@ -71,12 +71,11 @@ const ACK = {
 
   // Published 2026-10-06. GHSA-68fv-2mgg-jv7q (source-map-js, via postcss) is
   // FIXED by the package.json override to ^1.2.2 (postcss 8.5 asks for
-  // ^1.2.1, so the pin is in-major). This one has no in-major fix:
-  'GHSA-rj75-hqrm-r3gf': {
-    disposition: 'accept', pkg: 'postcss-selector-parser (via tailwindcss 3: postcss-nested)',
-    reason: 'Quadratic selector parsing can exhaust CPU. Tailwind 3 runs at build time over our own stylesheets, never over outside input. The fix is 7.1.6, a major above the ^6 tailwindcss 3 depends on; revisit with the tailwind 4 upgrade.',
-    review: '2026-12-31',
-  },
+  // ^1.2.1, so the pin is in-major). GHSA-rj75-hqrm-r3gf (postcss-selector-
+  // parser, via tailwindcss 3) was accepted here until 6.1.5 brought the fix
+  // into the ^6 Tailwind 3 asks for; it is FIXED in-range by 6.1.6 (the built
+  // stylesheet is byte-identical).
+  //
   // GHSA-mrhx-c7xc-m3w5 (zod, published 2026-10-23) is FIXED: the zod that
   // ships (MCP server, intents) is on ^4.6.7, and the only zod 3 copies came
   // from jimp, an unused devDependency (it made the iOS icons once, ad hoc),
