@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'fs'
 import { safeRequest, SsrfError } from './api/_ssrfGuard.mjs'
 import { readBody } from './api/_readBody.mjs'
-import { BUILD_TARGET } from './vite.buildTarget.js'
+import { BUILD_TARGET, CHUNK_SIZE_WARNING_LIMIT, PRECACHE_MAX_BYTES } from './vite.buildTarget.js'
 
 const pkg = JSON.parse(readFileSync('./package.json', 'utf-8'))
 
@@ -110,6 +110,7 @@ export default defineConfig({
   },
   build: {
     target: BUILD_TARGET,
+    chunkSizeWarningLimit: CHUNK_SIZE_WARNING_LIMIT,
     sourcemap: false,
   },
   plugins: [
@@ -123,7 +124,7 @@ export default defineConfig({
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,png,ico,svg}'],
         globIgnores: ['**/service-worker.js'],
-        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, // 4 MiB — the main chunk crossed 3 MiB in 2026-08
+        maximumFileSizeToCacheInBytes: PRECACHE_MAX_BYTES,
       },
       manifest: {
         name: 'dayGLANCE',
