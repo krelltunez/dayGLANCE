@@ -57,7 +57,7 @@ export class HabitAction extends SingletonAction<Settings> {
 
   private async renderAll(state: DayGlanceState): Promise<void> {
     for (const act of this.actions) {
-      const settings = await act.getSettings<Settings>();
+      const settings = await act.getSettings();
       await this.renderOne(act, settings.habitId ?? null, state);
     }
   }
