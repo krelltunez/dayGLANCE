@@ -649,7 +649,7 @@ export default class DayGlanceBridgePlugin extends Plugin {
       }
       if (this.offerNoticed) return;
       this.offerNoticed = true;
-      new Notice('dayGLANCE bridge: pairing offer found. Enter the code in Settings → dayGLANCE Bridge.');
+      new Notice("dayGLANCE bridge: pairing offer found. Enter the code in the plugin's settings.");
     } catch {
       /* a nudge must never surface errors */
     }
