@@ -12,9 +12,9 @@ var require$$8 = require('url');
 var require$$0$1 = require('zlib');
 var require$$1 = require('util');
 var require$$0$2 = require('buffer');
-var fs = require('node:fs');
 var path = require('node:path');
 var node_process = require('node:process');
+var fs = require('node:fs');
 var node_crypto = require('node:crypto');
 
 /**
@@ -41,6 +41,7 @@ function deferredDisposable(dispose) {
     };
 }
 
+const DEFAULT_OPTIONS = Object.freeze({});
 /**
  * An event emitter that enables the listening for, and emitting of, events.
  */
@@ -52,44 +53,42 @@ let EventEmitter$1 = class EventEmitter {
     /**
      * Adds the event {@link listener} for the event named {@link eventName}.
      * @param eventName Name of the event.
-     * @param listener Event handler function.
+     * @param listener Event listener function.
+     * @param options Event listener options.
      * @returns This instance with the {@link listener} added.
      */
-    addListener(eventName, listener) {
-        return this.add(eventName, listener, (listeners) => listeners.push({ listener }));
+    addListener(eventName, listener, options = DEFAULT_OPTIONS) {
+        this.#add(eventName, listener, options, false);
+        return this;
     }
     /**
      * Adds the event {@link listener} for the event named {@link eventName}, and returns a disposable capable of removing the event listener.
      * @param eventName Name of the event.
-     * @param listener Event handler function.
+     * @param listener Event listener function.
+     * @param options Event listener options.
      * @returns A disposable that removes the listener when disposed.
      */
-    disposableOn(eventName, listener) {
-        this.add(eventName, listener, (listeners) => listeners.push({ listener }));
-        return deferredDisposable(() => this.removeListener(eventName, listener));
+    disposableOn(eventName, listener, options = DEFAULT_OPTIONS) {
+        const newListener = this.#add(eventName, listener, options, false);
+        return deferredDisposable(() => {
+            if (newListener) {
+                this.#remove(eventName, newListener);
+            }
+        });
     }
     /**
      * Emits the {@link eventName}, invoking all event listeners with the specified {@link args}.
+     *
+     * Only events defined by the event map can be emitted; `newListener` and `removeListener` are emitted internally.
      * @param eventName Name of the event.
      * @param args Arguments supplied to each event listener.
      * @returns `true` when there was a listener associated with the event; otherwise `false`.
      */
     emit(eventName, ...args) {
-        const listeners = this.events.get(eventName);
-        if (listeners === undefined) {
-            return false;
+        if (eventName === "newListener" || eventName === "removeListener") {
+            throw new Error(`Meta events "newListener" and "removeListener" cannot be emitted externally.`);
         }
-        for (let i = 0; i < listeners.length;) {
-            const { listener, once } = listeners[i];
-            if (once) {
-                this.remove(eventName, listeners, i);
-            }
-            else {
-                i++;
-            }
-            listener(...args);
-        }
-        return true;
+        return this.#emit(eventName, args);
     }
     /**
      * Gets the event names with event listeners.
@@ -105,17 +104,9 @@ let EventEmitter$1 = class EventEmitter {
      * @returns Number of event listeners.
      */
     listenerCount(eventName, listener) {
-        const listeners = this.events.get(eventName);
-        if (listeners === undefined || listener == undefined) {
-            return listeners?.length || 0;
-        }
-        let count = 0;
-        listeners.forEach((ev) => {
-            if (ev.listener === listener) {
-                count++;
-            }
-        });
-        return count;
+        const listeners = this.events.get(eventName)?.listeners ?? [];
+        return listeners.filter(({ disposed, invoke }) => !disposed && (listener === undefined || invoke === listener))
+            .length;
     }
     /**
      * Gets the event listeners for the event named {@link eventName}.
@@ -123,58 +114,61 @@ let EventEmitter$1 = class EventEmitter {
      * @returns The event listeners.
      */
     listeners(eventName) {
-        return Array.from(this.events.get(eventName) || []).map(({ listener }) => listener);
+        return (this.events.get(eventName)?.listeners ?? [])
+            .filter(({ disposed }) => !disposed)
+            .map(({ invoke }) => invoke);
     }
     /**
-     * Removes the event {@link listener} for the event named {@link eventName}.
+     * Removes all instances of the event {@link listener} registered with {@link eventName}.
      * @param eventName Name of the event.
-     * @param listener Event handler function.
+     * @param listener Event listener function.
      * @returns This instance with the event {@link listener} removed.
      */
     off(eventName, listener) {
-        const listeners = this.events.get(eventName) ?? [];
-        for (let i = listeners.length - 1; i >= 0; i--) {
-            if (listeners[i].listener === listener) {
-                this.remove(eventName, listeners, i);
-            }
-        }
-        return this;
+        return this.removeListener(eventName, listener);
     }
     /**
      * Adds the event {@link listener} for the event named {@link eventName}.
      * @param eventName Name of the event.
-     * @param listener Event handler function.
+     * @param listener Event listener function.
+     * @param options Event listener options.
      * @returns This instance with the event {@link listener} added.
      */
-    on(eventName, listener) {
-        return this.add(eventName, listener, (listeners) => listeners.push({ listener }));
+    on(eventName, listener, options = DEFAULT_OPTIONS) {
+        return this.addListener(eventName, listener, options);
     }
     /**
      * Adds the **one-time** event {@link listener} for the event named {@link eventName}.
      * @param eventName Name of the event.
-     * @param listener Event handler function.
+     * @param listener Event listener function.
+     * @param options Event listener options.
      * @returns This instance with the event {@link listener} added.
      */
-    once(eventName, listener) {
-        return this.add(eventName, listener, (listeners) => listeners.push({ listener, once: true }));
+    once(eventName, listener, options = DEFAULT_OPTIONS) {
+        this.#add(eventName, listener, { once: true, signal: options.signal }, false);
+        return this;
     }
     /**
      * Adds the event {@link listener} to the beginning of the listeners for the event named {@link eventName}.
      * @param eventName Name of the event.
-     * @param listener Event handler function.
+     * @param listener Event listener function.
+     * @param options Event listener options.
      * @returns This instance with the event {@link listener} prepended.
      */
-    prependListener(eventName, listener) {
-        return this.add(eventName, listener, (listeners) => listeners.splice(0, 0, { listener }));
+    prependListener(eventName, listener, options = DEFAULT_OPTIONS) {
+        this.#add(eventName, listener, options, true);
+        return this;
     }
     /**
      * Adds the **one-time** event {@link listener} to the beginning of the listeners for the event named {@link eventName}.
      * @param eventName Name of the event.
-     * @param listener Event handler function.
+     * @param listener Event listener function.
+     * @param options Event listener options.
      * @returns This instance with the event {@link listener} prepended.
      */
-    prependOnceListener(eventName, listener) {
-        return this.add(eventName, listener, (listeners) => listeners.splice(0, 0, { listener, once: true }));
+    prependOnceListener(eventName, listener, options = DEFAULT_OPTIONS) {
+        this.#add(eventName, listener, { once: true, signal: options.signal }, true);
+        return this;
     }
     /**
      * Removes all event listeners for the event named {@link eventName}.
@@ -182,53 +176,197 @@ let EventEmitter$1 = class EventEmitter {
      * @returns This instance with the event listeners removed
      */
     removeAllListeners(eventName) {
-        const listeners = this.events.get(eventName) ?? [];
-        while (listeners.length > 0) {
-            this.remove(eventName, listeners, 0);
+        const event = this.events.get(eventName);
+        if (!event) {
+            return this;
         }
-        this.events.delete(eventName);
+        try {
+            // Iterate over a snapshot, as "removeListener" handlers may mutate the listeners.
+            for (const listener of [...event.listeners]) {
+                this.#dispose(eventName, listener);
+            }
+        }
+        finally {
+            this.#cleanup(eventName);
+        }
         return this;
     }
     /**
-     * Removes the event {@link listener} for the event named {@link eventName}.
+     * Removes all matching event {@link listener} registered with {@link eventName}.
      * @param eventName Name of the event.
-     * @param listener Event handler function.
+     * @param listener Event listener function.
      * @returns This instance with the event {@link listener} removed.
      */
     removeListener(eventName, listener) {
-        return this.off(eventName, listener);
-    }
-    /**
-     * Adds the event {@link listener} for the event named {@link eventName}.
-     * @param eventName Name of the event.
-     * @param listener Event handler function.
-     * @param fn Function responsible for adding the new event handler function.
-     * @returns This instance with event {@link listener} added.
-     */
-    add(eventName, listener, fn) {
-        let listeners = this.events.get(eventName);
-        if (listeners === undefined) {
-            listeners = [];
-            this.events.set(eventName, listeners);
+        const event = this.events.get(eventName);
+        if (!event) {
+            return this;
         }
-        fn(listeners);
-        if (eventName !== "newListener") {
-            const args = [eventName, listener];
-            this.emit("newListener", ...args);
+        try {
+            // Iterate over a snapshot, as "removeListener" handlers may mutate the listeners.
+            for (const currListener of [...event.listeners]) {
+                if (currListener.invoke === listener) {
+                    this.#dispose(eventName, currListener);
+                }
+            }
+        }
+        finally {
+            this.#cleanup(eventName);
         }
         return this;
     }
     /**
-     * Removes the listener at the given index.
+     * Registers the event {@link listener} for the event named {@link eventName}.
+     *
+     * Emits `newListener` before the listener is registered (unless {@link eventName} is `newListener`). When
+     * {@link EventListenerOptions.signal} is provided, the listener is removed when the signal is aborted.
      * @param eventName Name of the event.
-     * @param listeners Listeners registered with the event.
-     * @param index Index of the listener to remove.
+     * @param listener Event listener function.
+     * @param options Event listener options.
+     * @param prepend Whether the listener is added to the beginning, rather than the end, of the event's listeners.
+     * @returns The registered listener; otherwise `undefined` when {@link EventListenerOptions.signal} is, or becomes, aborted
+     * before registration.
      */
-    remove(eventName, listeners, index) {
-        const [{ listener }] = listeners.splice(index, 1);
-        if (eventName !== "removeListener") {
-            const args = [eventName, listener];
-            this.emit("removeListener", ...args);
+    #add(eventName, listener, options, prepend) {
+        // When the signal is already aborted, do nothing.
+        const { signal } = options;
+        if (signal?.aborted) {
+            return;
+        }
+        // Notify meta-event handlers before registering, so a throwing handler leaves no partial state.
+        if (eventName !== "newListener") {
+            this.#emit("newListener", [eventName, listener]);
+        }
+        // The signal may have been aborted by a "newListener" handler.
+        if (signal?.aborted) {
+            return;
+        }
+        const newListener = {
+            disposed: false,
+            invoke: listener,
+            once: options.once,
+            onAbort: undefined,
+            signal,
+        };
+        // Only listeners with a signal require a closure, as the signal must be given a function to call.
+        if (signal) {
+            newListener.onAbort = () => this.#remove(eventName, newListener);
+            signal.addEventListener("abort", newListener.onAbort, { once: true });
+        }
+        // Get the current entry, or create an empty one and save it.
+        let event = this.events.get(eventName);
+        if (event === undefined) {
+            event = { listeners: [], needsCleanup: false };
+            this.events.set(eventName, event);
+        }
+        if (prepend) {
+            event.listeners.unshift(newListener);
+        }
+        else {
+            event.listeners.push(newListener);
+        }
+        return newListener;
+    }
+    /**
+     * Removes disposed listeners from the event named {@link eventName}, and deletes the event when no listeners remain.
+     *
+     * Disposing of a listener only flags it; this performs the removal, and is called once an operation has finished
+     * disposing of listeners.
+     * @param eventName Name of the event.
+     */
+    #cleanup(eventName) {
+        const event = this.events.get(eventName);
+        if (!event?.needsCleanup) {
+            return;
+        }
+        event.needsCleanup = false;
+        // Compact in place, preserving order, to avoid the per-item cost of splicing.
+        const { listeners } = event;
+        let write = 0;
+        for (const listener of listeners) {
+            if (!listener.disposed) {
+                listeners[write++] = listener;
+            }
+        }
+        listeners.length = write;
+        if (write === 0) {
+            this.events.delete(eventName);
+        }
+    }
+    /**
+     * Disposes of the {@link listener}, flagging it, and the event named {@link eventName}, for cleanup.
+     *
+     * Unregisters the abort handler from the listener's signal, and emits `removeListener` unless the listener belongs to
+     * `removeListener`, or was removed by its signal being aborted.
+     * @param eventName Name of the event the listener is registered with.
+     * @param listener Listener to dispose of.
+     */
+    #dispose(eventName, listener) {
+        if (listener.disposed) {
+            return;
+        }
+        // Flag before notifying, so re-entrant emits and disposals see the listener as removed.
+        listener.disposed = true;
+        const event = this.events.get(eventName);
+        if (event) {
+            event.needsCleanup = true;
+        }
+        const { onAbort, signal } = listener;
+        if (signal && onAbort) {
+            signal.removeEventListener("abort", onAbort);
+        }
+        if (eventName !== "removeListener" && signal?.aborted !== true) {
+            this.#emit("removeListener", [eventName, listener.invoke]);
+        }
+    }
+    /**
+     * Emits the {@link eventName}, invoking all event listeners with the specified {@link args}.
+     * @param eventName Name of the event, including built-in events.
+     * @param args Arguments supplied to each event listener.
+     * @returns `true` when there was a listener associated with the event; otherwise `false`.
+     */
+    #emit(eventName, args) {
+        const event = this.events.get(eventName);
+        if (event === undefined) {
+            return false;
+        }
+        let emitted = false;
+        try {
+            // Iterate over a snapshot so listeners added or removed during emission do not affect this emission.
+            for (const listener of [...event.listeners]) {
+                if (listener.disposed) {
+                    continue;
+                }
+                // An earlier "abort" handler may emit before this listener's own abort handler has run.
+                if (listener.signal?.aborted) {
+                    this.#dispose(eventName, listener);
+                    continue;
+                }
+                if (listener.once) {
+                    this.#dispose(eventName, listener);
+                }
+                emitted = true;
+                // Invoke unbound, so the callback cannot access the listener record via `this`.
+                const { invoke } = listener;
+                invoke(...args);
+            }
+        }
+        finally {
+            this.#cleanup(eventName);
+        }
+        return emitted;
+    }
+    /**
+     * Disposes of the {@link listener}, and immediately removes it from the event named {@link eventName}.
+     * @param eventName Name of the event the listener is registered with.
+     * @param listener Listener to remove.
+     */
+    #remove(eventName, listener) {
+        try {
+            this.#dispose(eventName, listener);
+        }
+        finally {
+            this.#cleanup(eventName);
         }
     }
 };
@@ -243,6 +381,7 @@ function freeze(value) {
         Object.values(value).forEach(freeze);
     }
 }
+
 /**
  * Gets the value at the specified {@link path}.
  * @param source Source object that is being read from.
@@ -255,7 +394,7 @@ function get(source, path) {
 }
 
 /**
- * Internalization provider, responsible for managing localizations and translating resources.
+ * “Internationalization (i18n) provider, responsible for managing localizations and translating resources.
  */
 class I18nProvider {
     /**
@@ -710,1009 +849,143 @@ function withResolvers() {
     return { promise, resolve, reject };
 }
 
-/** A special constant with type `never` */
-function $constructor(name, initializer, params) {
-    function init(inst, def) {
-        var _a;
-        Object.defineProperty(inst, "_zod", {
-            value: inst._zod ?? {},
-            enumerable: false,
-        });
-        (_a = inst._zod).traits ?? (_a.traits = new Set());
-        inst._zod.traits.add(name);
-        initializer(inst, def);
-        // support prototype modifications
-        for (const k in _.prototype) {
-            if (!(k in inst))
-                Object.defineProperty(inst, k, { value: _.prototype[k].bind(inst) });
-        }
-        inst._zod.constr = _;
-        inst._zod.def = def;
-    }
-    // doesn't work if Parent has a constructor with arguments
-    const Parent = params?.Parent ?? Object;
-    class Definition extends Parent {
-    }
-    Object.defineProperty(Definition, "name", { value: name });
-    function _(def) {
-        var _a;
-        const inst = params?.Parent ? new Definition() : this;
-        init(inst, def);
-        (_a = inst._zod).deferred ?? (_a.deferred = []);
-        for (const fn of inst._zod.deferred) {
-            fn();
-        }
-        return inst;
-    }
-    Object.defineProperty(_, "init", { value: init });
-    Object.defineProperty(_, Symbol.hasInstance, {
-        value: (inst) => {
-            if (params?.Parent && inst instanceof params.Parent)
-                return true;
-            return inst?._zod?.traits?.has(name);
-        },
-    });
-    Object.defineProperty(_, "name", { value: name });
-    return _;
-}
-class $ZodAsyncError extends Error {
-    constructor() {
-        super(`Encountered Promise during synchronous parse. Use .parseAsync() instead.`);
-    }
-}
-const globalConfig = {};
-function config(newConfig) {
-    return globalConfig;
-}
-
-// functions
-function jsonStringifyReplacer(_, value) {
-    if (typeof value === "bigint")
-        return value.toString();
-    return value;
-}
-function cached(getter) {
-    return {
-        get value() {
-            {
-                const value = getter();
-                Object.defineProperty(this, "value", { value });
-                return value;
-            }
-        },
-    };
-}
-function cleanRegex(source) {
-    const start = source.startsWith("^") ? 1 : 0;
-    const end = source.endsWith("$") ? source.length - 1 : source.length;
-    return source.slice(start, end);
-}
-function defineLazy(object, key, getter) {
-    Object.defineProperty(object, key, {
-        get() {
-            {
-                const value = getter();
-                object[key] = value;
-                return value;
-            }
-        },
-        set(v) {
-            Object.defineProperty(object, key, {
-                value: v,
-                // configurable: true,
-            });
-            // object[key] = v;
-        },
-        configurable: true,
-    });
-}
-function assignProp(target, prop, value) {
-    Object.defineProperty(target, prop, {
-        value,
-        writable: true,
-        enumerable: true,
-        configurable: true,
-    });
-}
-function esc(str) {
-    return JSON.stringify(str);
-}
-const captureStackTrace = Error.captureStackTrace
-    ? Error.captureStackTrace
-    : (..._args) => { };
-function isObject(data) {
-    return typeof data === "object" && data !== null && !Array.isArray(data);
-}
-const allowsEval = cached(() => {
-    if (typeof navigator !== "undefined" && navigator?.userAgent?.includes("Cloudflare")) {
-        return false;
-    }
-    try {
-        const F = Function;
-        new F("");
-        return true;
-    }
-    catch (_) {
-        return false;
-    }
-});
-function escapeRegex(str) {
-    return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-// zod-specific utils
-function clone(inst, def, params) {
-    const cl = new inst._zod.constr(def ?? inst._zod.def);
-    if (!def || params?.parent)
-        cl._zod.parent = inst;
-    return cl;
-}
-function normalizeParams(_params) {
-    return {};
-}
-function optionalKeys(shape) {
-    return Object.keys(shape).filter((k) => {
-        return shape[k]._zod.optin === "optional" && shape[k]._zod.optout === "optional";
-    });
-}
-function aborted(x, startIndex = 0) {
-    for (let i = startIndex; i < x.issues.length; i++) {
-        if (x.issues[i]?.continue !== true)
-            return true;
-    }
-    return false;
-}
-function prefixIssues(path, issues) {
-    return issues.map((iss) => {
-        var _a;
-        (_a = iss).path ?? (_a.path = []);
-        iss.path.unshift(path);
-        return iss;
-    });
-}
-function unwrapMessage(message) {
-    return typeof message === "string" ? message : message?.message;
-}
-function finalizeIssue(iss, ctx, config) {
-    const full = { ...iss, path: iss.path ?? [] };
-    // for backwards compatibility
-    if (!iss.message) {
-        const message = unwrapMessage(iss.inst?._zod.def?.error?.(iss)) ??
-            unwrapMessage(ctx?.error?.(iss)) ??
-            unwrapMessage(config.customError?.(iss)) ??
-            unwrapMessage(config.localeError?.(iss)) ??
-            "Invalid input";
-        full.message = message;
-    }
-    // delete (full as any).def;
-    delete full.inst;
-    delete full.continue;
-    if (!ctx?.reportInput) {
-        delete full.input;
-    }
-    return full;
-}
-
-const initializer = (inst, def) => {
-    inst.name = "$ZodError";
-    Object.defineProperty(inst, "_zod", {
-        value: inst._zod,
-        enumerable: false,
-    });
-    Object.defineProperty(inst, "issues", {
-        value: def,
-        enumerable: false,
-    });
-    Object.defineProperty(inst, "message", {
-        get() {
-            return JSON.stringify(def, jsonStringifyReplacer, 2);
-        },
-        enumerable: true,
-        // configurable: false,
-    });
-    Object.defineProperty(inst, "toString", {
-        value: () => inst.message,
-        enumerable: false,
-    });
-};
-const $ZodError = $constructor("$ZodError", initializer);
-const $ZodRealError = $constructor("$ZodError", initializer, { Parent: Error });
-
-const _parse = (_Err) => (schema, value, _ctx, _params) => {
-    const ctx = _ctx ? Object.assign(_ctx, { async: false }) : { async: false };
-    const result = schema._zod.run({ value, issues: [] }, ctx);
-    if (result instanceof Promise) {
-        throw new $ZodAsyncError();
-    }
-    if (result.issues.length) {
-        const e = new (_params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
-        captureStackTrace(e, _params?.callee);
-        throw e;
-    }
-    return result.value;
-};
-const parse$2 = /* @__PURE__*/ _parse($ZodRealError);
-const _parseAsync = (_Err) => async (schema, value, _ctx, params) => {
-    const ctx = _ctx ? Object.assign(_ctx, { async: true }) : { async: true };
-    let result = schema._zod.run({ value, issues: [] }, ctx);
-    if (result instanceof Promise)
-        result = await result;
-    if (result.issues.length) {
-        const e = new (params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
-        captureStackTrace(e, params?.callee);
-        throw e;
-    }
-    return result.value;
-};
-const parseAsync = /* @__PURE__*/ _parseAsync($ZodRealError);
-const _safeParse = (_Err) => (schema, value, _ctx) => {
-    const ctx = _ctx ? { ..._ctx, async: false } : { async: false };
-    const result = schema._zod.run({ value, issues: [] }, ctx);
-    if (result instanceof Promise) {
-        throw new $ZodAsyncError();
-    }
-    return result.issues.length
-        ? {
-            success: false,
-            error: new (_Err ?? $ZodError)(result.issues.map((iss) => finalizeIssue(iss, ctx, config()))),
-        }
-        : { success: true, data: result.value };
-};
-const safeParse = /* @__PURE__*/ _safeParse($ZodRealError);
-const _safeParseAsync = (_Err) => async (schema, value, _ctx) => {
-    const ctx = _ctx ? Object.assign(_ctx, { async: true }) : { async: true };
-    let result = schema._zod.run({ value, issues: [] }, ctx);
-    if (result instanceof Promise)
-        result = await result;
-    return result.issues.length
-        ? {
-            success: false,
-            error: new _Err(result.issues.map((iss) => finalizeIssue(iss, ctx, config()))),
-        }
-        : { success: true, data: result.value };
-};
-const safeParseAsync = /* @__PURE__*/ _safeParseAsync($ZodRealError);
-
-const string$1 = (params) => {
-    const regex = params ? `[\\s\\S]{${params?.minimum ?? 0},${params?.maximum ?? ""}}` : `[\\s\\S]*`;
-    return new RegExp(`^${regex}$`);
-};
-const number$1 = /^-?\d+(?:\.\d+)?/i;
-const boolean$1 = /true|false/i;
-
-class Doc {
-    constructor(args = []) {
-        this.content = [];
-        this.indent = 0;
-        if (this)
-            this.args = args;
-    }
-    indented(fn) {
-        this.indent += 1;
-        fn(this);
-        this.indent -= 1;
-    }
-    write(arg) {
-        if (typeof arg === "function") {
-            arg(this, { execution: "sync" });
-            arg(this, { execution: "async" });
-            return;
-        }
-        const content = arg;
-        const lines = content.split("\n").filter((x) => x);
-        const minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length));
-        const dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
-        for (const line of dedented) {
-            this.content.push(line);
-        }
-    }
-    compile() {
-        const F = Function;
-        const args = this?.args;
-        const content = this?.content ?? [``];
-        const lines = [...content.map((x) => `  ${x}`)];
-        // console.log(lines.join("\n"));
-        return new F(...args, lines.join("\n"));
-    }
-}
-
-const version = {
-    major: 4,
-    minor: 0,
-    patch: 0,
-};
-
-const $ZodType = /*@__PURE__*/ $constructor("$ZodType", (inst, def) => {
-    var _a;
-    inst ?? (inst = {});
-    inst._zod.def = def; // set _def property
-    inst._zod.bag = inst._zod.bag || {}; // initialize _bag object
-    inst._zod.version = version;
-    const checks = [...(inst._zod.def.checks ?? [])];
-    // if inst is itself a checks.$ZodCheck, run it as a check
-    if (inst._zod.traits.has("$ZodCheck")) {
-        checks.unshift(inst);
-    }
-    //
-    for (const ch of checks) {
-        for (const fn of ch._zod.onattach) {
-            fn(inst);
-        }
-    }
-    if (checks.length === 0) {
-        // deferred initializer
-        // inst._zod.parse is not yet defined
-        (_a = inst._zod).deferred ?? (_a.deferred = []);
-        inst._zod.deferred?.push(() => {
-            inst._zod.run = inst._zod.parse;
-        });
-    }
-    else {
-        const runChecks = (payload, checks, ctx) => {
-            let isAborted = aborted(payload);
-            let asyncResult;
-            for (const ch of checks) {
-                if (ch._zod.def.when) {
-                    const shouldRun = ch._zod.def.when(payload);
-                    if (!shouldRun)
-                        continue;
-                }
-                else if (isAborted) {
-                    continue;
-                }
-                const currLen = payload.issues.length;
-                const _ = ch._zod.check(payload);
-                if (_ instanceof Promise && ctx?.async === false) {
-                    throw new $ZodAsyncError();
-                }
-                if (asyncResult || _ instanceof Promise) {
-                    asyncResult = (asyncResult ?? Promise.resolve()).then(async () => {
-                        await _;
-                        const nextLen = payload.issues.length;
-                        if (nextLen === currLen)
-                            return;
-                        if (!isAborted)
-                            isAborted = aborted(payload, currLen);
-                    });
-                }
-                else {
-                    const nextLen = payload.issues.length;
-                    if (nextLen === currLen)
-                        continue;
-                    if (!isAborted)
-                        isAborted = aborted(payload, currLen);
-                }
-            }
-            if (asyncResult) {
-                return asyncResult.then(() => {
-                    return payload;
-                });
-            }
-            return payload;
-        };
-        inst._zod.run = (payload, ctx) => {
-            const result = inst._zod.parse(payload, ctx);
-            if (result instanceof Promise) {
-                if (ctx.async === false)
-                    throw new $ZodAsyncError();
-                return result.then((result) => runChecks(result, checks, ctx));
-            }
-            return runChecks(result, checks, ctx);
-        };
-    }
-    inst["~standard"] = {
-        validate: (value) => {
-            try {
-                const r = safeParse(inst, value);
-                return r.success ? { value: r.data } : { issues: r.error?.issues };
-            }
-            catch (_) {
-                return safeParseAsync(inst, value).then((r) => (r.success ? { value: r.data } : { issues: r.error?.issues }));
-            }
-        },
-        vendor: "zod",
-        version: 1,
-    };
-});
-const $ZodString = /*@__PURE__*/ $constructor("$ZodString", (inst, def) => {
-    $ZodType.init(inst, def);
-    inst._zod.pattern = [...(inst?._zod.bag?.patterns ?? [])].pop() ?? string$1(inst._zod.bag);
-    inst._zod.parse = (payload, _) => {
-        if (def.coerce)
-            try {
-                payload.value = String(payload.value);
-            }
-            catch (_) { }
-        if (typeof payload.value === "string")
-            return payload;
-        payload.issues.push({
-            expected: "string",
-            code: "invalid_type",
-            input: payload.value,
-            inst,
-        });
-        return payload;
-    };
-});
-const $ZodNumber = /*@__PURE__*/ $constructor("$ZodNumber", (inst, def) => {
-    $ZodType.init(inst, def);
-    inst._zod.pattern = inst._zod.bag.pattern ?? number$1;
-    inst._zod.parse = (payload, _ctx) => {
-        if (def.coerce)
-            try {
-                payload.value = Number(payload.value);
-            }
-            catch (_) { }
-        const input = payload.value;
-        if (typeof input === "number" && !Number.isNaN(input) && Number.isFinite(input)) {
-            return payload;
-        }
-        const received = typeof input === "number"
-            ? Number.isNaN(input)
-                ? "NaN"
-                : !Number.isFinite(input)
-                    ? "Infinity"
-                    : undefined
-            : undefined;
-        payload.issues.push({
-            expected: "number",
-            code: "invalid_type",
-            input,
-            inst,
-            ...(received ? { received } : {}),
-        });
-        return payload;
-    };
-});
-const $ZodBoolean = /*@__PURE__*/ $constructor("$ZodBoolean", (inst, def) => {
-    $ZodType.init(inst, def);
-    inst._zod.pattern = boolean$1;
-    inst._zod.parse = (payload, _ctx) => {
-        if (def.coerce)
-            try {
-                payload.value = Boolean(payload.value);
-            }
-            catch (_) { }
-        const input = payload.value;
-        if (typeof input === "boolean")
-            return payload;
-        payload.issues.push({
-            expected: "boolean",
-            code: "invalid_type",
-            input,
-            inst,
-        });
-        return payload;
-    };
-});
-function handleArrayResult(result, final, index) {
-    if (result.issues.length) {
-        final.issues.push(...prefixIssues(index, result.issues));
-    }
-    final.value[index] = result.value;
-}
-const $ZodArray = /*@__PURE__*/ $constructor("$ZodArray", (inst, def) => {
-    $ZodType.init(inst, def);
-    inst._zod.parse = (payload, ctx) => {
-        const input = payload.value;
-        if (!Array.isArray(input)) {
-            payload.issues.push({
-                expected: "array",
-                code: "invalid_type",
-                input,
-                inst,
-            });
-            return payload;
-        }
-        payload.value = Array(input.length);
-        const proms = [];
-        for (let i = 0; i < input.length; i++) {
-            const item = input[i];
-            const result = def.element._zod.run({
-                value: item,
-                issues: [],
-            }, ctx);
-            if (result instanceof Promise) {
-                proms.push(result.then((result) => handleArrayResult(result, payload, i)));
-            }
-            else {
-                handleArrayResult(result, payload, i);
-            }
-        }
-        if (proms.length) {
-            return Promise.all(proms).then(() => payload);
-        }
-        return payload; //handleArrayResultsAsync(parseResults, final);
-    };
-});
-function handleObjectResult(result, final, key) {
-    // if(isOptional)
-    if (result.issues.length) {
-        final.issues.push(...prefixIssues(key, result.issues));
-    }
-    final.value[key] = result.value;
-}
-function handleOptionalObjectResult(result, final, key, input) {
-    if (result.issues.length) {
-        // validation failed against value schema
-        if (input[key] === undefined) {
-            // if input was undefined, ignore the error
-            if (key in input) {
-                final.value[key] = undefined;
-            }
-            else {
-                final.value[key] = result.value;
-            }
-        }
-        else {
-            final.issues.push(...prefixIssues(key, result.issues));
-        }
-    }
-    else if (result.value === undefined) {
-        // validation returned `undefined`
-        if (key in input)
-            final.value[key] = undefined;
-    }
-    else {
-        // non-undefined value
-        final.value[key] = result.value;
-    }
-}
-const $ZodObject = /*@__PURE__*/ $constructor("$ZodObject", (inst, def) => {
-    // requires cast because technically $ZodObject doesn't extend
-    $ZodType.init(inst, def);
-    const _normalized = cached(() => {
-        const keys = Object.keys(def.shape);
-        for (const k of keys) {
-            if (!(def.shape[k] instanceof $ZodType)) {
-                throw new Error(`Invalid element at key "${k}": expected a Zod schema`);
-            }
-        }
-        const okeys = optionalKeys(def.shape);
-        return {
-            shape: def.shape,
-            keys,
-            keySet: new Set(keys),
-            numKeys: keys.length,
-            optionalKeys: new Set(okeys),
-        };
-    });
-    defineLazy(inst._zod, "propValues", () => {
-        const shape = def.shape;
-        const propValues = {};
-        for (const key in shape) {
-            const field = shape[key]._zod;
-            if (field.values) {
-                propValues[key] ?? (propValues[key] = new Set());
-                for (const v of field.values)
-                    propValues[key].add(v);
-            }
-        }
-        return propValues;
-    });
-    const generateFastpass = (shape) => {
-        const doc = new Doc(["shape", "payload", "ctx"]);
-        const normalized = _normalized.value;
-        const parseStr = (key) => {
-            const k = esc(key);
-            return `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
-        };
-        doc.write(`const input = payload.value;`);
-        const ids = Object.create(null);
-        let counter = 0;
-        for (const key of normalized.keys) {
-            ids[key] = `key_${counter++}`;
-        }
-        // A: preserve key order {
-        doc.write(`const newResult = {}`);
-        for (const key of normalized.keys) {
-            if (normalized.optionalKeys.has(key)) {
-                const id = ids[key];
-                doc.write(`const ${id} = ${parseStr(key)};`);
-                const k = esc(key);
-                doc.write(`
-        if (${id}.issues.length) {
-          if (input[${k}] === undefined) {
-            if (${k} in input) {
-              newResult[${k}] = undefined;
-            }
-          } else {
-            payload.issues = payload.issues.concat(
-              ${id}.issues.map((iss) => ({
-                ...iss,
-                path: iss.path ? [${k}, ...iss.path] : [${k}],
-              }))
-            );
-          }
-        } else if (${id}.value === undefined) {
-          if (${k} in input) newResult[${k}] = undefined;
-        } else {
-          newResult[${k}] = ${id}.value;
-        }
-        `);
-            }
-            else {
-                const id = ids[key];
-                //  const id = ids[key];
-                doc.write(`const ${id} = ${parseStr(key)};`);
-                doc.write(`
-          if (${id}.issues.length) payload.issues = payload.issues.concat(${id}.issues.map(iss => ({
-            ...iss,
-            path: iss.path ? [${esc(key)}, ...iss.path] : [${esc(key)}]
-          })));`);
-                doc.write(`newResult[${esc(key)}] = ${id}.value`);
-            }
-        }
-        doc.write(`payload.value = newResult;`);
-        doc.write(`return payload;`);
-        const fn = doc.compile();
-        return (payload, ctx) => fn(shape, payload, ctx);
-    };
-    let fastpass;
-    const isObject$1 = isObject;
-    const jit = !globalConfig.jitless;
-    const allowsEval$1 = allowsEval;
-    const fastEnabled = jit && allowsEval$1.value; // && !def.catchall;
-    const catchall = def.catchall;
-    let value;
-    inst._zod.parse = (payload, ctx) => {
-        value ?? (value = _normalized.value);
-        const input = payload.value;
-        if (!isObject$1(input)) {
-            payload.issues.push({
-                expected: "object",
-                code: "invalid_type",
-                input,
-                inst,
-            });
-            return payload;
-        }
-        const proms = [];
-        if (jit && fastEnabled && ctx?.async === false && ctx.jitless !== true) {
-            // always synchronous
-            if (!fastpass)
-                fastpass = generateFastpass(def.shape);
-            payload = fastpass(payload, ctx);
-        }
-        else {
-            payload.value = {};
-            const shape = value.shape;
-            for (const key of value.keys) {
-                const el = shape[key];
-                // do not add omitted optional keys
-                // if (!(key in input)) {
-                //   if (optionalKeys.has(key)) continue;
-                //   payload.issues.push({
-                //     code: "invalid_type",
-                //     path: [key],
-                //     expected: "nonoptional",
-                //     note: `Missing required key: "${key}"`,
-                //     input,
-                //     inst,
-                //   });
-                // }
-                const r = el._zod.run({ value: input[key], issues: [] }, ctx);
-                const isOptional = el._zod.optin === "optional" && el._zod.optout === "optional";
-                if (r instanceof Promise) {
-                    proms.push(r.then((r) => isOptional ? handleOptionalObjectResult(r, payload, key, input) : handleObjectResult(r, payload, key)));
-                }
-                else if (isOptional) {
-                    handleOptionalObjectResult(r, payload, key, input);
-                }
-                else {
-                    handleObjectResult(r, payload, key);
-                }
-            }
-        }
-        if (!catchall) {
-            // return payload;
-            return proms.length ? Promise.all(proms).then(() => payload) : payload;
-        }
-        const unrecognized = [];
-        // iterate over input keys
-        const keySet = value.keySet;
-        const _catchall = catchall._zod;
-        const t = _catchall.def.type;
-        for (const key of Object.keys(input)) {
-            if (keySet.has(key))
-                continue;
-            if (t === "never") {
-                unrecognized.push(key);
-                continue;
-            }
-            const r = _catchall.run({ value: input[key], issues: [] }, ctx);
-            if (r instanceof Promise) {
-                proms.push(r.then((r) => handleObjectResult(r, payload, key)));
-            }
-            else {
-                handleObjectResult(r, payload, key);
-            }
-        }
-        if (unrecognized.length) {
-            payload.issues.push({
-                code: "unrecognized_keys",
-                keys: unrecognized,
-                input,
-                inst,
-            });
-        }
-        if (!proms.length)
-            return payload;
-        return Promise.all(proms).then(() => {
-            return payload;
-        });
-    };
-});
-function handleUnionResults(results, final, inst, ctx) {
-    for (const result of results) {
-        if (result.issues.length === 0) {
-            final.value = result.value;
-            return final;
-        }
-    }
-    final.issues.push({
-        code: "invalid_union",
-        input: final.value,
-        inst,
-        errors: results.map((result) => result.issues.map((iss) => finalizeIssue(iss, ctx, config()))),
-    });
-    return final;
-}
-const $ZodUnion = /*@__PURE__*/ $constructor("$ZodUnion", (inst, def) => {
-    $ZodType.init(inst, def);
-    defineLazy(inst._zod, "optin", () => def.options.some((o) => o._zod.optin === "optional") ? "optional" : undefined);
-    defineLazy(inst._zod, "optout", () => def.options.some((o) => o._zod.optout === "optional") ? "optional" : undefined);
-    defineLazy(inst._zod, "values", () => {
-        if (def.options.every((o) => o._zod.values)) {
-            return new Set(def.options.flatMap((option) => Array.from(option._zod.values)));
-        }
-        return undefined;
-    });
-    defineLazy(inst._zod, "pattern", () => {
-        if (def.options.every((o) => o._zod.pattern)) {
-            const patterns = def.options.map((o) => o._zod.pattern);
-            return new RegExp(`^(${patterns.map((p) => cleanRegex(p.source)).join("|")})$`);
-        }
-        return undefined;
-    });
-    inst._zod.parse = (payload, ctx) => {
-        let async = false;
-        const results = [];
-        for (const option of def.options) {
-            const result = option._zod.run({
-                value: payload.value,
-                issues: [],
-            }, ctx);
-            if (result instanceof Promise) {
-                results.push(result);
-                async = true;
-            }
-            else {
-                if (result.issues.length === 0)
-                    return result;
-                results.push(result);
-            }
-        }
-        if (!async)
-            return handleUnionResults(results, payload, inst, ctx);
-        return Promise.all(results).then((results) => {
-            return handleUnionResults(results, payload, inst, ctx);
-        });
-    };
-});
-const $ZodLiteral = /*@__PURE__*/ $constructor("$ZodLiteral", (inst, def) => {
-    $ZodType.init(inst, def);
-    inst._zod.values = new Set(def.values);
-    inst._zod.pattern = new RegExp(`^(${def.values
-        .map((o) => (typeof o === "string" ? escapeRegex(o) : o ? o.toString() : String(o)))
-        .join("|")})$`);
-    inst._zod.parse = (payload, _ctx) => {
-        const input = payload.value;
-        if (inst._zod.values.has(input)) {
-            return payload;
-        }
-        payload.issues.push({
-            code: "invalid_value",
-            values: def.values,
-            input,
-            inst,
-        });
-        return payload;
-    };
-});
-const $ZodOptional = /*@__PURE__*/ $constructor("$ZodOptional", (inst, def) => {
-    $ZodType.init(inst, def);
-    inst._zod.optin = "optional";
-    inst._zod.optout = "optional";
-    defineLazy(inst._zod, "values", () => {
-        return def.innerType._zod.values ? new Set([...def.innerType._zod.values, undefined]) : undefined;
-    });
-    defineLazy(inst._zod, "pattern", () => {
-        const pattern = def.innerType._zod.pattern;
-        return pattern ? new RegExp(`^(${cleanRegex(pattern.source)})?$`) : undefined;
-    });
-    inst._zod.parse = (payload, ctx) => {
-        if (def.innerType._zod.optin === "optional") {
-            return def.innerType._zod.run(payload, ctx);
-        }
-        if (payload.value === undefined) {
-            return payload;
-        }
-        return def.innerType._zod.run(payload, ctx);
-    };
-});
-const $ZodLazy = /*@__PURE__*/ $constructor("$ZodLazy", (inst, def) => {
-    $ZodType.init(inst, def);
-    defineLazy(inst._zod, "innerType", () => def.getter());
-    defineLazy(inst._zod, "pattern", () => inst._zod.innerType._zod.pattern);
-    defineLazy(inst._zod, "propValues", () => inst._zod.innerType._zod.propValues);
-    defineLazy(inst._zod, "optin", () => inst._zod.innerType._zod.optin);
-    defineLazy(inst._zod, "optout", () => inst._zod.innerType._zod.optout);
-    inst._zod.parse = (payload, ctx) => {
-        const inner = inst._zod.innerType;
-        return inner._zod.run(payload, ctx);
-    };
-});
-
-function _string(Class, params) {
-    return new Class({
-        type: "string",
-        ...normalizeParams(),
-    });
-}
-function _number(Class, params) {
-    return new Class({
-        type: "number",
-        checks: [],
-        ...normalizeParams(),
-    });
-}
-function _boolean(Class, params) {
-    return new Class({
-        type: "boolean",
-        ...normalizeParams(),
-    });
-}
-
-const ZodMiniType = /*@__PURE__*/ $constructor("ZodMiniType", (inst, def) => {
-    if (!inst._zod)
-        throw new Error("Uninitialized schema in ZodMiniType.");
-    $ZodType.init(inst, def);
-    inst.def = def;
-    inst.parse = (data, params) => parse$2(inst, data, params, { callee: inst.parse });
-    inst.safeParse = (data, params) => safeParse(inst, data, params);
-    inst.parseAsync = async (data, params) => parseAsync(inst, data, params, { callee: inst.parseAsync });
-    inst.safeParseAsync = async (data, params) => safeParseAsync(inst, data, params);
-    inst.check = (...checks) => {
-        return inst.clone({
-            ...def,
-            checks: [
-                ...(def.checks ?? []),
-                ...checks.map((ch) => typeof ch === "function" ? { _zod: { check: ch, def: { check: "custom" }, onattach: [] } } : ch),
-            ],
-        }
-        // { parent: true }
-        );
-    };
-    inst.clone = (_def, params) => clone(inst, _def, params);
-    inst.brand = () => inst;
-    inst.register = ((reg, meta) => {
-        reg.add(inst, meta);
-        return inst;
-    });
-});
-const ZodMiniString = /*@__PURE__*/ $constructor("ZodMiniString", (inst, def) => {
-    $ZodString.init(inst, def);
-    ZodMiniType.init(inst, def);
-});
-function string(params) {
-    return _string(ZodMiniString);
-}
-const ZodMiniNumber = /*@__PURE__*/ $constructor("ZodMiniNumber", (inst, def) => {
-    $ZodNumber.init(inst, def);
-    ZodMiniType.init(inst, def);
-});
-function number(params) {
-    return _number(ZodMiniNumber);
-}
-const ZodMiniBoolean = /*@__PURE__*/ $constructor("ZodMiniBoolean", (inst, def) => {
-    $ZodBoolean.init(inst, def);
-    ZodMiniType.init(inst, def);
-});
-function boolean(params) {
-    return _boolean(ZodMiniBoolean);
-}
-const ZodMiniArray = /*@__PURE__*/ $constructor("ZodMiniArray", (inst, def) => {
-    $ZodArray.init(inst, def);
-    ZodMiniType.init(inst, def);
-});
-function array(element, params) {
-    return new ZodMiniArray({
-        type: "array",
-        element: element,
-        ...normalizeParams(),
-    });
-}
-const ZodMiniObject = /*@__PURE__*/ $constructor("ZodMiniObject", (inst, def) => {
-    $ZodObject.init(inst, def);
-    ZodMiniType.init(inst, def);
-    defineLazy(inst, "shape", () => def.shape);
-});
-function object(shape, params) {
-    const def = {
-        type: "object",
-        get shape() {
-            assignProp(this, "shape", { ...shape });
-            return this.shape;
-        },
-        ...normalizeParams(),
-    };
-    return new ZodMiniObject(def);
-}
-const ZodMiniUnion = /*@__PURE__*/ $constructor("ZodMiniUnion", (inst, def) => {
-    $ZodUnion.init(inst, def);
-    ZodMiniType.init(inst, def);
-});
-function union(options, params) {
-    return new ZodMiniUnion({
-        type: "union",
-        options: options,
-        ...normalizeParams(),
-    });
-}
-const ZodMiniLiteral = /*@__PURE__*/ $constructor("ZodMiniLiteral", (inst, def) => {
-    $ZodLiteral.init(inst, def);
-    ZodMiniType.init(inst, def);
-});
-function literal(value, params) {
-    return new ZodMiniLiteral({
-        type: "literal",
-        values: Array.isArray(value) ? value : [value],
-        ...normalizeParams(),
-    });
-}
-const ZodMiniOptional = /*@__PURE__*/ $constructor("ZodMiniOptional", (inst, def) => {
-    $ZodOptional.init(inst, def);
-    ZodMiniType.init(inst, def);
-});
-function optional(innerType) {
-    return new ZodMiniOptional({
-        type: "optional",
-        innerType: innerType,
-    });
-}
-const ZodMiniLazy = /*@__PURE__*/ $constructor("ZodMiniLazy", (inst, def) => {
-    $ZodLazy.init(inst, def);
-    ZodMiniType.init(inst, def);
-});
-// export function lazy<T extends object>(getter: () => T): T {
-//   return util.createTransparentProxy<T>(getter);
-// }
-function _lazy(getter) {
-    return new ZodMiniLazy({
-        type: "lazy",
-        getter: getter,
-    });
-}
+/**
+ * Stream Deck device types.
+ */
+var DeviceType;
+(function (DeviceType) {
+    /**
+     * Stream Deck, comprised of 15 customizable LCD keys in a 5 x 3 layout.
+     */
+    DeviceType[DeviceType["StreamDeck"] = 0] = "StreamDeck";
+    /**
+     * Stream Deck Mini, comprised of 6 customizable LCD keys in a 3 x 2 layout.
+     */
+    DeviceType[DeviceType["StreamDeckMini"] = 1] = "StreamDeckMini";
+    /**
+     * Stream Deck XL, comprised of 32 customizable LCD keys in an 8 x 4 layout.
+     */
+    DeviceType[DeviceType["StreamDeckXL"] = 2] = "StreamDeckXL";
+    /**
+     * Stream Deck Mobile, for iOS and Android.
+     */
+    DeviceType[DeviceType["StreamDeckMobile"] = 3] = "StreamDeckMobile";
+    /**
+     * Corsair G Keys, available on select Corsair keyboards.
+     */
+    DeviceType[DeviceType["CorsairGKeys"] = 4] = "CorsairGKeys";
+    /**
+     * Stream Deck Pedal, comprised of 3 customizable pedals.
+     */
+    DeviceType[DeviceType["StreamDeckPedal"] = 5] = "StreamDeckPedal";
+    /**
+     * Corsair Voyager laptop, comprising 10 buttons in a horizontal line above the keyboard.
+     */
+    DeviceType[DeviceType["CorsairVoyager"] = 6] = "CorsairVoyager";
+    /**
+     * Stream Deck +, comprised of 8 customizable LCD keys in a 4 x 2 layout, a touch strip, and 4 dials.
+     */
+    DeviceType[DeviceType["StreamDeckPlus"] = 7] = "StreamDeckPlus";
+    /**
+     * SCUF controller G keys, available on select SCUF controllers, for example SCUF Envision.
+     */
+    DeviceType[DeviceType["SCUFController"] = 8] = "SCUFController";
+    /**
+     * Stream Deck Neo, comprised of 8 customizable LCD keys in a 4 x 2 layout, an info bar, and 2 touch points for page navigation.
+     */
+    DeviceType[DeviceType["StreamDeckNeo"] = 9] = "StreamDeckNeo";
+    /**
+     * Stream Deck Studio, comprised of 32 customizable LCD keys in a 16 x 2 layout, and 2 dials (1 on either side).
+     */
+    DeviceType[DeviceType["StreamDeckStudio"] = 10] = "StreamDeckStudio";
+    /**
+     * Virtual Stream Deck, comprised of 1 to 64 action (on-screen) on a scalable canvas, with a maximum layout of 8 x 8.
+     */
+    DeviceType[DeviceType["VirtualStreamDeck"] = 11] = "VirtualStreamDeck";
+    /**
+     * High-performance gaming keyboard, with a built-in Stream Deck comprised of 12 customizable LCD keys in a 3 x 4 layout, an LCD screen, and 2 dials.
+     */
+    DeviceType[DeviceType["Galleon100SD"] = 12] = "Galleon100SD";
+    /**
+     * Stream Deck + XL, comprised of 36 customizable LCD keys in a 9 x 4 layout, a touch strip, and 6 dials.
+     */
+    DeviceType[DeviceType["StreamDeckPlusXL"] = 13] = "StreamDeckPlusXL";
+})(DeviceType || (DeviceType = {}));
 
 /**
- * Serializable structure that represents an option.
+ * List of available types that can be applied to `Bar` and `GBar` to determine their style.
  */
-const Option = object({
-    type: literal("option"),
-    disabled: optional(boolean()),
-    label: string(),
-    value: union([boolean(), number(), string()]),
-});
+var BarSubType;
+(function (BarSubType) {
+    /**
+     * Rectangle bar; the bar fills from left to right, determined by the `Bar.value`, similar to a standard progress bar.
+     */
+    BarSubType[BarSubType["Rectangle"] = 0] = "Rectangle";
+    /**
+     * Rectangle bar; the bar fills outwards from the centre of the bar, determined by the `Bar.value`.
+     * @example
+     * // Value is 2, range is 1-10.
+     * // [  ███     ]
+     * @example
+     * // Value is 10, range is 1-10.
+     * // [     █████]
+     */
+    BarSubType[BarSubType["DoubleRectangle"] = 1] = "DoubleRectangle";
+    /**
+     * Trapezoid bar, represented as a right-angle triangle; the bar fills from left to right, determined by the `Bar.value`, similar to a volume meter.
+     */
+    BarSubType[BarSubType["Trapezoid"] = 2] = "Trapezoid";
+    /**
+     * Trapezoid bar, represented by two right-angle triangles; the bar fills outwards from the centre of the bar, determined by the `Bar.value`. See `BarSubType.DoubleRectangle`.
+     */
+    BarSubType[BarSubType["DoubleTrapezoid"] = 3] = "DoubleTrapezoid";
+    /**
+     * Rounded rectangle bar; the bar fills from left to right, determined by the `Bar.value`, similar to a standard progress bar.
+     */
+    BarSubType[BarSubType["Groove"] = 4] = "Groove";
+})(BarSubType || (BarSubType = {}));
 
 /**
- * Serializable structure that represents a group of options.
+ * Defines the target of a request, i.e. whether the request should update the Stream Deck hardware, Stream Deck software (application), or both, when calling `setImage` and `setState`.
  */
-const OptionGroup = object({
-    type: literal("option-group"),
-    disabled: optional(boolean()),
-    options: _lazy(() => array(union([Option, OptionGroup]))),
-    label: string(),
-});
+var Target;
+(function (Target) {
+    /**
+     * Hardware and software should be updated as part of the request.
+     */
+    Target[Target["HardwareAndSoftware"] = 0] = "HardwareAndSoftware";
+    /**
+     * Hardware only should be updated as part of the request.
+     */
+    Target[Target["Hardware"] = 1] = "Hardware";
+    /**
+     * Software only should be updated as part of the request.
+     */
+    Target[Target["Software"] = 2] = "Software";
+})(Target || (Target = {}));
+
+/**
+ * Defines the type of argument supplied by Stream Deck.
+ */
+var RegistrationParameter;
+(function (RegistrationParameter) {
+    /**
+     * Identifies the argument that specifies the web socket port that Stream Deck is listening on.
+     */
+    RegistrationParameter["Port"] = "-port";
+    /**
+     * Identifies the argument that supplies information about the Stream Deck and the plugin.
+     */
+    RegistrationParameter["Info"] = "-info";
+    /**
+     * Identifies the argument that specifies the unique identifier that can be used when registering the plugin.
+     */
+    RegistrationParameter["PluginUUID"] = "-pluginUUID";
+    /**
+     * Identifies the argument that specifies the event to be sent to Stream Deck as part of the registration procedure.
+     */
+    RegistrationParameter["RegisterEvent"] = "-registerEvent";
+})(RegistrationParameter || (RegistrationParameter = {}));
 
 function getDefaultExportFromCjs (x) {
 	return x && x.__esModule && Object.prototype.hasOwnProperty.call(x, 'default') ? x['default'] : x;
@@ -5983,150 +5256,6 @@ const { Duplex } = require$$0$3;
 const { createHash } = require$$1$1;
 const { CLOSE_TIMEOUT, GUID, kWebSocket } = constants;
 
-/**!
- * @author Elgato
- * @module elgato/streamdeck
- * @license MIT
- * @copyright Copyright (c) Corsair Memory Inc.
- */
-/**
- * Stream Deck device types.
- */
-var DeviceType;
-(function (DeviceType) {
-    /**
-     * Stream Deck, comprised of 15 customizable LCD keys in a 5 x 3 layout.
-     */
-    DeviceType[DeviceType["StreamDeck"] = 0] = "StreamDeck";
-    /**
-     * Stream Deck Mini, comprised of 6 customizable LCD keys in a 3 x 2 layout.
-     */
-    DeviceType[DeviceType["StreamDeckMini"] = 1] = "StreamDeckMini";
-    /**
-     * Stream Deck XL, comprised of 32 customizable LCD keys in an 8 x 4 layout.
-     */
-    DeviceType[DeviceType["StreamDeckXL"] = 2] = "StreamDeckXL";
-    /**
-     * Stream Deck Mobile, for iOS and Android.
-     */
-    DeviceType[DeviceType["StreamDeckMobile"] = 3] = "StreamDeckMobile";
-    /**
-     * Corsair G Keys, available on select Corsair keyboards.
-     */
-    DeviceType[DeviceType["CorsairGKeys"] = 4] = "CorsairGKeys";
-    /**
-     * Stream Deck Pedal, comprised of 3 customizable pedals.
-     */
-    DeviceType[DeviceType["StreamDeckPedal"] = 5] = "StreamDeckPedal";
-    /**
-     * Corsair Voyager laptop, comprising 10 buttons in a horizontal line above the keyboard.
-     */
-    DeviceType[DeviceType["CorsairVoyager"] = 6] = "CorsairVoyager";
-    /**
-     * Stream Deck +, comprised of 8 customizable LCD keys in a 4 x 2 layout, a touch strip, and 4 dials.
-     */
-    DeviceType[DeviceType["StreamDeckPlus"] = 7] = "StreamDeckPlus";
-    /**
-     * SCUF controller G keys, available on select SCUF controllers, for example SCUF Envision.
-     */
-    DeviceType[DeviceType["SCUFController"] = 8] = "SCUFController";
-    /**
-     * Stream Deck Neo, comprised of 8 customizable LCD keys in a 4 x 2 layout, an info bar, and 2 touch points for page navigation.
-     */
-    DeviceType[DeviceType["StreamDeckNeo"] = 9] = "StreamDeckNeo";
-    /**
-     * Stream Deck Studio, comprised of 32 customizable LCD keys in a 16 x 2 layout, and 2 dials (1 on either side).
-     */
-    DeviceType[DeviceType["StreamDeckStudio"] = 10] = "StreamDeckStudio";
-    /**
-     * Virtual Stream Deck, comprised of 1 to 64 action (on-screen) on a scalable canvas, with a maximum layout of 8 x 8.
-     */
-    DeviceType[DeviceType["VirtualStreamDeck"] = 11] = "VirtualStreamDeck";
-    /**
-     * High-performance gaming keyboard, with a built-in Stream Deck comprised of 12 customizable LCD keys in a 3 x 4 layout, an LCD screen, and 2 dials.
-     */
-    DeviceType[DeviceType["Galleon100SD"] = 12] = "Galleon100SD";
-    /**
-     * Stream Deck + XL, comprised of 36 customizable LCD keys in a 9 x 4 layout, a touch strip, and 6 dials.
-     */
-    DeviceType[DeviceType["StreamDeckPlusXL"] = 13] = "StreamDeckPlusXL";
-})(DeviceType || (DeviceType = {}));
-
-/**
- * List of available types that can be applied to {@link Bar} and {@link GBar} to determine their style.
- */
-var BarSubType;
-(function (BarSubType) {
-    /**
-     * Rectangle bar; the bar fills from left to right, determined by the {@link Bar.value}, similar to a standard progress bar.
-     */
-    BarSubType[BarSubType["Rectangle"] = 0] = "Rectangle";
-    /**
-     * Rectangle bar; the bar fills outwards from the centre of the bar, determined by the {@link Bar.value}.
-     * @example
-     * // Value is 2, range is 1-10.
-     * // [  ███     ]
-     * @example
-     * // Value is 10, range is 1-10.
-     * // [     █████]
-     */
-    BarSubType[BarSubType["DoubleRectangle"] = 1] = "DoubleRectangle";
-    /**
-     * Trapezoid bar, represented as a right-angle triangle; the bar fills from left to right, determined by the {@link Bar.value}, similar to a volume meter.
-     */
-    BarSubType[BarSubType["Trapezoid"] = 2] = "Trapezoid";
-    /**
-     * Trapezoid bar, represented by two right-angle triangles; the bar fills outwards from the centre of the bar, determined by the {@link Bar.value}. See {@link BarSubType.DoubleRectangle}.
-     */
-    BarSubType[BarSubType["DoubleTrapezoid"] = 3] = "DoubleTrapezoid";
-    /**
-     * Rounded rectangle bar; the bar fills from left to right, determined by the {@link Bar.value}, similar to a standard progress bar.
-     */
-    BarSubType[BarSubType["Groove"] = 4] = "Groove";
-})(BarSubType || (BarSubType = {}));
-
-/**
- * Defines the type of argument supplied by Stream Deck.
- */
-var RegistrationParameter;
-(function (RegistrationParameter) {
-    /**
-     * Identifies the argument that specifies the web socket port that Stream Deck is listening on.
-     */
-    RegistrationParameter["Port"] = "-port";
-    /**
-     * Identifies the argument that supplies information about the Stream Deck and the plugin.
-     */
-    RegistrationParameter["Info"] = "-info";
-    /**
-     * Identifies the argument that specifies the unique identifier that can be used when registering the plugin.
-     */
-    RegistrationParameter["PluginUUID"] = "-pluginUUID";
-    /**
-     * Identifies the argument that specifies the event to be sent to Stream Deck as part of the registration procedure.
-     */
-    RegistrationParameter["RegisterEvent"] = "-registerEvent";
-})(RegistrationParameter || (RegistrationParameter = {}));
-
-/**
- * Defines the target of a request, i.e. whether the request should update the Stream Deck hardware, Stream Deck software (application), or both, when calling `setImage` and `setState`.
- */
-var Target;
-(function (Target) {
-    /**
-     * Hardware and software should be updated as part of the request.
-     */
-    Target[Target["HardwareAndSoftware"] = 0] = "HardwareAndSoftware";
-    /**
-     * Hardware only should be updated as part of the request.
-     */
-    Target[Target["Hardware"] = 1] = "Hardware";
-    /**
-     * Software only should be updated as part of the request.
-     */
-    Target[Target["Software"] = 2] = "Software";
-})(Target || (Target = {}));
-
 /**
  * Provides information for a version, as parsed from a string denoted as a collection of numbers separated by a period, for example `1.45.2`, `4.0.2.13098`. Parsing is opinionated
  * and strings should strictly conform to the format `{major}[.{minor}[.{patch}[.{build}]]]`; version numbers that form the version are optional, and when `undefined` will default to
@@ -6160,7 +5289,7 @@ class Version {
         if (result === null) {
             throw new Error(`Invalid format; expected "{major}[.{minor}[.{patch}[.{build}]]]" but was "${value}"`);
         }
-        [, this.major, this.minor, this.patch, this.build] = [...result.map((value) => parseInt(value) || 0)];
+        [, this.major = 0, this.minor = 0, this.patch = 0, this.build = 0] = result.map((value) => parseInt(value) || 0);
     }
     /**
      * Compares this instance to the {@link other} {@link Version}.
@@ -6168,14 +5297,11 @@ class Version {
      * @returns `-1` when this instance is less than the {@link other}, `1` when this instance is greater than {@link other}, otherwise `0`.
      */
     compareTo(other) {
-        const segments = ({ major, minor, build, patch }) => [major, minor, build, patch];
-        const thisSegments = segments(this);
-        const otherSegments = segments(other);
-        for (let i = 0; i < 4; i++) {
-            if (thisSegments[i] < otherSegments[i]) {
+        for (const segment of ["major", "minor", "build", "patch"]) {
+            if (this[segment] < other[segment]) {
                 return -1;
             }
-            else if (thisSegments[i] > otherSegments[i]) {
+            else if (this[segment] > other[segment]) {
                 return 1;
             }
         }
@@ -6412,6 +5538,10 @@ class FileTarget {
      */
     #size = 0;
     /**
+     * Number of log entries that could not be written, and have not yet been reported in the log file.
+     */
+    #dropped = 0;
+    /**
      * Initializes a new instance of the {@link FileTarget} class.
      * @param options Options that defines how logs should be written to the local file system.
      */
@@ -6421,22 +5551,40 @@ class FileTarget {
         this.reIndex();
     }
     /**
-     * @inheritdoc
+     * Writes the log entry to the log file. A log entry that cannot be written, for example because the disk is
+     * full or the file is read-only, is dropped rather than thrown to the caller; the number of dropped entries
+     * is written to the log file once writing succeeds again.
+     * @param entry The log entry to write.
      */
     write(entry) {
-        const fd = fs.openSync(this.#filePath, "a");
-        try {
-            const msg = this.#options.format(entry);
-            fs.writeSync(fd, msg + "\n");
-            this.#size += msg.length;
+        let msg = this.#options.format(entry);
+        if (this.#dropped > 0) {
+            msg = `${this.#options.format(this.getDroppedEntry())}\n${msg}`;
         }
-        finally {
-            fs.closeSync(fd);
+        if (!this.tryAppend(msg + "\n")) {
+            this.#dropped++;
+            return;
         }
+        this.#dropped = 0;
+        this.#size += msg.length;
         if (this.#size >= this.#options.maxSize) {
             this.reIndex();
             this.#size = 0;
         }
+    }
+    /**
+     * Gets the log entry that reports the number of log entries that were dropped.
+     * @returns The log entry.
+     */
+    getDroppedEntry() {
+        const count = this.#dropped;
+        return {
+            data: [
+                `${count} log ${count === 1 ? "entry was" : "entries were"} dropped because the log file could not be written.`,
+            ],
+            level: "warn",
+            scope: "",
+        };
     }
     /**
      * Gets the file path to an indexed log file.
@@ -6458,13 +5606,13 @@ class FileTarget {
             if (entry.isDirectory() || entry.name.indexOf(this.#options.fileName) < 0) {
                 return prev;
             }
-            const match = entry.name.substring(this.#options.fileName.length).match(regex);
-            if (match?.length !== 2) {
+            const logIndex = entry.name.substring(this.#options.fileName.length).match(regex)?.[1];
+            if (!logIndex) {
                 return prev;
             }
             prev.push({
                 path: path.join(this.#options.dest, entry.name),
-                index: parseInt(match[1]),
+                index: parseInt(logIndex),
             });
             return prev;
         }, [])
@@ -6473,23 +5621,55 @@ class FileTarget {
         });
     }
     /**
-     * Re-indexes the existing log files associated with this file target, removing old log files whose index exceeds the {@link FileTargetOptions.maxFileCount}, and renaming the
-     * remaining log files, leaving index "0" free for a new log file.
+     * Re-indexes the existing log files associated with this file target, removing old log files whose
+     * index exceeds the `maxFileCount`, and renaming the remaining log files, leaving index "0" free
+     * for a new log file.
      */
     reIndex() {
         // When the destination directory is new, create it, and return.
         if (!fs.existsSync(this.#options.dest)) {
-            fs.mkdirSync(this.#options.dest);
+            fs.mkdirSync(this.#options.dest, {
+                recursive: true,
+            });
             return;
         }
         const logFiles = this.getLogFiles();
         for (let i = logFiles.length - 1; i >= 0; i--) {
             const log = logFiles[i];
+            if (!log) {
+                continue;
+            }
             if (i >= this.#options.maxFileCount - 1) {
                 fs.rmSync(log.path);
             }
             else {
                 fs.renameSync(log.path, this.getLogFilePath(i + 1));
+            }
+        }
+    }
+    /**
+     * Appends the data to the log file.
+     * @param data Data to append.
+     * @returns `true` when the data was written; otherwise `false`.
+     */
+    tryAppend(data) {
+        let fd;
+        try {
+            fd = fs.openSync(this.#filePath, "a");
+            fs.writeSync(fd, data);
+            return true;
+        }
+        catch {
+            return false;
+        }
+        finally {
+            if (fd !== undefined) {
+                try {
+                    fs.closeSync(fd);
+                }
+                catch {
+                    // The data has been written, and the file descriptor cannot be used again.
+                }
             }
         }
     }
@@ -6541,7 +5721,14 @@ const logger = new Logger({
     minimumLevel: isDebugMode() ? "trace" : "debug",
     targets,
 });
-process.once("uncaughtException", (err) => logger.error("Process encountered uncaught exception", err));
+process.once("uncaughtException", (err) => {
+    try {
+        logger.error("Process encountered uncaught exception", err);
+    }
+    catch {
+        // A failure to log must not throw from the handler, as Node.js would then terminate the process.
+    }
+});
 
 /**
  * Provides a connection between the plugin and the Stream Deck allowing for messages to be sent and received.
@@ -6629,6 +5816,9 @@ class Connection extends EventEmitter$1 {
         for (let i = 0; i < process.argv.length - 1; i++) {
             const param = process.argv[i];
             const value = process.argv[++i];
+            if (value === undefined) {
+                break;
+            }
             switch (param) {
                 case RegistrationParameter.Port:
                     scopedLogger.debug(`port=${value}`);
@@ -6766,13 +5956,6 @@ const softwareMinimumVersion = new Lazy(() => {
     return new Version(manifest$1.value.Software.MinimumVersion);
 });
 /**
- * Gets the SDK version that the plugin requires.
- * @returns SDK version; otherwise `null` when the plugin is DRM protected.
- */
-function getSDKVersion() {
-    return manifest$1.value?.SDKVersion ?? null;
-}
-/**
  * Gets the minimum version that the plugin requires.
  * @returns Minimum required version; otherwise `null` when the plugin is DRM protected.
  */
@@ -6788,18 +5971,70 @@ function getManifest() {
 }
 
 /**
+ * Provides a cache for action settings, keyed by action instance identifier.
+ */
+class SettingsCache {
+    /**
+     * Underlying map of action ID to cached settings.
+     */
+    #entries = new Map();
+    /**
+     * Clears the cached settings.
+     */
+    clear() {
+        this.#entries.clear();
+    }
+    /**
+     * Removes the cached settings for the specified action.
+     * @param id Action instance identifier.
+     */
+    delete(id) {
+        this.#entries.delete(id);
+    }
+    /**
+     * Gets the cached settings for the specified action.
+     * @param id Action instance identifier.
+     * @returns The cached settings when present; otherwise `undefined`.
+     */
+    get(id) {
+        const settings = this.#entries.get(id);
+        return settings !== undefined ? structuredClone(settings) : undefined;
+    }
+    /**
+     * Sets the cached settings for the specified action.
+     * @param id Action instance identifier.
+     * @param settings The settings to cache.
+     */
+    set(id, settings) {
+        this.#entries.set(id, structuredClone(settings));
+    }
+}
+/**
+ * Singleton instance of the settings cache.
+ */
+const settingsCache = new SettingsCache();
+
+/**
  * Configuration shared by action components that must not depend on the plugin settings module.
  */
 const actionConfig = {
     /**
-     * Determines whether settings requests should use message identifiers and action settings cache behavior.
+     * Determines the behavior of when `onDidReceiveSettings` and `onDidReceiveGlobalSettings` are fired.
+     *
+     * - `false` (default) — `onDidReceiveSettings` and `onDidReceiveGlobalSettings` are only fired
+     * after the settings are updated within the property inspector.
+     * - `true` — `onDidReceiveSettings` and `onDidReceiveGlobalSettings` are fired after the settings
+     * are updated within the property inspector, and after calling `action.getSettings()` and
+     * `streamDeck.settings.getGlobalSettings()` respectively.
+     *
+     * This option replaces `useExperimentalMessageIdentifiers`, with inverted behavior.
      */
-    useExperimentalMessageIdentifiers: false,
+    useLegacySettingsBehavior: false,
 };
 
 const __items$1 = new Map();
 /**
- * Provides a read-only store of Stream Deck devices.
+ * Provides a read-only store of Stream Deck actions.
  */
 class ReadOnlyActionStore extends Enumerable {
     /**
@@ -6984,18 +6219,6 @@ class SendToPluginEvent extends Event {
 }
 
 /**
- * Validates the `SDKVersion` within the manifest fulfils the minimum required version for the specified
- * feature; when the version is not fulfilled, an error is thrown with the feature formatted into the message.
- * @param minimumVersion Minimum required SDKVersion.
- * @param feature Feature that requires the version.
- */
-function requiresSDKVersion(minimumVersion, feature) {
-    const sdkVersion = getSDKVersion();
-    if (sdkVersion !== null && minimumVersion > sdkVersion) {
-        throw new Error(`[ERR_NOT_SUPPORTED]: ${feature} requires manifest SDK version ${minimumVersion} or higher, but found version ${sdkVersion}; please update the "SDKVersion" in the plugin's manifest to ${minimumVersion} or higher.`);
-    }
-}
-/**
  * Validates the {@link streamDeckVersion} and manifest's `Software.MinimumVersion` are at least the {@link minimumVersion};
  * when the version is not fulfilled, an error is thrown with the {@link feature} formatted into the message.
  * @param minimumVersion Minimum required version.
@@ -7020,26 +6243,44 @@ function requiresVersion(minimumVersion, streamDeckVersion, feature) {
 
 const settings = {
     /**
-     * Available from Stream Deck 7.1; determines whether message identifiers should be sent when getting
-     * action-instance or global settings.
+     * Determines the behavior of when `onDidReceiveSettings` and `onDidReceiveGlobalSettings` are fired.
      *
-     * When `true`, the did-receive events associated with settings are only emitted when the action-instance
-     * or global settings are changed in the property inspector.
-     * @returns The value.
+     * - `false` (default) — `onDidReceiveSettings` and `onDidReceiveGlobalSettings` are only fired
+     * after the settings are updated within the property inspector.
+     * - `true` — `onDidReceiveSettings` and `onDidReceiveGlobalSettings` are fired after the settings
+     * are updated within the property inspector, and after calling `action.getSettings()` and
+     * `streamDeck.settings.getGlobalSettings()` respectively.
+     *
+     * This option replaces `useExperimentalMessageIdentifiers`, with inverted behavior.
      */
-    get useExperimentalMessageIdentifiers() {
-        return actionConfig.useExperimentalMessageIdentifiers;
+    get useLegacySettingsBehavior() {
+        return actionConfig.useLegacySettingsBehavior;
     },
     /**
-     * Available from Stream Deck 7.1; determines whether message identifiers should be sent when getting
-     * action-instance or global settings.
+     * Determines the behavior of when `onDidReceiveSettings` and `onDidReceiveGlobalSettings` are fired.
      *
-     * When `true`, the did-receive events associated with settings are only emitted when the action-instance
-     * or global settings are changed in the property inspector.
+     * - `false` (default) — `onDidReceiveSettings` and `onDidReceiveGlobalSettings` are only fired
+     * after the settings are updated within the property inspector.
+     * - `true` — `onDidReceiveSettings` and `onDidReceiveGlobalSettings` are fired after the settings
+     * are updated within the property inspector, and after calling `action.getSettings()` and
+     * `streamDeck.settings.getGlobalSettings()` respectively.
+     *
+     * This option replaces `useExperimentalMessageIdentifiers`, with inverted behavior.
      */
-    set useExperimentalMessageIdentifiers(value) {
-        requiresVersion(7.1, connection.version, "Message identifiers");
-        actionConfig.useExperimentalMessageIdentifiers = value;
+    set useLegacySettingsBehavior(value) {
+        const prev = actionConfig.useLegacySettingsBehavior;
+        if (prev === value) {
+            return;
+        }
+        try {
+            actionConfig.useLegacySettingsBehavior = value;
+            validateSettingsBehavior();
+            settingsCache.clear();
+        }
+        catch (err) {
+            actionConfig.useLegacySettingsBehavior = prev;
+            throw err;
+        }
     },
     /**
      * Gets the global settings associated with the plugin.
@@ -7057,8 +6298,10 @@ const settings = {
         });
     },
     /**
-     * Occurs when the global settings are requested, or when the the global settings were updated in
-     * the property inspector.
+     * Occurs when the global settings are updated within the property inspector.
+     *
+     * When `streamDeck.settings.useLegacySettingsBehavior` is set to `true`, this event will also
+     * occur when calling `getGlobalSettings()`.
      * @template T The type of settings associated with the action.
      * @param listener Function to be invoked when the event occurs.
      * @returns A disposable that removes the listener.
@@ -7066,15 +6309,17 @@ const settings = {
     onDidReceiveGlobalSettings: (listener) => {
         return connection.disposableOn("didReceiveGlobalSettings", (ev) => {
             // Do nothing when the global settings were requested.
-            if (settings.useExperimentalMessageIdentifiers && ev.id) {
+            if (!settings.useLegacySettingsBehavior && ev.id) {
                 return;
             }
             listener(new DidReceiveGlobalSettingsEvent(ev));
         });
     },
     /**
-     * Occurs when the settings associated with an action instance are requested, or when the the settings
-     * were updated in the property inspector.
+     * Occurs when the settings, associated with an action, are updated within the property inspector.
+     *
+     * When `streamDeck.settings.useLegacySettingsBehavior` is set to `true`, this event will also
+     * occur when calling `getSettings()` on an action.
      * @template T The type of settings associated with the action.
      * @param listener Function to be invoked when the event occurs.
      * @returns A disposable that removes the listener.
@@ -7082,7 +6327,7 @@ const settings = {
     onDidReceiveSettings: (listener) => {
         return connection.disposableOn("didReceiveSettings", (ev) => {
             // Do nothing when the action's settings were requested.
-            if (settings.useExperimentalMessageIdentifiers && ev.id) {
+            if (!settings.useLegacySettingsBehavior && ev.id) {
                 return;
             }
             const action = actionStore.getActionById(ev.context);
@@ -7109,6 +6354,15 @@ const settings = {
         });
     },
 };
+/**
+ * Validates the current settings behavior is compatible with the Stream Deck version, and the
+ * minimum version defined within the manifest.
+ */
+function validateSettingsBehavior() {
+    if (!settings.useLegacySettingsBehavior) {
+        requiresVersion(7.1, connection.version, "Default onDidReceiveSettings/onDidReceiveGlobalSettings behavior");
+    }
+}
 
 /**
  * Controller capable of sending/receiving payloads with the property inspector, and listening for events.
@@ -7225,44 +6479,6 @@ class UIController {
 }
 const ui = new UIController();
 
-/**
- * Provides a cache for action settings, keyed by action instance identifier.
- */
-class SettingsCache {
-    /**
-     * Underlying map of action ID to cached settings.
-     */
-    #entries = new Map();
-    /**
-     * Removes the cached settings for the specified action.
-     * @param id Action instance identifier.
-     */
-    delete(id) {
-        this.#entries.delete(id);
-    }
-    /**
-     * Gets the cached settings for the specified action.
-     * @param id Action instance identifier.
-     * @returns The cached settings when present; otherwise `undefined`.
-     */
-    get(id) {
-        const settings = this.#entries.get(id);
-        return settings !== undefined ? structuredClone(settings) : undefined;
-    }
-    /**
-     * Sets the cached settings for the specified action.
-     * @param id Action instance identifier.
-     * @param settings The settings to cache.
-     */
-    set(id, settings) {
-        this.#entries.set(id, structuredClone(settings));
-    }
-}
-/**
- * Singleton instance of the settings cache.
- */
-const settingsCache = new SettingsCache();
-
 const __items = new Map();
 /**
  * Provides a read-only store of Stream Deck devices.
@@ -7370,13 +6586,13 @@ class ActionContext {
 
 const REQUEST_TIMEOUT = 15 * 1000; // 15s
 /**
- * Provides a contextualized instance of an {@link Action}, allowing for direct communication with the Stream Deck.
- * @template T The type of settings associated with the action.
+ * Provides a contextualized instance of an action, allowing for direct communication with the Stream Deck.
+ * @template TSettings The type of settings associated with the action.
  */
-class Action extends ActionContext {
+class ActionBase extends ActionContext {
     /**
-     * Gets the resources (files) associated with this action; these resources are embedded into the
-     * action when it is exported, either individually, or as part of a profile.
+     * Gets the resources (files) associated with this action; these resources are embedded into the action when it is
+     * exported, either individually, or as part of a profile.
      *
      * Available from Stream Deck 7.1.
      * @returns The resources.
@@ -7388,11 +6604,10 @@ class Action extends ActionContext {
     }
     /**
      * Gets the settings associated this action instance.
-     * @template U The type of settings associated with the action.D
      * @returns Promise containing the action instance's settings.
      */
     async getSettings() {
-        if (actionConfig.useExperimentalMessageIdentifiers) {
+        if (!actionConfig.useLegacySettingsBehavior) {
             const cached = settingsCache.get(this.id);
             if (cached !== undefined) {
                 logger.trace(JSON.stringify({
@@ -7422,8 +6637,15 @@ class Action extends ActionContext {
         return this.controllerType === "Keypad";
     }
     /**
-     * Sets the resources (files) associated with this action; these resources are embedded into the
-     * action when it is exported, either individually, or as part of a profile.
+     * Determines whether this instance is an Infobar.
+     * @returns `true` when this instance is an Infobar; otherwise `false`.
+     */
+    isNeoInfobar() {
+        return this.controllerType === "Neo";
+    }
+    /**
+     * Sets the resources (files) associated with this action; these resources are embedded into the action when it is
+     * exported, either individually, or as part of a profile.
      *
      * Available from Stream Deck 7.1.
      * @example
@@ -7443,7 +6665,7 @@ class Action extends ActionContext {
         });
     }
     /**
-     * Sets the settings associated with this action instance. Use in conjunction with {@link Action.getSettings}.
+     * Sets the settings associated with this action instance.
      * @param value Settings to persist.
      * @returns `Promise` resolved when the settings are sent to Stream Deck.
      */
@@ -7453,16 +6675,6 @@ class Action extends ActionContext {
             event: "setSettings",
             context: this.id,
             payload: value,
-        });
-    }
-    /**
-     * Temporarily shows an alert (i.e. warning), in the form of an exclamation mark in a yellow triangle, on this action instance. Used to provide visual feedback when an action failed.
-     * @returns `Promise` resolved when the request to show an alert has been sent to Stream Deck.
-     */
-    showAlert() {
-        return connection.send({
-            event: "showAlert",
-            context: this.id,
         });
     }
     /**
@@ -7499,11 +6711,11 @@ class Action extends ActionContext {
 
 /**
  * Provides a contextualized instance of a dial action.
- * @template T The type of settings associated with the action.
+ * @template TSettings The type of settings associated with the action.
  */
-class DialAction extends Action {
+class DialAction extends ActionBase {
     /**
-     * Private backing field for {@link DialAction.coordinates}.
+     * Private backing field for the coordinates.
      */
     #coordinates;
     /**
@@ -7526,7 +6738,7 @@ class DialAction extends Action {
     }
     /**
      * Sets the feedback for the current layout associated with this action instance, allowing for the visual items to be updated. Layouts are a powerful way to provide dynamic information
-     * to users, and can be assigned in the manifest, or dynamically via {@link Action.setFeedbackLayout}.
+     * to users, and can be assigned in the manifest, or dynamically via {@link DialAction.setFeedbackLayout}.
      *
      * The {@link feedback} payload defines which items within the layout will be updated, and are identified by their property name (defined as the `key` in the layout's definition).
      * The values can either by a complete new definition, a `string` for layout item types of `text` and `pixmap`, or a `number` for layout item types of `bar` and `gbar`.
@@ -7542,7 +6754,7 @@ class DialAction extends Action {
     }
     /**
      * Sets the layout associated with this action instance. The layout must be either a built-in layout identifier, or path to a local layout JSON file within the plugin's folder.
-     * Use in conjunction with {@link Action.setFeedback} to update the layout's current items' settings.
+     * Use in conjunction with {@link DialAction.setFeedback} to update the layout's current items' settings.
      * @param layout Name of a pre-defined layout, or relative path to a custom one.
      * @returns `Promise` resolved when the new layout has been sent to Stream Deck.
      */
@@ -7599,6 +6811,16 @@ class DialAction extends Action {
         });
     }
     /**
+     * Shows a temporary alert (i.e. warning) indicator on the touch strip associated with the action.
+     * @returns `Promise` resolved when the request to show an alert has been sent to Stream Deck.
+     */
+    showAlert() {
+        return connection.send({
+            event: "showAlert",
+            context: this.id,
+        });
+    }
+    /**
      * @inheritdoc
      */
     toJSON() {
@@ -7611,11 +6833,11 @@ class DialAction extends Action {
 
 /**
  * Provides a contextualized instance of a key action.
- * @template T The type of settings associated with the action.
+ * @template TSettings The type of settings associated with the action.
  */
-class KeyAction extends Action {
+class KeyAction extends ActionBase {
     /**
-     * Private backing field for {@link KeyAction.coordinates}.
+     * Private backing field for the coordinates.
      */
     #coordinates;
     /**
@@ -7700,7 +6922,18 @@ class KeyAction extends Action {
         });
     }
     /**
-     * Temporarily shows an "OK" (i.e. success), in the form of a check-mark in a green circle, on this action instance. Used to provide visual feedback when an action successfully
+     * Shows a temporary alert (i.e. warning), in the form of an exclamation mark in a yellow triangle, on the key.
+     * @returns `Promise` resolved when the request to show an alert has been sent to Stream Deck.
+     */
+    showAlert() {
+        return connection.send({
+            event: "showAlert",
+            context: this.id,
+        });
+    }
+    /**
+     * Temporarily shows an "OK" (i.e. success), in the form of a check-mark in a green circle, on this action instance.
+     * Used to provide visual feedback when an action successfully
      * executed.
      * @returns `Promise` resolved when the request to show an "OK" has been sent to Stream Deck.
      */
@@ -7722,6 +6955,77 @@ class KeyAction extends Action {
     }
 }
 
+/**
+ * Provides a contextualized instance of a Neo Infobar action found on Stream Deck Neo.
+ * @template TSettings The type of settings associated with the action.
+ */
+class NeoInfobarAction extends ActionBase {
+    /**
+     * Private backing field for the coordinates.
+     */
+    #coordinates;
+    /**
+     * Initializes a new instance of the {@see NeoInfobarAction} class.
+     * @param source Source of the action.
+     */
+    constructor(source) {
+        super(source);
+        if (source.payload.controller !== "Neo") {
+            throw new Error("Unable to create NeoInfobarAction; source event controller is not 'Neo'");
+        }
+        this.#coordinates = Object.freeze(source.payload.coordinates);
+    }
+    /**
+     * Coordinates of the Infobar.
+     * @returns The coordinates.
+     */
+    get coordinates() {
+        return this.#coordinates;
+    }
+    /**
+     * Sets the feedback for the current layout associated with this action instance, allowing for the visual items to be
+     * updated. Layouts are a powerful way to provide dynamic information to users, and can be assigned in the manifest,
+     * or dynamically via `setFeedbackLayout`.
+     *
+     * The `feedback` payload defines which items within the layout will be updated, and are identified by their property
+     * name (defined as the `key` in the layout's definition). The values can either be a complete new definition, a `string`
+     * for layout item types of `text` and `pixmap`, or a `number` for layout item types of `bar` and `gbar`.
+     * @param feedback Object containing information about the layout items to be updated.
+     * @returns `Promise` resolved when the request to set the `feedback` has been sent to Stream Deck.
+     */
+    setFeedback(feedback) {
+        return connection.send({
+            event: "setFeedback",
+            context: this.id,
+            payload: feedback,
+        });
+    }
+    /**
+     * Sets the layout associated with this action instance. The layout must be a path to a local layout JSON file within
+     * the plugin's folder. Use in conjunction with `setFeedback` to update the layout's current items' settings.
+     * @param layout Relative path to the layout file.
+     * @returns `Promise` resolved when the new layout has been sent to Stream Deck.
+     */
+    setFeedbackLayout(layout) {
+        return connection.send({
+            event: "setFeedbackLayout",
+            context: this.id,
+            payload: {
+                layout,
+            },
+        });
+    }
+    /**
+     * @inheritdoc
+     */
+    toJSON() {
+        return {
+            ...super.toJSON(),
+            coordinates: this.coordinates,
+        };
+    }
+}
+
 const manifest = new Lazy(() => getManifest());
 /**
  * Provides functions, and information, for interacting with Stream Deck actions.
@@ -7734,15 +7038,15 @@ class ActionService extends ReadOnlyActionStore {
         super();
         // Adds the action to the store.
         connection.prependListener("willAppear", (ev) => {
-            const action = ev.payload.controller === "Encoder" ? new DialAction(ev) : new KeyAction(ev);
+            const action = this.#createAction(ev);
             actionStore.set(action);
-            if (actionConfig.useExperimentalMessageIdentifiers) {
+            if (!actionConfig.useLegacySettingsBehavior) {
                 settingsCache.set(ev.context, ev.payload.settings);
             }
         });
         // Update the settings cache when settings are received.
         connection.prependListener("didReceiveSettings", (ev) => {
-            if (actionConfig.useExperimentalMessageIdentifiers) {
+            if (!actionConfig.useLegacySettingsBehavior) {
                 settingsCache.set(ev.context, ev.payload.settings);
             }
         });
@@ -7795,7 +7099,7 @@ class ActionService extends ReadOnlyActionStore {
         });
     }
     /**
-     * Occurs when the resources were updated within the property inspector.
+     * Occurs when the resources are updated within the property inspector.
      * @param listener Function to be invoked when the event occurs.
      * @returns A disposable that, when disposed, removes the listener.
      */
@@ -7840,7 +7144,7 @@ class ActionService extends ReadOnlyActionStore {
         });
     }
     /**
-     * Occurs when the user updates an action's title settings in the Stream Deck application. See also {@link Action.setTitle}.
+     * Occurs when the user updates an action's title settings in the Stream Deck application.
      * @template T The type of settings associated with the action.
      * @param listener Function to be invoked when the event occurs.
      * @returns A disposable that, when disposed, removes the listener.
@@ -7940,6 +7244,21 @@ class ActionService extends ReadOnlyActionStore {
         route(this.onTouchTap, action.onTouchTap);
         route(this.onWillAppear, action.onWillAppear);
         route(this.onWillDisappear, action.onWillDisappear);
+    }
+    /**
+     * Creates an instance of an action from its associated controller.
+     * @param ev Event that contains the controller.
+     * @returns The action instance.
+     */
+    #createAction(ev) {
+        switch (ev.payload.controller) {
+            case "Encoder":
+                return new DialAction(ev);
+            case "Neo":
+                return new NeoInfobarAction(ev);
+            default:
+                return new KeyAction(ev);
+        }
     }
 }
 /**
@@ -8202,25 +7521,9 @@ function openUrl(url) {
         },
     });
 }
-/**
- * Gets the secrets associated with the plugin.
- * @returns `Promise` resolved with the secrets associated with the plugin.
- */
-function getSecrets() {
-    requiresVersion(6.9, connection.version, "Secrets");
-    requiresSDKVersion(3, "Secrets");
-    return new Promise((resolve) => {
-        connection.once("didReceiveSecrets", (ev) => resolve(ev.payload.secrets));
-        connection.send({
-            event: "getSecrets",
-            context: connection.registrationParameters.pluginUUID,
-        });
-    });
-}
 
 var system = /*#__PURE__*/Object.freeze({
     __proto__: null,
-    getSecrets: getSecrets,
     onApplicationDidLaunch: onApplicationDidLaunch,
     onApplicationDidTerminate: onApplicationDidTerminate,
     onDidReceiveDeepLink: onDidReceiveDeepLink,
@@ -8331,10 +7634,10 @@ const streamDeck = {
     },
     /**
      * Connects the plugin to the Stream Deck.
-     * @returns A promise resolved when a connection has been established.
      */
-    connect() {
-        return connection.connect();
+    async connect() {
+        validateSettingsBehavior();
+        await connection.connect();
     },
 };
 
