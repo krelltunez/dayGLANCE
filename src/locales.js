@@ -17,9 +17,19 @@
 // precache ceiling in vite.config.js — and made every user pay for five
 // languages they cannot read. Each language is its own chunk instead, small
 // enough to precache individually.
-const loaderModules = import.meta.glob('../public/locales/*/translation.json', {
-  import: 'default',
-});
+//
+// English is the exception: i18n.js imports it eagerly as the fallback, so it
+// is in the main chunk regardless. It is left out of the glob and served from
+// that same import, rather than also being offered as a lazy chunk that the
+// bundler can only ignore.
+import en from '../public/locales/en/translation.json';
+
+const loaderModules = {
+  ...import.meta.glob(['../public/locales/*/translation.json', '!../public/locales/en/translation.json'], {
+    import: 'default',
+  }),
+  '../public/locales/en/translation.json': () => Promise.resolve(en),
+};
 
 // "../public/locales/pt/translation.json" -> "pt"
 function tagOf(path) {

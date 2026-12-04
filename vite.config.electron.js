@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'fs';
-import { BUILD_TARGET } from './vite.buildTarget.js';
+import { BUILD_TARGET, CHUNK_SIZE_WARNING_LIMIT } from './vite.buildTarget.js';
 
 const pkg = JSON.parse(readFileSync('./package.json', 'utf-8'));
 
@@ -54,6 +54,7 @@ export default defineConfig({
   },
   build: {
     target: BUILD_TARGET,
+    chunkSizeWarningLimit: CHUNK_SIZE_WARNING_LIMIT,
     sourcemap: false,
     outDir: 'dist',
     emptyOutDir: true,

@@ -11,3 +11,12 @@
 // Raise it deliberately, with the platforms' minimum versions in hand, not as
 // a side effect of a bundler upgrade.
 export const BUILD_TARGET = ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'];
+
+// The service worker precaches no file larger than this; a chunk over it
+// silently drops out of the offline copy (the main chunk crossed 3 MiB in
+// 2026-08, hence 4). That, not Vite's generic 500 kB download hint, is the
+// size that matters here: the bundle is precached on the web and loaded from
+// disk in the Electron, Android and iOS shells. So every config's chunk-size
+// warning fires at the same line (Vite counts it in units of 1000 bytes).
+export const PRECACHE_MAX_BYTES = 4 * 1024 * 1024;
+export const CHUNK_SIZE_WARNING_LIMIT = PRECACHE_MAX_BYTES / 1000;
