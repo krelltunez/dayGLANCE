@@ -269,10 +269,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // In-app updates (direct-download builds; electron/appUpdater.ts). The main
   // process owns the updater: the page reads a snapshot and asks for a check,
   // a download, or a restart, and only the main window is answered. Every call
-  // resolves to the snapshot { supported, phase, version, percent, error,
-  // checkedAt, checkFailed, autoDownload, currentVersion, releaseUrl };
-  // `supported: false`
-  // is a build that does not update itself (a .deb, a development run).
+  // resolves to the snapshot { supported, installsOnQuit, phase, version,
+  // percent, error, checkedAt, checkFailed, autoDownload, currentVersion,
+  // releaseUrl }; `supported: false`
+  // is a build that does not update itself (an unpacked directory, a
+  // development run). `installsOnQuit: false` is a .deb, whose install asks
+  // for a password and so waits for the user (electron/appUpdaterDeb.ts).
   // The Mac App Store build has no listener behind these channels at all, and
   // the page does not call them there (src/hooks/useAppUpdates.js).
   updater: {

@@ -4,10 +4,11 @@
 // Two paths, and exactly one runs:
 //
 //  - The in-app updater (direct-download desktop builds: Windows, macOS, the
-//    Linux AppImage). The main process owns it (electron/appUpdater.ts); this
-//    hook mirrors its snapshot and exposes the four things the page can ask
-//    for. docs/desktop-auto-update.md is the design.
-//  - The release notice everything else has always had (web, Docker, a .deb,
+//    Linux AppImage and .deb). The main process owns it
+//    (electron/appUpdater.ts); this hook mirrors its snapshot and exposes the
+//    four things the page can ask for. docs/desktop-auto-update.md is the
+//    design.
+//  - The release notice everything else has always had (web, Docker,
 //    mobile): a look at the latest GitHub release every six hours, shown in
 //    Settings › About with a link. Moved here unchanged from App.jsx.
 //
@@ -39,11 +40,12 @@ const isSnapshot = (value) => !!value && typeof value === 'object' && typeof val
 /**
  * What the Settings dot shows for an updater snapshot: a version that is
  * waiting on the user (to download it, or to restart) and that they have not
- * dismissed. A download in progress asks nothing of them, so it shows nothing.
+ * dismissed. A download in progress asks nothing of them, so it shows nothing;
+ * an install in progress is theirs (a .deb's is waiting on their password).
  */
 export function updateInfoFromSnapshot(snapshot, dismissedVersion) {
   if (!snapshot?.supported) return null;
-  if (snapshot.phase !== 'available' && snapshot.phase !== 'ready') return null;
+  if (!['available', 'ready', 'installing'].includes(snapshot.phase)) return null;
   if (!snapshot.version || snapshot.version === dismissedVersion) return null;
   return { updateAvailable: true, latestVersion: snapshot.version, releaseUrl: snapshot.releaseUrl, releaseNotes: '', source: 'updater' };
 }

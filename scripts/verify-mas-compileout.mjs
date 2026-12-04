@@ -70,6 +70,7 @@ check('Resources/mcp-bridge bundled bridge', existsSync(join(resourcesDir, 'mcp-
 const asarFiles = new Set(asarList.split('\n').map((l) => l.trim()));
 check('dist-electron/appUpdater.js in app.asar', asarFiles.has('/dist-electron/appUpdater.js'));
 check('dist-electron/appUpdaterController.js in app.asar', asarFiles.has('/dist-electron/appUpdaterController.js'));
+check('dist-electron/appUpdaterDeb.js in app.asar', asarFiles.has('/dist-electron/appUpdaterDeb.js'));
 check('node_modules/electron-updater in app.asar', asarFiles.has('/node_modules/electron-updater/package.json'));
 check('Resources/app-update.yml update feed', existsSync(join(resourcesDir, 'app-update.yml')));
 

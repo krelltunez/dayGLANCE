@@ -13,32 +13,35 @@ const DISMISSED_KEY = 'dayglance-update-dismissed';
  *  - `notice`: the highlighted box, for a state that has something to say or
  *    to ask (an update on offer, a download running, a restart, a failure).
  *    Dismissing hides it for that version only, and only where it was asking.
- *  - `status`: the quiet line beside the Check button.
+ *  - `status`: the quiet line beside the Check button. A dismissed update
+ *    that is ready says what happens to it: it installs on quit, or (a .deb,
+ *    whose install asks for a password) it waits, and a check brings its
+ *    Restart button back.
  */
 export function updateSectionView(snapshot, dismissedVersion) {
   const { phase, version } = snapshot;
   const dismissed = !!version && version === dismissedVersion;
   let notice = null;
-  if (phase === 'downloading' || phase === 'error') notice = phase;
+  if (phase === 'downloading' || phase === 'installing' || phase === 'error') notice = phase;
   else if ((phase === 'available' || phase === 'ready') && !dismissed) notice = phase;
 
   let status = null;
   if (phase === 'checking') status = 'checking';
   else if (phase === 'current') status = 'current';
-  else if (phase === 'ready' && dismissed) status = 'installsOnQuit';
+  else if (phase === 'ready' && dismissed) status = snapshot.installsOnQuit === false ? 'ready' : 'installsOnQuit';
   else if (phase === 'available' && dismissed) status = 'available';
 
   return {
     notice,
     status,
     dismissible: notice === 'available' || notice === 'ready',
-    busy: phase === 'checking' || phase === 'downloading',
+    busy: phase === 'checking' || phase === 'downloading' || phase === 'installing',
   };
 }
 
 /**
  * Settings › About, in the desktop builds that update themselves (Windows,
- * macOS, the Linux AppImage): what the updater is doing, the button that
+ * macOS, the Linux AppImage and .deb): what the updater is doing, the button that
  * finishes it, a manual check, and whether new versions download on their own.
  * The main process owns all of it (electron/appUpdater.ts); this shows the
  * snapshot `useAppUpdates` mirrors and sends the user's four requests.
@@ -54,6 +57,9 @@ export default function DesktopUpdateSection() {
 
   const view = updateSectionView(snapshot, updateDismissedVersion);
   const { version, percent } = snapshot;
+  // A .deb: the system installs it and asks for a password, so it goes in
+  // when the user restarts to update and never on quit.
+  const viaPackageManager = snapshot.installsOnQuit === false;
 
   const dismiss = () => {
     setUpdateDismissedVersion(version);
@@ -96,6 +102,7 @@ export default function DesktopUpdateSection() {
     checking: t('settings.updateChecking'),
     current: t('settings.updateUpToDate'),
     installsOnQuit: t('settings.updateInstallsOnQuit', { version }),
+    ready: t('settings.updateReady', { version }),
     available: t('settings.updateAvailable', { version }),
   }[view.status] || null;
 
@@ -140,7 +147,15 @@ export default function DesktopUpdateSection() {
               {view.notice === 'ready' && (
                 <>
                   <div className={noticeTitle}>{t('settings.updateReady', { version })}</div>
-                  <div className={noticeHint}>{t('settings.updateReadyHint')}</div>
+                  <div className={noticeHint}>{t(viaPackageManager ? 'settings.updateReadyHintPackage' : 'settings.updateReadyHint')}</div>
+                  {snapshot.error && (
+                    <>
+                      <div className={noticeHint} data-desktop-update-install-failed>{t('settings.updateInstallFailed')}</div>
+                      <div className={`text-[11px] mt-1 font-mono break-words ${darkMode ? 'text-blue-400/60' : 'text-blue-700/60'}`} data-desktop-update-error>
+                        {snapshot.error}
+                      </div>
+                    </>
+                  )}
                   <div className="flex items-center gap-3 mt-2 flex-wrap">
                     <button type="button" data-desktop-update-restart onClick={() => desktopUpdater.install()} className={primaryButton}>
                       <RefreshCw size={14} />
@@ -148,6 +163,12 @@ export default function DesktopUpdateSection() {
                     </button>
                     {releaseLink}
                   </div>
+                </>
+              )}
+              {view.notice === 'installing' && (
+                <>
+                  <div className={noticeTitle} aria-live="polite">{t('settings.updateInstalling', { version })}</div>
+                  <div className={noticeHint}>{t('settings.updateInstallingHint')}</div>
                 </>
               )}
               {view.notice === 'error' && (
@@ -204,7 +225,7 @@ export default function DesktopUpdateSection() {
         cardId="autoDownloadUpdates"
         icon={Download}
         title={t('settings.updateAutoDownload')}
-        hint={t('settings.updateAutoDownloadHint')}
+        hint={t(viaPackageManager ? 'settings.updateAutoDownloadHintPackage' : 'settings.updateAutoDownloadHint')}
         checked={snapshot.autoDownload}
         onToggle={(on) => desktopUpdater.setAutoDownload(on)}
         darkMode={darkMode} textPrimary={textPrimary} textSecondary={textSecondary} borderClass={borderClass}

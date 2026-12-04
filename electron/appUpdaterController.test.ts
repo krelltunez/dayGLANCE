@@ -3,10 +3,11 @@ import { EventEmitter } from 'node:events';
 import {
   CHECK_INTERVAL_MS, INITIAL_UPDATE_STATE, RELEASES_URL, RETRY_INTERVAL_MS, createUpdateController, devFeedUrl, errorLine,
   nextCheckDelay, reduceUpdate, releaseUrlFor, updateMode,
+  type DownloadedUpdate, type InstallResult, type PackageInstaller,
   type UpdateEvent, type UpdateSnapshot, type UpdateState, type UpdaterLike,
 } from './appUpdaterController';
 
-const base = { isPackaged: true, isMas: false, isWindowsStore: false, isAppImage: false, devFeed: false };
+const base = { isPackaged: true, isMas: false, isWindowsStore: false, isAppImage: false, isDebInstall: false, devFeed: false };
 
 describe('which builds update themselves', () => {
   it('the Windows installer and the macOS direct build do', () => {
@@ -18,9 +19,17 @@ describe('which builds update themselves', () => {
     expect(updateMode({ ...base, platform: 'win32', isWindowsStore: true })).toBe('none');
     expect(updateMode({ ...base, platform: 'darwin', isMas: true, isPackaged: false, devFeed: true })).toBe('none');
   });
-  it('on Linux only the AppImage does; a .deb belongs to the package manager', () => {
+  it('on Linux the AppImage replaces itself, and anything dpkg does not know keeps the notice', () => {
     expect(updateMode({ ...base, platform: 'linux', isAppImage: true })).toBe('auto');
     expect(updateMode({ ...base, platform: 'linux', isAppImage: false })).toBe('none');
+  });
+  it('an installed .deb is updated through the package manager', () => {
+    expect(updateMode({ ...base, platform: 'linux', isDebInstall: true })).toBe('deb');
+    // The AppImage is the file that is running, whatever else is installed.
+    expect(updateMode({ ...base, platform: 'linux', isAppImage: true, isDebInstall: true })).toBe('auto');
+    // dpkg owning something means nothing off Linux, or in a development run.
+    expect(updateMode({ ...base, platform: 'win32', isDebInstall: true })).toBe('auto');
+    expect(updateMode({ ...base, platform: 'linux', isPackaged: false, isDebInstall: true })).toBe('none');
   });
   it('an unpackaged run does only against a test feed', () => {
     expect(updateMode({ ...base, platform: 'win32', isPackaged: false })).toBe('none');
@@ -139,6 +148,37 @@ describe('the update state', () => {
   });
 });
 
+describe('a package manager’s install (a .deb)', () => {
+  const ready = run([{ type: 'available', version: '5.19.0', at: 1 }, { type: 'downloaded', version: '5.19.0' }]);
+  const installing = reduceUpdate(ready, { type: 'install-started' });
+
+  it('starts only from a downloaded update', () => {
+    expect(installing).toMatchObject({ phase: 'installing', version: '5.19.0', error: null });
+    const offered = run([{ type: 'available', version: '5.19.0', at: 1 }]);
+    expect(reduceUpdate(offered, { type: 'install-started' })).toBe(offered);
+  });
+  it('is moved by nothing but its own end', () => {
+    const others: UpdateEvent[] = [
+      { type: 'checking', manual: true }, { type: 'available', version: '5.20.0', at: 9 }, { type: 'not-available', at: 9 },
+      { type: 'download-started', manual: true }, { type: 'progress', percent: 10 }, { type: 'downloaded', version: '5.20.0' },
+      { type: 'error', message: 'offline' }, { type: 'install-started' },
+    ];
+    for (const event of others) expect(reduceUpdate(installing, event)).toBe(installing);
+  });
+  it('a dismissed password prompt goes back to ready and reports nothing', () => {
+    expect(reduceUpdate(installing, { type: 'install-failed', message: null })).toMatchObject({ phase: 'ready', version: '5.19.0', error: null });
+  });
+  it('a failure goes back to ready with its reason: the download is still good', () => {
+    const failed = reduceUpdate(installing, { type: 'install-failed', message: 'E: Could not get lock\n  at somewhere' });
+    expect(failed).toMatchObject({ phase: 'ready', version: '5.19.0', error: 'E: Could not get lock' });
+    // The next attempt starts clean.
+    expect(reduceUpdate(failed, { type: 'install-started' })).toMatchObject({ phase: 'installing', error: null });
+  });
+  it('a failure with nothing installing or ready changes nothing', () => {
+    expect(reduceUpdate(INITIAL_UPDATE_STATE, { type: 'install-failed', message: 'late' })).toBe(INITIAL_UPDATE_STATE);
+  });
+});
+
 describe('the release link', () => {
   it('is the version’s own page, or the latest release when none is known', () => {
     expect(releaseUrlFor('5.19.0')).toBe(`${RELEASES_URL}/tag/v5.19.0`);
@@ -197,6 +237,20 @@ class FakeUpdater extends EventEmitter implements UpdaterLike {
   async downloadUpdate() { this.downloads += 1; await this.onDownload(); return []; }
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean) { this.installs.push([isSilent, isForceRunAfter]); this.onInstall(); }
 
+  /** What 'update-downloaded' carries: the feed's entries and where the file went. Null: no file reported. */
+  downloadedFile: ((version: string) => string | null) = (version) => `/home/u/.cache/dayglance-updater/pending/dayglance_${version}_amd64.deb`;
+  downloadedInfo(version: string) {
+    const file = this.downloadedFile(version);
+    return {
+      version,
+      files: [
+        { url: `dayGLANCE-${version}-x86_64.AppImage`, sha512: 'appimage-sum', size: 1 },
+        { url: `dayglance_${version}_amd64.deb`, sha512: 'deb-sum', size: 2 },
+      ],
+      ...(file ? { downloadedFile: file } : {}),
+    };
+  }
+
   /** A check that finds `version`, downloading it when autoDownload is on, as the real one does. */
   finds(version: string, download: 'ok' | 'fails' = 'ok') {
     this.onCheck = () => {
@@ -204,7 +258,7 @@ class FakeUpdater extends EventEmitter implements UpdaterLike {
       if (!this.autoDownload) return;
       this.emit('download-progress', { percent: 50 });
       if (download === 'ok') {
-        this.emit('update-downloaded', { version });
+        this.emit('update-downloaded', this.downloadedInfo(version));
         this.autoDownloadResult = Promise.resolve([]);
       } else {
         // The library emits 'error' AND rejects the promise it hands back,
@@ -215,7 +269,7 @@ class FakeUpdater extends EventEmitter implements UpdaterLike {
     };
     this.onDownload = () => {
       this.emit('download-progress', { percent: 50 });
-      if (download === 'ok') this.emit('update-downloaded', { version });
+      if (download === 'ok') this.emit('update-downloaded', this.downloadedInfo(version));
       else { this.emit('error', new Error('sha512 checksum mismatch')); throw new Error('sha512 checksum mismatch'); }
     };
   }
@@ -230,14 +284,31 @@ class FakeUpdater extends EventEmitter implements UpdaterLike {
   }
 }
 
-function harness(opts: { updater?: FakeUpdater | null; autoDownload?: boolean } = {}) {
+/** A package manager whose install ends when the test says so. */
+class FakeInstaller implements PackageInstaller {
+  calls: DownloadedUpdate[] = [];
+  private finish: ((result: InstallResult) => void) | null = null;
+  private fail: ((err: Error) => void) | null = null;
+  install(update: DownloadedUpdate): Promise<InstallResult> {
+    this.calls.push(update);
+    return new Promise((resolve, reject) => { this.finish = resolve; this.fail = reject; });
+  }
+  async ends(result: InstallResult) { this.finish?.(result); await flush(); }
+  async throws(err: Error) { this.fail?.(err); await flush(); }
+}
+const flush = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); };
+
+function harness(opts: { updater?: FakeUpdater | null; autoDownload?: boolean; installer?: FakeInstaller } = {}) {
   const updater = opts.updater === undefined ? new FakeUpdater() : opts.updater;
   const settings = { autoDownload: opts.autoDownload ?? true };
   const pushed: UpdateSnapshot[] = [];
   const logs: string[] = [];
+  const relaunches: number[] = [];
   let clock = 1000;
   const controller = createUpdateController({
     updater,
+    installer: opts.installer,
+    relaunch: () => { relaunches.push(clock); },
     currentVersion: '5.18.1',
     getAutoDownload: () => settings.autoDownload,
     setAutoDownload: (v) => { settings.autoDownload = v; },
@@ -245,7 +316,7 @@ function harness(opts: { updater?: FakeUpdater | null; autoDownload?: boolean } 
     log: (m) => logs.push(m),
     now: () => (clock += 1),
   });
-  return { updater, settings, pushed, logs, controller };
+  return { updater, settings, pushed, logs, relaunches, controller };
 }
 
 describe('the update controller', () => {
@@ -365,7 +436,113 @@ describe('the update controller', () => {
     h.updater!.onInstall = () => { throw new Error('installer is gone'); };
     expect(h.controller.install()).toBe(false);
     expect(h.logs.join('\n')).toContain('installer is gone');
-    expect(h.controller.snapshot().phase).toBe('ready');
+    expect(h.controller.snapshot()).toMatchObject({ phase: 'ready', error: 'installer is gone' });
+  });
+
+  it('says it installs on quit', () => {
+    expect(harness().controller.snapshot().installsOnQuit).toBe(true);
+    expect(harness({ updater: null }).controller.snapshot().installsOnQuit).toBe(false);
+  });
+
+  describe('with a package manager doing the install (a .deb)', () => {
+    const readyHarness = async () => {
+      const installer = new FakeInstaller();
+      const h = harness({ installer });
+      h.updater!.finds('5.19.0');
+      await h.controller.backgroundCheck();
+      expect(h.controller.snapshot().phase).toBe('ready');
+      return { ...h, installer };
+    };
+
+    it('never installs on quit: that would be a password prompt as the app closes', async () => {
+      const h = await readyHarness();
+      expect(h.updater!.autoInstallOnAppQuit).toBe(false);
+      expect(h.controller.snapshot().installsOnQuit).toBe(false);
+      expect(h.logs.join('\n')).toContain('installs when the user restarts to update');
+    });
+
+    it('hands the installer the downloaded file and the feed’s checksums, and not the library’s install', async () => {
+      const h = await readyHarness();
+      expect(h.controller.install()).toBe(true);
+      expect(h.installer.calls).toEqual([{
+        version: '5.19.0',
+        file: '/home/u/.cache/dayglance-updater/pending/dayglance_5.19.0_amd64.deb',
+        files: [
+          { url: 'dayGLANCE-5.19.0-x86_64.AppImage', sha512: 'appimage-sum', size: 1 },
+          { url: 'dayglance_5.19.0_amd64.deb', sha512: 'deb-sum', size: 2 },
+        ],
+      }]);
+      expect(h.updater!.installs).toEqual([]);
+      expect(h.controller.snapshot().phase).toBe('installing');
+      expect(h.pushed.at(-1)!.phase).toBe('installing');
+    });
+
+    it('reopens the app once the new version is installed, and not before', async () => {
+      const h = await readyHarness();
+      h.controller.install();
+      expect(h.relaunches).toEqual([]);
+      await h.installer.ends({ ok: true });
+      expect(h.relaunches).toHaveLength(1);
+    });
+
+    it('a dismissed password prompt leaves the update ready, with nothing to report', async () => {
+      const h = await readyHarness();
+      h.controller.install();
+      await h.installer.ends({ ok: false, cancelled: true });
+      expect(h.controller.snapshot()).toMatchObject({ phase: 'ready', version: '5.19.0', error: null });
+      expect(h.relaunches).toEqual([]);
+      expect(h.controller.readyVersion()).toBe('5.19.0');
+    });
+
+    it('a failed install leaves the update ready with the reason, and can be tried again', async () => {
+      const h = await readyHarness();
+      h.controller.install();
+      await h.installer.ends({ ok: false, message: 'E: Could not get lock /var/lib/dpkg/lock-frontend' });
+      expect(h.controller.snapshot()).toMatchObject({ phase: 'ready', error: 'E: Could not get lock /var/lib/dpkg/lock-frontend' });
+      expect(h.relaunches).toEqual([]);
+      expect(h.controller.install()).toBe(true);
+      expect(h.controller.snapshot()).toMatchObject({ phase: 'installing', error: null });
+      await h.installer.ends({ ok: true });
+      expect(h.relaunches).toHaveLength(1);
+    });
+
+    it('an installer that throws is a failed install', async () => {
+      const h = await readyHarness();
+      h.controller.install();
+      await h.installer.throws(new Error('spawn EACCES'));
+      expect(h.controller.snapshot()).toMatchObject({ phase: 'ready', error: 'spawn EACCES' });
+    });
+
+    it('runs one install at a time, and no check while it runs', async () => {
+      const h = await readyHarness();
+      const checks = h.updater!.checks;
+      expect(h.controller.install()).toBe(true);
+      expect(h.controller.install()).toBe(false);
+      expect(h.installer.calls).toHaveLength(1);
+      expect(h.controller.readyVersion()).toBeNull();
+      await h.controller.check();
+      await h.controller.backgroundCheck();
+      expect(h.updater!.checks).toBe(checks);
+      expect(h.controller.snapshot().phase).toBe('installing');
+    });
+
+    it('with no file reported by the download, says so instead of asking for a password', async () => {
+      const installer = new FakeInstaller();
+      const updater = new FakeUpdater();
+      updater.downloadedFile = () => null;
+      const h = harness({ updater, installer });
+      updater.finds('5.19.0');
+      await h.controller.backgroundCheck();
+      expect(h.controller.install()).toBe(false);
+      expect(installer.calls).toEqual([]);
+      expect(h.controller.snapshot()).toMatchObject({ phase: 'ready', error: 'The downloaded update was not found' });
+    });
+
+    it('an installer is ignored where there is no updater', () => {
+      const h = harness({ updater: null, installer: new FakeInstaller() });
+      expect(h.controller.snapshot()).toMatchObject({ supported: false, installsOnQuit: false });
+      expect(h.controller.install()).toBe(false);
+    });
   });
 
   it('the setting is saved, applied to the updater, and pushed to the page', () => {

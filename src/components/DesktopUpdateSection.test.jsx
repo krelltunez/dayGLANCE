@@ -56,6 +56,17 @@ describe('which parts of the section a snapshot shows', () => {
     expect(updateSectionView(snapshot({ phase: 'current' }), null)).toMatchObject({ notice: null, status: 'current' });
     expect(updateSectionView(snapshot({ phase: 'checking' }), null)).toMatchObject({ notice: null, status: 'checking', busy: true });
   });
+  it('an install the package manager is running is shown, dismissed or not, and nothing else can be started', () => {
+    const installing = snapshot({ phase: 'installing', version: '5.19.0', installsOnQuit: false });
+    expect(updateSectionView(installing, null)).toMatchObject({ notice: 'installing', dismissible: false, busy: true });
+    expect(updateSectionView(installing, '5.19.0')).toMatchObject({ notice: 'installing', busy: true });
+  });
+  it('a dismissed .deb update does not claim to install on quit: it waits', () => {
+    expect(updateSectionView(snapshot({ phase: 'ready', version: '5.19.0', installsOnQuit: false }), '5.19.0'))
+      .toMatchObject({ notice: null, status: 'ready' });
+    expect(updateSectionView(snapshot({ phase: 'ready', version: '5.19.0', installsOnQuit: true }), '5.19.0'))
+      .toMatchObject({ notice: null, status: 'installsOnQuit' });
+  });
   it('a dismissed version drops to the status line, and only that version', () => {
     expect(updateSectionView(snapshot({ phase: 'ready', version: '5.19.0' }), '5.19.0')).toMatchObject({ notice: null, status: 'installsOnQuit' });
     expect(updateSectionView(snapshot({ phase: 'available', version: '5.19.0' }), '5.19.0')).toMatchObject({ notice: null, status: 'available' });
@@ -112,6 +123,53 @@ describe('DesktopUpdateSection', () => {
     expect(out).toContain('settings.updateReady(5.19.0)');
     expect(out).toContain('settings.updateReadyHint');
     expect(out).toContain('data-desktop-update-restart');
+  });
+
+  it('ready, where restarting installs it for itself: no word of a password, no failure line', () => {
+    const out = html(snapshot({ phase: 'ready', version: '5.19.0', installsOnQuit: true }));
+    expect(out).not.toContain('settings.updateReadyHintPackage');
+    expect(out).not.toContain('data-desktop-update-install-failed');
+    expect(out).toContain('settings.updateAutoDownloadHint');
+    expect(out).not.toContain('settings.updateAutoDownloadHintPackage');
+  });
+
+  describe('a .deb, which the system installs behind its password prompt', () => {
+    const deb = (over) => snapshot({ version: '5.19.0', installsOnQuit: false, ...over });
+
+    it('ready: says the system will ask for a password, and never that it installs on quit', () => {
+      const out = html(deb({ phase: 'ready' }));
+      expect(out).toContain('settings.updateReadyHintPackage');
+      expect(out).not.toMatch(/settings\.updateReadyHint</);
+      expect(out).toContain('data-desktop-update-restart');
+      expect(out).toContain('settings.updateAutoDownloadHintPackage');
+      expect(out).not.toMatch(/settings\.updateAutoDownloadHint</);
+    });
+
+    it('installing: says to enter the password, with nothing to press', () => {
+      const out = html(deb({ phase: 'installing' }));
+      expect(out).toContain('data-desktop-update-notice="installing"');
+      expect(out).toContain('settings.updateInstalling(5.19.0)');
+      expect(out).toContain('settings.updateInstallingHint');
+      expect(out).not.toContain('data-desktop-update-restart');
+      expect(out).not.toContain('data-desktop-update-dismiss');
+      expect(out).toMatch(/data-desktop-update-check="true"[^>]*disabled/);
+    });
+
+    it('a failed install: still ready to try again, with apt’s reason and the release page', () => {
+      const out = html(deb({ phase: 'ready', error: 'E: Could not get lock /var/lib/dpkg/lock-frontend' }));
+      expect(out).toContain('data-desktop-update-notice="ready"');
+      expect(out).toContain('settings.updateInstallFailed');
+      expect(out).toMatch(/data-desktop-update-error="true">E: Could not get lock \/var\/lib\/dpkg\/lock-frontend</);
+      expect(out).toContain('data-desktop-update-restart');
+      expect(out).toContain('href="https://example.test/r"');
+    });
+
+    it('dismissed: one quiet line that it is ready, not that it installs on quit', () => {
+      const out = html(deb({ phase: 'ready' }), { updateDismissedVersion: '5.19.0' });
+      expect(out).not.toContain('data-desktop-update-notice');
+      expect(out).toContain('settings.updateReady(5.19.0)');
+      expect(out).not.toContain('settings.updateInstallsOnQuit');
+    });
   });
 
   it('error: the failure, its one line, a retry and the release page', () => {

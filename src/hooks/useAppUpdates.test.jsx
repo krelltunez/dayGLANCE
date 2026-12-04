@@ -65,6 +65,10 @@ describe('what the Settings dot shows for an updater snapshot', () => {
       .toEqual({ updateAvailable: true, latestVersion: '5.19.0', releaseUrl: 'u', releaseNotes: '', source: 'updater' });
     expect(updateInfoFromSnapshot(snapshot({ phase: 'ready', version: '5.19.0' }), null)).toMatchObject({ latestVersion: '5.19.0' });
   });
+  it('a .deb’s install in progress: it is waiting on their password', () => {
+    expect(updateInfoFromSnapshot(snapshot({ phase: 'installing', version: '5.19.0', installsOnQuit: false }), null))
+      .toMatchObject({ latestVersion: '5.19.0', source: 'updater' });
+  });
   it('nothing while it downloads, checks, fails, or is current', () => {
     for (const phase of ['idle', 'checking', 'downloading', 'current', 'error']) {
       expect(updateInfoFromSnapshot(snapshot({ phase, version: '5.19.0' }), null), phase).toBeNull();
@@ -188,7 +192,7 @@ describe('useAppUpdates', () => {
     });
   });
 
-  it('a desktop build that does not update itself (a .deb) keeps the release notice', async () => {
+  it('a desktop build that does not update itself (an unpacked directory) keeps the release notice', async () => {
     const fake = fakeUpdaterApi(snapshot({ supported: false }));
     globalThis.window.electronAPI = { isElectron: true, isMAS: false, updater: fake.api };
     await mount();

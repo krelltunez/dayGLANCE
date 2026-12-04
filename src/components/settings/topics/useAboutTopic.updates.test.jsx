@@ -45,7 +45,7 @@ const fromRelease = { updateAvailable: true, latestVersion: '5.19.0', releaseUrl
 const fromUpdater = { updateAvailable: true, latestVersion: '5.19.0', releaseUrl: 'https://example.test/r', source: 'updater' };
 
 describe('Settings › About: updates', () => {
-  it('web, Docker, a .deb: the notice that links to the release, and the red mark', () => {
+  it('web, Docker, an unpacked Linux build: the notice that links to the release, and the red mark', () => {
     const html = render({ updateInfo: fromRelease });
     expect(html).toContain('data-release-notice');
     expect(html).toContain('href="https://example.test/release"');

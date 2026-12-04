@@ -105,6 +105,10 @@ In-app updates (Electron), whenever `electron/appUpdater*`, the `publish` or
 - From the previous release, installed on Windows, on a Mac and as an
   AppImage: the new one is found, downloaded, and installed both ways (the
   Restart button, and quitting with it waiting).
+- From the previous release installed as a `.deb`: the new one is found and
+  downloaded; **Restart to update** brings the system's password prompt and
+  the app reopens on the new version (`apt list --installed dayglance`);
+  dismissing the prompt leaves the update ready; quitting installs nothing.
 - Windows, with the window closed to the tray: the tray menu offers the
   restart.
 - The MAS build has no updater: no "Check for updates" in Settings › About,
