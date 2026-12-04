@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALL_FEED_FILES, isGithubSafeName } from '../scripts/update-metadata-lib.mjs';
+import { DEB_PACKAGE_NAME } from './appUpdaterDeb';
 
 const require = createRequire(import.meta.url);
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -84,6 +85,17 @@ describe('the targets the updater can install', () => {
     const appImage = targets('linux').find((t) => t.target === 'AppImage');
     expect(appImage?.arch).toEqual(expect.arrayContaining(['x64', 'arm64']));
   });
+
+  it('Linux builds the .deb for both architectures, under the package name the updater looks for', () => {
+    const deb = targets('linux').find((t) => t.target === 'deb');
+    expect(deb?.arch).toEqual(expect.arrayContaining(['x64', 'arm64']));
+    // The app decides it is the installed .deb by asking dpkg which package
+    // owns its executable, and electron-builder names the package after
+    // package.json. A rename of either without the other turns the .deb's
+    // updater off without a word.
+    expect(pkg.name).toBe(DEB_PACKAGE_NAME);
+    expect(direct().deb?.packageName ?? direct().linux?.packageName ?? pkg.name).toBe(DEB_PACKAGE_NAME);
+  });
 });
 
 describe('the Mac App Store build carries no updater', () => {
@@ -124,9 +136,9 @@ describe('the Mac App Store build carries no updater', () => {
     expect(main).toMatch(/import type \{ AppUpdaterHandle \} from '\.\/appUpdater\.js'/);
   });
 
-  it('the updater is exactly the two appUpdater* modules the pattern excludes', () => {
+  it('the updater is exactly the appUpdater* modules the pattern excludes', () => {
     const excluded = sources.filter((f) => f.startsWith('appUpdater'));
-    expect(excluded.sort()).toEqual(['appUpdater.ts', 'appUpdaterController.ts']);
+    expect(excluded.sort()).toEqual(['appUpdater.ts', 'appUpdaterController.ts', 'appUpdaterDeb.ts']);
   });
 });
 

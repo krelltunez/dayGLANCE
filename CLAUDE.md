@@ -116,8 +116,13 @@ rules that are load-bearing:
   changed `artifactName` goes through `scripts/verify-update-metadata.mjs`
   (run by `release-desktop.yml` on every build host and again before the
   draft is created); extend `scripts/update-metadata-lib.mjs` with it.
-- **Only the AppImage updates itself on Linux.** A `.deb` belongs to the
-  package manager and keeps the release notice.
+- **On Linux the AppImage replaces itself; a `.deb` is installed by `apt`,
+  on request.** `electron/appUpdaterDeb.ts` decides it is the installed
+  `.deb` by asking dpkg who owns the executable, and installs the download
+  with `pkexec apt-get`, not with the library's install. It never installs on
+  quit (a password prompt as the app closes), it hashes the file again before
+  the step that runs as root, and it finds `pkexec` and `apt-get` in fixed
+  system directories, never on `PATH`. Keep all three.
 
 # Todoist integration
 

@@ -13,8 +13,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   FIRST_CHECK_DELAY_MS, createUpdateController, devFeedUrl, errorLine, nextCheckDelay, updateMode,
-  type UpdateController, type UpdaterLike,
+  type PackageInstaller, type UpdateController, type UpdateMode, type UpdaterLike,
 } from './appUpdaterController.js';
+import { createDebInstaller, isDebInstall } from './appUpdaterDeb.js';
 
 export interface AppUpdaterDeps {
   /** The main window's webContents, or null while there is none. The only page that may drive updates. */
@@ -32,7 +33,7 @@ export interface AppUpdaterHandle {
   install(): boolean;
 }
 
-async function loadUpdater(feed: string | null, log: (message: string) => void): Promise<UpdaterLike> {
+async function loadUpdater(mode: UpdateMode, feed: string | null, log: (message: string) => void): Promise<UpdaterLike> {
   // electron-updater is CommonJS; from this ES module its named exports are
   // on the default export.
   const mod = await import('electron-updater');
@@ -40,9 +41,13 @@ async function loadUpdater(feed: string | null, log: (message: string) => void):
   // On Linux the library's own autoUpdater picks its class from
   // resources/package-type, a file the deb target writes into the directory
   // the AppImage is built from too, so which one an AppImage carries depends
-  // on the order the targets were built in. This build updates itself only as
-  // an AppImage (updateMode), so it says so instead of reading that file.
-  const autoUpdater = process.platform === 'linux' ? new lib.AppImageUpdater() : lib.autoUpdater;
+  // on the order the targets were built in. updateMode has already decided
+  // which this is (from APPIMAGE, and from dpkg), so the class is named
+  // instead of read from that file. The .deb class is used for its check and
+  // its download; the install is appUpdaterDeb.ts's.
+  const autoUpdater = mode === 'deb'
+    ? new lib.DebUpdater()
+    : process.platform === 'linux' ? new lib.AppImageUpdater() : lib.autoUpdater;
   // Its own milestones (found a version, where it downloads from, what was
   // verified) go to the startup log, which is what a user can send. Errors
   // are logged once, by the controller.
@@ -72,27 +77,42 @@ async function loadUpdater(feed: string | null, log: (message: string) => void):
  */
 export async function registerAppUpdater(deps: AppUpdaterDeps): Promise<AppUpdaterHandle> {
   const feed = devFeedUrl(app.isPackaged, process.env);
+  const isAppImage = Boolean(process.env.APPIMAGE);
   const mode = updateMode({
     platform: process.platform,
     isPackaged: app.isPackaged,
     isMas: process.mas === true,
     isWindowsStore: process.windowsStore === true,
-    isAppImage: Boolean(process.env.APPIMAGE),
+    isAppImage,
+    // Only asked where it can matter: one short dpkg query at startup.
+    isDebInstall: process.platform === 'linux' && app.isPackaged && !isAppImage && await isDebInstall(process.execPath),
     devFeed: feed != null,
   });
 
   let updater: UpdaterLike | null = null;
-  if (mode === 'auto') {
+  if (mode !== 'none') {
     try {
-      updater = await loadUpdater(feed, deps.log);
+      updater = await loadUpdater(mode, feed, deps.log);
     } catch (err) {
       // A build with no feed written into it (app-update.yml) lands here.
       deps.log(`updater: could not start, this build will not update itself: ${errorLine(err)}`);
     }
   }
 
+  const installer: PackageInstaller | null = mode === 'deb'
+    ? createDebInstaller({ isRoot: process.getuid?.() === 0, log: deps.log })
+    : null;
+
   const controller: UpdateController = createUpdateController({
     updater,
+    installer,
+    // After apt has installed the new version over this one: the files on
+    // disk are the new app, so reopening it is the update.
+    relaunch: () => {
+      deps.prepareToQuit();
+      app.relaunch();
+      app.quit();
+    },
     currentVersion: app.getVersion(),
     getAutoDownload: deps.getAutoDownload,
     setAutoDownload: deps.setAutoDownload,
@@ -131,9 +151,9 @@ export async function registerAppUpdater(deps: AppUpdaterDeps): Promise<AppUpdat
       }, delay).unref?.();
     };
     schedule(FIRST_CHECK_DELAY_MS);
-    deps.log('updater: on, first check shortly');
+    deps.log(`updater: on${mode === 'deb' ? ' (.deb: downloads here, installs through apt when asked)' : ''}, first check shortly`);
   } else {
-    deps.log(`updater: off for this build (${mode === 'auto' ? 'failed to load' : 'not a self-updating package'})`);
+    deps.log(`updater: off for this build (${mode === 'none' ? 'not a self-updating package' : 'failed to load'})`);
   }
 
   return {

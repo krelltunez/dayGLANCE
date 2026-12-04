@@ -151,15 +151,25 @@ describe('a feed file against the files beside it', () => {
       .toEqual(['latest-mac.yml does not name the Intel zip (-mac.zip)']);
   });
 
-  it('Linux needs the AppImage of its own architecture, a .deb alone is not enough', async () => {
+  // Two kinds of install read each Linux feed: the AppImage replaces itself
+  // with the AppImage, and an installed .deb hands the .deb to apt.
+  it('Linux needs both the AppImage and the .deb, each of the feed’s own architecture', async () => {
     const dir = temp();
     await release(dir, 'latest-linux.yml', { 'dayglance_5.19.0_amd64.deb': 'd' });
     expect(await verifyFeedFile({ dir, name: 'latest-linux.yml', version: '5.19.0' }))
       .toEqual(['latest-linux.yml does not name the x64 AppImage']);
-    await release(dir, 'latest-linux-arm64.yml', { 'dayGLANCE-5.19.0-x86_64.AppImage': 'x' });
-    expect(await verifyFeedFile({ dir, name: 'latest-linux-arm64.yml', version: '5.19.0' }))
-      .toEqual(['latest-linux-arm64.yml does not name the arm64 AppImage']);
-    await release(dir, 'latest-linux-arm64.yml', { 'dayGLANCE-5.19.0-arm64.AppImage': 'x' });
+    await release(dir, 'latest-linux.yml', { 'dayGLANCE-5.19.0-x86_64.AppImage': 'x' });
+    expect(await verifyFeedFile({ dir, name: 'latest-linux.yml', version: '5.19.0' }))
+      .toEqual(['latest-linux.yml does not name the x64 .deb (_amd64.deb)']);
+    await release(dir, 'latest-linux.yml', { 'dayGLANCE-5.19.0-x86_64.AppImage': 'x', 'dayglance_5.19.0_arm64.deb': 'd' });
+    expect(await verifyFeedFile({ dir, name: 'latest-linux.yml', version: '5.19.0' }))
+      .toEqual(['latest-linux.yml does not name the x64 .deb (_amd64.deb)']);
+    await release(dir, 'latest-linux-arm64.yml', { 'dayGLANCE-5.19.0-x86_64.AppImage': 'x', 'dayglance_5.19.0_amd64.deb': 'd' });
+    expect(await verifyFeedFile({ dir, name: 'latest-linux-arm64.yml', version: '5.19.0' })).toEqual([
+      'latest-linux-arm64.yml does not name the arm64 AppImage',
+      'latest-linux-arm64.yml does not name the arm64 .deb (_arm64.deb)',
+    ]);
+    await release(dir, 'latest-linux-arm64.yml', { 'dayGLANCE-5.19.0-arm64.AppImage': 'x', 'dayglance_5.19.0_arm64.deb': 'd' });
     expect(await verifyFeedFile({ dir, name: 'latest-linux-arm64.yml', version: '5.19.0' })).toEqual([]);
   });
 });
@@ -215,7 +225,7 @@ describe('a whole release', () => {
     await release(dir, 'latest-mac.yml', { 'dayGLANCE-5.19.0-arm64-mac.zip': 'a', 'dayGLANCE-5.19.0-mac.zip': 'b' });
     await release(dir, 'latest-linux.yml', { 'dayGLANCE-5.19.0-x86_64.AppImage': 'x', 'dayglance_5.19.0_amd64.deb': 'd' });
     expect(await verifyUpdateMetadata({ dir, feeds: ALL_FEED_FILES, version: '5.19.0' })).toEqual(['latest-linux-arm64.yml is missing']);
-    await release(dir, 'latest-linux-arm64.yml', { 'dayGLANCE-5.19.0-arm64.AppImage': 'y' });
+    await release(dir, 'latest-linux-arm64.yml', { 'dayGLANCE-5.19.0-arm64.AppImage': 'y', 'dayglance_5.19.0_arm64.deb': 'e' });
     expect(await verifyUpdateMetadata({ dir, feeds: ALL_FEED_FILES, version: '5.19.0' })).toEqual([]);
   });
 });

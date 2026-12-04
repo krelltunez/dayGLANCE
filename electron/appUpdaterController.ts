@@ -7,8 +7,12 @@
 // excludes that prefix from the Mac App Store build, where the store delivers
 // updates and a second mechanism is not allowed.
 
-/** Whether this build replaces itself ('auto') or leaves updating to the user or a store ('none'). */
-export type UpdateMode = 'auto' | 'none';
+/**
+ * How this build is updated: it replaces itself ('auto'); it is a .deb, which
+ * the app downloads and the system's package manager installs ('deb'); or
+ * updating is left to the user or a store ('none').
+ */
+export type UpdateMode = 'auto' | 'deb' | 'none';
 
 export interface UpdateModeInput {
   platform: NodeJS.Platform;
@@ -19,6 +23,8 @@ export interface UpdateModeInput {
   isWindowsStore: boolean;
   /** Running from an AppImage (the APPIMAGE environment variable is set). */
   isAppImage: boolean;
+  /** The running executable belongs to the installed dayglance .deb (dpkg says so). */
+  isDebInstall: boolean;
   /** A development run pointed at a test feed (DAYGLANCE_UPDATE_FEED, unpackaged only). */
   devFeed: boolean;
 }
@@ -28,16 +34,23 @@ export interface UpdateModeInput {
  *
  *  - Store builds: never. The store owns their updates.
  *  - Windows (NSIS installer) and macOS (signed, from the zip): yes.
- *  - Linux: only the AppImage, which is one file the user owns. A .deb belongs
- *    to the package manager, and replacing it means asking for root, so it
- *    keeps the notice that links to the release.
+ *  - Linux: the AppImage, which is one file the user owns, replaces itself.
+ *    A .deb belongs to the package manager and replacing it means root: the
+ *    app downloads the new one and hands it to apt behind the system's
+ *    password prompt, when the user asks and never on quit (appUpdaterDeb.ts).
+ *    Anything else (an unpacked directory, another package format) keeps the
+ *    notice that links to the release.
  *  - An unpackaged run: only against a test feed.
  */
 export function updateMode(o: UpdateModeInput): UpdateMode {
   if (o.isMas || o.isWindowsStore) return 'none';
   if (!o.isPackaged) return o.devFeed ? 'auto' : 'none';
   if (o.platform === 'win32' || o.platform === 'darwin') return 'auto';
-  if (o.platform === 'linux') return o.isAppImage ? 'auto' : 'none';
+  if (o.platform === 'linux') {
+    // The AppImage first: it is the file that is running, whatever else is installed.
+    if (o.isAppImage) return 'auto';
+    return o.isDebInstall ? 'deb' : 'none';
+  }
   return 'none';
 }
 
@@ -67,8 +80,10 @@ export type UpdatePhase =
   /** A newer version exists and nothing has been downloaded. */
   | 'available'
   | 'downloading'
-  /** Downloaded and verified: installs on restart, or on the next quit. */
+  /** Downloaded and verified: installs on restart, and (except a .deb) on the next quit. */
   | 'ready'
+  /** A .deb only: the package manager is installing it, behind the system's password prompt. */
+  | 'installing'
   /** The last check found nothing newer. */
   | 'current'
   /** Something the user started has failed. */
@@ -105,6 +120,9 @@ export type UpdateEvent =
   | { type: 'download-started'; manual: boolean }
   | { type: 'progress'; percent: number }
   | { type: 'downloaded'; version: string }
+  | { type: 'install-started' }
+  /** `message` null: the user dismissed the password prompt, which is not a failure to report. */
+  | { type: 'install-failed'; message: string | null }
   | { type: 'error'; message: string };
 
 /** The first line of an error, bounded: electron-updater's messages carry a stack and, for a feed, the whole response. */
@@ -129,8 +147,12 @@ function clampPercent(percent: number): number {
  *    the app made on its own goes back to where it was (a laptop offline at
  *    startup is not an error to report), and a download the app started falls
  *    back to 'available', so the update is still offered.
+ *  - An install that fails leaves the update 'ready', with the reason beside
+ *    the Restart button: the download is still good. Nothing else moves an
+ *    install that is running.
  */
 export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateState {
+  if (state.phase === 'installing' && event.type !== 'install-failed') return state;
   switch (event.type) {
     case 'checking':
       if (state.phase === 'ready' || state.phase === 'downloading') return state;
@@ -152,6 +174,12 @@ export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateStat
       return { ...state, percent: clampPercent(event.percent) };
     case 'downloaded':
       return { ...state, phase: 'ready', version: event.version, percent: 100, error: null, manual: false };
+    case 'install-started':
+      if (state.phase !== 'ready') return state;
+      return { ...state, phase: 'installing', error: null };
+    case 'install-failed':
+      if (state.phase !== 'installing' && state.phase !== 'ready') return state;
+      return { ...state, phase: 'ready', error: event.message == null ? null : errorLine(event.message) };
     case 'error': {
       if (state.phase === 'ready') return state;
       const error = errorLine(event.message);
@@ -185,9 +213,40 @@ export interface UpdaterLike {
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
 }
 
+/** What electron-updater downloaded, as its 'update-downloaded' event reports it. */
+export interface DownloadedUpdate {
+  version: string;
+  /** Where the verified download is. */
+  file: string;
+  /** The feed's entries, each with the checksum the release recorded. */
+  files: Array<{ url: string; sha512: string }>;
+}
+
+export type InstallResult =
+  | { ok: true }
+  /** The user dismissed the password prompt. */
+  | { ok: false; cancelled: true }
+  | { ok: false; cancelled?: false; message: string };
+
+/**
+ * Installs a downloaded package through the system's package manager, for a
+ * build that cannot replace itself (the .deb: appUpdaterDeb.ts). Where there
+ * is one, electron-updater checks and downloads and this installs; the
+ * library's own install is not used.
+ */
+export interface PackageInstaller {
+  install(update: DownloadedUpdate): Promise<InstallResult>;
+}
+
 export interface UpdateSnapshot extends Omit<UpdateState, 'manual'> {
   /** This build updates itself. False means the page keeps its own notice. */
   supported: boolean;
+  /**
+   * A downloaded update goes in when the app quits. False for a .deb, whose
+   * install asks for a password: that happens when the user restarts to
+   * update, never as a prompt on the way out.
+   */
+  installsOnQuit: boolean;
   autoDownload: boolean;
   currentVersion: string;
   /** The release page for `version`, or the releases list. */
@@ -215,6 +274,10 @@ export function nextCheckDelay(snapshot: { checkFailed: boolean }): number {
 export interface UpdateControllerDeps {
   /** The updater, or null where this build does not update itself. */
   updater: UpdaterLike | null;
+  /** Where the package manager installs the download (a .deb), else absent. */
+  installer?: PackageInstaller | null;
+  /** Quit and reopen, after the package manager has installed the update. */
+  relaunch?(): void;
   currentVersion: string;
   getAutoDownload(): boolean;
   setAutoDownload(value: boolean): void;
@@ -232,7 +295,11 @@ export interface UpdateController {
   backgroundCheck(): Promise<void>;
   /** Download the update on offer (auto-download off, or after a failure). */
   download(): Promise<UpdateSnapshot>;
-  /** Quit, install and reopen. False when nothing is ready. */
+  /**
+   * Install and reopen. False when nothing is ready. For a .deb, true means
+   * the install has started: it ends with the app reopening, or back at
+   * 'ready' when the password prompt was dismissed or the install failed.
+   */
   install(): boolean;
   setAutoDownload(value: boolean): UpdateSnapshot;
   /** A downloaded update is waiting (for the tray menu). */
@@ -246,16 +313,23 @@ export interface UpdateController {
  * it, and the page offers a restart; either way it installs when the app next
  * quits. With it off, the check only reports, and nothing is fetched until
  * the user asks.
+ *
+ * With a package installer (a .deb) the library still checks and downloads,
+ * but the install is the installer's, started only by the user and never on
+ * quit, because it asks for a password.
  */
 export function createUpdateController(deps: UpdateControllerDeps): UpdateController {
   const { updater } = deps;
+  const installer = updater ? deps.installer ?? null : null;
   let state: UpdateState = { ...INITIAL_UPDATE_STATE };
+  let downloaded: DownloadedUpdate | null = null;
 
   const snapshot = (): UpdateSnapshot => {
     const { manual: _manual, ...shown } = state;
     return {
       ...shown,
       supported: updater != null,
+      installsOnQuit: updater != null && installer == null,
       autoDownload: deps.getAutoDownload(),
       currentVersion: deps.currentVersion,
       releaseUrl: releaseUrlFor(state.version),
@@ -272,8 +346,10 @@ export function createUpdateController(deps: UpdateControllerDeps): UpdateContro
   if (updater) {
     updater.autoDownload = deps.getAutoDownload();
     // A downloaded update goes in when the app quits, without a restart being
-    // asked for: the user who never opens Settings is still kept current.
-    updater.autoInstallOnAppQuit = true;
+    // asked for: the user who never opens Settings is still kept current. Not
+    // a package the system installs: that asks for a password, and a prompt
+    // appearing as the app closes is one nobody expects or waits for.
+    updater.autoInstallOnAppQuit = installer == null;
 
     updater.on('update-available', (info: { version?: unknown }) => {
       const version = typeof info?.version === 'string' ? info.version : '';
@@ -287,9 +363,13 @@ export function createUpdateController(deps: UpdateControllerDeps): UpdateContro
     updater.on('download-progress', (progress: { percent?: unknown }) => {
       if (typeof progress?.percent === 'number') apply({ type: 'progress', percent: progress.percent });
     });
-    updater.on('update-downloaded', (info: { version?: unknown }) => {
+    updater.on('update-downloaded', (info: { version?: unknown; downloadedFile?: unknown; files?: unknown }) => {
       const version = typeof info?.version === 'string' ? info.version : state.version ?? '';
-      deps.log(`update: ${version} downloaded, installs on restart or quit`);
+      const files = Array.isArray(info?.files)
+        ? info.files.filter((f): f is { url: string; sha512: string } => typeof f?.url === 'string' && typeof f?.sha512 === 'string')
+        : [];
+      downloaded = typeof info?.downloadedFile === 'string' ? { version, file: info.downloadedFile, files } : null;
+      deps.log(`update: ${version} downloaded, ${installer ? 'installs when the user restarts to update' : 'installs on restart or quit'}`);
       apply({ type: 'downloaded', version });
     });
     updater.on('error', (err: unknown) => {
@@ -302,7 +382,7 @@ export function createUpdateController(deps: UpdateControllerDeps): UpdateContro
     if (!updater) return;
     // One operation at a time: electron-updater shares a single check promise,
     // and a check during a download would only report what is already known.
-    if (state.phase === 'checking' || state.phase === 'downloading') return;
+    if (state.phase === 'checking' || state.phase === 'downloading' || state.phase === 'installing') return;
     apply({ type: 'checking', manual });
     try {
       const result = await updater.checkForUpdates() as { downloadPromise?: unknown } | null;
@@ -315,6 +395,31 @@ export function createUpdateController(deps: UpdateControllerDeps): UpdateContro
     } catch {
       // Reported through the 'error' event, which every failed check emits.
     }
+  };
+
+  // The package manager's install: asynchronous, so the app stays responsive
+  // behind the password prompt, and ending in a relaunch only once the new
+  // version is really installed.
+  const installPackage = async (pkg: PackageInstaller, update: DownloadedUpdate): Promise<void> => {
+    deps.log(`update: installing ${update.version} through the package manager`);
+    let result: InstallResult;
+    try {
+      result = await pkg.install(update);
+    } catch (err) {
+      result = { ok: false, message: errorLine(err) };
+    }
+    if (result.ok) {
+      deps.log(`update: ${update.version} installed, restarting`);
+      deps.relaunch?.();
+      return;
+    }
+    if (result.cancelled) {
+      deps.log('update: the password prompt was dismissed; the update stays ready');
+      apply({ type: 'install-failed', message: null });
+      return;
+    }
+    deps.log(`update: the install failed: ${errorLine(result.message)}`);
+    apply({ type: 'install-failed', message: result.message });
   };
 
   return {
@@ -338,6 +443,17 @@ export function createUpdateController(deps: UpdateControllerDeps): UpdateContro
     },
     install() {
       if (!updater || state.phase !== 'ready') return false;
+      if (installer) {
+        const update = downloaded;
+        if (!update) {
+          deps.log('update: nothing on disk to install');
+          apply({ type: 'install-failed', message: 'The downloaded update was not found' });
+          return false;
+        }
+        apply({ type: 'install-started' });
+        void installPackage(installer, update);
+        return true;
+      }
       deps.log(`update: restarting to install ${state.version ?? ''}`);
       try {
         // Not silent: on Windows the installer shows its short progress
@@ -351,8 +467,7 @@ export function createUpdateController(deps: UpdateControllerDeps): UpdateContro
         return true;
       } catch (err) {
         deps.log(`update: could not start the install: ${errorLine(err)}`);
-        state = { ...state, manual: true };
-        apply({ type: 'error', message: errorLine(err) });
+        apply({ type: 'install-failed', message: errorLine(err) });
         return false;
       }
     },

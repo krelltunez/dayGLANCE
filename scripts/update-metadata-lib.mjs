@@ -25,7 +25,9 @@ export const ALL_FEED_FILES = Object.values(FEED_FILES).flat();
 /**
  * What each feed has to name for its updater to find a file it can install:
  * the NSIS installer on Windows; a zip for each architecture on macOS (the
- * macOS updater installs from the zip, never the dmg); the AppImage on Linux.
+ * macOS updater installs from the zip, never the dmg); on Linux, for the
+ * feed's architecture, the AppImage (which replaces itself) and the .deb
+ * (which an installed .deb downloads and hands to apt).
  */
 export const REQUIRED_FILES = {
   'latest.yml': [{ what: 'the Windows installer (.exe)', test: (url) => /\.exe$/.test(url) }],
@@ -33,8 +35,14 @@ export const REQUIRED_FILES = {
     { what: 'the Apple silicon zip (-arm64-mac.zip)', test: (url) => /-arm64-mac\.zip$/.test(url) },
     { what: 'the Intel zip (-mac.zip)', test: (url) => /-mac\.zip$/.test(url) && !/-arm64-mac\.zip$/.test(url) },
   ],
-  'latest-linux.yml': [{ what: 'the x64 AppImage', test: (url) => /\.AppImage$/.test(url) && !/arm64/.test(url) }],
-  'latest-linux-arm64.yml': [{ what: 'the arm64 AppImage', test: (url) => /arm64\.AppImage$/.test(url) }],
+  'latest-linux.yml': [
+    { what: 'the x64 AppImage', test: (url) => /\.AppImage$/.test(url) && !/arm64/.test(url) },
+    { what: 'the x64 .deb (_amd64.deb)', test: (url) => /_amd64\.deb$/.test(url) },
+  ],
+  'latest-linux-arm64.yml': [
+    { what: 'the arm64 AppImage', test: (url) => /arm64\.AppImage$/.test(url) },
+    { what: 'the arm64 .deb (_arm64.deb)', test: (url) => /_arm64\.deb$/.test(url) },
+  ],
 };
 
 /** A name GitHub keeps as uploaded. Anything else it rewrites, and the feed would no longer match the asset. */
