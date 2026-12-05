@@ -1,0 +1,432 @@
+# Data dump: paste text, get goals, projects and tasks (v1)
+
+**Status:** Draft for review. Nothing is built.
+**Code references:** as of commit `15d92a8` on `main`; line numbers may drift.
+**Working name:** "Data dump" (feature key `dataDump`). The user-facing name is an open question.
+
+## Summary
+
+The user pastes a block of text (meeting notes, a planning document, a brain
+dump, an export from another app) or drops a `.txt` / `.md` file. One AI call
+turns it into a **proposal**: tasks, the projects they belong to, and
+occasionally a goal. The user reviews and edits the proposal, then creates
+everything in one step that one Undo reverses.
+
+Nothing is written until the user confirms. The review screen is the feature;
+the extraction only feeds it.
+
+## Scope
+
+- **In:** an input and review dialog (desktop and phone), a per-call options
+  argument on the AI client, a per-feature model setting, the prompt, a pure
+  validation module, a pure commit planner, one undo step, locale strings,
+  tests.
+- **Out (v1):** input larger than the cap (no chunking); PDF, Word, images and
+  other file types; editing or completing things that already exist;
+  scheduling, time blocks and recurring tasks; subtasks; creating areas;
+  fuzzy de-duplication; Obsidian-linked tasks; the tray popup; an MCP tool;
+  the Android/iOS share sheet.
+- **Not touched:** the task row. v1 adds **no field** to a task, goal or
+  project (no "created by dump" marker, no batch id), so none of the
+  four-subsystem work in CLAUDE.md "Adding a field to a task" applies.
+
+## Decisions
+
+| # | Decision |
+|---|---|
+| D1 | **Nothing is written before Create.** The pasted text and the proposal live in component memory only: not in localStorage, IndexedDB, backups, logs or the sync payload. |
+| D2 | **One call, capped input.** The cap is on estimated tokens, not characters, and is lower for Ollama (see Limits). Over the cap, Analyse is disabled and the counter says by how much. |
+| D3 | **v1 never schedules.** Every created task is unscheduled: in the Inbox, or unscheduled inside its project. A date the text states for an item becomes its `deadline`. A stated clock time stays in the title's words. |
+| D4 | **Existing structure first.** The prompt lists the user's open goals, projects and areas; a task that fits one is attached to it. A new project needs at least two tasks. A new goal needs the text to state an outcome. Areas are never created. |
+| D5 | **With Goals & Projects off, the proposal is flat tasks.** The prompt does not mention projects or goals, and validation drops any that come back. |
+| D6 | **Every proposed item carries a quote** from the pasted text. An item whose quote is not found in the text is shown unticked. This is the guard against invented tasks. |
+| D7 | **Doubt means unticked, not hidden.** Unverified quote, the model's own `sure: false`, or an exact title match with an open task: the row is shown, unticked, with the reason. |
+| D8 | **Creation goes through the existing pure planners** (`applyCreateGoal`, `applyCreateProject`, `applyCreateTask`), so a dump-created record is identical to a form-created or MCP-created one: colour inheritance, a project's New task defaults, assignees, the closed-project guard. |
+| D9 | **Create is all or nothing**, validated against live state at the moment of Create, not the state the proposal was built from. |
+| D10 | **One undo step, not redoable** (see Undo for why). |
+| D11 | **The feature has its own optional model setting**, defaulting to the main model. No allowlist. (See Model choice.) |
+| D12 | **Titles keep the language of the pasted text**, not the app's language. Everything the app itself says (labels, reasons, errors) follows the app's language as usual. |
+| D13 | **No non-AI fallback.** Unlike voice input there is no deterministic parser behind this. With the feature off or AI not usable, the entry points are not shown. |
+| D14 | **The tag that links a task to Obsidian is never accepted from the model.** `obsidian` is stripped from proposed tags. |
+
+## Model choice
+
+Two options were on the table: restrict the feature to a list of allowed
+models, or give it its own model setting.
+
+**Decision: its own model setting, optional, same provider and key.**
+
+- An allowlist does not fit a bring-your-own-key app. OpenRouter exposes
+  hundreds of ids, Ollama and Custom take any id, and ids retire: `ai.js`
+  already records a stale list as a shipped bug (the 2026-10-03 Gemini
+  report). An allowlist would refuse capable models the app has not heard of
+  and need a release for each new one.
+- A separate setting matches how the cost falls. Duration estimates and frame
+  nudges run often and are fine on a small model; a dump is rare and is the
+  one call where a larger model visibly pays for itself. One global model
+  forces the user to overpay for the first or under-serve the second.
+
+How it works:
+
+- `aiConfig.featureModels = { dataDump: { [provider]: modelId } }`. Keyed by
+  provider so switching provider and back keeps each choice. Absent or empty
+  means "use the main model". The map is generic on purpose: weekly summary or
+  smart scheduling can adopt it later without a new shape.
+- `aiConfigForFeature(config, featureKey)` in `ai.js` returns the config with
+  `model` replaced when an override exists for the current provider. Every
+  dump call uses it; nothing else changes.
+- Settings › AI: when the Data dump toggle is on, a "Model for data dump"
+  select appears beneath it: "Same as above (`<main model>`)", then the same
+  list the main selector shows (fetched list if present, else built-in), then
+  "Other" with a free-text id.
+- **Guidance instead of a gate.** Built-in list entries may carry
+  `light: true` (starting set: `gpt-4.1-nano`, `gemini-2.5-flash-lite`,
+  `llama3.2`). When the effective model is a known light one, Settings and the
+  input dialog show one line: "Works best with a larger model", with a link to
+  the setting. Unknown ids get no note and are never blocked.
+- **Failure points at the setting.** When a reply is truncated or unreadable,
+  the message names the model used and offers "Choose a model for data dump".
+- Not in v1: a different *provider* for this feature. That needs a second key
+  and a second connection test.
+
+The input dialog always shows which model will run, so the choice is never
+hidden.
+
+## Flow
+
+1. **Input.** A textarea, the size meter, the model line, and one privacy
+   line ("This text is sent to `<provider>`"; for Ollama, "processed by
+   Ollama at `<url>`"). Dropping a `.txt`, `.md` or `.markdown` file reads it
+   with `File.text()` and fills the textarea, or appends after a blank line if
+   it already has text. Any other type is refused with a message.
+2. **Analysing.** Indeterminate progress with elapsed time and Cancel. Cancel
+   aborts the request. One analysis at a time.
+3. **Review.** The proposal tree (below). Back returns to Input with the text
+   intact; analysing again after edits asks before discarding them.
+4. **Create.** Commit, close the dialog, show the toast: "Created 2 projects
+   and 14 tasks" with Undo.
+
+Any failure returns to Input **with the text intact** and a message:
+
+| Case | Message |
+|---|---|
+| Provider or network error | The provider's own message. |
+| Reply cut off | "The answer was cut off. Try a shorter text, or split it in two." Plus the model link. |
+| Unreadable reply | "The model replied in a format the app couldn't read." Plus the model link. |
+| Valid but empty | "Nothing to add was found in this text." Not an error state. |
+
+Closing the dialog with a proposal on screen asks before discarding it.
+
+### Entry points
+
+Shown only when `aiFeatureOn(aiConfig, 'dataDump')`:
+
+- Desktop and tablet: an action in the Inbox sidebar header, and in the Goals
+  space toolbar when Goals & Projects is on.
+- Phone: the same two places (Inbox, Goals tab).
+
+Exact placement and icon are open (see Open questions). Not offered in the
+tray popup, and not composed by `src/headless/` (that root is an allowlist).
+
+## Limits
+
+Constants in `src/dataDump/limits.js`. These are starting values to tune
+against real dumps, not measured ones.
+
+| Constant | Hosted providers | Ollama |
+|---|---|---|
+| `MAX_INPUT_TOKENS_EST` | 8,000 (about 5,000 English words) | 3,000 |
+| Output budget | 8,000 tokens | within `num_ctx` |
+| `num_ctx` sent with the call | n/a | 8,192 |
+| `MAX_TASKS` | 100 | 100 |
+| `MAX_NEW_PROJECTS` | 15 | 15 |
+| `MAX_NEW_GOALS` | 3 | 3 |
+| Existing projects listed in the prompt | 150, open only | 60 |
+| Existing tags listed | 50 | 50 |
+
+`estimateTokens(text)` is pure and deliberately conservative: CJK, kana and
+hangul characters count one each, everything else four characters to a token.
+The app ships Japanese and Chinese, where a character cap would be off by a
+factor of four.
+
+## The AI contract
+
+`dataDumpSystemPrompt(context)` and `dataDumpUserPrompt(text)` in
+`src/ai-prompts.js`.
+
+### Context sent
+
+- Today's date and the time zone (for "next Friday").
+- Existing areas, open goals and open projects (status `active` or `on-hold`;
+  never completed or archived), each with a **short alias** in place of its
+  id: `A1`, `G1`, `P1`. Aliases are mapped back locally. They cost fewer
+  tokens than UUIDs and models copy them without errors.
+- The user's tag vocabulary.
+- With Goals & Projects off: none of the structure, and a schema with only
+  `tasks`.
+
+Titles of existing tasks are **not** sent. The exact-match check in D7 is
+done locally.
+
+### Reply
+
+Flat lists with references. Uppercase aliases are existing records, lowercase
+keys are new ones from this reply.
+
+```json
+{
+  "goals":    [{ "key": "g1", "title": "", "area": "A2", "targetDate": null, "quote": "" }],
+  "projects": [{ "key": "p1", "title": "", "goal": "G3", "quote": "" }],
+  "tasks":    [{ "title": "", "project": "p1", "deadline": null, "duration": null,
+                 "priority": 0, "tags": [], "notes": "", "quote": "", "sure": true }]
+}
+```
+
+`goal` is `"G3"`, `"g1"` or `null`; `project` is `"P4"`, `"p1"` or `null`
+(Inbox).
+
+### Rules the prompt states
+
+- Extract only what the author has to **do**. Background, decisions already
+  made and other people's actions are not tasks. Fewer is better; when in
+  doubt leave it out, or include it with `sure: false`.
+- One task per action. Titles are short and imperative, in the language of
+  the text (D12).
+- `quote`: up to 120 characters copied verbatim from the text (D6).
+- `deadline`: only when the text gives a date for that item. Relative dates
+  resolve against today. Never invent one.
+- `duration`: one of 15, 30, 45, 60, 90, 120, 180, 240, or `null` to take the
+  default.
+- `tags`: zero to two, from the vocabulary where one fits.
+- Prefer an existing project. Create a project only for several related tasks
+  toward one deliverable. Create a goal only when the text states an outcome
+  ("Goal: ...", "by March we want ...").
+
+D12 needs `aiComplete` to skip its language suffix for this call (see AI
+client changes); the prompt states the title language itself.
+
+## Validation
+
+`normalizeDumpReply(raw, context)` in `src/dataDump/proposal.js`. Pure. It
+returns the proposal the review screen edits, or throws `DataDumpShapeError`
+for a reply with no usable shape (the `voiceParseResult.js` precedent: a wrong
+shape is an error, a right shape that is empty is not).
+
+- Resolve aliases. A reference that resolves to nothing becomes `null`: the
+  task goes to the Inbox group, the project becomes standalone.
+- Titles: trimmed, capped at 200 characters; an empty title drops the item.
+- Dates: strict `YYYY-MM-DD` and a real date, else dropped. A goal's target
+  date before today is dropped.
+- `duration` outside the set becomes `null`; `priority` is clamped to 0–3.
+- Tags: lowercased, `#` stripped, at most two, `obsidian` removed (D14).
+- A new project with no tasks is dropped. A new project with one task is
+  dropped and its task goes to the Inbox group.
+- Two tasks with the same normalised title in the same destination collapse
+  to one.
+- Caps applied in reply order; anything past a cap is dropped and a notice
+  says how many.
+- Each item gets `verified` (its quote, whitespace-normalised and
+  case-insensitive, occurs in the text) and `duplicate` (its normalised title
+  equals an open task's: Inbox, scheduled, or in the same project).
+- Initial tick: `verified && sure !== false && !duplicate`. A new goal or
+  project is ticked when verified.
+
+## Review
+
+`src/components/dataDump/DataDumpModal.jsx`, with the tree's rules in a pure
+reducer, `src/dataDump/reviewModel.js`.
+
+**Groups, in order:** Inbox; each existing project that receives tasks (with
+its goal's name); each new project (badge "New"), under its existing or new
+goal; new goals (badge "New").
+
+**Each task row:** tick box, title (editable inline), chips for deadline,
+duration, priority and tags, and a destination select (Inbox, any open
+project, any new project in this proposal). Expanding a row shows its quote.
+An unticked-by-default row shows why: "Not found in your text", "Not sure
+this is a task", "Already in your list?".
+
+**Editable in v1:** tick, title, destination, removing a deadline or tag
+chip, a new project's or goal's title, and a new project's goal (including
+none). Everything else is edited afterwards in the normal editors.
+
+**Cascade rules (in the reducer, tested):**
+
+- Unticking a new project unticks its tasks. Its row offers "Keep tasks in
+  Inbox", which moves them to the Inbox group instead.
+- Unticking a new goal leaves its projects ticked; they become standalone.
+- A new project with no ticked tasks is not created.
+
+**Footer:** a live count ("Create 1 goal, 2 projects, 14 tasks"), Create
+(disabled at zero), Back.
+
+Phone: a full-height sheet with collapsible groups over the same reducer.
+
+## Create
+
+`planDumpCommit(state, proposal, { nowIso, newId, defaultDurationMinutes })`
+in `src/dataDump/commit.js`. Pure.
+
+- Runs goals, then projects, then tasks through `applyCreateGoal`
+  (`src/utils/goalProjectMutations.js:88`), `applyCreateProject` (`:190`) and
+  `applyCreateTask` (`src/utils/taskMutations.js:261`), threading the state
+  forward so a new project sees its new goal and a new task its new project.
+- If any step is refused (a project was completed or deleted while the review
+  was open, for instance), **nothing is written**. The review moves the
+  affected rows to Inbox and says what changed; the user presses Create
+  again.
+- Returns the next `goals`, `projects` and `unscheduledTasks`, the created
+  ids, and the undo ops (`remove_created`, `remove_created_project`,
+  `remove_created_goal`).
+- The hook applies the three setters in one handler. The tasks reach React
+  state, so the persist pass, both sync tiers and
+  `useCloudSyncAfterEdit` treat them as any other edit.
+- Multi-user: assignees follow the planners (a project takes its goal's, a
+  task its project's). New goals and Inbox tasks carry none, as the goal form
+  and voice-created tasks default.
+
+## Undo
+
+`useUndo`'s snapshot holds the task lists and Frames, **not goals or
+projects** (`src/hooks/useUndo.js`, `takeSnapshot`). A snapshot step would
+remove the tasks and leave the new goals and projects behind. So the dump is
+an action step, `pushUndoAction`, the mechanism JOBO Do edits use.
+
+- **Undo** replays the ops through `applyUndoOps` and
+  `applyGoalProjectUndoOps`, then `deleteGoal` / `deleteProject` for the
+  tombstones: the path MCP bulk undo already takes
+  (`src/utils/mcpWriteModel.js`, `undo_mcp_writes`). Undone tasks land in the
+  Recycle Bin with the anti-zombie stamp, so a dump that already synced is a
+  real delete on other devices and does not heal back. An item that is gone
+  is skipped.
+- **Not redoable.** Undo tombstones the goal and project ids, so re-adding
+  the same ids fights the tombstones; re-creating with fresh ids breaks any
+  snapshot step recorded in between, whose task lists still hold the old ids.
+  `useUndo` needs a small addition so an action step can decline redo and the
+  toast does not offer it. Running the dump again is the way back.
+- New label key `dumpApplied` in `UNDO_LABELS` and under `undo.action` in
+  every locale.
+
+## AI client changes (`src/ai.js`)
+
+Prerequisites, each useful beyond this feature. Existing callers pass no
+options and behave as today.
+
+1. **Per-call options.** `aiComplete(system, user, config, options)` with
+   `{ maxOutputTokens, json, numCtx, signal, language }`.
+   - `maxOutputTokens`: Anthropic's `max_tokens` is hard-coded to 1024
+     (`src/ai.js:222`), which cuts a 30-task reply off. Sent where a provider
+     requires a limit or defaults low (Anthropic; Ollama through `num_ctx`),
+     omitted elsewhere so OpenAI-compatible endpoints keep their own default.
+   - `json`: the provider's JSON mode where it has one (OpenAI and OpenRouter
+     `response_format`, Gemini `responseMimeType`, Ollama `format`). Not sent
+     to Custom endpoints. If a provider rejects the parameter, retry once
+     without it. The extractor in `aiJSON` stays as the fallback.
+   - `numCtx`: Ollama's `options.num_ctx`. Its default window is a few
+     thousand tokens and it drops the overflow without an error.
+   - `signal`: an `AbortSignal`. `withRetry` must not retry an abort.
+   - `language: null` skips the `withLanguage` suffix (D12).
+2. **Truncation detection.** Read the stop reason per provider (OpenAI-style
+   `finish_reason === 'length'`, Anthropic `stop_reason === 'max_tokens'`,
+   Gemini `finishReason === 'MAX_TOKENS'`, Ollama `done_reason === 'length'`)
+   and have `aiJSON` throw a typed `AiTruncatedError` before parsing. Today a
+   cut-off reply surfaces as a generic parse failure, and a cut-off array can
+   even parse as its first complete element, because the extractor matches
+   from the first brace to the last.
+3. **`aiConfigForFeature`** and the `featureModels` merge in `loadAIConfig`.
+4. **`features.dataDump: false`** in `DEFAULT_CONFIG`, and its row in the
+   feature list in `useAiTopic.jsx`.
+
+The parameter names in 1 and 2 are from memory of each provider's API:
+confirm each against the provider's current documentation when implementing.
+
+## Files
+
+| File | What |
+|---|---|
+| `src/dataDump/limits.js` | Caps and `estimateTokens`. |
+| `src/dataDump/context.js` | Builds the prompt context and the alias maps from state. |
+| `src/dataDump/proposal.js` | `normalizeDumpReply`, `DataDumpShapeError`. |
+| `src/dataDump/reviewModel.js` | The review reducer and its cascade rules. |
+| `src/dataDump/commit.js` | `planDumpCommit`. |
+| `src/hooks/useDataDump.js` | Deps-object hook: the call, the stages, Create, the undo step. |
+| `src/components/dataDump/DataDumpModal.jsx` | Input and review, desktop and phone. |
+| `src/ai.js`, `src/ai-prompts.js` | As above. |
+| `src/components/settings/topics/useAiTopic.jsx` | Toggle and model select. |
+| `src/hooks/useUndo.js`, `src/utils/undoLabels.js` | Non-redoable action step; the label. |
+| `public/locales/*/translation.json` | Strings under `dataDump.*`, all twelve languages. |
+
+`App.jsx` gains wiring only: the hook call and the dialog's mount.
+
+## Tests
+
+- **Pure modules:** `estimateTokens` (Latin and CJK), alias round trip,
+  every validation rule above, every cascade rule, `planDumpCommit` including
+  the all-or-nothing refusal.
+- **`ai.test.js`:** per provider, the request body for each option and the
+  truncation signal; an abort is not retried; a call with no options sends
+  what it sends today.
+- **One scenario that walks the whole path** with a scripted provider reply:
+  paste → analyse → edit in review → Create → the records are in React state
+  → `buildSyncPayload` carries them → Undo → goals and projects gone with
+  tombstones, tasks in the Recycle Bin. Per CLAUDE.md, assert where the app
+  reads, and mutation-check each guard (quote verification, the `obsidian`
+  strip, the closed-project refusal, D5) by removing it and seeing a test
+  fail.
+- **Undo interleaving:** a snapshot step before the dump and one after it,
+  undone in order, leave no orphaned task and no project without its
+  tombstone.
+- **Settings:** the override resolves per provider and survives a provider
+  switch; `locales.test.js` covers the new keys.
+
+## Acceptance checklist
+
+- [ ] With the feature off, or AI switched on with no key, no entry point shows.
+- [ ] Text over the cap cannot be analysed, and the meter says so before the call.
+- [ ] A dropped `.md` file fills the textarea; a dropped `.pdf` is refused with a message.
+- [ ] Cancelling during analysis aborts the request and keeps the text.
+- [ ] Every failure returns to Input with the text intact.
+- [ ] A task whose quote is not in the text is shown unticked with the reason.
+- [ ] A task matching an open task's title is shown unticked as a possible duplicate.
+- [ ] With Goals & Projects off, the proposal holds tasks only.
+- [ ] A task attached to an existing project takes that project's colour and New task defaults.
+- [ ] Closing the dialog before Create writes nothing, and nothing of the text is in storage.
+- [ ] Create writes everything or nothing; a project completed during review is reported, not silently bypassed.
+- [ ] One Undo removes every created task, project and goal, on this device and after a sync on another.
+- [ ] The dump step is not offered for Redo.
+- [ ] The input dialog names the model that will run; the model setting changes it without changing the main model.
+- [ ] A truncated or unreadable reply names the model and links to the setting.
+- [ ] Titles come back in the language of the pasted text when the app is in another language.
+
+## Later
+
+In rough order of value:
+
+1. **A destination preset:** "Put everything in `<project>`" or "Inbox only",
+   and opening the dialog from a project card with it set. It removes the
+   hardest judgement from the model when the user already knows the answer.
+2. **Subtasks**, mainly for users with Goals & Projects off, where they are
+   the only structure available.
+3. **Chunking** for input over the cap: an outline pass, then extraction per
+   chunk against the outline.
+4. **Share-sheet input** on Android and iOS.
+5. **PDF and Word.**
+6. **Hand-off to Smart Schedule** for the tasks just created.
+7. **A second provider** for this feature.
+
+## Open questions
+
+1. **Model setting optional or required?** This spec makes it optional and
+   defaults to the main model (D11). The alternative is to require an
+   explicit choice the first time the feature is switched on.
+2. **The name.** "Data dump" reads as technical. "Brain dump" is the usual
+   term in planning apps; "Import from text" is the plainest.
+3. **Entry point placement** and icon, on both layouts.
+4. **Title language (D12).** Source language is the safer default, but a user
+   who pastes an English email into a German app may want German tasks. A
+   toggle in the input dialog would settle it at the cost of one more control.
+5. **Recycle Bin after a large undo.** Undoing an 80-task dump puts 80 rows
+   in the bin. That is correct for sync; whether it needs grouping there is a
+   display question.
+6. **Starting caps.** 8,000 and 3,000 estimated tokens are guesses until
+   tried against real dumps on the default models.
