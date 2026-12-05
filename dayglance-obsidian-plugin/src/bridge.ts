@@ -750,7 +750,7 @@ export class BridgeTransport {
     const adapter = this.host.app.vault.adapter;
     for (const path of [...this.pendingObs]) {
       if (this.disposed) return;
-      let exists = false;
+      let exists: boolean;
       try { exists = await adapter.exists(path); } catch { exists = false; }
       this.armObserve(path, !exists, OBSERVE_DEBOUNCE_MS);
     }
