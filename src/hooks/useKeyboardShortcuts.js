@@ -63,7 +63,7 @@ export default function useKeyboardShortcuts({
   setShowShortcutHelp,
   // modal guard state
   showAddTask, showFocusMode, showRoutinesDashboard, showShortcutHelp, showSpotlight,
-  showSettings, showRemindersSettings, showWeeklyReview, showVoiceInput,
+  showSettings, showRemindersSettings, showWeeklyReview, showVoiceInput, showBrainDump,
   showHabitModal, showFramesModal, frameAdjustModal, showRescheduleModal, showGoalsDashboard,
   // day dial ('o') — the overlay owns its own keys (Esc, arrows) while open
   showDayDial, setShowDayDial,
@@ -160,7 +160,7 @@ export default function useKeyboardShortcuts({
       // Don't trigger shortcuts when a modal is open (except Escape and ? handled above)
       // An open PLANNER is modal too: it takes its own keys (ProjectPlanner),
       // and nothing behind it, the calendar or the project list, moves.
-      const modalOpen = !!(showAddTask || showFocusMode || showRoutinesDashboard || showShortcutHelp || showSpotlight || showSettings || showRemindersSettings || showWeeklyReview || showVoiceInput || showHabitModal || showFramesModal || frameAdjustModal || showRescheduleModal || showBucketList || showDayDial || plannerProjectId || showTagManager);
+      const modalOpen = !!(showAddTask || showFocusMode || showRoutinesDashboard || showShortcutHelp || showSpotlight || showSettings || showRemindersSettings || showWeeklyReview || showVoiceInput || showBrainDump || showHabitModal || showFramesModal || frameAdjustModal || showRescheduleModal || showBucketList || showDayDial || plannerProjectId || showTagManager);
 
       // Cmd+B / Ctrl+B: show or hide the side panel (#2407), in either space.
       // It works from a text field, where the keys mean nothing else and where
@@ -478,5 +478,5 @@ export default function useKeyboardShortcuts({
     // action callbacks (changeDate/goToToday/performUndo/performRedo/playUISound),
     // all stable or read through refs — listing them would needlessly re-bind.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [monthViewActive, selectedDate, showAddTask, showShortcutHelp, showFocusMode, showRoutinesDashboard, showHabitModal, showMonthView, showSpotlight, showSettings, showRemindersSettings, showWeeklyReview, showVoiceInput, showFramesModal, frameAdjustModal, showRescheduleModal, showGoalsDashboard, showBucketList, showDayDial, plannerProjectId, showTagManager, hoverPreviewTime, hoverPreviewDate, isMobile, tabletActiveTab, sidePanelCollapsible, toggleSidePanel, routinesEnabled, habitsEnabled, goalsProjectsEnabled, aiConfig, gtdFrames, canShowViewCycler, allDesktopViews, schedOnlyCycler, effectiveViewMode, hiddenViews]);
+  }, [monthViewActive, selectedDate, showAddTask, showShortcutHelp, showFocusMode, showRoutinesDashboard, showHabitModal, showMonthView, showSpotlight, showSettings, showRemindersSettings, showWeeklyReview, showVoiceInput, showBrainDump, showFramesModal, frameAdjustModal, showRescheduleModal, showGoalsDashboard, showBucketList, showDayDial, plannerProjectId, showTagManager, hoverPreviewTime, hoverPreviewDate, isMobile, tabletActiveTab, sidePanelCollapsible, toggleSidePanel, routinesEnabled, habitsEnabled, goalsProjectsEnabled, aiConfig, gtdFrames, canShowViewCycler, allDesktopViews, schedOnlyCycler, effectiveViewMode, hiddenViews]);
 }

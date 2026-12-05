@@ -18,8 +18,10 @@ vi.mock('../context/DayPlannerContext.jsx', () => ({
 vi.mock('../context/SyncContext.jsx', () => ({
   useSyncCtx: () => ({ obsidianConfig: { enabled: false }, setShowMobileRecycleBin: () => {} }),
 }));
+const features = vi.hoisted(() => ({ brainDump: undefined }));
 vi.mock('../context/FeaturesContext.jsx', () => ({
   useFeaturesCtx: () => ({
+    brainDump: features.brainDump,
     goalsProjectsEnabled: true, setShowGoalsDashboard: () => {},
     setShowWeeklyReview: () => {}, showWeeklyReviewReminder: false, setShowWeeklyReviewReminder: () => {},
     weeklyReviewDismissedRef: { current: null }, lastWeeklyReviewFiredRef: { current: null },
@@ -41,5 +43,19 @@ describe('GlanceFabs', () => {
     expect(html).toContain('Daily Note');
     expect(html).not.toContain('Goals &amp; Projects');
     expect(html).not.toContain('Goals & Projects');
+  });
+
+  // Brain dump (docs/brain-dump-spec.md, "Entry point"): its one way in,
+  // directly above Daily Note, and only while the AI feature is on.
+  it('offers Brain dump above the daily note only when the feature is available', async () => {
+    features.brainDump = { available: true, openDialog: () => {} };
+    const on = await render();
+    features.brainDump = { available: false, openDialog: () => {} };
+    const off = await render();
+    features.brainDump = undefined;
+    expect(on).toContain('data-glance-pill="brainDump"');
+    expect(on.indexOf('data-glance-pill="brainDump"')).toBeLessThan(on.indexOf('data-glance-pill="dailyNote"'));
+    expect(off).not.toContain('Brain dump');
+    expect(await render()).not.toContain('Brain dump');
   });
 });

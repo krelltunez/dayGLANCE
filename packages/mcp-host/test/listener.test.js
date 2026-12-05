@@ -35,6 +35,26 @@ function freePort() {
   });
 }
 
+/**
+ * Starts the listener on a port the OS just handed out. It refuses port 0 by
+ * design (one fixed port, never scanned), so the port is probed first, and
+ * another test can take it before the listener binds. That is a bind error,
+ * not a hang: try again on a fresh port, and fail loudly on anything else.
+ */
+async function listenOnFreePort(listen) {
+  for (let attempt = 1; ; attempt++) {
+    const port = await freePort();
+    const server = listen(port);
+    if (!server) throw new Error('listener refused to start');
+    const failure = await new Promise((resolve) => {
+      server.once('listening', () => resolve(null));
+      server.once('error', resolve);
+    });
+    if (!failure) return { port, server };
+    if (failure.code !== 'EADDRINUSE' || attempt >= 5) throw failure;
+  }
+}
+
 let built = 0;
 function createServer() {
   built += 1;
@@ -45,14 +65,8 @@ function createServer() {
 
 const running = [];
 async function start(opts = {}) {
-  const port = await freePort();
-  const srv = startMcpListener({ name: 'TestApp', createServer, token: TOKEN, portOverride: port, defaultPort: 1, log: quiet, logError: quiet, ...opts });
-  if (!srv) throw new Error('listener refused to start');
+  const { port, server: srv } = await listenOnFreePort((p) => startMcpListener({ name: 'TestApp', createServer, token: TOKEN, portOverride: p, defaultPort: 1, log: quiet, logError: quiet, ...opts }));
   running.push(srv);
-  await new Promise((resolve, reject) => {
-    srv.once('listening', resolve);
-    srv.once('error', reject);
-  });
   return { srv, port };
 }
 
@@ -89,9 +103,7 @@ describe('the default guards are the SDK localhost ones, exactly', () => {
   let port;
   let srv;
   beforeAll(async () => {
-    port = await freePort();
-    srv = startMcpListener({ name: 'TestApp', createServer, token: TOKEN, portOverride: port, defaultPort: 1, log: quiet, logError: quiet });
-    await new Promise((resolve) => srv.once('listening', resolve));
+    ({ port, server: srv } = await listenOnFreePort((p) => startMcpListener({ name: 'TestApp', createServer, token: TOKEN, portOverride: p, defaultPort: 1, log: quiet, logError: quiet })));
   });
   afterAll(() => new Promise((resolve) => srv.close(() => resolve())));
 
@@ -233,10 +245,8 @@ describe('serving MCP', () => {
     expect(logs).toEqual([]);
 
     const ok = [];
-    const port2 = await freePort();
-    const third = startMcpListener({ name: 'TestApp', createServer, token: TOKEN, portOverride: port2, defaultPort: 1, log: (m) => ok.push(m), logError: quiet });
+    const { port: port2, server: third } = await listenOnFreePort((p) => startMcpListener({ name: 'TestApp', createServer, token: TOKEN, portOverride: p, defaultPort: 1, log: (m) => ok.push(m), logError: quiet }));
     running.push(third);
-    await new Promise((resolve) => third.once('listening', resolve));
     expect(ok).toEqual([`[TestApp] MCP server listening on http://127.0.0.1:${port2}/mcp`]);
   });
 });

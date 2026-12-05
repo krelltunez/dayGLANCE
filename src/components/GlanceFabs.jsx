@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, ChevronDown, ChevronUp, NotebookPen, Trash2 } from 'lucide-react';
+import { BarChart3, BookOpen, Brain, ChevronDown, ChevronUp, NotebookPen, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useSyncCtx } from '../context/SyncContext.jsx';
@@ -37,7 +37,7 @@ export default function GlanceFabs() {
   const { obsidianConfig, setShowMobileRecycleBin } = useSyncCtx();
   const {
     setShowWeeklyReview, showWeeklyReviewReminder, setShowWeeklyReviewReminder,
-    weeklyReviewDismissedRef, lastWeeklyReviewFiredRef,
+    weeklyReviewDismissedRef, lastWeeklyReviewFiredRef, brainDump,
   } = useFeaturesCtx();
   const { t } = useTranslation();
   const { collapsed, toggle } = useGlanceFabs();
@@ -59,6 +59,15 @@ export default function GlanceFabs() {
   // Listed TOP-DOWN, the order they render; the stagger counts up FROM the
   // handle, so it is the reverse of this list's index.
   const pills = [
+    // Brain dump (docs/brain-dump-spec.md), only while the feature is on,
+    // and ABOVE Daily Note: the daily action keeps the corner.
+    ...(brainDump?.available ? [{
+      key: 'brainDump',
+      icon: <Brain size={15} />,
+      label: t('brainDump.title'),
+      title: t('brainDump.title'),
+      onClick: brainDump.openDialog,
+    }] : []),
     {
       key: 'dailyNote',
       icon: obsidianConfig?.enabled ? <BookOpen size={15} /> : <NotebookPen size={15} />,
@@ -82,6 +91,7 @@ export default function GlanceFabs() {
         {pills.map((pill, i) => (
           <button
             key={pill.key}
+            data-glance-pill={pill.key}
             onClick={pill.onClick}
             title={pill.title}
             style={delay(pills.length - 1 - i)}

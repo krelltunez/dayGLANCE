@@ -122,16 +122,23 @@ const useUndo = ({ tasks, unscheduledTasks, recycleBin, recurringTasks, gtdFrame
   // three-finger hold.
   const wayBack = (direction) => (direction === 'undo' ? { redoable: true } : { actionable: true });
 
+  // A step with no way back (an action without `redo`: a brain dump, whose
+  // undo tombstones ids that cannot return) is one-way: it does not join the
+  // other stack and its toast offers nothing. Undoing it also empties the
+  // redo stack: the steps waiting there were recorded on top of what it has
+  // just removed, and redoing one would bring those rows back.
   const runAction = (entry, direction, otherStackRef) => {
-    otherStackRef.current = [...otherStackRef.current, entry];
+    const reversible = typeof entry.action[direction === 'undo' ? 'redo' : 'undo'] === 'function';
+    if (reversible) otherStackRef.current = [...otherStackRef.current, entry];
     actionQueueRef.current = actionQueueRef.current.then(async () => {
       let result;
       try { result = await entry.action[direction](); } catch { result = { ok: false }; }
       if (result?.ok) {
         playUISound('undo');
+        if (!reversible && direction === 'undo') redoStackRef.current = [];
         // What the step did, so an undo that lands off screen still says
         // what changed, and the way back.
-        setUndoToast({ message: entry.said ? report(direction, entry.said) : result.message || report(direction), ...wayBack(direction) });
+        setUndoToast({ message: entry.said ? report(direction, entry.said) : result.message || report(direction), ...(reversible ? wayBack(direction) : {}) });
       } else {
         otherStackRef.current = otherStackRef.current.filter((e) => e !== entry);
         setUndoToast({ message: result?.message || (direction === 'undo' ? say('common.undoFailed', 'Could not undo') : say('common.redoFailed', 'Could not redo')), kind: 'warning' });
