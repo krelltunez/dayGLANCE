@@ -188,7 +188,7 @@ Exec=/home/YOUR_USER/.local/bin/dayglance
 Icon=dayglance
 Terminal=false
 Categories=Office;Calendar;
-StartupWMClass=dayGLANCE
+StartupWMClass=dayglance
 EOF
 
 update-desktop-database ~/.local/share/applications 2>/dev/null || true

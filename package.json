@@ -1,5 +1,6 @@
 {
   "name": "dayglance",
+  "desktopName": "dayglance.desktop",
   "private": true,
   "license": "MIT",
   "version": "5.18.1",

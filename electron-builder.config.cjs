@@ -363,6 +363,12 @@ module.exports = {
     category: 'Office;Calendar',
     description: 'Your day, at a glance',
     icon: 'icon-512.png',
+    // Names the installed .desktop file for desktopName (package.json,
+    // dayglance.desktop) and writes the same name as StartupWMClass, which is what
+    // Electron gives the running window as its X11 class and Wayland app_id.
+    // Without it StartupWMClass was the productName, which differs in case, so
+    // a desktop could not tie the window to its menu entry.
+    syncDesktopName: true,
     desktop: {
       entry: {
         // Launcher search terms. Trailing semicolon per the freedesktop spec for
