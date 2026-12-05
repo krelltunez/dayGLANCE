@@ -97,6 +97,21 @@ const ACK = {
   // fixed only a major above what its parents depend on. The same day's
   // cross-spawn, terser and ws advisories are FIXED in-range (7.1.2, 5.51.4,
   // 8.23.1); ws ships in the desktop app, so package.json now asks for ^8.23.0.
+  // glob, published 2026-12-04: an absolute `ignore` pattern is skipped when
+  // the root or cwd path contains braces. Every glob up to 14.0.5 is affected,
+  // and the copies the build and lint tools call directly are on 14.0.6 or
+  // later. What is left is the glob 7 inside @electron/asar 3.4.1, which
+  // app-builder-lib pins exactly (still so in 26.18.0, its latest). asar calls
+  // glob 7's callback API, which glob 14 does not have, so an override would
+  // break packaging; asar 4 uses glob 14 but is ESM-only.
+  // The same holds for the glob 7 under temp's rimraf 2 (electron-winstaller,
+  // the Windows installer step), whose callers pin it too. Revisit when
+  // electron-builder moves to asar 4.
+  'GHSA-c6wh-w8c3-cv3g': {
+    disposition: 'defer', pkg: 'glob (via electron-builder: app-builder-lib, @electron/asar; electron-winstaller: temp, rimraf 2)',
+    reason: "An absolute `ignore` pattern is silently skipped when the root or cwd path contains braces. Build-only (`npm ls glob --omit=dev` finds none): asar globs only the app directory it is handed, for the Mac universal merge, with no ignore pattern of ours; temp only removes its own temporary directories. Fixed only in glob 14.0.6, which these callers cannot take (see above).",
+    review: '2026-12-31',
+  },
   'GHSA-25mm-r35j-6hgm': {
     disposition: 'accept', pkg: 'tar (via electron-builder: app-builder-lib, @electron/rebuild node-gyp)',
     reason: "A synchronous unpack that hits a failing entry never completes. Only the desktop packager unpacks, and only Electron's and node-gyp's own downloads on the build machine; at worst a build hangs. Affects 7.5.22 up to 8: fixed in 8.0, a major above the ^7 their parents ask for (7.5.21 predates the bug, but pinning the packager's tar back would undo its later fixes).",
