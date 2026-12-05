@@ -6,6 +6,9 @@ name: Audit (weekly)
 # Stream Deck plugin and the Obsidian plugin) every Monday morning, Mountain
 # Time. It reads the lockfiles only, so it needs no install. GitHub emails a
 # failed scheduled run to whoever last changed the schedule below.
+#
+# It also runs scripts/deprecation-check.mjs, so a package deprecated in a
+# quiet week shows up the same way. That one asks the registry, not npm audit.
 on:
   schedule:
     - cron: '17 15 * * 1'
@@ -28,3 +31,8 @@ jobs:
 
       - name: Audit dependencies
         run: npm run audit
+
+      # Runs even when the audit failed, so one run reports both.
+      - name: Check for deprecated packages
+        if: ${{ !cancelled() }}
+        run: npm run audit:deprecated
