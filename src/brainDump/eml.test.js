@@ -280,6 +280,158 @@ describe('emlToText: what comes out', () => {
   });
 });
 
+// Each of these is a shape this reader got wrong when it was compared with
+// Python's own mail parser over the 48 sample messages of Python's test
+// suite. The two now agree on 45; of the other three, one holds no message
+// text (a pointer to a file kept elsewhere) and two are malformed on purpose,
+// in ways Python's parser does not recover from either. The fixtures here are
+// written for this file, not copied from that suite.
+describe('emlToText: mail that bends the rules', () => {
+  // MUTATION: match a delimiter as a prefix, and the outer part is cut at the
+  // first delimiter of the inner one: the body is lost and its headers are
+  // read as text.
+  it('tells an outer boundary from an inner one that starts the same (Outlook numbers them)', () => {
+    const text = emlToText(bytes(crlf([
+      'Subject: Nested',
+      'Content-Type: multipart/mixed; boundary="----=_NextPart_000"',
+      '',
+      '------=_NextPart_000',
+      'Content-Type: multipart/alternative; boundary="----=_NextPart_000_alt"',
+      '',
+      '------=_NextPart_000_alt',
+      'Content-Type: text/plain; charset="windows-1252"',
+      'Content-Transfer-Encoding: quoted-printable',
+      '',
+      'Please send the signed contract by Friday =96 it=92s overdue.',
+      '------=_NextPart_000_alt',
+      'Content-Type: text/html',
+      '',
+      '<p>Please send the signed contract by Friday.</p>',
+      '------=_NextPart_000_alt--',
+      '------=_NextPart_000',
+      'Content-Type: application/pdf; name="contract.pdf"',
+      'Content-Transfer-Encoding: base64',
+      '',
+      'JVBERi0xLjcK',
+      '------=_NextPart_000--',
+    ])));
+    expect(text).toBe('Subject: Nested\n\nPlease send the signed contract by Friday – it’s overdue.');
+  });
+
+  it('takes the plain body beside an HTML one that carries its own images (Apple Mail)', () => {
+    const text = emlToText(bytes(crlf([
+      'Subject: Photos',
+      'Content-Type: multipart/alternative; boundary="Apple-Mail=_A"',
+      '',
+      '--Apple-Mail=_A',
+      'Content-Type: text/plain; charset=utf-8; format=flowed',
+      '',
+      'Can you print these for Saturday?',
+      '--Apple-Mail=_A',
+      'Content-Type: multipart/related; boundary="Apple-Mail=_B"',
+      '',
+      '--Apple-Mail=_B',
+      'Content-Type: text/html; charset=utf-8',
+      '',
+      '<div>Can you print these for Saturday?<img src="cid:1"></div>',
+      '--Apple-Mail=_B',
+      'Content-Type: image/jpeg',
+      'Content-Transfer-Encoding: base64',
+      'Content-ID: <1>',
+      '',
+      '/9j/4AAQSkZJRgABAQAAAQABAAD/',
+      '--Apple-Mail=_B--',
+      '--Apple-Mail=_A--',
+    ])));
+    expect(text).toBe('Subject: Photos\n\nCan you print these for Saturday?');
+  });
+
+  it('reads the HTML inside a related part when there is no plain body, and skips a calendar invite', () => {
+    const text = emlToText(bytes(crlf([
+      'Subject: Invite',
+      'Content-Type: multipart/alternative; boundary=X',
+      '',
+      '--X',
+      'Content-Type: multipart/related; boundary=Y',
+      '',
+      '--Y',
+      'Content-Type: text/html',
+      '',
+      '<p>Budget review, bring the Q4 numbers.</p>',
+      '--Y--',
+      '--X',
+      'Content-Type: text/calendar; method=REQUEST',
+      '',
+      'BEGIN:VCALENDAR',
+      'END:VCALENDAR',
+      '--X--',
+    ])));
+    expect(text).toBe('Subject: Invite\n\nBudget review, bring the Q4 numbers.');
+  });
+
+  // MUTATION: look for the blank line only, and a message without one is all
+  // headers: nothing of its body is read.
+  it('starts the body at the first line that is not a header when no blank line separates them', () => {
+    expect(emlToText('From: a@example.org\nSubject: No gap\nthe body starts here\nsecond line')).toBe('Subject: No gap\nFrom: a@example.org\n\nthe body starts here\nsecond line');
+  });
+
+  // MUTATION: strip the blank line a part opens with, and its first line of
+  // text is read as a header and lost.
+  it('reads a part with no headers as plain text', () => {
+    const text = emlToText(bytes(crlf(['Subject: Bare', 'Content-Type: multipart/mixed; boundary=AAA', '', '--AAA', '', 'Stuff: with a colon, and more', '', 'second paragraph', '--AAA--'])));
+    expect(text).toBe('Subject: Bare\n\nStuff: with a colon, and more\n\nsecond paragraph');
+  });
+
+  it('skips the "From" line a mailbox file puts above the message', () => {
+    expect(emlToText('From MAILER-DAEMON Fri Apr 06 16:46:09 2001\nSubject: Boxed\n\nBody.')).toBe('Subject: Boxed\n\nBody.');
+  });
+
+  it('reads a content type with no subtype as plain text', () => {
+    expect(emlToText('Subject: Odd type\nContent-Type: text; charset=us-ascii\n\nStill readable.')).toBe('Subject: Odd type\n\nStill readable.');
+  });
+
+  it('puts an encoded or split boundary parameter back together (RFC 2231)', () => {
+    const encoded = "Subject: Signed\nContent-Type: multipart/signed; boundary*=\"us-ascii''Ee%51fGw\"\n\n--EeQfGw\nContent-Type: text/plain; charset*=us-ascii''utf-8\n\ncafé\n--EeQfGw--";
+    expect(emlToText(encoded)).toBe('Subject: Signed\n\ncafé');
+    const split = 'Subject: Split\nContent-Type: multipart/mixed;\n boundary*0="abc";\n boundary*1="def"\n\n--abcdef\n\nfound\n--abcdef--';
+    expect(emlToText(split)).toBe('Subject: Split\n\nfound');
+  });
+
+  it("reads each message of a mailing list's digest, with its own subject", () => {
+    const text = emlToText(bytes(crlf([
+      'Subject: Digest, Vol 3',
+      'Content-Type: multipart/digest; boundary=D',
+      '',
+      '--D',
+      '',
+      'From: lee@example.org',
+      'Subject: Venue',
+      '',
+      'Deposit is due on the 15th.',
+      '--D',
+      '',
+      'From: sam@example.org',
+      'Subject: Catering',
+      '',
+      'Send me the headcount.',
+      '--D--',
+    ])));
+    expect(text).toBe('Subject: Digest, Vol 3\n\nSubject: Venue\nFrom: lee@example.org\n\nDeposit is due on the 15th.\n\nSubject: Catering\nFrom: sam@example.org\n\nSend me the headcount.');
+  });
+
+  it('keeps the last part of a message cut off before its closing delimiter', () => {
+    expect(emlToText('Subject: Cut\nContent-Type: multipart/mixed; boundary=T\n\n--T\nContent-Type: text/plain\n\nThe file ended he')).toBe('Subject: Cut\n\nThe file ended he');
+  });
+
+  it('takes the first of a repeated header, with its own continuation lines only', () => {
+    expect(emlToText('Subject: First\n one\nSubject: Second\n two\n\nBody.')).toBe('Subject: First one\n\nBody.');
+  });
+
+  it('reads transfer encodings and character sets named in any letter case', () => {
+    expect(emlToText('Subject: Case\nContent-Type: TEXT/PLAIN; CHARSET="ISO-8859-1"\nContent-Transfer-Encoding: Quoted-Printable\n\n=A1Hola!')).toBe('Subject: Case\n\n¡Hola!');
+  });
+});
+
 describe('htmlToText', () => {
   it('drops markup, scripts, styles and comments, and keeps the words', () => {
     expect(htmlToText('<!-- c --><script>alert(1)</script><div>Hello <a href="https://example.org">there</a></div><style>a{}</style>').trim()).toBe('Hello there');
