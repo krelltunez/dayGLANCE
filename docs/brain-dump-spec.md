@@ -46,7 +46,7 @@ the extraction only feeds it.
 | D10 | **One undo step, not redoable** (see Undo for why). |
 | D11 | **The feature has its own model setting, and it is optional**: left alone, the feature runs on the main model. No allowlist. (See Model choice.) |
 | D12 | **Titles come back in the language of the pasted text, and the review asks before translating.** When the text is in another language than the app, the review asks once whether to translate the titles into the app's language. Nothing is translated unasked. (See Translation.) |
-| D13 | **No non-AI fallback.** Unlike voice input there is no deterministic parser behind this. With the feature off or AI not usable, the entry points are not shown. |
+| D13 | **No non-AI fallback.** Unlike voice input there is no deterministic parser behind this. With the feature off or AI not usable, the entry button is not shown. |
 | D14 | **The tag that links a task to Obsidian is never accepted from the model.** `obsidian` is stripped from proposed tags. |
 
 ## Model choice
@@ -119,16 +119,27 @@ Any failure returns to Input **with the text intact** and a message:
 
 Closing the dialog with a proposal on screen asks before discarding it.
 
-### Entry points
+### Entry point
 
-Shown only when `aiFeatureOn(aiConfig, 'brainDump')`:
+One, in the GLANCE panel's action buttons, **directly above Daily Note**,
+shown only when `aiFeatureOn(aiConfig, 'brainDump')`:
 
-- Desktop and tablet: an action in the Inbox sidebar header, and in the Goals
-  space toolbar when Goals & Projects is on.
-- Phone: the same two places (Inbox, Goals tab).
+- **Desktop and tablet:** a second labelled pill in the left column of
+  `GlanceFabs.jsx` ("Brain dump", lucide `Brain`), listed before the Daily
+  Note entry in the `pills` array, which renders top-down.
+- **Phone:** a second circular button above the Daily Note button in
+  `MobileLayout.jsx`. Daily Note is a lone element there today, so the two
+  become a left-hand column like the right-hand one.
 
-Exact placement and icon are open (see Open questions). Not offered in the
-tray popup, and not composed by `src/headless/` (that root is an allowlist).
+Daily Note keeps the corner: it is the daily action, and on the phone it sits
+level with the collapse handle. The new button folds with the handle like the
+rest (`glanceFabVisibilityClass`, `glanceFabStagger`); the left column's
+stagger has to count two buttons where it counted one.
+
+The buttons belong to the GLANCE panel, so on desktop the feature is not
+reachable from the Goals & Projects space, where the sidebar is swapped out.
+That is accepted for v1. Not offered in the tray popup, and not composed by
+`src/headless/` (that root is an allowlist).
 
 ## Limits
 
@@ -330,7 +341,8 @@ an action step, `pushUndoAction`, the mechanism JOBO Do edits use.
   (`src/utils/mcpWriteModel.js`, `undo_mcp_writes`). Undone tasks land in the
   Recycle Bin with the anti-zombie stamp, so a dump that already synced is a
   real delete on other devices and does not heal back. An item that is gone
-  is skipped.
+  is skipped. They are plain rows there, like any other deleted task: no
+  grouping for a large undo.
 - **Not redoable.** Undo tombstones the goal and project ids, so re-adding
   the same ids fights the tombstones; re-creating with fresh ids breaks any
   snapshot step recorded in between, whose task lists still hold the old ids.
@@ -385,6 +397,7 @@ confirm each against the provider's current documentation when implementing.
 | `src/components/brainDump/BrainDumpModal.jsx` | Input and review, desktop and phone. |
 | `src/ai.js`, `src/ai-prompts.js` | As above, including the translation prompt. |
 | `src/components/settings/topics/useAiTopic.jsx` | Toggle and model select. |
+| `src/components/GlanceFabs.jsx`, `src/components/MobileLayout.jsx` | The entry button, above Daily Note. |
 | `src/hooks/useUndo.js`, `src/utils/undoLabels.js` | Non-redoable action step; the label. |
 | `public/locales/*/translation.json` | Strings under `brainDump.*`, all twelve languages. |
 
@@ -416,7 +429,8 @@ confirm each against the provider's current documentation when implementing.
 
 ## Acceptance checklist
 
-- [ ] With the feature off, or AI switched on with no key, no entry point shows.
+- [ ] With the feature off, or AI switched on with no key, the button does not show and Daily Note sits where it does today.
+- [ ] With the feature on, the button sits directly above Daily Note on desktop, tablet and phone, and folds with the collapse handle.
 - [ ] Text over the cap cannot be analysed, and the meter says so before the call.
 - [ ] A dropped `.md` file fills the textarea; a dropped `.pdf` is refused with a message.
 - [ ] Cancelling during analysis aborts the request and keeps the text.
@@ -453,12 +467,7 @@ In rough order of value:
 
 ## Open questions
 
-1. **Entry point placement** and icon, on both layouts.
-2. **Recycle Bin after a large undo.** Undoing an 80-task dump puts 80 rows
-   in the bin. That is correct for sync; whether it needs grouping there is a
-   display question.
-3. **Starting caps.** 8,000 and 3,000 estimated tokens are guesses until
-   tried against real dumps on the default models.
-
-Settled: the model setting is optional (D11), the review asks before
-translating (D12), and the feature is called Brain dump.
+None at the moment. Settled in review: the model setting is optional (D11),
+the review asks before translating (D12), the feature is called Brain dump,
+it is entered from a GLANCE button above Daily Note, an undone dump's tasks
+are plain Recycle Bin rows, and the caps in Limits are the starting values.
