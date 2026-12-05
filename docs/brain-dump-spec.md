@@ -1,8 +1,8 @@
-# Data dump: paste text, get goals, projects and tasks (v1)
+# Brain dump: paste text, get goals, projects and tasks (v1)
 
 **Status:** Draft for review. Nothing is built.
 **Code references:** as of commit `15d92a8` on `main`; line numbers may drift.
-**Working name:** "Data dump" (feature key `dataDump`). The user-facing name is an open question.
+**Name:** "Brain dump" in the interface; feature key `brainDump`.
 
 ## Summary
 
@@ -44,8 +44,8 @@ the extraction only feeds it.
 | D8 | **Creation goes through the existing pure planners** (`applyCreateGoal`, `applyCreateProject`, `applyCreateTask`), so a dump-created record is identical to a form-created or MCP-created one: colour inheritance, a project's New task defaults, assignees, the closed-project guard. |
 | D9 | **Create is all or nothing**, validated against live state at the moment of Create, not the state the proposal was built from. |
 | D10 | **One undo step, not redoable** (see Undo for why). |
-| D11 | **The feature has its own optional model setting**, defaulting to the main model. No allowlist. (See Model choice.) |
-| D12 | **Titles keep the language of the pasted text**, not the app's language. Everything the app itself says (labels, reasons, errors) follows the app's language as usual. |
+| D11 | **The feature has its own model setting, and it is optional**: left alone, the feature runs on the main model. No allowlist. (See Model choice.) |
+| D12 | **Titles come back in the language of the pasted text, and the review asks before translating.** When the text is in another language than the app, the review asks once whether to translate the titles into the app's language. Nothing is translated unasked. (See Translation.) |
 | D13 | **No non-AI fallback.** Unlike voice input there is no deterministic parser behind this. With the feature off or AI not usable, the entry points are not shown. |
 | D14 | **The tag that links a task to Obsidian is never accepted from the model.** `obsidian` is stripped from proposed tags. |
 
@@ -68,14 +68,14 @@ models, or give it its own model setting.
 
 How it works:
 
-- `aiConfig.featureModels = { dataDump: { [provider]: modelId } }`. Keyed by
+- `aiConfig.featureModels = { brainDump: { [provider]: modelId } }`. Keyed by
   provider so switching provider and back keeps each choice. Absent or empty
   means "use the main model". The map is generic on purpose: weekly summary or
   smart scheduling can adopt it later without a new shape.
 - `aiConfigForFeature(config, featureKey)` in `ai.js` returns the config with
   `model` replaced when an override exists for the current provider. Every
   dump call uses it; nothing else changes.
-- Settings › AI: when the Data dump toggle is on, a "Model for data dump"
+- Settings › AI: when the Brain dump toggle is on, a "Model for brain dump"
   select appears beneath it: "Same as above (`<main model>`)", then the same
   list the main selector shows (fetched list if present, else built-in), then
   "Other" with a free-text id.
@@ -85,7 +85,7 @@ How it works:
   input dialog show one line: "Works best with a larger model", with a link to
   the setting. Unknown ids get no note and are never blocked.
 - **Failure points at the setting.** When a reply is truncated or unreadable,
-  the message names the model used and offers "Choose a model for data dump".
+  the message names the model used and offers "Choose a model for brain dump".
 - Not in v1: a different *provider* for this feature. That needs a second key
   and a second connection test.
 
@@ -101,8 +101,10 @@ hidden.
    it already has text. Any other type is refused with a message.
 2. **Analysing.** Indeterminate progress with elapsed time and Cancel. Cancel
    aborts the request. One analysis at a time.
-3. **Review.** The proposal tree (below). Back returns to Input with the text
-   intact; analysing again after edits asks before discarding them.
+3. **Review.** The proposal tree (below), preceded by the translation
+   question when the text is in another language than the app (D12). Back
+   returns to Input with the text intact; analysing again after edits asks
+   before discarding them.
 4. **Create.** Commit, close the dialog, show the toast: "Created 2 projects
    and 14 tasks" with Undo.
 
@@ -119,7 +121,7 @@ Closing the dialog with a proposal on screen asks before discarding it.
 
 ### Entry points
 
-Shown only when `aiFeatureOn(aiConfig, 'dataDump')`:
+Shown only when `aiFeatureOn(aiConfig, 'brainDump')`:
 
 - Desktop and tablet: an action in the Inbox sidebar header, and in the Goals
   space toolbar when Goals & Projects is on.
@@ -130,7 +132,7 @@ tray popup, and not composed by `src/headless/` (that root is an allowlist).
 
 ## Limits
 
-Constants in `src/dataDump/limits.js`. These are starting values to tune
+Constants in `src/brainDump/limits.js`. These are starting values to tune
 against real dumps, not measured ones.
 
 | Constant | Hosted providers | Ollama |
@@ -151,7 +153,7 @@ factor of four.
 
 ## The AI contract
 
-`dataDumpSystemPrompt(context)` and `dataDumpUserPrompt(text)` in
+`brainDumpSystemPrompt(context)` and `brainDumpUserPrompt(text)` in
 `src/ai-prompts.js`.
 
 ### Context sent
@@ -175,6 +177,7 @@ keys are new ones from this reply.
 
 ```json
 {
+  "language": "en",
   "goals":    [{ "key": "g1", "title": "", "area": "A2", "targetDate": null, "quote": "" }],
   "projects": [{ "key": "p1", "title": "", "goal": "G3", "quote": "" }],
   "tasks":    [{ "title": "", "project": "p1", "deadline": null, "duration": null,
@@ -192,6 +195,8 @@ keys are new ones from this reply.
   doubt leave it out, or include it with `sure: false`.
 - One task per action. Titles are short and imperative, in the language of
   the text (D12).
+- `language`: the language the text is mostly written in, as a tag (`en`,
+  `de`, `ja`).
 - `quote`: up to 120 characters copied verbatim from the text (D6).
 - `deadline`: only when the text gives a date for that item. Relative dates
   resolve against today. Never invent one.
@@ -205,10 +210,36 @@ keys are new ones from this reply.
 D12 needs `aiComplete` to skip its language suffix for this call (see AI
 client changes); the prompt states the title language itself.
 
+### Translation
+
+The app cannot tell the text's language before the call, so a "translate"
+control on the input screen would be shown to everyone and matter to few.
+Instead the model reports the language, and the review asks only when it
+differs.
+
+- The primary subtag of `language` is compared with the app's (`pt` equals
+  `pt-BR`). Same, missing or malformed: nothing is asked. Simplified and
+  Traditional Chinese count as the same language in v1.
+- Different: the review opens with one line above the tree: "This text is in
+  English. Translate the titles into Deutsch?" with **Translate** and
+  **Keep**. It is asked once per proposal.
+- **Translate** makes one small second call,
+  `brainDumpTranslateSystemPrompt`, on the feature's model, with the usual
+  language suffix. It sends `[{ "id", "title" }]` for the tasks and the new
+  projects and goals, as the user has edited them by then, and expects the
+  same ids back. A reply that misses an id, repeats one or returns an empty
+  title changes nothing and says so.
+- Titles only. Notes, tags and quotes stay as they are: the quote has to
+  keep matching the text, and notes are the user's own material.
+- The originals are kept in the reducer. After translating, the line reads
+  "Translated from English" with **Show original**, which switches back
+  without another call.
+- The duplicate check (D7) runs again on the translated titles.
+
 ## Validation
 
-`normalizeDumpReply(raw, context)` in `src/dataDump/proposal.js`. Pure. It
-returns the proposal the review screen edits, or throws `DataDumpShapeError`
+`normalizeBrainDumpReply(raw, context)` in `src/brainDump/proposal.js`. Pure. It
+returns the proposal the review screen edits, or throws `BrainDumpShapeError`
 for a reply with no usable shape (the `voiceParseResult.js` precedent: a wrong
 shape is an error, a right shape that is empty is not).
 
@@ -225,6 +256,7 @@ shape is an error, a right shape that is empty is not).
   to one.
 - Caps applied in reply order; anything past a cap is dropped and a notice
   says how many.
+- `language`: kept when it is a well-formed tag, else `null`.
 - Each item gets `verified` (its quote, whitespace-normalised and
   case-insensitive, occurs in the text) and `duplicate` (its normalised title
   equals an open task's: Inbox, scheduled, or in the same project).
@@ -233,8 +265,8 @@ shape is an error, a right shape that is empty is not).
 
 ## Review
 
-`src/components/dataDump/DataDumpModal.jsx`, with the tree's rules in a pure
-reducer, `src/dataDump/reviewModel.js`.
+`src/components/brainDump/BrainDumpModal.jsx`, with the tree's rules in a pure
+reducer, `src/brainDump/reviewModel.js`.
 
 **Groups, in order:** Inbox; each existing project that receives tasks (with
 its goal's name); each new project (badge "New"), under its existing or new
@@ -265,7 +297,7 @@ Phone: a full-height sheet with collapsible groups over the same reducer.
 ## Create
 
 `planDumpCommit(state, proposal, { nowIso, newId, defaultDurationMinutes })`
-in `src/dataDump/commit.js`. Pure.
+in `src/brainDump/commit.js`. Pure.
 
 - Runs goals, then projects, then tasks through `applyCreateGoal`
   (`src/utils/goalProjectMutations.js:88`), `applyCreateProject` (`:190`) and
@@ -334,7 +366,7 @@ options and behave as today.
    even parse as its first complete element, because the extractor matches
    from the first brace to the last.
 3. **`aiConfigForFeature`** and the `featureModels` merge in `loadAIConfig`.
-4. **`features.dataDump: false`** in `DEFAULT_CONFIG`, and its row in the
+4. **`features.brainDump: false`** in `DEFAULT_CONFIG`, and its row in the
    feature list in `useAiTopic.jsx`.
 
 The parameter names in 1 and 2 are from memory of each provider's API:
@@ -344,17 +376,17 @@ confirm each against the provider's current documentation when implementing.
 
 | File | What |
 |---|---|
-| `src/dataDump/limits.js` | Caps and `estimateTokens`. |
-| `src/dataDump/context.js` | Builds the prompt context and the alias maps from state. |
-| `src/dataDump/proposal.js` | `normalizeDumpReply`, `DataDumpShapeError`. |
-| `src/dataDump/reviewModel.js` | The review reducer and its cascade rules. |
-| `src/dataDump/commit.js` | `planDumpCommit`. |
-| `src/hooks/useDataDump.js` | Deps-object hook: the call, the stages, Create, the undo step. |
-| `src/components/dataDump/DataDumpModal.jsx` | Input and review, desktop and phone. |
-| `src/ai.js`, `src/ai-prompts.js` | As above. |
+| `src/brainDump/limits.js` | Caps and `estimateTokens`. |
+| `src/brainDump/context.js` | Builds the prompt context and the alias maps from state. |
+| `src/brainDump/proposal.js` | `normalizeBrainDumpReply`, `BrainDumpShapeError`. |
+| `src/brainDump/reviewModel.js` | The review reducer and its cascade rules. |
+| `src/brainDump/commit.js` | `planDumpCommit`. |
+| `src/hooks/useBrainDump.js` | Deps-object hook: the call, the stages, Create, the undo step. |
+| `src/components/brainDump/BrainDumpModal.jsx` | Input and review, desktop and phone. |
+| `src/ai.js`, `src/ai-prompts.js` | As above, including the translation prompt. |
 | `src/components/settings/topics/useAiTopic.jsx` | Toggle and model select. |
 | `src/hooks/useUndo.js`, `src/utils/undoLabels.js` | Non-redoable action step; the label. |
-| `public/locales/*/translation.json` | Strings under `dataDump.*`, all twelve languages. |
+| `public/locales/*/translation.json` | Strings under `brainDump.*`, all twelve languages. |
 
 `App.jsx` gains wiring only: the hook call and the dialog's mount.
 
@@ -376,6 +408,9 @@ confirm each against the provider's current documentation when implementing.
 - **Undo interleaving:** a snapshot step before the dump and one after it,
   undone in order, leave no orphaned task and no project without its
   tombstone.
+- **Translation:** asked only when the primary subtags differ; a reply with
+  a missing or repeated id leaves every title as it was; Show original
+  restores the titles without a call; quotes are never sent.
 - **Settings:** the override resolves per provider and survives a provider
   switch; `locales.test.js` covers the new keys.
 
@@ -396,7 +431,9 @@ confirm each against the provider's current documentation when implementing.
 - [ ] The dump step is not offered for Redo.
 - [ ] The input dialog names the model that will run; the model setting changes it without changing the main model.
 - [ ] A truncated or unreadable reply names the model and links to the setting.
-- [ ] Titles come back in the language of the pasted text when the app is in another language.
+- [ ] Titles come back in the language of the pasted text when the app is in another language, and the review asks whether to translate them.
+- [ ] No translation question appears when the text is in the app's language.
+- [ ] Translate changes titles only, and Show original brings them back.
 
 ## Later
 
@@ -416,17 +453,12 @@ In rough order of value:
 
 ## Open questions
 
-1. **Model setting optional or required?** This spec makes it optional and
-   defaults to the main model (D11). The alternative is to require an
-   explicit choice the first time the feature is switched on.
-2. **The name.** "Data dump" reads as technical. "Brain dump" is the usual
-   term in planning apps; "Import from text" is the plainest.
-3. **Entry point placement** and icon, on both layouts.
-4. **Title language (D12).** Source language is the safer default, but a user
-   who pastes an English email into a German app may want German tasks. A
-   toggle in the input dialog would settle it at the cost of one more control.
-5. **Recycle Bin after a large undo.** Undoing an 80-task dump puts 80 rows
+1. **Entry point placement** and icon, on both layouts.
+2. **Recycle Bin after a large undo.** Undoing an 80-task dump puts 80 rows
    in the bin. That is correct for sync; whether it needs grouping there is a
    display question.
-6. **Starting caps.** 8,000 and 3,000 estimated tokens are guesses until
+3. **Starting caps.** 8,000 and 3,000 estimated tokens are guesses until
    tried against real dumps on the default models.
+
+Settled: the model setting is optional (D11), the review asks before
+translating (D12), and the feature is called Brain dump.
