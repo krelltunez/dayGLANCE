@@ -55,16 +55,6 @@ const ALLOW = {
     reason: 'Ships in the direct-download desktop build (never the Mac App Store one) and still works; deprecated, not broken. Only electron-updater 7, in alpha, drops it.',
     review: '2026-12-31',
   },
-  // ESLint 9 left support (eslint.org/version-support), so npm marks every 9.x
-  // deprecated. The Obsidian plugin's lint is the rule set the community
-  // directory's review is built on (eslint.config.mjs there), on
-  // eslint-plugin-obsidianmd 0.4.2; 0.6.0 accepts ESLint 10. Moving both is
-  // its own change, with its own new findings to settle.
-  'eslint@9.39.5': {
-    via: 'dayglance-obsidian-plugin (dev)',
-    reason: 'Lint only, never in the plugin bundle. Waits on moving eslint-plugin-obsidianmd to 0.6.0 and ESLint 10 together.',
-    review: '2026-12-31',
-  },
 };
 
 // The app, the Stream Deck plugin and the Obsidian plugin, each from its own
