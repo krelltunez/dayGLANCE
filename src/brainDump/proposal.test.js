@@ -1,0 +1,279 @@
+import { describe, expect, it } from 'vitest';
+import { buildBrainDumpContext } from './context.js';
+import {
+  BrainDumpShapeError, cleanDate, cleanTags, cleanTitle, findDuplicate, normalizeBrainDumpReply, quoteVerified,
+} from './proposal.js';
+
+const TEXT = `Kickoff notes, Tuesday.
+We need to book the venue before the 20th and send the invitations.
+Anna will draft the budget. Also: renew the domain, it expires soon.
+Website: write the landing page copy, pick a template, set up analytics.`;
+
+const context = (structure = true) => buildBrainDumpContext({
+  areas: [{ id: 'area-1', name: 'Work' }],
+  goals: [{ id: 'goal-1', title: 'Run the conference', status: 'active', areaId: 'area-1' }],
+  projects: [{ id: 'proj-1', title: 'Venue', status: 'active', goalId: 'goal-1' }],
+  tags: ['work'],
+  structure,
+  provider: 'openai',
+  todayDate: '2026-12-05',
+});
+
+const read = (reply, extra = {}) => normalizeBrainDumpReply(reply, { text: TEXT, context: context(), todayDate: '2026-12-05', ...extra });
+const task = (over = {}) => ({ title: 'Book the venue', quote: 'book the venue before the 20th', ...over });
+
+describe('the shape of a reply', () => {
+  it('refuses what is not the shape, with a code the dialog reads', () => {
+    for (const bad of [null, 'tasks: none', 42, {}, { result: 'ok' }, { tasks: 'none' }]) {
+      let thrown;
+      try { read(bad); } catch (err) { thrown = err; }
+      expect(thrown).toBeInstanceOf(BrainDumpShapeError);
+      expect(thrown.code).toBe('BRAIN_DUMP_SHAPE');
+    }
+  });
+
+  it('takes the right shape holding nothing as an answer, not an error', () => {
+    const p = read({ tasks: [], projects: [], goals: [] });
+    expect(p.tasks).toEqual([]);
+    expect(p.projects).toEqual([]);
+    expect(p.goals).toEqual([]);
+  });
+
+  it('reads a bare array as the tasks', () => {
+    expect(read([task()]).tasks.map((t) => t.title)).toEqual(['Book the venue']);
+  });
+
+  it('skips entries that are not records or have no title', () => {
+    const p = read({ tasks: [null, 'a string', { title: '   ' }, { quote: 'send the invitations' }, task()] });
+    expect(p.tasks).toHaveLength(1);
+  });
+
+  it('keeps a well-formed language tag and drops anything else', () => {
+    expect(read({ language: 'DE', tasks: [] }).language).toBe('de');
+    expect(read({ language: 'pt-BR', tasks: [] }).language).toBe('pt-br');
+    expect(read({ language: 'German (Germany)', tasks: [] }).language).toBeNull();
+    expect(read({ tasks: [] }).language).toBeNull();
+  });
+});
+
+describe('references', () => {
+  it('resolves an alias to the existing project, and anything unknown to the Inbox', () => {
+    const p = read({ tasks: [
+      task({ project: 'P1' }),
+      task({ title: 'Send the invitations', quote: 'send the invitations', project: 'P9' }),
+      task({ title: 'Renew the domain', quote: 'renew the domain', project: 'proj-1' }), // an id is not an alias
+      task({ title: 'Draft the budget', quote: 'draft the budget' }),
+    ] });
+    expect(p.tasks.map((t) => t.dest)).toEqual([
+      { kind: 'project', id: 'proj-1' }, { kind: 'inbox' }, { kind: 'inbox' }, { kind: 'inbox' },
+    ]);
+  });
+
+  it('links a new project to an existing goal, a new goal, or nothing', () => {
+    const two = (key) => [
+      task({ title: `${key} one`, quote: 'write the landing page copy', project: key }),
+      task({ title: `${key} two`, quote: 'pick a template', project: key }),
+    ];
+    const p = read({
+      goals: [{ key: 'NG1', title: 'Launch the website', quote: 'Website', area: 'A1', targetDate: '2027-03-01' }],
+      projects: [
+        { key: 'NP1', title: 'Landing page', quote: 'landing page', goal: 'G1' },
+        { key: 'NP2', title: 'Analytics', quote: 'set up analytics', goal: 'NG1' },
+        { key: 'NP3', title: 'Templates', quote: 'pick a template', goal: 'G7' },
+      ],
+      tasks: [...two('NP1'), ...two('NP2'), ...two('NP3')],
+    });
+    expect(p.goals).toMatchObject([{ key: 'g1', title: 'Launch the website', areaId: 'area-1', targetDate: '2027-03-01' }]);
+    expect(p.projects.map((x) => x.goal)).toEqual([{ kind: 'goal', id: 'goal-1' }, { kind: 'new', key: 'g1' }, null]);
+    expect(p.tasks.map((t) => t.dest.key)).toEqual(['p1', 'p1', 'p2', 'p2', 'p3', 'p3']);
+  });
+
+  // D4. MUTATION: keep a project with one task, and every stray action item
+  // becomes a project of its own.
+  it('drops a new project with fewer than two tasks, and sends its task to the Inbox', () => {
+    const p = read({
+      projects: [
+        { key: 'NP1', title: 'One task only', quote: 'renew the domain' },
+        { key: 'NP2', title: 'No tasks', quote: 'send the invitations' },
+      ],
+      tasks: [task({ title: 'Renew the domain', quote: 'renew the domain', project: 'NP1' })],
+    });
+    expect(p.projects).toEqual([]);
+    expect(p.tasks).toMatchObject([{ title: 'Renew the domain', dest: { kind: 'inbox' }, ticked: true }]);
+  });
+
+  it('drops a goal\'s target date that has passed or is not a date', () => {
+    const goals = (targetDate) => read({ goals: [{ key: 'g', title: 'A goal', quote: 'Website', targetDate }], tasks: [] }).goals[0].targetDate;
+    expect(goals('2026-12-05')).toBe('2026-12-05');
+    expect(goals('2026-12-04')).toBeNull();
+    expect(goals('next spring')).toBeNull();
+  });
+
+  // D5. MUTATION: honour the structure a model returns anyway, and a user
+  // with Goals & Projects off gets projects they have no screen for.
+  it('makes tasks only when Goals & Projects is off, whatever the reply holds', () => {
+    const p = normalizeBrainDumpReply({
+      goals: [{ key: 'NG1', title: 'Launch', quote: 'Website' }],
+      projects: [{ key: 'NP1', title: 'Landing page', quote: 'landing page' }],
+      tasks: [
+        task({ project: 'P1' }),
+        task({ title: 'Write the copy', quote: 'write the landing page copy', project: 'NP1' }),
+        task({ title: 'Pick a template', quote: 'pick a template', project: 'NP1' }),
+      ],
+    }, { text: TEXT, context: context(false) });
+    expect(p.goals).toEqual([]);
+    expect(p.projects).toEqual([]);
+    expect(p.tasks.map((t) => t.dest.kind)).toEqual(['inbox', 'inbox', 'inbox']);
+    expect(p.tasks.every((t) => t.ticked)).toBe(true);
+  });
+});
+
+describe('doubt means unticked, never hidden', () => {
+  // D6. MUTATION: skip the verification, and a task the model made up is
+  // ticked like one the user wrote.
+  it('unticks an item whose quote is not in the text', () => {
+    const p = read({ tasks: [
+      task(),
+      task({ title: 'Hire a photographer', quote: 'we should hire a photographer' }),
+      { title: 'Order catering' }, // no quote at all
+    ] });
+    expect(p.tasks.map((t) => [t.verified, t.ticked])).toEqual([[true, true], [false, false], [false, false]]);
+    expect(p.tasks).toHaveLength(3); // shown, not removed
+  });
+
+  it('compares a quote without regard to case, line breaks or the marks around it', () => {
+    const folded = 'kickoff notes, tuesday. we need to book the venue before the 20th and send the invitations.';
+    expect(quoteVerified('"Book the VENUE\n before the 20th…"', folded)).toBe(true);
+    expect(quoteVerified('«send the invitations»', folded)).toBe(true);
+    expect(quoteVerified('book a venue', folded)).toBe(false);
+  });
+
+  // MUTATION: accept any substring, and "the" verifies everything.
+  it('does not count a quote too short to mean anything', () => {
+    expect(quoteVerified('we', 'we need to book')).toBe(false);
+    expect(quoteVerified('the', 'book the venue')).toBe(false);
+    expect(quoteVerified('book', 'book the venue')).toBe(true);
+    expect(quoteVerified('会場', '会場を予約する')).toBe(true); // CJK says more per character
+    expect(quoteVerified('会', '会場を予約する')).toBe(false);
+  });
+
+  it('unticks what the model itself is not sure is a task', () => {
+    const p = read({ tasks: [task({ sure: false }), task({ title: 'Send the invitations', quote: 'send the invitations', sure: true })] });
+    expect(p.tasks.map((t) => [t.sure, t.ticked])).toEqual([[false, false], [true, true]]);
+  });
+
+  it('unticks a title an open task already has, where the new one would sit beside it', () => {
+    const openTasks = [
+      { title: 'book the venue. #work', projectId: undefined, scheduled: false }, // in the Inbox
+      { title: 'Send the invitations', projectId: 'proj-other', scheduled: false }, // in another project
+    ];
+    const p = read({ tasks: [task(), task({ title: 'Send the invitations', quote: 'send the invitations' })] }, { openTasks });
+    expect(p.tasks.map((t) => [t.duplicate, t.ticked])).toEqual([[true, false], [false, true]]);
+  });
+
+  it('holds back the tasks of a new project that is itself unticked', () => {
+    const p = read({
+      projects: [{ key: 'NP1', title: 'Invented project', quote: 'not in the text at all' }],
+      tasks: [
+        task({ title: 'Write the copy', quote: 'write the landing page copy', project: 'NP1' }),
+        task({ title: 'Pick a template', quote: 'pick a template', project: 'NP1' }),
+      ],
+    });
+    expect(p.projects[0]).toMatchObject({ verified: false, ticked: false });
+    expect(p.tasks.map((t) => [t.verified, t.ticked])).toEqual([[true, false], [true, false]]);
+  });
+
+  it('counts the same action twice in one place as one task', () => {
+    const p = read({ tasks: [task(), task({ title: 'book the venue!' }), task({ project: 'P1' })] });
+    expect(p.tasks.map((t) => t.dest.kind)).toEqual(['inbox', 'project']);
+  });
+});
+
+describe('what a model may not write', () => {
+  // D14. MUTATION: pass tags through, and a model can mark a task as an
+  // Obsidian task, which the vault sync then treats as one of its own.
+  it('never accepts the obsidian tag, in the list or in the title', () => {
+    const p = read({ tasks: [task({ title: 'Book the venue #obsidian #Urgent', tags: ['obsidian', 'Obsidian', '#work'] })] });
+    expect(p.tasks[0].tags).toEqual(['work']);
+    expect(p.tasks[0].title).toBe('Book the venue');
+    expect(cleanTags(['OBSIDIAN', '#obsidian'])).toEqual([]);
+  });
+
+  it('flattens a wikilink in a title to the words a reader sees', () => {
+    expect(cleanTitle('Review [[Budget 2027]] with Anna')).toBe('Review Budget 2027 with Anna');
+    expect(cleanTitle('Read [[notes/kickoff|the kickoff notes]]')).toBe('Read the kickoff notes');
+    expect(cleanTitle('[[Only a link]]')).toBe('Only a link');
+  });
+
+  it('keeps a title to one line and to the cap', () => {
+    expect(cleanTitle('  Book\n the   venue ')).toBe('Book the venue');
+    expect(cleanTitle('x'.repeat(500))).toHaveLength(200);
+    expect(cleanTitle(42)).toBe('');
+  });
+
+  it('takes at most two well-formed tags, lowercased, once each', () => {
+    expect(cleanTags(['Work', 'work', 'Deep Focus', 'x y z', 'third'])).toEqual(['work', 'deep-focus']);
+    expect(cleanTags(['', '   ', '#', 'a!b', 7])).toEqual([]);
+    expect(cleanTags('work')).toEqual([]);
+  });
+
+  // D3: a deadline is the only date a task gets, and only a real one.
+  it('keeps a deadline only when it is a real calendar date', () => {
+    expect(cleanDate('2026-12-20')).toBe('2026-12-20');
+    for (const bad of ['2026-02-30', '2026-13-01', '20/12/2026', 'Friday', '', null, 20261220]) expect(cleanDate(bad)).toBeNull();
+    const p = read({ tasks: [task({ deadline: '2026-12-20', date: '2026-12-10', startTime: '09:00' })] });
+    expect(p.tasks[0].deadline).toBe('2026-12-20');
+    expect(p.tasks[0]).not.toHaveProperty('date');
+    expect(p.tasks[0]).not.toHaveProperty('startTime');
+  });
+
+  it('keeps a duration from the list and a priority in range, else none', () => {
+    const p = read({ tasks: [
+      task({ duration: 45, priority: 3 }),
+      task({ title: 'Send the invitations', quote: 'send the invitations', duration: 50, priority: 9 }),
+      task({ title: 'Renew the domain', quote: 'renew the domain', duration: '30', priority: 'high' }),
+    ] });
+    expect(p.tasks.map((t) => [t.duration, t.priority])).toEqual([[45, 3], [null, 3], [null, 0]]);
+  });
+
+  it('caps the notes', () => {
+    expect(read({ tasks: [task({ notes: 'n'.repeat(5000) })] }).tasks[0].notes).toHaveLength(2000);
+  });
+});
+
+describe('caps', () => {
+  it('keeps the first hundred tasks and says how many were left out', () => {
+    const tasks = Array.from({ length: 130 }, (_, i) => task({ title: `Task number ${i}` }));
+    const p = read({ tasks });
+    expect(p.tasks).toHaveLength(100);
+    expect(p.notices.droppedTasks).toBe(30);
+  });
+
+  it('keeps at most three new goals and fifteen new projects', () => {
+    const goals = Array.from({ length: 5 }, (_, i) => ({ key: `g${i}`, title: `Goal ${i}`, quote: 'Website' }));
+    const projects = Array.from({ length: 18 }, (_, i) => ({ key: `NP${i}`, title: `Project ${i}`, quote: 'Website' }));
+    const tasks = projects.flatMap((p, i) => [
+      task({ title: `First of ${i}`, project: p.key }), task({ title: `Second of ${i}`, project: p.key }),
+    ]);
+    const p = read({ goals, projects, tasks });
+    expect(p.goals).toHaveLength(3);
+    expect(p.projects).toHaveLength(15);
+    expect(p.notices).toMatchObject({ droppedGoals: 2, droppedProjects: 3 });
+    // The tasks of a project that was left out are kept, in the Inbox.
+    expect(p.tasks.filter((t) => t.dest.kind === 'inbox')).toHaveLength(6);
+  });
+});
+
+describe('findDuplicate', () => {
+  const open = [
+    { title: 'Call the bank', scheduled: true, projectId: 'proj-9' },
+    { title: 'Write the brief', scheduled: false, projectId: 'proj-1' },
+  ];
+  it('matches a scheduled task anywhere, and an unscheduled one only in the same place', () => {
+    expect(findDuplicate('call the bank!', null, open)).toBe(true);
+    expect(findDuplicate('Write the brief', 'proj-1', open)).toBe(true);
+    expect(findDuplicate('Write the brief', 'proj-2', open)).toBe(false);
+    expect(findDuplicate('Write the brief', null, open)).toBe(false);
+    expect(findDuplicate('', null, open)).toBe(false);
+  });
+});

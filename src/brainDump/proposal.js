@@ -1,0 +1,236 @@
+// Brain dump: a model's reply, made into the proposal the review edits
+// (docs/brain-dump-spec.md, "Validation"). Pure.
+//
+// Nothing the model says is taken on trust:
+//  - a reference that resolves to nothing becomes "none" (the task goes to the
+//    Inbox, the project stands alone);
+//  - every item carries a QUOTE from the pasted text, and one whose quote is
+//    not in the text is shown unticked: the guard against invented tasks (D6);
+//  - doubt means unticked, never hidden (D7): an unverified quote, the model's
+//    own `sure: false`, or a title an open task already has;
+//  - `obsidian` is never accepted as a tag, in the tag list or written into a
+//    title, and a [[wikilink]] in a title is flattened to its text (D14): both
+//    mean something to the Obsidian integration that a model must not trigger.
+//
+// A reply of no usable shape throws BrainDumpShapeError; a reply of the right
+// shape that holds nothing is not an error (the voiceParseResult.js rule).
+
+import { stripTags, stripWikilinksAndTags, TAG_NAME } from '../utils/taskUtils.js';
+import {
+  DURATIONS, MAX_NEW_GOALS, MAX_NEW_PROJECTS, MAX_NOTES_CHARS, MAX_QUOTE_CHARS, MAX_TASKS, MAX_TITLE_CHARS,
+} from './limits.js';
+
+const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const str = (v) => (typeof v === 'string' ? v : '');
+
+export class BrainDumpShapeError extends Error {
+  constructor(what) {
+    super(`unexpected AI response shape: ${what}`);
+    this.name = 'BrainDumpShapeError';
+    this.code = 'BRAIN_DUMP_SHAPE';
+  }
+}
+
+export const INBOX = Object.freeze({ kind: 'inbox' });
+
+/** Whitespace folded, case folded: how the text and a quote are compared. */
+const fold = (s) => String(s ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+
+const HAS_CJK = /[぀-ヿ㐀-䶿一-鿿가-힯]/;
+// Quote marks and ellipses a model wraps a quote in.
+const QUOTE_TRIM = /^[\s"'“”‘’«»„‹›.…]+|[\s"'“”‘’«»„‹›.…]+$/g;
+
+/**
+ * Is `quote` in `foldedText`? A quote too short to mean anything (a word or
+ * two letters) verifies nothing, so it does not count; CJK says more per
+ * character, so its floor is lower.
+ */
+export function quoteVerified(quote, foldedText) {
+  const q = fold(String(quote ?? '').replace(QUOTE_TRIM, ''));
+  if (q.length < (HAS_CJK.test(q) ? 2 : 4)) return false;
+  return foldedText.includes(q);
+}
+
+/** A title as two tasks are compared: no tags, no links, no case, no end punctuation. */
+export const normalizeTitle = (title) => fold(stripWikilinksAndTags(String(title ?? ''))).replace(/[.!?。！？]+$/u, '').trim();
+
+// [[note]] and [[note|alias]]: flattened to the words a reader sees.
+const WIKILINK = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+
+/** A model's title, made safe to store: links flattened, #tags removed, one line, capped. */
+export function cleanTitle(raw) {
+  const flat = stripTags(str(raw).replace(WIKILINK, (_, note, alias) => alias || note)).replace(/\s+/g, ' ').trim();
+  return flat.length > MAX_TITLE_CHARS ? flat.slice(0, MAX_TITLE_CHARS).trimEnd() : flat;
+}
+
+/** A model's tags: lowercase, no `#`, well-formed, at most two, never `obsidian`. */
+export function cleanTags(raw) {
+  const out = [];
+  for (const value of Array.isArray(raw) ? raw : []) {
+    const tag = str(value).trim().replace(/^#+/, '').replace(/\s+/g, '-').toLowerCase();
+    if (!tag || tag === 'obsidian' || !TAG_NAME.test(tag) || out.includes(tag)) continue;
+    out.push(tag);
+    if (out.length === 2) break;
+  }
+  return out;
+}
+
+/** A strict YYYY-MM-DD that names a real day, else null. */
+export function cleanDate(raw) {
+  const s = str(raw).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const [y, m, d] = s.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d ? s : null;
+}
+
+/** The text's language as the model reports it: a well-formed tag, lowercased, else null. */
+export function cleanLanguage(raw) {
+  const s = str(raw).trim();
+  return /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(s) ? s.toLowerCase() : null;
+}
+
+/**
+ * Does an open task already carry this title, where the new one would sit
+ * beside it? `openTasks` is `[{ title, projectId?, scheduled }]`, open tasks
+ * only. A task in ANOTHER project with the same title is not a duplicate:
+ * "Write the brief" belongs in each.
+ */
+export function findDuplicate(title, projectId, openTasks) {
+  const wanted = normalizeTitle(title);
+  if (!wanted) return false;
+  return (openTasks || []).some((t) => normalizeTitle(t.title) === wanted
+    && (t.scheduled || !t.projectId || (projectId != null && String(t.projectId) === String(projectId))));
+}
+
+/** The project id a destination names, when it is an existing project. */
+export const destProjectId = (dest) => (dest?.kind === 'project' ? dest.id : null);
+
+/** A task's first tick: only what nothing casts doubt on. */
+export const defaultTick = (task) => !!task.verified && task.sure !== false && !task.duplicate;
+
+/**
+ * @param {unknown} raw       the parsed reply
+ * @param {object} input
+ * @param {string} input.text         the pasted text, for quote verification
+ * @param {object} input.context      from buildBrainDumpContext (its alias maps)
+ * @param {object[]} [input.openTasks] `[{ title, projectId?, scheduled }]`
+ * @param {string} [input.todayDate]  YYYY-MM-DD; a goal's target date before it is dropped
+ */
+export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], todayDate } = {}) {
+  let reply = raw;
+  // A bare array is read as the tasks: the commonest drift from the shape.
+  if (Array.isArray(reply)) reply = { tasks: reply };
+  if (!isRecord(reply)) throw new BrainDumpShapeError(reply === null ? 'null' : typeof reply);
+  const lists = ['tasks', 'projects', 'goals'].filter((k) => Array.isArray(reply[k]));
+  if (!lists.length) {
+    const keys = Object.keys(reply);
+    throw new BrainDumpShapeError(keys.length ? `object with keys ${keys.slice(0, 6).join(', ')}` : 'empty object');
+  }
+
+  const structure = !!context?.structure;
+  const ids = context?.ids ?? { areas: new Map(), goals: new Map(), projects: new Map() };
+  const foldedText = fold(text);
+  const notices = { droppedTasks: 0, droppedProjects: 0, droppedGoals: 0 };
+
+  // ── Goals ───────────────────────────────────────────────────────────────
+  const goals = [];
+  const goalKey = new Map(); // the model's key → ours
+  if (structure) {
+    for (const g of (reply.goals ?? []).filter(isRecord)) {
+      const title = cleanTitle(g.title);
+      if (!title) continue;
+      if (goals.length >= MAX_NEW_GOALS) { notices.droppedGoals += 1; continue; }
+      const key = `g${goals.length + 1}`;
+      if (str(g.key)) goalKey.set(str(g.key), key);
+      const targetDate = cleanDate(g.targetDate);
+      const quote = str(g.quote).slice(0, MAX_QUOTE_CHARS * 2);
+      const verified = quoteVerified(quote, foldedText);
+      goals.push({
+        key,
+        title,
+        areaId: ids.areas.get(str(g.area)) ?? null,
+        targetDate: targetDate && (!todayDate || targetDate >= todayDate) ? targetDate : null,
+        quote,
+        verified,
+        ticked: verified,
+      });
+    }
+  }
+
+  // ── Projects ────────────────────────────────────────────────────────────
+  let projects = [];
+  const projectKey = new Map();
+  if (structure) {
+    for (const p of (reply.projects ?? []).filter(isRecord)) {
+      const title = cleanTitle(p.title);
+      if (!title) continue;
+      if (projects.length >= MAX_NEW_PROJECTS) { notices.droppedProjects += 1; continue; }
+      const key = `p${projects.length + 1}`;
+      if (str(p.key)) projectKey.set(str(p.key), key);
+      const ref = str(p.goal);
+      const goal = ids.goals.has(ref) ? { kind: 'goal', id: ids.goals.get(ref) }
+        : goalKey.has(ref) ? { kind: 'new', key: goalKey.get(ref) }
+        : null;
+      const quote = str(p.quote).slice(0, MAX_QUOTE_CHARS * 2);
+      const verified = quoteVerified(quote, foldedText);
+      projects.push({ key, title, goal, quote, verified, ticked: verified });
+    }
+  }
+
+  // ── Tasks ───────────────────────────────────────────────────────────────
+  let tasks = [];
+  const seen = new Set();
+  for (const t of (reply.tasks ?? []).filter(isRecord)) {
+    const title = cleanTitle(t.title);
+    if (!title) continue;
+    const ref = str(t.project);
+    const dest = !structure ? INBOX
+      : ids.projects.has(ref) ? { kind: 'project', id: ids.projects.get(ref) }
+      : projectKey.has(ref) ? { kind: 'new', key: projectKey.get(ref) }
+      : INBOX;
+    // The same action twice in one place is one task.
+    const sameAs = `${dest.kind}:${dest.id ?? dest.key ?? ''}:${normalizeTitle(title)}`;
+    if (seen.has(sameAs)) continue;
+    seen.add(sameAs);
+    if (tasks.length >= MAX_TASKS) { notices.droppedTasks += 1; continue; }
+    const duration = DURATIONS.includes(t.duration) ? t.duration : null;
+    const priority = Number.isInteger(t.priority) ? Math.min(3, Math.max(0, t.priority)) : 0;
+    const quote = str(t.quote).slice(0, MAX_QUOTE_CHARS * 2);
+    tasks.push({
+      key: `t${tasks.length + 1}`,
+      title,
+      dest,
+      deadline: cleanDate(t.deadline),
+      duration,
+      priority,
+      tags: cleanTags(t.tags),
+      notes: str(t.notes).trim().slice(0, MAX_NOTES_CHARS),
+      quote,
+      verified: quoteVerified(quote, foldedText),
+      sure: t.sure !== false,
+    });
+  }
+
+  // A project is for several tasks: one with none is dropped, and one with a
+  // single task is dropped with its task sent to the Inbox.
+  const count = new Map();
+  for (const t of tasks) if (t.dest.kind === 'new') count.set(t.dest.key, (count.get(t.dest.key) || 0) + 1);
+  const thin = new Set(projects.filter((p) => (count.get(p.key) || 0) < 2).map((p) => p.key));
+  if (thin.size) {
+    projects = projects.filter((p) => !thin.has(p.key));
+    tasks = tasks.map((t) => (t.dest.kind === 'new' && thin.has(t.dest.key) ? { ...t, dest: INBOX } : t));
+  }
+
+  // Doubt, then the first ticks. A new project that is not ticked takes its
+  // tasks with it, the cascade the review applies (reviewModel.js).
+  const tickedProjects = new Set(projects.filter((p) => p.ticked).map((p) => p.key));
+  tasks = tasks.map((t) => {
+    const duplicate = findDuplicate(t.title, destProjectId(t.dest), openTasks);
+    const task = { ...t, duplicate };
+    const held = t.dest.kind === 'new' && !tickedProjects.has(t.dest.key);
+    return { ...task, ticked: defaultTick(task) && !held };
+  });
+
+  return { language: cleanLanguage(reply.language), goals, projects, tasks, notices };
+}

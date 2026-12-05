@@ -2,7 +2,7 @@ import React, { useState, useRef, useMemo } from 'react';
 import Wordmark from './Wordmark';
 import {
   Activity, AlertCircle, AlertTriangle, Archive, BarChart3, Bell,
-  BookOpen, BrainCircuit, Calendar, CalendarDays, Check, CheckCircle,
+  BookOpen, Brain, BrainCircuit, Calendar, CalendarDays, Check, CheckCircle,
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Cloud, Eye,
   Filter, Flag, Flame, FolderOpen, GitBranch, Globe, GripVertical, Hash,
   HelpCircle, Inbox, Key, Layers, LayoutGrid, Link, Loader, Menu, Mic,
@@ -476,6 +476,7 @@ const MobileLayout = () => {
     buildTaskContextForAI, resolveTaskMatch,
     applyReminderPreset, updateCategoryReminder,
     snoozeReminder, dismissReminder, dismissAllReminders,
+    brainDump,
   } = useFeaturesCtx();
 
   const [showInboxFilter, setShowInboxFilter] = useState(false);
@@ -999,6 +1000,22 @@ const MobileLayout = () => {
                 >
                   {obsidianConfig?.enabled ? <BookOpen size={22} /> : <NotebookPen size={22} />}
                 </button>
+                {/* Brain dump — directly above Daily Note, only while the
+                    feature is on (docs/brain-dump-spec.md). Daily Note keeps
+                    the corner; this one sits a button and a gap higher and
+                    folds one beat later, like the right-hand column's second. */}
+                {brainDump?.available && (
+                  <button
+                    data-glance-fab="brainDump"
+                    onClick={brainDump.openDialog}
+                    className={`fixed left-4 z-40 ${fabClass(darkMode ? 'bg-gray-700 text-gray-300 active:bg-gray-600' : 'bg-stone-200 text-stone-600 active:bg-stone-300')}`}
+                    style={{ bottom: 'calc(8.5rem + env(safe-area-inset-bottom, 0px))', ...delay(1) }}
+                    title={t('brainDump.title')}
+                    aria-label={t('brainDump.title')}
+                  >
+                    <Brain size={22} />
+                  </button>
+                )}
                 {/* Right-hand column. A flex stack rather than four separately
                     positioned FABs: it keeps the narrower handle centred under
                     the 56px buttons, and closes the gap by itself when the

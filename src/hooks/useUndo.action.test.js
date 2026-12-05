@@ -125,3 +125,62 @@ describe('one history for tasks and Do edits', () => {
     expect(translated.toast()).toEqual({ message: 't:common.undone', redoable: true });
   });
 });
+
+// A brain dump's undo tombstones the goal and project ids it removes, so the
+// same ids cannot come back: its step has an `undo` and no `redo`.
+describe('a step with no way back', () => {
+  const oneWay = (h, result = { ok: true }) => ({ undo: vi.fn(async () => { h.log.push('undo one-way'); return result; }) });
+
+  it('is undone like any step, and offers no Redo', async () => {
+    const h = harness();
+    h.api.pushUndoAction(oneWay(h), 'Added a brain dump');
+    h.api.performUndo();
+    await h.settle();
+    expect(h.log).toEqual(['undo one-way']);
+    expect(h.toast()).toEqual({ message: 'Undone' });
+    h.api.performRedo();
+    await h.settle();
+    expect(h.toast()).toEqual({ message: 'Nothing to redo' });
+  });
+
+  // MUTATION: keep the redo stack, and a snapshot waiting there (taken while
+  // the step's rows existed) puts them back after the step has removed them.
+  it('empties the redo stack when it is undone', async () => {
+    const h = harness();
+    h.api.pushUndoAction(oneWay(h));
+    h.api.pushUndo();          // a task change on top of it
+    h.api.performUndo();       // undone: now waiting on the redo stack
+    h.api.performUndo();       // the one-way step
+    await h.settle();
+    h.props.setTasks.mockClear();
+    h.api.performRedo();
+    await h.settle();
+    expect(h.props.setTasks).not.toHaveBeenCalled();
+    expect(h.toast()).toEqual({ message: 'Nothing to redo' });
+  });
+
+  it('keeps the redo stack when it could not run', async () => {
+    const h = harness();
+    h.api.pushUndoAction(oneWay(h, { ok: false, message: 'Nothing left to undo' }));
+    h.api.pushUndo();
+    h.api.performUndo();
+    h.api.performUndo();
+    await h.settle();
+    expect(h.toast()).toEqual({ message: 'Nothing left to undo', kind: 'warning' });
+    h.props.setTasks.mockClear();
+    h.api.performRedo();
+    await h.settle();
+    expect(h.props.setTasks).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a two-way step as it was', async () => {
+    const h = harness();
+    h.api.pushUndoAction(h.action('do'));
+    h.api.performUndo();
+    await h.settle();
+    expect(h.toast()).toEqual({ message: 'Undone', redoable: true });
+    h.api.performRedo();
+    await h.settle();
+    expect(h.log).toEqual(['undo do', 'redo do']);
+  });
+});

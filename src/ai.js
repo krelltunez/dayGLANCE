@@ -21,6 +21,7 @@ const DEFAULT_CONFIG = {
     frameNudge: false,
     aiReschedule: false,
     aiSubtasks: false,
+    brainDump: false,
   }
 };
 
@@ -55,7 +56,7 @@ const PROVIDER_MODELS = {
   openai: [
     { id: 'gpt-4o-mini', label: 'GPT-4o Mini', recommended: true },
     { id: 'gpt-4o', label: 'GPT-4o' },
-    { id: 'gpt-4.1-nano', label: 'GPT-4.1 Nano' },
+    { id: 'gpt-4.1-nano', label: 'GPT-4.1 Nano', light: true },
     { id: 'gpt-4.1-mini', label: 'GPT-4.1 Mini' },
     { id: 'gpt-4.1', label: 'GPT-4.1' },
   ],
@@ -83,10 +84,10 @@ const PROVIDER_MODELS = {
   gemini: [
     { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', recommended: true },
     { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
-    { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' },
+    { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite', light: true },
   ],
   ollama: [
-    { id: 'llama3.2', label: 'Llama 3.2', recommended: true },
+    { id: 'llama3.2', label: 'Llama 3.2', recommended: true, light: true },
     { id: 'mistral', label: 'Mistral' },
     { id: 'gemma2', label: 'Gemma 2' },
   ],
@@ -101,6 +102,33 @@ const PROVIDER_LABELS = {
   ollama: 'Ollama (Local)',
   custom: 'Custom (OpenAI-compatible)',
 };
+
+/**
+ * A feature's own model, when the user chose one (docs/brain-dump-spec.md,
+ * "Model choice"). `featureModels` is `{ [featureKey]: { [provider]: id } }`:
+ * keyed by provider, so switching provider and back keeps each choice, and a
+ * choice made for one provider is never sent to another. Null means the
+ * feature runs on the main model.
+ */
+export function featureModel(config, featureKey) {
+  const id = config?.featureModels?.[featureKey]?.[config?.provider];
+  return typeof id === 'string' && id.trim() ? id.trim() : null;
+}
+
+/** The config a feature's calls use: the same provider and key, its own model if it has one. */
+export function aiConfigForFeature(config, featureKey) {
+  const model = featureModel(config, featureKey);
+  return model ? { ...config, model } : config;
+}
+
+/**
+ * A built-in model marked as a light one: fine for the small prompts, weak on
+ * a long extraction. Advice only: a model the lists do not know is never
+ * called light, and nothing is refused on this.
+ */
+export function isLightModel(provider, modelId) {
+  return !!(PROVIDER_MODELS[provider] || []).find((m) => m.id === modelId)?.light;
+}
 
 // Load config from localStorage
 export function loadAIConfig() {
@@ -139,14 +167,49 @@ function getBaseUrl(config) {
   }
 }
 
+/** The request was cancelled by its caller (options.signal). Never retried. */
+export class AiAbortedError extends Error {
+  constructor() {
+    super('The AI request was cancelled');
+    this.name = 'AbortError';
+    this.code = 'AI_ABORTED';
+  }
+}
+
+/**
+ * The answer stopped at the output limit, so whatever came back is a
+ * fragment. `model` is the one that was asked, for a message that names it.
+ */
+export class AiTruncatedError extends Error {
+  constructor(model) {
+    super('The AI answer was cut off before it finished');
+    this.name = 'AiTruncatedError';
+    this.code = 'AI_TRUNCATED';
+    this.model = model;
+  }
+}
+
+/** A provider's refusal, with the HTTP status beside its message. */
+function apiError(message, status) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+const isAbort = (err, signal) => err?.name === 'AbortError' || !!signal?.aborted;
+
 // Retry a fetch-based operation with exponential backoff for transient errors
-// (500, 502, 503, 504, 429, network failures). Retries up to 3 times.
-async function withRetry(fn, maxRetries = 3) {
+// (500, 502, 503, 504, 429, network failures). Retries up to 3 times. A
+// cancelled request is not a failure to retry: it ends at once, also while
+// waiting between attempts.
+async function withRetry(fn, maxRetries = 3, signal = undefined) {
   let lastError;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (signal?.aborted) throw new AiAbortedError();
     try {
       return await fn();
     } catch (err) {
+      if (isAbort(err, signal)) throw new AiAbortedError();
       lastError = err;
       const isRetryable =
         err.name === 'TypeError' ||                     // network failure / fetch error
@@ -154,7 +217,11 @@ async function withRetry(fn, maxRetries = 3) {
         /\b429\b/.test(err.message) ||                  // rate limit
         /overloaded/i.test(err.message);
       if (!isRetryable || attempt === maxRetries) throw err;
-      await new Promise(r => setTimeout(r, 1000 * 2 ** attempt)); // 1s, 2s, 4s
+      await new Promise((resolve) => {
+        const timer = setTimeout(done, 1000 * 2 ** attempt); // 1s, 2s, 4s
+        function done() { signal?.removeEventListener?.('abort', done); clearTimeout(timer); resolve(); }
+        signal?.addEventListener?.('abort', done, { once: true });
+      });
     }
   }
   throw lastError;
@@ -164,17 +231,50 @@ async function withRetry(fn, maxRetries = 3) {
 // Every prompt passes through here, so this is where the answer's language is
 // set: the system prompt gains a last paragraph naming the app's current
 // language (utils/aiLanguage.js, #1789). Callers never do this themselves.
-export async function aiComplete(systemPrompt, userMessage, config) {
+//
+// `options` are per call, and a call without them sends what it always sent:
+//   maxOutputTokens  the output limit, where the provider needs one stated
+//                    (Anthropic, whose default here is 1024). The
+//                    OpenAI-shaped providers and Gemini keep their own
+//                    default, which is the model's maximum.
+//   json             ask for the provider's JSON mode, where it has one. A
+//                    provider that refuses the parameter is asked once more
+//                    without it; aiJSON's extractor reads either answer.
+//   numCtx           Ollama's context window for this request. Its default
+//                    is a few thousand tokens and it drops the overflow
+//                    without an error.
+//   signal           an AbortSignal; a cancelled call throws AiAbortedError
+//                    and is not retried.
+//   language         null leaves the language paragraph out, for a prompt
+//                    that states the language of its answer itself.
+export async function aiComplete(systemPrompt, userMessage, config, options = {}) {
+  return (await aiCompleteDetailed(systemPrompt, userMessage, config, options)).text;
+}
+
+/**
+ * aiComplete, with how the answer ended: `{ text, truncated }`. `truncated`
+ * is the provider saying it stopped at the output limit, which the text
+ * alone cannot show.
+ */
+export async function aiCompleteDetailed(systemPrompt, userMessage, config, options = {}) {
   if (!config?.enabled || !config.apiKey && config.provider !== 'ollama') {
     throw new Error('AI is not configured');
   }
 
-  const localized = withLanguage(systemPrompt, currentAiLanguage());
-  return withRetry(() => _aiComplete(localized, userMessage, config));
+  const localized = options.language === null ? systemPrompt : withLanguage(systemPrompt, currentAiLanguage());
+  try {
+    return await withRetry(() => _aiComplete(localized, userMessage, config, options), 3, options.signal);
+  } catch (err) {
+    // JSON mode is a help, not a requirement: a model or endpoint that
+    // refuses the parameter (400) still gets the question.
+    if (!options.json || err?.status !== 400) throw err;
+    return withRetry(() => _aiComplete(localized, userMessage, config, { ...options, json: false }), 3, options.signal);
+  }
 }
 
-async function _aiComplete(systemPrompt, userMessage, config) {
+async function _aiComplete(systemPrompt, userMessage, config, options = {}) {
   const { provider, apiKey, model } = config;
+  const { signal } = options;
 
   switch (provider) {
     case 'openai':
@@ -189,6 +289,7 @@ async function _aiComplete(systemPrompt, userMessage, config) {
       const res = await fetch(`${base}/chat/completions`, {
         method: 'POST',
         headers,
+        signal,
         body: JSON.stringify({
           model,
           messages: [
@@ -196,16 +297,20 @@ async function _aiComplete(systemPrompt, userMessage, config) {
             { role: 'user', content: userMessage },
           ],
           temperature: 0.3,
+          // Not sent to a custom endpoint: what it accepts is unknown.
+          ...(options.json && provider !== 'custom' ? { response_format: { type: 'json_object' } } : {}),
         }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error?.message || `${PROVIDER_LABELS[provider] || provider} API error: ${res.status}`);
+        throw apiError(err.error?.message || `${PROVIDER_LABELS[provider] || provider} API error: ${res.status}`, res.status);
       }
       const data = await res.json();
-      const content = data.choices?.[0]?.message?.content;
-      if (content == null) throw new Error(`Unexpected response format from ${PROVIDER_LABELS[provider] || provider} API`);
-      return content;
+      const choice = data.choices?.[0];
+      const truncated = choice?.finish_reason === 'length';
+      const content = choice?.message?.content;
+      if (content == null && !truncated) throw new Error(`Unexpected response format from ${PROVIDER_LABELS[provider] || provider} API`);
+      return { text: content ?? '', truncated };
     }
 
     case 'anthropic': {
@@ -217,9 +322,10 @@ async function _aiComplete(systemPrompt, userMessage, config) {
           'anthropic-version': '2023-06-01',
           'anthropic-dangerous-direct-browser-access': 'true',
         },
+        signal,
         body: JSON.stringify({
           model,
-          max_tokens: 1024,
+          max_tokens: options.maxOutputTokens ?? 1024,
           system: systemPrompt,
           messages: [
             { role: 'user', content: userMessage },
@@ -228,12 +334,13 @@ async function _aiComplete(systemPrompt, userMessage, config) {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error?.message || `Anthropic API error: ${res.status}`);
+        throw apiError(err.error?.message || `Anthropic API error: ${res.status}`, res.status);
       }
       const data = await res.json();
+      const truncated = data.stop_reason === 'max_tokens';
       const text = data.content?.[0]?.text;
-      if (text == null) throw new Error('Unexpected response format from Anthropic API');
-      return text;
+      if (text == null && !truncated) throw new Error('Unexpected response format from Anthropic API');
+      return { text: text ?? '', truncated };
     }
 
     case 'gemini': {
@@ -241,20 +348,23 @@ async function _aiComplete(systemPrompt, userMessage, config) {
       const res = await fetch(`${base}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        signal,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ parts: [{ text: userMessage }] }],
-          generationConfig: { temperature: 0.3 },
+          generationConfig: { temperature: 0.3, ...(options.json ? { responseMimeType: 'application/json' } : {}) },
         }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error?.message || `Gemini API error: ${res.status}`);
+        throw apiError(err.error?.message || `Gemini API error: ${res.status}`, res.status);
       }
       const data = await res.json();
-      const geminiText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (geminiText == null) throw new Error('Unexpected response format from Gemini API');
-      return geminiText;
+      const candidate = data.candidates?.[0];
+      const truncated = candidate?.finishReason === 'MAX_TOKENS';
+      const geminiText = candidate?.content?.parts?.[0]?.text;
+      if (geminiText == null && !truncated) throw new Error('Unexpected response format from Gemini API');
+      return { text: geminiText ?? '', truncated };
     }
 
     case 'ollama': {
@@ -262,6 +372,7 @@ async function _aiComplete(systemPrompt, userMessage, config) {
       const res = await fetch(`${base}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal,
         body: JSON.stringify({
           model,
           messages: [
@@ -269,13 +380,15 @@ async function _aiComplete(systemPrompt, userMessage, config) {
             { role: 'user', content: userMessage },
           ],
           stream: false,
+          ...(options.json ? { format: 'json' } : {}),
+          ...(options.numCtx ? { options: { num_ctx: options.numCtx } } : {}),
         }),
       });
       if (!res.ok) {
-        throw new Error(`Ollama error: ${res.status}`);
+        throw apiError(`Ollama error: ${res.status}`, res.status);
       }
       const data = await res.json();
-      return data.message.content;
+      return { text: data.message.content, truncated: data.done_reason === 'length' };
     }
 
     default:
@@ -283,18 +396,24 @@ async function _aiComplete(systemPrompt, userMessage, config) {
   }
 }
 
-// Request JSON-structured output from the AI — parses and validates the response
-export async function aiJSON(systemPrompt, userMessage, config) {
-  const raw = await aiComplete(systemPrompt, userMessage, config);
+// Request JSON-structured output from the AI — parses and validates the response.
+// A cut-off answer is refused before it is read: it never holds the whole
+// structure, and the extractor below matches from the first brace to the last,
+// so a cut-off array could otherwise be read as its first complete element.
+export async function aiJSON(systemPrompt, userMessage, config, options = {}) {
+  const { text: raw, truncated } = await aiCompleteDetailed(systemPrompt, userMessage, config, options);
+  if (truncated) throw new AiTruncatedError(config?.model);
   // Extract JSON from the response (handles ```json fences and bare JSON)
   const jsonMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/) || raw.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+  // Both carry a code, so a caller can tell "the model answered, unreadably"
+  // from a provider or network failure without reading the message.
   if (!jsonMatch) {
-    throw new Error('AI response did not contain valid JSON');
+    throw Object.assign(new Error('AI response did not contain valid JSON'), { code: 'AI_JSON' });
   }
   try {
     return JSON.parse(jsonMatch[1]);
   } catch {
-    throw new Error('Failed to parse AI JSON response');
+    throw Object.assign(new Error('Failed to parse AI JSON response'), { code: 'AI_JSON' });
   }
 }
 
