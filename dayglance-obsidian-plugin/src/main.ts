@@ -218,7 +218,9 @@ export default class DayGlanceBridgePlugin extends Plugin {
     };
     this.registerEditorExtension(editorHidingExtension(hidingHost));
     this.registerMarkdownPostProcessor((el, ctx) => markCompletedInReadingView(hidingHost, el, ctx.sourcePath));
-    applyEditorHidingSettings(document, this.editorHiding());
+    this.applyEditorHiding();
+    // A popout window has its own document, so its body needs the classes too.
+    this.registerEvent(this.app.workspace.on('window-open', (win) => applyEditorHidingSettings(win.doc, this.editorHiding())));
 
     this.registerView(AGENDA_VIEW_TYPE, (leaf) => new AgendaView(leaf, this.agenda));
     this.addRibbonIcon('calendar-check', 'Open dayGLANCE agenda', () => { void this.openAgenda(); });
@@ -373,7 +375,7 @@ export default class DayGlanceBridgePlugin extends Plugin {
       setEditorHiding: async (s) => {
         this.data.editorHiding = normalizeEditorHidingSettings(s);
         await this.saveData(this.data);
-        applyEditorHidingSettings(document, this.editorHiding());
+        this.applyEditorHiding();
       },
       getScope: () => this.scope(),
       setScope: async (scope) => {
@@ -445,7 +447,7 @@ export default class DayGlanceBridgePlugin extends Plugin {
    * resets the stream state exactly as entering the code here would.
    */
   async onExternalSettingsChange(): Promise<void> {
-    let fresh: BridgeData | null = null;
+    let fresh: BridgeData;
     try { fresh = ((await this.loadData()) as BridgeData | null) ?? {}; } catch (e) { console.error('dayGLANCE bridge: could not reload the synced settings', e); return; }
     const before = this.data.pairing?.generation ?? null;
     // Device-local fields never live in data.json once the local store is
@@ -464,7 +466,7 @@ export default class DayGlanceBridgePlugin extends Plugin {
       await this.writeHeartbeat();
       void this.transport.drain();
     }
-    applyEditorHidingSettings(document, this.editorHiding());
+    this.applyEditorHiding();
     this.transport.scopeChanged();
   }
 
@@ -474,7 +476,7 @@ export default class DayGlanceBridgePlugin extends Plugin {
     this.transport.shutdown();
     this.noteBlocks.dispose();
     this.agenda.dispose();
-    clearEditorHidingSettings(document);
+    for (const doc of this.windowDocuments()) clearEditorHidingSettings(doc);
     // Best-effort: a graceful quit (or a plugin disable — equally "no
     // bridge here") removes the file so readers see the truth immediately
     // instead of waiting out the staleness window. Crashes skip this, which
@@ -547,10 +549,27 @@ export default class DayGlanceBridgePlugin extends Plugin {
     this.localStore.save(this.local);
   }
 
-  // The active vault task scope, or null when none is configured.
   private editorHiding(): EditorHidingSettings {
     return normalizeEditorHidingSettings(this.data.editorHiding);
   }
+
+  /**
+   * The document of every open window: the main one and each popout (every
+   * popout holds at least one leaf). The editor-hiding classes go on each
+   * one's body; the stylesheet keys on them.
+   */
+  private windowDocuments(): Set<Document> {
+    const docs = new Set<Document>([this.app.workspace.containerEl.doc]);
+    this.app.workspace.iterateAllLeaves((leaf) => { docs.add(leaf.view.containerEl.doc); });
+    return docs;
+  }
+
+  private applyEditorHiding(): void {
+    const settings = this.editorHiding();
+    for (const doc of this.windowDocuments()) applyEditorHidingSettings(doc, settings);
+  }
+
+  // The active vault task scope, or null when none is configured.
 
   private scope(): VaultScope | null {
     const s = this.data.scope ? normalizeScope(this.data.scope) : null;

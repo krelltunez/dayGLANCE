@@ -241,13 +241,15 @@ the settings tab says which build that vault is running; never for a
 release. Watch mode (`npm run dev`) is stamped too.
 
 The lint is the rule set the community directory's automated review is
-built on. An error fails the Bridge mirror workflow on every pull request
-that touches the plugin; warnings are reported only. The remaining warnings
-are the brand names "dayGLANCE" and "GLANCEvault" (the sentence-case rule
-wants them lower-cased) and Obsidian 1.13 settings APIs, which cannot be
-used below a 1.13 minimum. `.npmrc` sets `legacy-peer-deps`: the lint plugin
-declares an exact peer, `obsidian@1.8.7`, that no other version of the
-obsidian types satisfies, and it carries its own copy for its rules.
+built on (eslint-plugin-obsidianmd, on ESLint 10). `npm run lint` allows no
+warnings, and the Bridge mirror workflow runs it on every pull request that
+touches the plugin, so a new warning fails it: fix it, or settle it in
+`eslint.config.mjs`, since Obsidian's rules cannot be disabled inline.
+`.npmrc` sets `legacy-peer-deps`: three packages the lint plugin bundles
+(`@microsoft/eslint-plugin-sdl`, `eslint-plugin-import`, and the
+`eslint-plugin-react` the first one installs) do not declare ESLint 10 yet,
+though they run on it, so without the setting every install prints a page of
+peer warnings.
 
 A build is three files, and all three ship: `main.js`, `manifest.json` and
 `styles.css`. The CSS is not in `main.js` (0.9.4 moved it out of the

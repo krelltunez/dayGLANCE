@@ -120,7 +120,7 @@ export function migrateToLocalState<T extends SharedBridgeFields>(data: T, local
   if (data.bridge) {
     const { local: perCopy, config } = splitBridgeState(data.bridge);
     if (!local) next = { ...next, bridge: perCopy };
-    if (config !== undefined && data.bridgeConfig === undefined) { data.bridgeConfig = config; dataChanged = true; }
+    if (config !== undefined && data.bridgeConfig === undefined) data.bridgeConfig = config;
     delete data.bridge;
     dataChanged = true;
   }
