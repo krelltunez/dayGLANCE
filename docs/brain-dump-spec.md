@@ -154,7 +154,7 @@ against real dumps, not measured ones.
 | Constant | Hosted providers | Ollama |
 |---|---|---|
 | `MAX_INPUT_TOKENS_EST` | 8,000 (about 5,000 English words) | 3,000 |
-| Output budget | 8,000 tokens | within `num_ctx` |
+| Output budget | 16,000 tokens, thinking included (stated to Anthropic only) | within `num_ctx` |
 | `num_ctx` sent with the call | n/a | 8,192 |
 | `MAX_TASKS` | 100 | 100 |
 | `MAX_NEW_PROJECTS` | 15 | 15 |
@@ -380,6 +380,13 @@ options and behave as today.
      thousand tokens and it drops the overflow without an error.
    - `signal`: an `AbortSignal`. `withRetry` must not retry an abort.
    - `language: null` skips the `withLanguage` suffix (D12).
+   The Anthropic answer is read from the reply's `text` blocks, not from
+   `content[0]`: the current models think by default, so a reply opens with
+   a thinking block and the answer follows it. The output limit there covers
+   thinking as well as the answer, so a dump asks for 16,000 tokens, and a
+   reply cut off before any text is an error for every caller. A
+   `stop_reason` of `refusal` is reported as "The model declined this
+   request".
 2. **Truncation detection.** Read the stop reason per provider (OpenAI-style
    `finish_reason === 'length'`, Anthropic `stop_reason === 'max_tokens'`,
    Gemini `finishReason === 'MAX_TOKENS'`, Ollama `done_reason === 'length'`)

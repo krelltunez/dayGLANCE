@@ -37,6 +37,11 @@ describe('measureInput', () => {
     expect(measureInput('a'.repeat(16000), 'gemini').ratio).toBe(0.5);
   });
 
+  // Stated only to Anthropic, where it covers thinking as well as the answer.
+  it('leaves room in the output limit for a model that thinks before it answers', () => {
+    expect(limitsFor('anthropic').maxOutputTokens).toBe(16000);
+  });
+
   it('states the context window for Ollama only', () => {
     expect(limitsFor('ollama').numCtx).toBe(8192);
     expect(limitsFor('openai').numCtx).toBeUndefined();
