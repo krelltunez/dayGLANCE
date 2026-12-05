@@ -114,6 +114,15 @@ hidden.
    large one is attachments; the text that comes out meets the size cap like
    any other. One with no text to read is refused with a message. Other mail
    formats (`.msg`, `.mbox`) are not taken.
+
+   Mail bends its own rules, and the reader is lenient where mail clients
+   are: a body with no blank line before it, a part with no headers, a
+   content type with no subtype, a boundary parameter sent encoded or in
+   pieces, a mailing list's digest, a message cut off before its end. It was
+   checked against Python's mail parser over the sample messages of Python's
+   test suite, and against 400 generated messages of mixed encodings,
+   character sets and nesting; `eml.test.js` holds a case for each shape that
+   comparison found.
 2. **Analysing.** Indeterminate progress with elapsed time and Cancel. Cancel
    aborts the request. One analysis at a time.
 3. **Review.** The proposal tree (below), preceded by the translation

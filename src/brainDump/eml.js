@@ -72,41 +72,106 @@ function decodeHeaderValue(value) {
   }).trim();
 }
 
-/** `{ headers, body }` of a message or a part; header names lowercased, first one wins. */
+/**
+ * `{ headers, body }` of a message or a part; header names lowercased, the
+ * first of a repeated one wins. The header block ends at the first blank
+ * line, or (counter to the standard, but mail does it) at the first line that
+ * is neither a header nor the continuation of one. A part that opens with a
+ * blank line has no headers at all, which is legal: it is plain text.
+ */
 function splitPart(binary) {
-  const text = binary.replace(/^\n+/, '');
-  const cut = text.indexOf('\n\n');
-  const head = cut < 0 ? text : text.slice(0, cut);
   const headers = {};
-  for (const line of head.replace(/\n[ \t]+/g, ' ').split('\n')) {
-    const m = /^([!-9;-~]+):\s*(.*)$/.exec(line);
-    if (m && !(m[1].toLowerCase() in headers)) headers[m[1].toLowerCase()] = m[2];
+  let pos = 0;
+  let open = null;
+  while (pos < binary.length) {
+    const end = binary.indexOf('\n', pos);
+    const line = end < 0 ? binary.slice(pos) : binary.slice(pos, end);
+    const next = end < 0 ? binary.length : end + 1;
+    if (line === '') { pos = next; break; }
+    if (/^[ \t]/.test(line) && pos > 0) {
+      if (open) headers[open] += ` ${line.trim()}`;
+    } else {
+      const m = /^([!-9;-~]+):[ \t]*(.*)$/.exec(line);
+      if (!m) break;
+      const name = m[1].toLowerCase();
+      open = name in headers ? null : name;
+      if (open) headers[name] = m[2];
+    }
+    pos = next;
   }
-  return { headers, body: cut < 0 ? '' : text.slice(cut + 2) };
+  return { headers, body: binary.slice(pos) };
 }
 
-/** `text/plain; charset="utf-8"` → `{ value: 'text/plain', params: { charset: 'utf-8' } }`. */
+const percentDecode = (value) => value.replace(/%([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+
+/**
+ * `text/plain; charset="utf-8"` → `{ value: 'text/plain', params: { charset: 'utf-8' } }`.
+ * A parameter may also arrive encoded or in numbered pieces (RFC 2231:
+ * `boundary*=us-ascii''abc`, `name*0="a"; name*1="b"`); those are put back
+ * together under the plain name.
+ */
 function parseParams(header) {
   const [first = '', ...rest] = String(header || '').split(';');
   const params = {};
+  const pieces = {};
   const PARAM = /([\w*.-]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;\s]*))/g;
   let m;
   const tail = rest.join(';');
   while ((m = PARAM.exec(tail))) {
-    const name = m[1].toLowerCase();
-    if (!(name in params)) params[name] = m[2] !== undefined ? m[2].replace(/\\(.)/g, '$1') : m[3];
+    const value = m[2] !== undefined ? m[2].replace(/\\(.)/g, '$1') : m[3];
+    const extended = /^([^*]+)\*(\d+)?(\*)?$/.exec(m[1]);
+    if (!extended) {
+      const name = m[1].toLowerCase();
+      if (!(name in params)) params[name] = value;
+    } else {
+      (pieces[extended[1].toLowerCase()] ||= []).push({
+        index: extended[2] === undefined ? 0 : Number(extended[2]),
+        encoded: extended[2] === undefined || !!extended[3],
+        value,
+      });
+    }
+  }
+  for (const [name, list] of Object.entries(pieces)) {
+    if (name in params) continue;
+    let charset = '';
+    const binary = list.sort((x, y) => x.index - y.index).map((piece, i) => {
+      if (!piece.encoded) return piece.value;
+      // The first piece names the character set: charset'language'value.
+      const lead = i === 0 ? /^([^']*)'[^']*'(.*)$/.exec(piece.value) : null;
+      if (lead) charset = lead[1];
+      return percentDecode(lead ? lead[2] : piece.value);
+    }).join('');
+    params[name] = decodeText(fromBinary(binary), charset);
   }
   return { value: first.trim().toLowerCase(), params };
 }
 
+/**
+ * The parts between a multipart's delimiter lines. A delimiter is a whole
+ * line, `--boundary` (or `--boundary--` to close) and nothing after it but
+ * spaces: matching it as a prefix would cut an outer part at the delimiter of
+ * an inner one whose boundary merely starts the same ("b1", "b1_alt"). A
+ * message cut off before its closing delimiter keeps its last part.
+ */
 function splitMultipart(body, boundary) {
   const parts = [];
-  const pieces = `\n${body}`.split(`\n--${boundary}`);
-  for (const piece of pieces.slice(1)) {
-    if (piece.startsWith('--')) break;
-    const lineEnd = piece.indexOf('\n');
-    if (lineEnd >= 0) parts.push(piece.slice(lineEnd + 1));
+  const text = `\n${body}`;
+  const mark = `\n--${boundary}`;
+  let from = 0;
+  let open = -1;
+  for (;;) {
+    const at = text.indexOf(mark, from);
+    if (at < 0) break;
+    const lineEnd = text.indexOf('\n', at + mark.length);
+    const rest = /^(--)?[ \t]*$/.exec(text.slice(at + mark.length, lineEnd < 0 ? text.length : lineEnd));
+    if (!rest) { from = at + mark.length; continue; }
+    if (open >= 0) parts.push(text.slice(open, at));
+    open = -1;
+    if (rest[1] || lineEnd < 0) break;
+    open = lineEnd + 1;
+    from = lineEnd;
   }
+  if (open >= 0) parts.push(text.slice(open));
   return parts;
 }
 
@@ -157,14 +222,20 @@ function tidy(text) {
 }
 
 /** The readable text of one part: `{ type, text }`. */
-function renderPart(binary, depth) {
+function renderPart(binary, depth, defaultType = 'text/plain') {
   const { headers, body } = splitPart(binary);
-  const { value: type, params } = parseParams(headers['content-type'] || 'text/plain');
+  const contentType = parseParams(headers['content-type'] || defaultType);
+  const { params } = contentType;
+  // A type with no subtype ("Content-Type: text") is not a type: plain text.
+  const type = /^[\w.+-]+\/[\w.+-]+$/.test(contentType.value) ? contentType.value : 'text/plain';
   if (/^\s*attachment\b/i.test(headers['content-disposition'] || '') && type !== 'message/rfc822') return { type, text: '' };
 
   if (type.startsWith('multipart/')) {
     if (!params.boundary || depth >= MAX_DEPTH) return { type, text: '' };
-    const children = splitMultipart(body, params.boundary).map((part) => renderPart(part, depth + 1));
+    // A digest's parts are messages unless they say otherwise (a mailing
+    // list's daily digest): each is read as one, with its own subject.
+    const childType = type === 'multipart/digest' ? 'message/rfc822' : 'text/plain';
+    const children = splitMultipart(body, params.boundary).map((part) => renderPart(part, depth + 1, childType));
     const readable = children.filter((c) => c.text);
     if (type === 'multipart/alternative') {
       // The same body in several forms: the plain one, else the last (the richest).
@@ -187,7 +258,10 @@ function renderPart(binary, depth) {
 
 const HEADER_LINES = [['subject', 'Subject'], ['from', 'From'], ['date', 'Date']];
 
-function renderMessage(binary, depth) {
+function renderMessage(raw, depth) {
+  // Blank lines before the headers, and the "From sender date" line a
+  // mailbox file puts above each message, are not part of it.
+  const binary = raw.replace(/^\n+/, '').replace(/^From [^\n]*\n/, '');
   const { headers } = splitPart(binary);
   const lines = HEADER_LINES
     .map(([name, label]) => [label, decodeHeaderValue(headers[name])])
@@ -207,6 +281,6 @@ export function emlToText(input) {
     : toBinary(input instanceof Uint8Array ? input : new Uint8Array(input));
   const normalized = binary.replace(/\r\n?/g, '\n');
   // Not a message at all (no header line first): read it as the text it is.
-  if (!/^\s*[!-9;-~]+:/.test(normalized)) return tidy(decodeText(fromBinary(normalized))) || null;
+  if (!/^\s*(?:From [^\n]*\n)?[!-9;-~]+:/.test(normalized)) return tidy(decodeText(fromBinary(normalized))) || null;
   return renderMessage(normalized, 0) || null;
 }
