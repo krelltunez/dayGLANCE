@@ -110,6 +110,8 @@ import AutoBackupSettingsForm from './components/AutoBackupSettingsForm.jsx';
 import SettingsModal from './components/SettingsModal.jsx';
 import HelpLinks from './components/HelpLinks.jsx';
 import VoiceInputModal from './components/VoiceInputModal.jsx';
+import BrainDumpModal from './components/brainDump/BrainDumpModal.jsx';
+import useBrainDump from './hooks/useBrainDump.js';
 import WeeklyReviewModal from './components/WeeklyReviewModal.jsx';
 import WeeklyReviewReminderCard from './components/WeeklyReviewReminderCard.jsx';
 import IncompleteTasksModal from './components/IncompleteTasksModal.jsx';
@@ -3745,12 +3747,24 @@ const DayPlanner = () => {
   // every other document-level handler) left unconsumed; see the hook.
   useFullscreenEscape();
 
+  // Brain dump (docs/brain-dump-spec.md): pasted text into a reviewed
+  // proposal of tasks, projects and goals. The hook is the feature's only
+  // door into the app's data; the dialog keeps the text and the proposal.
+  const brainDump = useBrainDump({
+    aiConfig, allTags, language: i18n.resolvedLanguage || i18n.language, getTodayStr, t,
+    goals, projects, areas, users, goalsProjectsEnabled, isVisibleForUser,
+    tasks, unscheduledTasks, recurringTasks, recycleBin,
+    setGoals, setProjects, setTasks, setUnscheduledTasks, setRecycleBin,
+    deleteGoal, deleteProject,
+    pushUndoAction, setUndoToast,
+  });
+
   useKeyboardShortcuts({
     performUndo, performRedo,
     setShowSpotlight, setSpotlightQuery, setSpotlightSelectedIndex, playUISound,
     setShowShortcutHelp,
     showAddTask, showFocusMode, showRoutinesDashboard, showShortcutHelp, showSpotlight,
-    showSettings, showRemindersSettings, showWeeklyReview, showVoiceInput,
+    showSettings, showRemindersSettings, showWeeklyReview, showVoiceInput, showBrainDump: brainDump.open,
     showHabitModal, showFramesModal, frameAdjustModal, showRescheduleModal,
     showDayDial, setShowDayDial,
     plannerProjectId,
@@ -7641,6 +7655,7 @@ const DayPlanner = () => {
 
     // ── AI / Voice ────────────────────────────────────────────────────────────
     aiConfig, setAiConfig, aiSuppressed,
+    brainDump,
     aiConnectionStatus, setAiConnectionStatus,
     aiConnectionMessage, setAiConnectionMessage,
     aiOllamaHelp, setAiOllamaHelp,
@@ -8657,6 +8672,10 @@ const DayPlanner = () => {
       {/* Spotlight Search */}
       {showSpotlight && <SpotlightModal />}
       {showBucketList && <BucketListModal />}
+
+      {/* Brain dump. Before Settings on purpose: both sit at z-50, and the
+          dialog's model link opens Settings OVER it, text intact underneath. */}
+      <BrainDumpModal />
 
       {/* Settings Modal */}
       {showSettings && <SettingsModal />}

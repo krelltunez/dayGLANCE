@@ -158,6 +158,33 @@ Strings live in the normal locale bundles under the `todoist` prefix, not in a
 feature-local namespace. Add new keys to `public/locales/*/translation.json`;
 `locales.test.js` enforces coverage across every language.
 
+# Brain dump
+
+`src/brainDump/` and `src/hooks/useBrainDump.js` turn pasted text into a
+reviewed proposal of tasks, projects and goals (`docs/brain-dump-spec.md`).
+The rules that are load-bearing, each covered by a test:
+
+- **Nothing is written before Create.** The pasted text, the proposal and the
+  user's edits are the dialog's component state: never stored, logged, backed
+  up or synced. Titles of existing tasks are never sent to the provider; the
+  duplicate check is local.
+- **Nothing the model says is trusted** (`proposal.js`). Every item carries a
+  quote that must be in the text, or it is shown unticked; a reference that
+  resolves to nothing is the Inbox; `obsidian` is never accepted as a tag and
+  a wikilink in a title is flattened. Doubt means unticked, never hidden.
+- **It never schedules.** A deadline is the only date a task gets.
+- **Create goes through the app's own planners** (`applyCreateGoal`,
+  `applyCreateProject`, `applyCreateTask`), all or nothing, against the state
+  as it is at Create, not as it was when the review opened.
+- **No field is added to a task, goal or project.** No "made by a dump"
+  marker, no batch id: the undo step holds the ids in memory.
+- **Undo is an action step with no redo.** `useUndo`'s snapshot does not hold
+  goals or projects, and undo tombstones their ids, so the same ids cannot
+  come back. A step without `redo` is one-way and empties the redo stack.
+- **The model is the feature's own, optionally** (`featureModels`, keyed by
+  provider, `aiConfigForFeature`). There is no allowlist: `light` on a
+  built-in model is advice, and an unknown id is never refused.
+
 # JOBO ledger
 
 `src/jobo/` holds the plan-versus-actual ledger (#1726). The design is

@@ -1,0 +1,572 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Brain dump, end to end below the dialog (docs/brain-dump-spec.md): paste →
+// the call → the review's edits → Create → React state → what the vault
+// adapter shreds from that state → Undo. The production hooks run together
+// as App.jsx composes them: useBrainDump over the real useGoalsProjects (its
+// tombstones), the real useUndo (one history) and the app's own delete
+// wrappers (utils/deleteCascade.js). Only the provider is scripted.
+
+vi.mock('i18next', () => ({ default: { resolvedLanguage: 'en', language: 'en' } }));
+
+// A small React: state in slots, effects after each render, re-render while
+// a setter has run.
+const rt = vi.hoisted(() => ({ slots: [], cursor: 0, effects: [], dirty: false }));
+vi.mock('react', () => {
+  const changed = (prev, next) => !prev || !next || prev.length !== next.length || next.some((d, i) => !Object.is(d, prev[i]));
+  const slot = (make) => { const i = rt.cursor++; return rt.slots[i] ??= make(); };
+  const api = {
+    useRef: (initial) => slot(() => ({ current: initial })),
+    useState: (initial) => {
+      const s = slot(() => {
+        const made = { value: typeof initial === 'function' ? initial() : initial };
+        made.set = (next) => {
+          const value = typeof next === 'function' ? next(made.value) : next;
+          if (!Object.is(value, made.value)) { made.value = value; rt.dirty = true; }
+        };
+        return made;
+      });
+      return [s.value, s.set];
+    },
+    useMemo: (make, deps) => {
+      const s = slot(() => ({}));
+      if (changed(s.deps, deps)) { s.value = make(); s.deps = deps; }
+      return s.value;
+    },
+    useCallback: (fn, deps) => api.useMemo(() => fn, deps),
+    useEffect: (effect, deps) => {
+      const s = slot(() => ({}));
+      if (!deps || changed(s.deps, deps)) {
+        rt.effects.push(() => { s.cleanup?.(); s.cleanup = effect(); });
+        s.deps = deps;
+      }
+    },
+  };
+  return { ...api, default: api };
+});
+
+const { default: useBrainDump, classifyBrainDumpError, openTasksOf } = await import('./useBrainDump.js');
+const { default: useUndo } = await import('./useUndo.js');
+const { default: useGoalsProjects } = await import('./useGoalsProjects.js');
+const { useState, useCallback } = await import('react');
+const { detachDeletedProject, reparentDeletedGoal } = await import('../utils/deleteCascade.js');
+const { reviewReducer } = await import('../brainDump/reviewModel.js');
+const { shredState } = await import('@glance-apps/dayglance-vault');
+
+const TEXT = `Kickoff, Tuesday. Private aside: the board is nervous about cash.
+We need to book the venue before 2026-12-20 and send the invitations.
+Website: write the landing page copy, pick a template.
+Someone should hire a mariachi band, maybe.`;
+
+const AI_CONFIG = {
+  enabled: true, provider: 'openai', apiKey: 'sk-test', model: 'gpt-4o-mini',
+  features: { brainDump: true },
+  featureModels: { brainDump: { openai: 'gpt-4.1' } },
+};
+
+const SEED = {
+  areas: [{ id: 'area-1', name: 'Work', color: 'bg-rose-500' }],
+  goals: [{ id: 'goal-1', title: 'Run the conference', status: 'active', color: 'bg-teal-500', areaId: 'area-1' }],
+  projects: [
+    { id: 'proj-1', title: 'Venue', status: 'active', color: 'bg-amber-500', goalId: 'goal-1' },
+    { id: 'proj-2', title: 'Old stuff', status: 'completed' },
+  ],
+  tasks: [{ id: 'cal-1', title: 'Dentist appointment', date: '2026-12-07', startTime: '09:00', duration: 30, lastModified: '2026-12-01T00:00:00.000Z' }],
+  unscheduledTasks: [{ id: 'inbox-1', title: 'Send the invitations', lastModified: '2026-12-01T00:00:00.000Z' }],
+};
+
+// What a well-behaved model answers for TEXT, given the aliases the context
+// hands out (P1 is "Venue", the only open project; G1 is the only goal).
+const REPLY = {
+  language: 'en',
+  goals: [],
+  projects: [{ key: 'p1', title: 'Website', goal: 'G1', quote: 'Website: write the landing page copy' }],
+  tasks: [
+    { title: 'Book the venue', project: 'P1', deadline: '2026-12-20', priority: 2, tags: ['work', 'obsidian'], quote: 'book the venue before 2026-12-20', sure: true },
+    { title: 'Send the invitations', project: null, quote: 'send the invitations', sure: true },
+    { title: 'Write the landing page copy', project: 'p1', duration: 90, quote: 'write the landing page copy', sure: true },
+    { title: 'Pick a template', project: 'p1', quote: 'pick a template', sure: true },
+    { title: 'Hire a mariachi band', project: null, quote: 'hire a mariachi band, maybe', sure: false },
+    { title: 'Order 500 lanyards', project: null, quote: 'order 500 lanyards for the attendees', sure: true },
+  ],
+};
+
+let storage;
+let fetchCalls;
+let reply;
+
+function useApp(overrides) {
+  const [tasks, setTasks] = useState(SEED.tasks);
+  const [unscheduledTasks, setUnscheduledTasks] = useState(SEED.unscheduledTasks);
+  const [recurringTasks, setRecurringTasks] = useState([]);
+  const [recycleBin, setRecycleBin] = useState([]);
+  const gp = useGoalsProjects();
+  // App.jsx's wrappers, as they are there.
+  const { deleteProject: deleteProjectEntity, deleteGoal: deleteGoalEntity, setProjects } = gp;
+  const deleteProject = useCallback((projectId) => {
+    detachDeletedProject(projectId, { setTasks, setUnscheduledTasks, setRecurringTasks, setRecycleBin });
+    deleteProjectEntity(projectId);
+  }, [deleteProjectEntity]);
+  const deleteGoal = useCallback((goalId) => {
+    reparentDeletedGoal(goalId, { setProjects });
+    deleteGoalEntity(goalId);
+  }, [deleteGoalEntity, setProjects]);
+  const t = (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key);
+  const undo = useUndo({
+    tasks, unscheduledTasks, recycleBin, recurringTasks,
+    setTasks, setUnscheduledTasks, setRecycleBin, setRecurringTasks,
+    playUISound: () => {}, t,
+  });
+  const brainDump = useBrainDump({
+    aiConfig: overrides.aiConfig ?? AI_CONFIG, allTags: ['work'], language: 'en', getTodayStr: () => '2026-12-05', t,
+    goals: gp.goals, projects: gp.projects, areas: gp.areas, users: [],
+    goalsProjectsEnabled: gp.goalsProjectsEnabled, isVisibleForUser: overrides.isVisible ?? (() => true),
+    tasks, unscheduledTasks, recurringTasks, recycleBin,
+    setGoals: gp.setGoals, setProjects: gp.setProjects, setTasks, setUnscheduledTasks, setRecycleBin,
+    deleteGoal, deleteProject,
+    pushUndoAction: undo.pushUndoAction, setUndoToast: undo.setUndoToast,
+  });
+  return { tasks, unscheduledTasks, recurringTasks, recycleBin, setTasks, setUnscheduledTasks, setRecycleBin, gp, undo, brainDump };
+}
+
+function mount({ structure = true, ...overrides } = {}) {
+  rt.slots = []; rt.cursor = 0; rt.effects = []; rt.dirty = false;
+  storage.set('day-planner-goals-projects-enabled', JSON.stringify(structure));
+  let app;
+  const render = () => {
+    for (let pass = 0; pass < 25; pass += 1) {
+      rt.cursor = 0; rt.dirty = false;
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      app = useApp(overrides);
+      const effects = rt.effects; rt.effects = [];
+      for (const run of effects) run();
+      if (!rt.dirty) return app;
+    }
+    throw new Error('the harness did not settle');
+  };
+  render();
+  app.gp.setAreas(SEED.areas); app.gp.setGoals(SEED.goals); app.gp.setProjects(SEED.projects);
+  render();
+  return {
+    get app() { return render(); },
+    async settle() { await new Promise((resolve) => setTimeout(resolve, 0)); return render(); },
+  };
+}
+
+const tombstones = (kind) => JSON.parse(storage.get(`day-planner-deleted-${kind}-ids`) || '{}');
+const act = (state, ...actions) => actions.reduce(reviewReducer, state);
+const titles = (rows) => rows.map((r) => r.title);
+
+beforeEach(() => {
+  storage = new Map();
+  vi.stubGlobal('localStorage', {
+    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => { storage.set(k, String(v)); },
+    removeItem: (k) => { storage.delete(k); },
+    get length() { return storage.size; },
+    key: (i) => [...storage.keys()][i] ?? null,
+  });
+  reply = REPLY;
+  fetchCalls = [];
+  global.fetch = vi.fn(async (url, init) => {
+    fetchCalls.push({ url, body: JSON.parse(init.body) });
+    const answer = typeof reply === 'function' ? reply(fetchCalls.length) : reply;
+    return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(answer) }, finish_reason: 'stop' }] }) };
+  });
+});
+afterEach(() => { delete global.fetch; vi.unstubAllGlobals(); });
+
+describe('paste → review', () => {
+  it('sends the text and the open structure, on the feature\'s own model', async () => {
+    const h = mount();
+    await h.app.brainDump.analyse(TEXT);
+    expect(fetchCalls).toHaveLength(1);
+    const { body } = fetchCalls[0];
+    expect(body.model).toBe('gpt-4.1'); // not the main model
+    expect(body.response_format).toEqual({ type: 'json_object' });
+    const [system, user] = body.messages.map((m) => m.content);
+    expect(user).toContain(TEXT);
+    expect(system).toContain('- P1: Venue (goal G1)');
+    expect(system).toContain('- G1: Run the conference (area A1)');
+    expect(system).not.toContain('Old stuff'); // a completed project is not a destination
+    expect(system).toContain('Today is 2026-12-05.');
+  });
+
+  // The duplicate check is local. MUTATION: put the task list in the prompt
+  // "to help the model", and every brain dump uploads the user's whole Inbox.
+  it('sends no existing task title, and no id', async () => {
+    const h = mount();
+    await h.app.brainDump.analyse(TEXT);
+    const sent = JSON.stringify(fetchCalls[0].body);
+    expect(sent).not.toContain('Dentist appointment');
+    for (const id of ['proj-1', 'goal-1', 'area-1', 'inbox-1', 'cal-1']) expect(sent).not.toContain(id);
+  });
+
+  it('builds the review: placed, ticked where nothing casts doubt, the rest shown unticked', async () => {
+    const h = mount();
+    const review = await h.app.brainDump.analyse(TEXT);
+    const row = (title) => review.tasks.find((t) => t.title === title);
+    expect(row('Book the venue')).toMatchObject({ dest: { kind: 'project', id: 'proj-1' }, deadline: '2026-12-20', ticked: true, tags: ['work'] });
+    expect(row('Send the invitations')).toMatchObject({ duplicate: true, ticked: false }); // already in the Inbox
+    expect(row('Hire a mariachi band')).toMatchObject({ sure: false, ticked: false });
+    expect(row('Order 500 lanyards')).toMatchObject({ verified: false, ticked: false }); // its quote is not in the text
+    expect(review.projects).toMatchObject([{ title: 'Website', goal: { kind: 'goal', id: 'goal-1' }, ticked: true }]);
+    expect(review.translation.status).toBe('none');
+  });
+
+  // D1.
+  it('writes nothing anywhere before Create', async () => {
+    const h = mount();
+    const before = JSON.stringify([...storage]);
+    const lists = h.app;
+    await h.app.brainDump.analyse(TEXT);
+    const after = h.app;
+    expect(JSON.stringify([...storage])).toBe(before);
+    expect(after.unscheduledTasks).toBe(lists.unscheduledTasks);
+    expect(after.gp.projects).toBe(lists.gp.projects);
+    expect(JSON.stringify([...storage])).not.toContain('nervous about cash');
+  });
+
+  // D5.
+  it('with Goals & Projects off, sends no structure and proposes tasks only', async () => {
+    const h = mount({ structure: false });
+    const review = await h.app.brainDump.analyse(TEXT);
+    const system = fetchCalls[0].body.messages[0].content;
+    expect(system).not.toContain('Venue');
+    expect(system).not.toContain('PROJECTS AND GOALS');
+    expect(review.projects).toEqual([]);
+    expect(review.tasks.every((t) => t.dest.kind === 'inbox')).toBe(true);
+    expect(h.app.brainDump.projectOptions).toEqual([]);
+  });
+
+  it('leaves another member\'s projects out of the prompt and the pickers', async () => {
+    const h = mount({ isVisible: (e) => e.id !== 'proj-1' });
+    const review = await h.app.brainDump.analyse(TEXT);
+    expect(fetchCalls[0].body.messages[0].content).not.toContain('Venue');
+    expect(review.tasks[0].dest).toEqual({ kind: 'inbox' }); // "P1" now resolves to nothing
+    expect(h.app.brainDump.projectOptions.map((p) => p.id)).toEqual([]);
+  });
+
+  it('is offered only when AI is set up and the feature is on', () => {
+    expect(mount().app.brainDump.available).toBe(true);
+    expect(mount({ aiConfig: { ...AI_CONFIG, features: { brainDump: false } } }).app.brainDump.available).toBe(false);
+    expect(mount({ aiConfig: { ...AI_CONFIG, enabled: false } }).app.brainDump.available).toBe(false);
+    const off = mount({ aiConfig: { ...AI_CONFIG, features: {} } });
+    off.app.brainDump.openDialog();
+    expect(off.app.brainDump.open).toBe(false); // open state alone never shows it
+  });
+
+  it('says which model runs it, and whether that is the feature\'s own', () => {
+    expect(mount().app.brainDump).toMatchObject({ model: 'gpt-4.1', ownModel: true, light: false, providerLabel: 'OpenAI' });
+    const main = mount({ aiConfig: { ...AI_CONFIG, model: 'gpt-4.1-nano', featureModels: {} } }).app.brainDump;
+    expect(main).toMatchObject({ model: 'gpt-4.1-nano', ownModel: false, light: true });
+  });
+});
+
+describe('Create', () => {
+  const created = async (h, ...edits) => {
+    const review = act(await h.app.brainDump.analyse(TEXT), ...edits);
+    const result = h.app.brainDump.create(review);
+    return { review, result, app: h.app };
+  };
+
+  it('lands in React state as one batch: the tasks unscheduled, the project under its goal', async () => {
+    const h = mount();
+    const { result, app } = await created(h);
+    expect(result).toEqual({ ok: true, counts: { goals: 0, projects: 1, tasks: 3 } });
+    const website = app.gp.projects.find((p) => p.title === 'Website');
+    expect(website).toMatchObject({ goalId: 'goal-1', status: 'active', color: 'bg-teal-500' });
+    expect(titles(app.unscheduledTasks)).toEqual([
+      'Send the invitations', 'Book the venue #work', 'Write the landing page copy', 'Pick a template',
+    ]);
+    const [, venue, copy, template] = app.unscheduledTasks;
+    expect(venue).toMatchObject({ projectId: 'proj-1', deadline: '2026-12-20', priority: 2, color: 'bg-amber-500' });
+    expect(copy).toMatchObject({ projectId: website.id, duration: 90 });
+    expect(template.projectId).toBe(website.id);
+    // D3: nothing on the calendar.
+    expect(app.tasks).toEqual(SEED.tasks);
+    for (const t of app.unscheduledTasks) expect(t).not.toHaveProperty('date');
+    // D14, through the whole path.
+    expect(JSON.stringify(app.unscheduledTasks)).not.toContain('obsidian');
+  });
+
+  // The push leg: the payload and the vault adapter read React state, so
+  // what is in state is what syncs. Each created record is a row of its own
+  // kind, under the id the undo step holds.
+  it('is in the state the sync layer shreds, as ordinary rows', async () => {
+    const h = mount();
+    const { app } = await created(h);
+    const rows = shredState({
+      tasks: app.tasks, unscheduledTasks: app.unscheduledTasks, recycleBin: app.recycleBin,
+      goals: app.gp.goals, projects: app.gp.projects, areas: app.gp.areas,
+    });
+    const website = app.gp.projects.find((p) => p.title === 'Website');
+    const kinds = Object.fromEntries(rows.map((r) => [r.entity?.value?.title ?? r.entityId, r.kind]));
+    expect(kinds.Website).toBe('projects');
+    expect(kinds['Pick a template']).toBe('unscheduledTasks');
+    expect(rows.some((r) => r.entityId.includes(website.id))).toBe(true);
+  });
+
+  it('says what it made, with Undo on the toast', async () => {
+    const h = mount();
+    const { app } = await created(h);
+    expect(app.undo.undoToast).toEqual({
+      message: 'undo.action.dumpApplied · brainDump.countProjects {"n":1} · brainDump.countTasks {"n":3}',
+      actionable: true,
+    });
+  });
+
+  it('creates what the user ticked and edited, not what the model first said', async () => {
+    const h = mount();
+    const review = await h.app.brainDump.analyse(TEXT);
+    const key = (title) => review.tasks.find((t) => t.title === title).key;
+    const edited = act(review,
+      { type: 'task/toggle', key: key('Hire a mariachi band') },
+      { type: 'task/title', key: key('Hire a mariachi band'), title: 'Ask about a band' },
+      { type: 'task/toggle', key: key('Book the venue') },
+      { type: 'project/toInbox', key: 'p1' });
+    expect(h.app.brainDump.create(edited)).toMatchObject({ ok: true, counts: { goals: 0, projects: 0, tasks: 3 } });
+    const app = h.app;
+    expect(app.gp.projects).toHaveLength(2);
+    expect(titles(app.unscheduledTasks).slice(1)).toEqual(['Write the landing page copy', 'Pick a template', 'Ask about a band']);
+    expect(app.unscheduledTasks.slice(1).every((t) => !t.projectId)).toBe(true);
+  });
+
+  it('creates nothing when nothing is ticked', async () => {
+    const h = mount();
+    const review = await h.app.brainDump.analyse(TEXT);
+    const none = { ...review, tasks: review.tasks.map((t) => ({ ...t, ticked: false })) };
+    expect(h.app.brainDump.create(none)).toEqual({ ok: false, refusals: [] });
+    expect(h.app.unscheduledTasks).toEqual(SEED.unscheduledTasks);
+  });
+
+  // D9. The review can stay open while a sync applies. MUTATION: plan
+  // against the lists the review was built from, and a task is written into
+  // a project another device completed a minute ago.
+  it('is all or nothing against the state as it is at Create', async () => {
+    const h = mount();
+    const review = await h.app.brainDump.analyse(TEXT);
+    h.app.gp.setProjects((prev) => prev.map((p) => (p.id === 'proj-1' ? { ...p, status: 'completed' } : p)));
+    const before = h.app;
+    const result = h.app.brainDump.create(review);
+    expect(result.ok).toBe(false);
+    expect(result.refusals).toEqual([{ kind: 'task', key: 't1', reason: expect.any(String) }]);
+    const after = h.app;
+    expect(after.unscheduledTasks).toBe(before.unscheduledTasks);
+    expect(after.gp.projects).toBe(before.gp.projects);
+    after.undo.performUndo();
+    expect(h.app.undo.undoToast.message).toBe('undo.nothingToUndo'); // no step was recorded
+    // The review moves the row, and the second Create goes through.
+    const moved = act(review, { type: 'refused', refusals: result.refusals });
+    expect(h.app.brainDump.create(moved)).toMatchObject({ ok: true, counts: { tasks: 3 } });
+    expect(h.app.unscheduledTasks.find((t) => t.title.startsWith('Book the venue'))).not.toHaveProperty('projectId');
+  });
+});
+
+describe('Undo', () => {
+  const dumped = async (h) => {
+    const review = await h.app.brainDump.analyse(TEXT);
+    h.app.brainDump.create(review);
+    const app = h.app;
+    return { app, website: app.gp.projects.find((p) => p.title === 'Website'), ids: app.unscheduledTasks.slice(1).map((t) => t.id) };
+  };
+
+  it('takes the whole batch back in one step: tasks to the Recycle Bin, the project deleted with its tombstone', async () => {
+    const h = mount();
+    const { website, ids } = await dumped(h);
+    h.app.undo.performUndo();
+    const app = await h.settle();
+    expect(app.unscheduledTasks).toEqual(SEED.unscheduledTasks);
+    expect(app.tasks).toEqual(SEED.tasks);
+    expect(app.gp.projects.map((p) => p.id)).toEqual(['proj-1', 'proj-2']);
+    expect(Object.keys(tombstones('project'))).toEqual([website.id]);
+    // A dump that already synced is a real delete on the other devices: each
+    // task is a bin entry stamped after its own last change.
+    expect(app.recycleBin.map((t) => t.id)).toEqual(ids);
+    for (const t of app.recycleBin) {
+      expect(t._deletedFrom).toBe('inbox');
+      expect(Date.parse(t.deletedAt)).toBeGreaterThan(Date.parse(t.createdAt));
+      expect(t.lastModified).toBe(t.deletedAt);
+    }
+    // The bin entries of the deleted project no longer point at it.
+    expect(app.recycleBin.filter((t) => t.projectId).map((t) => t.projectId)).toEqual(['proj-1']);
+  });
+
+  // D10. MUTATION: give the step a redo, and Redo re-adds a project whose id
+  // is tombstoned: every other device deletes it again on the next sync.
+  it('offers no Redo, and leaves nothing to redo', async () => {
+    const h = mount();
+    await dumped(h);
+    h.app.undo.performUndo();
+    let app = await h.settle();
+    expect(app.undo.undoToast).toEqual({ message: 'undo.undone {"action":"undo.action.dumpApplied"}' });
+    expect(app.undo.undoToast).not.toHaveProperty('redoable');
+    app.undo.performRedo();
+    app = await h.settle();
+    expect(app.undo.undoToast.message).toBe('undo.nothingToRedo');
+  });
+
+  it('takes a new goal back too, with its tombstone', async () => {
+    reply = {
+      ...REPLY,
+      goals: [{ key: 'g1', title: 'Launch the website', area: 'A1', quote: 'Website: write the landing page copy' }],
+      projects: [{ ...REPLY.projects[0], goal: 'g1' }],
+    };
+    const h = mount();
+    const { app: after, website } = await dumped(h);
+    const goal = after.gp.goals.find((g) => g.title === 'Launch the website');
+    expect(goal).toMatchObject({ areaId: 'area-1', color: 'bg-rose-500' });
+    expect(website.goalId).toBe(goal.id);
+    h.app.undo.performUndo();
+    const app = await h.settle();
+    expect(app.gp.goals.map((g) => g.id)).toEqual(['goal-1']);
+    expect(Object.keys(tombstones('goal'))).toEqual([goal.id]);
+    expect(Object.keys(tombstones('project'))).toEqual([website.id]);
+  });
+
+  // The user's own work since outranks the reversal.
+  it('skips what the user has deleted since, and keeps what they added to a dump project', async () => {
+    const h = mount();
+    const { website, ids } = await dumped(h);
+    h.app.setUnscheduledTasks((prev) => [
+      ...prev.filter((t) => t.id !== ids[0]), // the user deleted "Book the venue" for good
+      { id: 'mine-1', title: 'My own task in the new project', projectId: website.id },
+    ]);
+    h.app.undo.performUndo();
+    const app = await h.settle();
+    expect(app.recycleBin.map((t) => t.id)).toEqual(ids.slice(1));
+    // Not deleted with the project: it falls back to the Inbox.
+    expect(app.unscheduledTasks.find((t) => t.id === 'mine-1')).toEqual({ id: 'mine-1', title: 'My own task in the new project' });
+    expect(app.gp.projects.some((p) => p.id === website.id)).toBe(false);
+  });
+
+  it('says so when there is nothing left to take back', async () => {
+    const h = mount({ structure: false });
+    const review = await h.app.brainDump.analyse(TEXT);
+    h.app.brainDump.create(review);
+    h.app.setUnscheduledTasks(SEED.unscheduledTasks); // every created task deleted since
+    h.app.undo.performUndo();
+    const app = await h.settle();
+    expect(app.undo.undoToast).toEqual({ message: 'brainDump.undoNothing', kind: 'warning' });
+    expect(app.recycleBin).toEqual([]);
+  });
+
+  // One history with the snapshot steps (hooks/useUndo.js).
+  it('is undone in order with the task edits around it', async () => {
+    const h = mount();
+    // A task edit BEFORE the dump.
+    h.app.undo.pushUndo();
+    h.app.setUnscheduledTasks((prev) => prev.map((t) => (t.id === 'inbox-1' ? { ...t, priority: 1 } : t)));
+    const { ids } = await dumped(h);
+    // And one AFTER it: a dump task completed.
+    h.app.undo.pushUndo();
+    h.app.setUnscheduledTasks((prev) => prev.map((t) => (t.id === ids[0] ? { ...t, completed: true } : t)));
+
+    h.app.undo.performUndo(); // the completion
+    let app = await h.settle();
+    expect(app.unscheduledTasks.find((t) => t.id === ids[0]).completed).toBe(false);
+    expect(app.unscheduledTasks).toHaveLength(4);
+
+    h.app.undo.performUndo(); // the dump
+    app = await h.settle();
+    expect(app.unscheduledTasks.map((t) => t.id)).toEqual(['inbox-1']);
+    expect(app.unscheduledTasks[0].priority).toBe(1);
+    // MUTATION: keep the redo stack, and this Redo re-applies the completion
+    // snapshot, which holds the three tasks the undo has just binned: they
+    // would be back in the Inbox and in the Recycle Bin at once.
+    app.undo.performRedo();
+    app = await h.settle();
+    expect(app.undo.undoToast.message).toBe('undo.nothingToRedo');
+    expect(app.unscheduledTasks.map((t) => t.id)).toEqual(['inbox-1']);
+
+    h.app.undo.performUndo(); // the edit before the dump
+    app = await h.settle();
+    expect(app.unscheduledTasks).toEqual(SEED.unscheduledTasks);
+  });
+});
+
+describe('translation (D12)', () => {
+  const GERMAN = 'Wir müssen den Saal buchen und die Einladungen verschicken.';
+  const germanReply = {
+    language: 'de',
+    tasks: [
+      { title: 'Saal buchen', quote: 'den Saal buchen', sure: true },
+      { title: 'Einladungen verschicken', quote: 'die Einladungen verschicken', sure: true },
+    ],
+  };
+
+  it('asks before translating, and keeps the source language until told', async () => {
+    reply = germanReply;
+    const h = mount({ structure: false });
+    const review = await h.app.brainDump.analyse(GERMAN);
+    expect(review.translation.status).toBe('ask');
+    expect(titles(review.tasks)).toEqual(['Saal buchen', 'Einladungen verschicken']);
+    expect(fetchCalls).toHaveLength(1); // no second call was made on its own
+    // The first call does not carry the app-language paragraph, which would
+    // contradict "titles in the language of the text".
+    expect(fetchCalls[0].body.messages[0].content).not.toContain('Write every user-facing sentence');
+  });
+
+  it('translates titles only, in one small call, and never sends the text again', async () => {
+    reply = (n) => (n === 1 ? germanReply : { titles: [{ id: 't1', title: 'Book the hall' }, { id: 't2', title: 'Send the invitations' }] });
+    const h = mount({ structure: false });
+    const review = await h.app.brainDump.analyse(GERMAN);
+    const payload = review.tasks.map((t) => ({ id: t.key, title: t.title }));
+    const translated = await h.app.brainDump.translate(payload);
+    expect(translated).toEqual({ t1: 'Book the hall', t2: 'Send the invitations' });
+    const second = fetchCalls[1].body;
+    expect(second.model).toBe('gpt-4.1');
+    expect(JSON.parse(second.messages[1].content)).toEqual(payload);
+    expect(JSON.stringify(second)).not.toContain('Wir müssen');
+    expect(second.messages[0].content).toContain('English'); // the app's language, named by the client
+    // Applied, the translated title now matches an open task: unticked.
+    const applied = act(review, { type: 'translation/apply', titles: translated });
+    expect(applied.tasks[1]).toMatchObject({ title: 'Send the invitations', duplicate: true, ticked: false });
+  });
+
+  it('changes nothing for a reply that does not cover every title', async () => {
+    reply = (n) => (n === 1 ? germanReply : { titles: [{ id: 't1', title: 'Book the hall' }] });
+    const h = mount({ structure: false });
+    const review = await h.app.brainDump.analyse(GERMAN);
+    expect(await h.app.brainDump.translate(review.tasks.map((t) => ({ id: t.key, title: t.title })))).toBeNull();
+  });
+});
+
+describe('failures', () => {
+  it('reports a reply of the wrong shape as the model\'s doing', async () => {
+    reply = { answer: 'There are four tasks in this text.' };
+    const h = mount();
+    let thrown;
+    try { await h.app.brainDump.analyse(TEXT); } catch (err) { thrown = err; }
+    expect(classifyBrainDumpError(thrown)).toEqual({ kind: 'shape' });
+    expect(h.app.unscheduledTasks).toEqual(SEED.unscheduledTasks);
+  });
+
+  it('tells a cut-off answer, a cancel and a provider failure apart', () => {
+    expect(classifyBrainDumpError({ code: 'AI_TRUNCATED' })).toEqual({ kind: 'truncated' });
+    expect(classifyBrainDumpError({ code: 'AI_JSON' })).toEqual({ kind: 'shape' });
+    expect(classifyBrainDumpError({ code: 'AI_ABORTED' })).toEqual({ kind: 'aborted' });
+    expect(classifyBrainDumpError(Object.assign(new Error('x'), { name: 'AbortError' }))).toEqual({ kind: 'aborted' });
+    expect(classifyBrainDumpError(new Error('Incorrect API key provided'))).toEqual({ kind: 'provider', message: 'Incorrect API key provided' });
+  });
+
+  it('an empty answer is an answer: nothing found, no error', async () => {
+    reply = { language: 'en', goals: [], projects: [], tasks: [] };
+    const review = await mount().app.brainDump.analyse('Just some thoughts about the weather.');
+    expect(review.tasks).toEqual([]);
+  });
+});
+
+describe('openTasksOf', () => {
+  it('compares against open tasks of the user\'s own only', () => {
+    const rows = openTasksOf({
+      tasks: [
+        { title: 'Open', date: '2026-12-07' }, { title: 'Done', completed: true }, { title: 'Device event', _native: true },
+        { title: 'Feed event', imported: true }, { title: 'Archived', archived: true },
+      ],
+      unscheduledTasks: [{ title: 'Inbox', projectId: 'p' }, { title: 'Hidden' }],
+      isVisible: (t) => t.title !== 'Hidden',
+    });
+    expect(rows).toEqual([{ title: 'Open', projectId: undefined, scheduled: true }, { title: 'Inbox', projectId: 'p', scheduled: false }]);
+  });
+});

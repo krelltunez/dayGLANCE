@@ -96,17 +96,20 @@ hidden.
 
 1. **Input.** A textarea, the size meter, the model line, and one privacy
    line ("This text is sent to `<provider>`"; for Ollama, "processed by
-   Ollama at `<url>`"). Dropping a `.txt`, `.md` or `.markdown` file reads it
-   with `File.text()` and fills the textarea, or appends after a blank line if
-   it already has text. Any other type is refused with a message.
+   Ollama at `<url>`"). "Add a text file", or dropping one on the dialog,
+   takes a `.txt`, `.md` or `.markdown` file: it is read with `File.text()`
+   and fills the textarea, or is appended after a blank line if there is text
+   already. Any other type is refused with a message, and so is a file over
+   1 MB, unread.
 2. **Analysing.** Indeterminate progress with elapsed time and Cancel. Cancel
    aborts the request. One analysis at a time.
 3. **Review.** The proposal tree (below), preceded by the translation
    question when the text is in another language than the app (D12). Back
    returns to Input with the text intact; analysing again after edits asks
    before discarding them.
-4. **Create.** Commit, close the dialog, show the toast: "Created 2 projects
-   and 14 tasks" with Undo.
+4. **Create.** Commit, close the dialog, show the toast: "Added a brain dump
+   · Projects: 2 · Tasks: 14" with Undo. The counts are labels with a number,
+   not sentences, so no language needs plural forms for them.
 
 Any failure returns to Input **with the text intact** and a message:
 
@@ -117,7 +120,9 @@ Any failure returns to Input **with the text intact** and a message:
 | Unreadable reply | "The model replied in a format the app couldn't read." Plus the model link. |
 | Valid but empty | "Nothing to add was found in this text." Not an error state. |
 
-Closing the dialog with a proposal on screen asks before discarding it.
+Closing the dialog with a proposal on screen asks before discarding it
+(the close button, Escape, the backdrop, the phone's Back). While the dialog
+is open the app's keyboard shortcuts are off.
 
 ### Entry point
 
@@ -279,9 +284,9 @@ shape is an error, a right shape that is empty is not).
 `src/components/brainDump/BrainDumpModal.jsx`, with the tree's rules in a pure
 reducer, `src/brainDump/reviewModel.js`.
 
-**Groups, in order:** Inbox; each existing project that receives tasks (with
-its goal's name); each new project (badge "New"), under its existing or new
-goal; new goals (badge "New").
+**Groups, in order:** new goals (badge "New"), first because the projects
+below name them; Inbox; each existing project that receives tasks (with its
+goal's name); each new project (badge "New"), with a select for its goal.
 
 **Each task row:** tick box, title (editable inline), chips for deadline,
 duration, priority and tags, and a destination select (Inbox, any open
@@ -300,10 +305,12 @@ none). Everything else is edited afterwards in the normal editors.
 - Unticking a new goal leaves its projects ticked; they become standalone.
 - A new project with no ticked tasks is not created.
 
-**Footer:** a live count ("Create 1 goal, 2 projects, 14 tasks"), Create
+**Footer:** a live count ("Goals: 1 · Projects: 2 · Tasks: 14"), Create
 (disabled at zero), Back.
 
-Phone: a full-height sheet with collapsible groups over the same reducer.
+Phone: a full-height sheet over the same reducer, with each task's
+destination select under its title, where beside it would cut the title off.
+The groups do not collapse: a hundred rows scroll.
 
 ## Create
 
@@ -346,8 +353,11 @@ an action step, `pushUndoAction`, the mechanism JOBO Do edits use.
 - **Not redoable.** Undo tombstones the goal and project ids, so re-adding
   the same ids fights the tombstones; re-creating with fresh ids breaks any
   snapshot step recorded in between, whose task lists still hold the old ids.
-  `useUndo` needs a small addition so an action step can decline redo and the
-  toast does not offer it. Running the dump again is the way back.
+  So `useUndo` runs an action step that has no `redo` as one-way: it does
+  not join the redo stack and its toast offers nothing. Undoing it also
+  empties the redo stack: a snapshot waiting there was taken while the dump's
+  rows existed, and redoing it would put them back in the lists beside their
+  Recycle Bin entries. Running the dump again is the way back.
 - New label key `dumpApplied` in `UNDO_LABELS` and under `undo.action` in
   every locale.
 
@@ -381,8 +391,21 @@ options and behave as today.
 4. **`features.brainDump: false`** in `DEFAULT_CONFIG`, and its row in the
    feature list in `useAiTopic.jsx`.
 
-The parameter names in 1 and 2 are from memory of each provider's API:
-confirm each against the provider's current documentation when implementing.
+**How far the parameter names in 1 and 2 are confirmed.** Ollama's `format`
+and `options.num_ctx` were checked against Ollama's own API documentation.
+The rest (OpenAI and OpenRouter `response_format` and `finish_reason`,
+Anthropic `stop_reason`, Gemini `responseMimeType` and `finishReason`, Ollama
+`done_reason`) are as each API is generally documented but were not
+re-checked at build time, when those sites could not be reached, and no call
+was made to a live provider. The client is written to fail soft on each: a
+400 on a JSON-mode request is asked once more without it, and a stop reason
+the code does not recognise only means a cut-off reply is reported as
+unreadable, as it was before. Confirm with one real dump per provider.
+
+The Settings link in a failure message, and the model line's "Change", open
+Settings over the dialog on desktop, so the pasted text is still there on the
+way back. On the phone Settings replaces the sheet, so the link is offered
+only while there is nothing to lose.
 
 ## Files
 
@@ -392,13 +415,14 @@ confirm each against the provider's current documentation when implementing.
 | `src/brainDump/context.js` | Builds the prompt context and the alias maps from state. |
 | `src/brainDump/proposal.js` | `normalizeBrainDumpReply`, `BrainDumpShapeError`. |
 | `src/brainDump/reviewModel.js` | The review reducer and its cascade rules. |
-| `src/brainDump/commit.js` | `planDumpCommit`. |
+| `src/brainDump/commit.js` | `planBrainDumpCommit`. |
 | `src/hooks/useBrainDump.js` | Deps-object hook: the call, the stages, Create, the undo step. |
 | `src/components/brainDump/BrainDumpModal.jsx` | Input and review, desktop and phone. |
 | `src/ai.js`, `src/ai-prompts.js` | As above, including the translation prompt. |
 | `src/components/settings/topics/useAiTopic.jsx` | Toggle and model select. |
 | `src/components/GlanceFabs.jsx`, `src/components/MobileLayout.jsx` | The entry button, above Daily Note. |
 | `src/hooks/useUndo.js`, `src/utils/undoLabels.js` | Non-redoable action step; the label. |
+| `src/hooks/useKeyboardShortcuts.js` | The app's shortcuts are off while the dialog is open. |
 | `public/locales/*/translation.json` | Strings under `brainDump.*`, all twelve languages. |
 
 `App.jsx` gains wiring only: the hook call and the dialog's mount.
@@ -406,18 +430,22 @@ confirm each against the provider's current documentation when implementing.
 ## Tests
 
 - **Pure modules:** `estimateTokens` (Latin and CJK), alias round trip,
-  every validation rule above, every cascade rule, `planDumpCommit` including
+  every validation rule above, every cascade rule, `planBrainDumpCommit` including
   the all-or-nothing refusal.
-- **`ai.test.js`:** per provider, the request body for each option and the
+- **`ai.options.test.js`:** per provider, the request body for each option and the
   truncation signal; an abort is not retried; a call with no options sends
   what it sends today.
 - **One scenario that walks the whole path** with a scripted provider reply:
   paste → analyse → edit in review → Create → the records are in React state
-  → `buildSyncPayload` carries them → Undo → goals and projects gone with
-  tombstones, tasks in the Recycle Bin. Per CLAUDE.md, assert where the app
-  reads, and mutation-check each guard (quote verification, the `obsidian`
-  strip, the closed-project refusal, D5) by removing it and seeing a test
-  fail.
+  → Undo → goals and projects gone with tombstones, tasks in the Recycle Bin
+  (`src/hooks/useBrainDump.scenarios.test.js`: `useBrainDump` over the real
+  `useGoalsProjects` and `useUndo` and the app's delete wrappers). The push
+  leg is asserted as far as it can be without mounting the sync hooks: the
+  created records are in the state `buildSyncPayload` reads, and the vault
+  adapter shreds that state into ordinary rows. Per CLAUDE.md, assert where
+  the app reads, and mutation-check each guard by removing it and seeing a
+  test fail; twenty were checked that way, among them quote verification,
+  the `obsidian` strip, D5, all-or-nothing against live state, and no redo.
 - **Undo interleaving:** a snapshot step before the dump and one after it,
   undone in order, leave no orphaned task and no project without its
   tombstone.
@@ -426,6 +454,10 @@ confirm each against the provider's current documentation when implementing.
   restores the titles without a call; quotes are never sent.
 - **Settings:** the override resolves per provider and survives a provider
   switch; `locales.test.js` covers the new keys.
+- **The dialog itself** has no automated test: the suite has no DOM. It was
+  walked in a real browser against a scripted provider (desktop and phone
+  sizes): paste, file, cap, cancel, review, translate, discard, Create, Undo,
+  the failure messages and the model setting.
 
 ## Acceptance checklist
 

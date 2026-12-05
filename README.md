@@ -569,6 +569,7 @@ Once enabled in **Settings → AI**:
 | ✅ **Subtask generation** | Generates a subtask list from any task's notes panel |
 | 🔄 **End-of-day rescheduling** | Reviews incomplete tasks and suggests times to move them |
 | 🌙 **Evening reflection** | Guided end-of-day prompt to capture wins and plan tomorrow |
+| 🧠 **Brain dump** | Paste notes or a plan and review the tasks (and, with Goals & Projects on, the projects) it proposes before anything is added. Nothing is scheduled, one Undo takes it all back, and it can use its own model |
 
 ### AI Assistants (MCP Server)
 
