@@ -129,13 +129,14 @@ const ACK = {
   // Ten more joined them 2026-12-03 (PAX header parsing and injection, name
   // differentials, memory and CPU exhaustion, a crash on a zstd header), also
   // fixed only in tar 8; the same day's GHSA-ph3c-p786-j4rp is FIXED in-range
-  // by 7.5.24.
+  // by 7.5.24. GHSA-9239-v992-p74f, found 2026-12-05 (an allocation that
+  // bypasses maxDecompressionRatio), is fixed only in tar 8 too.
   ...Object.fromEntries([
     'GHSA-mhqm-9wj8-w7r4', 'GHSA-jmj2-9c5q-vw73', 'GHSA-hqgx-p3r3-2cfg', 'GHSA-gvrf-jx37-rjv5',
     'GHSA-6wwr-g865-f46r', 'GHSA-4pf9-5fpx-xmr6', 'GHSA-3wwj-8j6r-q339', 'GHSA-98v3-7xjr-fg83',
     'GHSA-wpwg-r92p-fjjh', 'GHSA-rgjp-p5j7-w36x', 'GHSA-qv2w-fc3h-pm27', 'GHSA-p96f-8xj2-g85p',
     'GHSA-mpg7-vg3p-wc3m', 'GHSA-ffhw-4r4q-5cwv', 'GHSA-7c32-79xj-j3jp', 'GHSA-72fp-85cc-g945',
-    'GHSA-xm6h-2993-3ch9', 'GHSA-9hmx-4f52-v64x',
+    'GHSA-xm6h-2993-3ch9', 'GHSA-9hmx-4f52-v64x', 'GHSA-9239-v992-p74f',
   ].map((id) => [id, {
     disposition: 'defer', pkg: 'tar (via electron-builder: app-builder-lib, @electron/rebuild node-gyp)',
     reason: "A crafted archive can place links outside the extraction directory, forge entry attributes, or hang or crash the extract. Build-only (`npm ls tar --omit=dev` finds none): the desktop packager extracts only Electron's own download and node-gyp the Node headers, both from their publishers over HTTPS and checked against SHA-256 sums. Fixed only in tar 8, which the packager's tools cannot take yet (see above).",
