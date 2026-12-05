@@ -78,11 +78,15 @@
       }
     },
     "minimatch@9": "^11.0.10",
-    "minimatch@10": "^11.0.10"
+    "minimatch@10": "^11.0.10",
+    "global-agent": "^4.1.8",
+    "rimraf": {
+      "glob": "^14.0.6"
+    }
   },
   "devDependencies": {
     "@electron/notarize": "^3.1.1",
-    "@eslint/js": "^9.39.4",
+    "@eslint/js": "^10.0.1",
     "@glance-apps/mcp-bridge": "0.2.0",
     "@modelcontextprotocol/client": "2.3.1",
     "@types/node": "^24.0.0",
@@ -95,7 +99,7 @@
     "electron": "^43.8.3",
     "electron-builder": "^26.0.0",
     "electronmon": "^2.0.3",
-    "eslint": "^9.39.4",
+    "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.5",
     "globals": "^17.7.0",

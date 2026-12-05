@@ -104,12 +104,13 @@ const ACK = {
   // app-builder-lib pins exactly (still so in 26.18.0, its latest). asar calls
   // glob 7's callback API, which glob 14 does not have, so an override would
   // break packaging; asar 4 uses glob 14 but is ESM-only.
-  // The same holds for the glob 7 under temp's rimraf 2 (electron-winstaller,
-  // the Windows installer step), whose callers pin it too. Revisit when
+  // The glob under temp's rimraf 2 (electron-winstaller, the Windows
+  // installer step) is overridden to 14: rimraf 2 only globs a path that has
+  // wildcards and does not exist, and temp names its own paths. Revisit when
   // electron-builder moves to asar 4.
   'GHSA-c6wh-w8c3-cv3g': {
-    disposition: 'defer', pkg: 'glob (via electron-builder: app-builder-lib, @electron/asar; electron-winstaller: temp, rimraf 2)',
-    reason: "An absolute `ignore` pattern is silently skipped when the root or cwd path contains braces. Build-only (`npm ls glob --omit=dev` finds none): asar globs only the app directory it is handed, for the Mac universal merge, with no ignore pattern of ours; temp only removes its own temporary directories. Fixed only in glob 14.0.6, which these callers cannot take (see above).",
+    disposition: 'defer', pkg: 'glob (via electron-builder: app-builder-lib, @electron/asar)',
+    reason: "An absolute `ignore` pattern is silently skipped when the root or cwd path contains braces. Build-only (`npm ls glob --omit=dev` finds none): asar globs only the app directory it is handed, for the Mac universal merge, with no ignore pattern of ours. Fixed only in glob 14.0.6, which these callers cannot take (see above).",
     review: '2026-12-31',
   },
   'GHSA-25mm-r35j-6hgm': {
