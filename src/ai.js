@@ -234,9 +234,9 @@ async function withRetry(fn, maxRetries = 3, signal = undefined) {
 //
 // `options` are per call, and a call without them sends what it always sent:
 //   maxOutputTokens  the output limit, where the provider needs one stated
-//                    (Anthropic, whose default here is 1024). The
-//                    OpenAI-shaped providers and Gemini keep their own
-//                    default, which is the model's maximum.
+//                    (Anthropic: ANTHROPIC_MAX_TOKENS unless a call says
+//                    otherwise). The OpenAI-shaped providers and Gemini keep
+//                    their own default, which is the model's maximum.
 //   json             ask for the provider's JSON mode, where it has one. A
 //                    provider that refuses the parameter is asked once more
 //                    without it; aiJSON's extractor reads either answer.
@@ -247,6 +247,15 @@ async function withRetry(fn, maxRetries = 3, signal = undefined) {
 //                    and is not retried.
 //   language         null leaves the language paragraph out, for a prompt
 //                    that states the language of its answer itself.
+//
+// Anthropic's limit covers the model's thinking as well as its answer, and the
+// current models think before every answer: at the 1024 this was, a weekly
+// summary or a day's schedule could spend the whole limit before its first
+// word. It is a ceiling, not a target (only tokens produced are billed), and
+// 8192 is the largest value every model back to the 3.5 generation accepts,
+// so a hand-entered older model id is not refused for it.
+const ANTHROPIC_MAX_TOKENS = 8192;
+
 export async function aiComplete(systemPrompt, userMessage, config, options = {}) {
   const { text, truncated } = await aiCompleteDetailed(systemPrompt, userMessage, config, options);
   // Cut off before a word of the answer (the limit went on thinking): an
@@ -329,7 +338,7 @@ async function _aiComplete(systemPrompt, userMessage, config, options = {}) {
         signal,
         body: JSON.stringify({
           model,
-          max_tokens: options.maxOutputTokens ?? 1024,
+          max_tokens: options.maxOutputTokens ?? ANTHROPIC_MAX_TOKENS,
           system: systemPrompt,
           messages: [
             { role: 'user', content: userMessage },
