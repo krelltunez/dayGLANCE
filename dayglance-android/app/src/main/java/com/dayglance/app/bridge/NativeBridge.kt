@@ -15,6 +15,7 @@ import com.dayglance.app.R
 import com.dayglance.app.alarm.ClockAlarm
 import com.dayglance.app.data.HealthRepository
 import com.dayglance.app.data.SharedDataStore
+import com.dayglance.app.data.ShareText
 import com.dayglance.app.settings.SettingsActivity
 import org.json.JSONObject
 import java.io.File
@@ -632,8 +633,7 @@ class NativeBridge(
         val shareText = dataStore.pendingShareText
         if (shareText != null) {
             dataStore.pendingShareText = null
-            val escaped = shareText.replace("\\", "\\\\").replace("\"", "\\\"")
-            return """{"action":"share","text":"$escaped"}"""
+            return ShareText.pendingActionJson(shareText)
         }
         // Snooze takes priority over complete (it was triggered most recently)
         val snoozeId = dataStore.pendingSnoozeTaskId

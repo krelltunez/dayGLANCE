@@ -55,7 +55,7 @@ function BrainDumpDialog({ brainDump }) {
   } = useDayPlannerCtx();
   const appLanguage = i18n.resolvedLanguage || i18n.language || 'en';
 
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => brainDump.seedText || '');
   const [stage, setStage] = useState('input'); // 'input' | 'analysing' | 'review'
   const [error, setError] = useState(null); // { kind, message? }
   const [empty, setEmpty] = useState(false); // a valid reply that held nothing
