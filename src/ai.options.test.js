@@ -52,7 +52,9 @@ describe('a call without options', () => {
     expect(bodies.openai).toEqual(chat);
     expect(bodies.openrouter).toEqual(chat);
     expect(bodies.custom).toEqual(chat);
-    expect(bodies.anthropic).toEqual({ model: 'm', max_tokens: 1024, system: S, messages: [{ role: 'user', content: 'U' }] });
+    // 8192, not the 1024 it was: the limit covers thinking too, and a model
+    // that thinks first could spend 1024 before a word of the answer.
+    expect(bodies.anthropic).toEqual({ model: 'm', max_tokens: 8192, system: S, messages: [{ role: 'user', content: 'U' }] });
     expect(bodies.gemini).toEqual({
       systemInstruction: { parts: [{ text: S }] }, contents: [{ parts: [{ text: 'U' }] }], generationConfig: { temperature: 0.3 },
     });
