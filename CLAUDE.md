@@ -172,6 +172,10 @@ The rules that are load-bearing, each covered by a test:
   quote that must be in the text, or it is shown unticked; a reference that
   resolves to nothing is the Inbox; `obsidian` is never accepted as a tag and
   a wikilink in a title is flattened. Doubt means unticked, never hidden.
+- **Sharing a text to the app sends nothing.** A long share opens the dialog
+  with the text in it (`src/brainDump/share.js`, `useSharedText`); the user
+  presses Analyze or does not. A share never opens over a form or a dialog
+  that is already up, and a link or a line still opens the Add-task form.
 - **It never schedules.** A deadline is the only date a task gets.
 - **A file is added as the text a person would read, or not at all.** Plain
   text as it is; an email (`.eml`) through `src/brainDump/eml.js`, which keeps
@@ -403,6 +407,7 @@ every method looked up; extend it when the allowlist or the slices change.
 - **Recurring occurrence edits** → `src/utils/recurringInstanceEdit.js` (with tests, #2042): what an edit changes on one occurrence, and writing it to the occurrence or the series
 - **Focus orchestration** → `src/hooks/useFocusOrchestration.js` (#2015): entering, starting, advancing, skipping and exiting a session, and settling each work phase into JOBO Do (`src/jobo/focusSession.js`, with tests)
 - **Cloud sync after an edit** → `src/hooks/useCloudSyncAfterEdit.js` (with tests): the 5-second debounce runs a full cycle, never a bare upload (#2065)
+- **Text shared from another app** → `src/hooks/useSharedText.js` (with tests): the queue the share sheet fills, one surface at a time, and which surface (`src/brainDump/share.js`): the Add-task form, or the brain dump dialog for a long text
 - **Undo toast** → `src/components/UndoToast.jsx` (with tests); its state, timing (`toastDelay`) and wording stay in `src/hooks/useUndo.js` and `src/utils/undoLabels.js`
 - **Recycle Bin sheet** → `src/components/RecycleBinSheet.jsx` (with tests, #2406): one sheet for the phone and the desktop, which were two copies (the other in `MobileBottomSheets.jsx`) and had drifted; each task has Restore and a permanent delete (`deleteFromBin` in `useRecycleBin`, the same tombstone path as emptying)
 - **Sync payload and apply** → `src/hooks/useSyncEngineData.js` (`buildSyncPayload`, `applyEngineData`, moved verbatim behind a deps object so the headless root can supply its own state; `src/headless/HeadlessRefresh.scenarios.test.jsx` walks payload → apply → state); the slice initialisers it depends on → `src/utils/storedSlices.js` and `userScope.js` (now in `@glance-apps/agenda-core`)

@@ -25,7 +25,8 @@ the extraction only feeds it.
   other file types; editing or completing things that already exist;
   scheduling, time blocks and recurring tasks; subtasks; creating areas;
   fuzzy de-duplication; Obsidian-linked tasks; the tray popup; an MCP tool;
-  the Android/iOS share sheet.
+  files shared from the Android/iOS share sheet (shared *text* is in, see
+  "Shared text").
 - **Not touched:** the task row. v1 adds **no field** to a task, goal or
   project (no "created by dump" marker, no batch id), so none of the
   four-subsystem work in CLAUDE.md "Adding a field to a task" applies.
@@ -167,6 +168,41 @@ The buttons belong to the GLANCE panel, so on desktop the feature is not
 reachable from the Goals & Projects space, where the sidebar is swapped out.
 That is accepted for v1. Not offered in the tray popup, and not composed by
 `src/headless/` (that root is an allowlist).
+
+### Shared text
+
+A text shared to dayGLANCE from another app (the Android share sheet, the
+iPhone Share Extension) used to have one destination: the Add-task form, with
+the text as the title. That is right for a link or a line and wrong for a
+page of notes. So, while the feature is on:
+
+- **A share that is more than one task's worth opens this dialog** at its
+  input step, with the text in it. More than one task's worth is more than
+  one line of text, or one line past 280 characters. A link is judged without
+  it, by the words shared before it: a page title and its address is a task
+  however long the address (`src/brainDump/share.js`).
+- **Everything else, and every share while the feature is off, opens the
+  Add-task form** as before.
+- **Nothing is sent by sharing.** The dialog shows the text and where it
+  would go, and the user presses Analyze or does not (D1). Until then the
+  text is where a share always was: in the shell's one-read handoff, then in
+  memory.
+- **One share at a time** (`src/hooks/useSharedText.js`). A batch queues and
+  the next opens when the surface showing the last one closes. A share never
+  opens over a form or a dialog that is already up, which may hold what the
+  user typed; it waits. Where a share goes is decided when it opens.
+
+Two things in the Android shell had to change for this, both in
+`ShareText.kt`. The share was cut to 500 characters there; the shell now
+hands over the whole text and the web layer makes that cut, on the way to the
+Add-task form only. And the handoff was JSON built by hand that escaped
+quotes and backslashes only, so a share with a line break in it failed to
+parse and was lost without a word: every multi-line share, before this.
+
+On the iPhone the Share Extension cannot open the app, so a share is handled
+when the app is next opened, as it always was. Both platforms accept text and
+links only: a shared *file* (an `.eml` attachment, say) is not offered
+dayGLANCE as a target.
 
 ## Limits
 
@@ -452,6 +488,8 @@ only while there is nothing to lose.
 | `src/brainDump/proposal.js` | `normalizeBrainDumpReply`, `BrainDumpShapeError`. |
 | `src/brainDump/reviewModel.js` | The review reducer and its cascade rules. |
 | `src/brainDump/commit.js` | `planBrainDumpCommit`. |
+| `src/brainDump/eml.js`, `src/brainDump/files.js` | An added file as the text a person would read. |
+| `src/brainDump/share.js`, `src/hooks/useSharedText.js` | Where a text shared from another app goes, one at a time. |
 | `src/hooks/useBrainDump.js` | Deps-object hook: the call, the stages, Create, the undo step. |
 | `src/components/brainDump/BrainDumpModal.jsx` | Input and review, desktop and phone. |
 | `src/ai.js`, `src/ai-prompts.js` | As above, including the translation prompt. |
@@ -461,7 +499,8 @@ only while there is nothing to lose.
 | `src/hooks/useKeyboardShortcuts.js` | The app's shortcuts are off while the dialog is open. |
 | `public/locales/*/translation.json` | Strings under `brainDump.*`, all twelve languages. |
 
-`App.jsx` gains wiring only: the hook call and the dialog's mount.
+`App.jsx` gains wiring only: the hook calls and the dialog's mount. The share
+queue it used to hold inline is `useSharedText`'s now.
 
 ## Tests
 
@@ -529,7 +568,8 @@ In rough order of value:
    the only structure available.
 3. **Chunking** for input over the cap: an outline pass, then extraction per
    chunk against the outline.
-4. **Share-sheet input** on Android and iOS.
+4. **Files from the share sheet** on Android and iOS (`.eml`, `.txt`, `.md`);
+   shared text is done.
 5. **PDF and Word.**
 6. **Hand-off to Smart Schedule** for the tasks just created.
 7. **A second provider** for this feature.

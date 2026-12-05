@@ -263,6 +263,51 @@ describe('paste → review', () => {
   });
 });
 
+// A text shared from another app opens the dialog with the text in it
+// (useSharedText). Opening is all it does.
+describe('opened on a shared text', () => {
+  // MUTATION: analyse on open, and a text is sent to the provider because it
+  // was shared to the app: the user never saw where it would go (D1).
+  it('holds the text for the dialog and sends and stores nothing', () => {
+    const h = mount();
+    const before = new Map(storage);
+    h.app.brainDump.openDialog(TEXT);
+    const { brainDump } = h.app;
+    expect(brainDump.open).toBe(true);
+    expect(brainDump.seedText).toBe(TEXT);
+    expect(fetchCalls).toEqual([]);
+    expect(new Map(storage)).toEqual(before);
+    expect(JSON.stringify([...storage])).not.toContain('board is nervous');
+  });
+
+  // MUTATION: keep the seed after close, and the next press of the Brain
+  // Dump button opens on the text of a share the user already dealt with.
+  it('drops the text when the dialog closes', () => {
+    const h = mount();
+    h.app.brainDump.openDialog(TEXT);
+    h.app.brainDump.close();
+    expect(h.app.brainDump.open).toBe(false);
+    expect(h.app.brainDump.seedText).toBe('');
+    h.app.brainDump.openDialog();
+    expect(h.app.brainDump.seedText).toBe('');
+  });
+
+  // The buttons that open the dialog hand openDialog their click event.
+  it('opens empty on anything that is not a text', () => {
+    const h = mount();
+    h.app.brainDump.openDialog({ type: 'click', target: {} });
+    expect(h.app.brainDump.open).toBe(true);
+    expect(h.app.brainDump.seedText).toBe('');
+  });
+
+  it('does not open while the feature is off, whatever was shared', () => {
+    const off = mount({ aiConfig: { ...AI_CONFIG, features: {} } });
+    off.app.brainDump.openDialog(TEXT);
+    expect(off.app.brainDump.open).toBe(false);
+    expect(fetchCalls).toEqual([]);
+  });
+});
+
 describe('Create', () => {
   const created = async (h, ...edits) => {
     const review = act(await h.app.brainDump.analyse(TEXT), ...edits);

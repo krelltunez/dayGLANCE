@@ -92,7 +92,11 @@ export default function useBrainDump(deps) {
   live.current = deps;
   const { aiConfig, goals, projects, goalsProjectsEnabled, isVisibleForUser } = deps;
 
-  const [open, setOpen] = useState(false);
+  // `seed`: the text the dialog opens with, when it is opened on a text
+  // shared from another app (useSharedText). In memory only, like the text
+  // the user pastes, and dropped when the dialog closes.
+  const [session, setSession] = useState({ open: false, seed: '' });
+  const { open } = session;
   const available = aiFeatureOn(aiConfig, BRAIN_DUMP_FEATURE);
   const config = useMemo(() => aiConfigForFeature(aiConfig, BRAIN_DUMP_FEATURE), [aiConfig]);
 
@@ -187,8 +191,10 @@ export default function useBrainDump(deps) {
   return {
     available,
     open: open && available,
-    openDialog: useCallback(() => setOpen(true), []),
-    close: useCallback(() => setOpen(false), []),
+    seedText: session.seed,
+    // The buttons that open it pass their click event; only a string is a text.
+    openDialog: useCallback((seed) => setSession({ open: true, seed: typeof seed === 'string' ? seed : '' }), []),
+    close: useCallback(() => setSession({ open: false, seed: '' }), []),
     provider: config.provider,
     providerLabel: PROVIDER_LABELS[config.provider] || config.provider,
     baseUrl: config.baseUrl,

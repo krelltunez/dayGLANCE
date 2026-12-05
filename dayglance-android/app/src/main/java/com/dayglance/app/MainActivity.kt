@@ -51,6 +51,7 @@ import com.dayglance.app.bridge.SpeechBridge
 import com.dayglance.app.sse.VaultSseClient
 import com.dayglance.app.data.HealthRepository
 import com.dayglance.app.data.SharedDataStore
+import com.dayglance.app.data.ShareText
 import com.dayglance.app.databinding.ActivityMainBinding
 import com.dayglance.app.keyboard.KeyboardHeightProbe
 import com.dayglance.app.keyboard.KeyboardInset
@@ -952,19 +953,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Extracts shared text from an ACTION_SEND intent and stores it for the JS layer.
-     * Combines subject + text when both are present (e.g. shared from a browser: subject
-     * is the page title, text is the URL).
+     * Extracts shared text from an ACTION_SEND intent and stores it for the JS layer,
+     * whole: what a share becomes (a task, or a brain dump for a long one) is decided
+     * there. See [ShareText].
      */
     private fun storeShareIntent(intent: Intent, store: SharedDataStore) {
         val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
-        val combined = if (!subject.isNullOrBlank() && !text.startsWith(subject)) {
-            "$subject $text".trim()
-        } else {
-            text
-        }
-        store.pendingShareText = combined.take(500)
+        store.pendingShareText = ShareText.combine(intent.getStringExtra(Intent.EXTRA_SUBJECT), text)
     }
 
     /**

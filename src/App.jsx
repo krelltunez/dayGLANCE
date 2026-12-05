@@ -112,6 +112,8 @@ import HelpLinks from './components/HelpLinks.jsx';
 import VoiceInputModal from './components/VoiceInputModal.jsx';
 import BrainDumpModal from './components/brainDump/BrainDumpModal.jsx';
 import useBrainDump from './hooks/useBrainDump.js';
+import useSharedText from './hooks/useSharedText.js';
+import { ANDROID_SHARE_TITLE_CHARS } from './brainDump/share.js';
 import WeeklyReviewModal from './components/WeeklyReviewModal.jsx';
 import WeeklyReviewReminderCard from './components/WeeklyReviewReminderCard.jsx';
 import IncompleteTasksModal from './components/IncompleteTasksModal.jsx';
@@ -650,9 +652,6 @@ const DayPlanner = () => {
   // captured when they were bound at mount.
   const selectedDateRef = useRef(selectedDate);
   selectedDateRef.current = selectedDate;
-  // Shares from the iOS Share Extension arrive as a batch, but the Add-task form
-  // shows one at a time. Hold the remainder here and advance as each one closes.
-  const pendingSharesRef = useRef([]);
   const [tasks, setTasks] = useState([]);
   const [unscheduledTasks, setUnscheduledTasks] = useState([]);
   // Live refs to the current task state, reassigned every render. applyEngineData
@@ -2564,12 +2563,9 @@ const DayPlanner = () => {
           // share disappeared without a trace.
           console.error('[share] could not parse pending shares; batch lost:', err, raw);
         }
-        if (Array.isArray(items) && items.length > 0) {
-          // Queue them: the Add-task form shows one at a time, so opening them in a
-          // loop would just overwrite state and only the last share would survive.
-          pendingSharesRef.current.push(...items);
-          openNextPendingShare();
-        }
+        // Queued, one surface at a time (hooks/useSharedText.js): opening them in a
+        // loop would just overwrite state and only the last share would survive.
+        if (Array.isArray(items) && items.length > 0) sharedText.receive(items);
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
@@ -3394,11 +3390,10 @@ const DayPlanner = () => {
     return `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
   };
 
-  // Pops the next queued Share Extension item into the Add-task form. No-op when
-  // the queue is empty or the form is already showing one.
-  const openNextPendingShare = () => {
-    if (pendingSharesRef.current.length === 0) return;
-    const text = pendingSharesRef.current.shift();
+  // The Add-task form on a text shared from another app: the words as the
+  // title, a trailing link as the notes. Which shares come here, and when, is
+  // useSharedText's (a long one opens the brain dump dialog instead).
+  const openSharedTaskForm = (text) => {
     const { title: shareTitle, notes: shareNotes } = extractShareTitle(text);
     setNewTask({
       title: shareTitle,
@@ -3413,17 +3408,6 @@ const DayPlanner = () => {
     });
     setShowAddTask(true);
   };
-
-  // Advance the share queue when the Add-task form closes, whether the user saved
-  // or dismissed — both are a decision about that share. Only fires while shares
-  // are actually queued, so ordinary use of the form is unaffected.
-  useEffect(() => {
-    if (!showAddTask && pendingSharesRef.current.length > 0) openNextPendingShare();
-    // openNextPendingShare is redefined every render but only reads refs and stable
-    // setters; depending on it would re-run this effect on every render instead of
-    // on the open/close transition it's watching.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showAddTask]);
 
   const getTaskCalendarStyle = (task, isDarkMode) => {
     // Native Android calendar events: apply the calendar color from the device.
@@ -3757,6 +3741,17 @@ const DayPlanner = () => {
     setGoals, setProjects, setTasks, setUnscheduledTasks, setRecycleBin,
     deleteGoal, deleteProject,
     pushUndoAction, setUndoToast,
+  });
+
+  // Text shared from another app (the share sheet): a link or a line opens the
+  // Add-task form, as it always did; more than one task's worth opens the
+  // brain dump dialog with the text in it, when that feature is on.
+  const sharedText = useSharedText({
+    showAddTask,
+    brainDumpOpen: brainDump.open,
+    brainDumpAvailable: brainDump.available,
+    openTaskForm: openSharedTaskForm,
+    openBrainDump: brainDump.openDialog,
   });
 
   useKeyboardShortcuts({
@@ -5583,19 +5578,9 @@ const DayPlanner = () => {
       } else if (pending.action === 'add_inbox_task') {
         openNewInboxTask();
       } else if (pending.action === 'share' && pending.text) {
-        const { title: shareTitle, notes: shareNotes } = extractShareTitle(pending.text);
-        setNewTask({
-          title: shareTitle,
-          notes: shareNotes || undefined,
-          startTime: getNextQuarterHour(),
-          duration: readDefaultTaskDuration(),
-          date: dateToString(selectedDate),
-          isAllDay: false,
-          openInInbox: true,
-          deadline: null,
-          priority: 0
-        });
-        setShowAddTask(true);
+        // The shell hands over the whole text; the form still gets what it
+        // always got from Android, the first 500 characters.
+        sharedText.receive([pending.text], { taskLimit: ANDROID_SHARE_TITLE_CHARS });
       } else if (pending.action === 'complete' && pending.taskId) {
         toggleComplete(pending.taskId);
       } else if (pending.action === 'focus-pause') {
