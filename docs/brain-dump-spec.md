@@ -7,8 +7,8 @@
 ## Summary
 
 The user pastes a block of text (meeting notes, a planning document, a brain
-dump, an export from another app) or drops a `.txt` / `.md` file. One AI call
-turns it into a **proposal**: tasks, the projects they belong to, and
+dump, an export from another app) or drops a `.txt`, `.md` or `.eml` file. One
+AI call turns it into a **proposal**: tasks, the projects they belong to, and
 occasionally a goal. The user reviews and edits the proposal, then creates
 everything in one step that one Undo reverses.
 
@@ -96,11 +96,24 @@ hidden.
 
 1. **Input.** A textarea, the size meter, the model line, and one privacy
    line ("This text is sent to `<provider>`"; for Ollama, "processed by
-   Ollama at `<url>`"). "Add a text file", or dropping one on the dialog,
+   Ollama at `<url>`"). "Add a file", or dropping one on the dialog,
    takes a `.txt`, `.md` or `.markdown` file: it is read with `File.text()`
    and fills the textarea, or is appended after a blank line if there is text
    already. Any other type is refused with a message, and so is a file over
    1 MB, unread.
+
+   An email file (`.eml`) is taken too, read the way a mail client reads it
+   (`src/brainDump/eml.js`) and never raw: what reaches the textarea is the
+   `Subject`, `From` and `Date` lines and the message's text. The body is
+   decoded (quoted-printable, base64, its character set); of a body sent as
+   plain text and HTML the plain one is kept, and an HTML-only body becomes
+   text; attachments and inline images are dropped; a message forwarded as an
+   attachment is read the same way; the "> " marks of a quoted thread are
+   removed. Raw, every long line would carry an encoding break and no quote
+   would verify (D6). An email may be up to 10 MB on disk, since most of a
+   large one is attachments; the text that comes out meets the size cap like
+   any other. One with no text to read is refused with a message. Other mail
+   formats (`.msg`, `.mbox`) are not taken.
 2. **Analysing.** Indeterminate progress with elapsed time and Cancel. Cancel
    aborts the request. One analysis at a time.
 3. **Review.** The proposal tree (below), preceded by the translation
@@ -206,16 +219,21 @@ keys are new ones from this reply.
 
 ### Rules the prompt states
 
-- Extract only what the author has to **do**. Background, decisions already
-  made and other people's actions are not tasks. Fewer is better; when in
-  doubt leave it out, or include it with `sure: false`.
+- Extract only what the user has to **do**: the person who pasted the text.
+  In their own notes that is the writer; in a message sent to them (an email
+  with a `From:` line) it is the reader, so what the sender asks for is theirs
+  and what the sender promises is not. Background, decisions already made and
+  other people's actions are not tasks. Fewer is better; when in doubt leave
+  it out, or include it with `sure: false`.
 - One task per action. Titles are short and imperative, in the language of
   the text (D12).
 - `language`: the language the text is mostly written in, as a tag (`en`,
   `de`, `ja`).
 - `quote`: up to 120 characters copied verbatim from the text (D6).
 - `deadline`: only when the text gives a date for that item. Relative dates
-  resolve against today. Never invent one.
+  resolve against today, or against the day the text was written when it says
+  so (an email's `Date:` line, a dated note): "by Friday" in last week's
+  email is last Friday. Never invent one.
 - `duration`: one of 15, 30, 45, 60, 90, 120, 180, 240, or `null` to take the
   default.
 - `tags`: zero to two, from the vocabulary where one fits.
@@ -368,8 +386,10 @@ options and behave as today.
 
 1. **Per-call options.** `aiComplete(system, user, config, options)` with
    `{ maxOutputTokens, json, numCtx, signal, language }`.
-   - `maxOutputTokens`: Anthropic's `max_tokens` is hard-coded to 1024
-     (`src/ai.js:222`), which cuts a 30-task reply off. Sent where a provider
+   - `maxOutputTokens`: Anthropic's `max_tokens` was hard-coded to 1024,
+     which cuts a 30-task reply off. (The default for calls that state none
+     is now 8192, since the limit covers the model's thinking as well: every
+     AI feature gained from that, not only this one.) Sent where a provider
      requires a limit or defaults low (Anthropic; Ollama through `num_ctx`),
      omitted elsewhere so OpenAI-compatible endpoints keep their own default.
    - `json`: the provider's JSON mode where it has one (OpenAI and OpenRouter
@@ -472,6 +492,7 @@ only while there is nothing to lose.
 - [ ] With the feature on, the button sits directly above Daily Note on desktop, tablet and phone, and folds with the collapse handle.
 - [ ] Text over the cap cannot be analysed, and the meter says so before the call.
 - [ ] A dropped `.md` file fills the textarea; a dropped `.pdf` is refused with a message.
+- [ ] A dropped `.eml` fills the textarea with its subject, sender, date and readable body: no transport headers, no encoding marks, no attachment data.
 - [ ] Cancelling during analysis aborts the request and keeps the text.
 - [ ] Every failure returns to Input with the text intact.
 - [ ] A task whose quote is not in the text is shown unticked with the reason.

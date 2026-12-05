@@ -5,7 +5,8 @@ import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
 import useBackClose from '../../hooks/useBackClose.js';
 import { classifyBrainDumpError } from '../../hooks/useBrainDump.js';
-import { measureInput, MAX_FILE_BYTES, TEXT_FILE } from '../../brainDump/limits.js';
+import { measureInput } from '../../brainDump/limits.js';
+import { readDumpFile } from '../../brainDump/files.js';
 import { reviewGroups, reviewReducer, selectForCommit, translationPayload } from '../../brainDump/reviewModel.js';
 import { formatDeadlineDate } from '../../utils/taskUtils.js';
 import { formatTaskDuration } from '../../utils/formatDuration.js';
@@ -43,6 +44,9 @@ const goalFromValue = (value) => {
 function languageName(tag, appLanguage) {
   try { return new Intl.DisplayNames([appLanguage], { type: 'language' }).of(tag) || tag; } catch { return tag; }
 }
+
+// Why a file was not added (brainDump/files.js), as the string that says so.
+const FILE_REFUSALS = { type: 'brainDump.fileRefused', size: 'brainDump.fileTooLarge', empty: 'brainDump.fileEmpty' };
 
 function BrainDumpDialog({ brainDump }) {
   const { t, i18n } = useTranslation();
@@ -170,9 +174,9 @@ function BrainDumpDialog({ brainDump }) {
   const addFile = async (file) => {
     setFileNote('');
     if (!file) return;
-    if (!TEXT_FILE.test(file.name || '')) { setFileNote(t('brainDump.fileRefused')); return; }
-    if (file.size > MAX_FILE_BYTES) { setFileNote(t('brainDump.fileTooLarge')); return; }
-    const content = (await file.text()).replace(/\r\n/g, '\n');
+    const result = await readDumpFile(file).catch(() => ({ refused: 'empty' }));
+    if (result.refused) { setFileNote(t(FILE_REFUSALS[result.refused])); return; }
+    const content = result.text;
     setText((prev) => (prev.trim() ? `${prev.replace(/\s+$/, '')}\n\n${content}` : content));
   };
 
@@ -445,7 +449,7 @@ function BrainDumpDialog({ brainDump }) {
             ref={fileInputRef}
             type="file"
             data-brain-dump-file
-            accept=".txt,.md,.markdown,text/plain,text/markdown"
+            accept=".txt,.md,.markdown,.eml,text/plain,text/markdown,message/rfc822"
             className="hidden"
             onChange={(e) => { addFile(e.target.files?.[0]); e.target.value = ''; }}
           />

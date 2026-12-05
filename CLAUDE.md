@@ -173,6 +173,10 @@ The rules that are load-bearing, each covered by a test:
   resolves to nothing is the Inbox; `obsidian` is never accepted as a tag and
   a wikilink in a title is flattened. Doubt means unticked, never hidden.
 - **It never schedules.** A deadline is the only date a task gets.
+- **A file is added as the text a person would read, or not at all.** Plain
+  text as it is; an email (`.eml`) through `src/brainDump/eml.js`, which keeps
+  the subject, sender, date and decoded body and drops attachments. Never the
+  raw file: an encoded body breaks the quote check on every item.
 - **Create goes through the app's own planners** (`applyCreateGoal`,
   `applyCreateProject`, `applyCreateTask`), all or nothing, against the state
   as it is at Create, not as it was when the review opened.

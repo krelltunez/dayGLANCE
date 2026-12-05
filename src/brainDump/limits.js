@@ -34,10 +34,18 @@ export const MAX_TITLE_CHARS = 200;
 export const MAX_NOTES_CHARS = 2000;
 export const MAX_QUOTE_CHARS = 120;
 export const DURATIONS = Object.freeze([15, 30, 45, 60, 90, 120, 180, 240]);
-/** The file types the input takes by drop: plain text only. */
+/** The file types the input takes as they are: plain text only. */
 export const TEXT_FILE = /\.(txt|md|markdown)$/i;
 /** A dropped file larger than this is refused unread: it is far past the cap either way. */
 export const MAX_FILE_BYTES = 1024 * 1024;
+/** An email file: read down to its message text (eml.js), never taken raw. */
+export const EMAIL_FILE = /\.eml$/i;
+/**
+ * An email's own limit is higher because most of a large one is attachments,
+ * which are dropped: a short message with a photo attached is several MB on
+ * disk. The text that comes out still meets the size cap like any other.
+ */
+export const MAX_EMAIL_BYTES = 10 * 1024 * 1024;
 
 export function limitsFor(provider) {
   return provider === 'ollama' ? OLLAMA : HOSTED;

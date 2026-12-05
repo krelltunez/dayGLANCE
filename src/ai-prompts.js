@@ -506,7 +506,7 @@ export function brainDumpSystemPrompt(context) {
 Today is ${todayDate}.${timezone ? ` The user's timezone is ${timezone}.` : ''}
 
 WHAT COUNTS AS A TASK
-- Only what the author of the text has to DO. Background, opinions, decisions already made and actions that belong to other people are not tasks.
+- Only what the USER has to DO: the person who pasted the text. In their own notes that is the writer. In a message someone sent them (an email with a "From:" line), it is the reader: what the sender asks for is the user's to do, and what the sender says they will do themselves is not. Background, opinions, decisions already made and actions that belong to other people are not tasks.
 - Fewer is better. When you are unsure whether something is a task, leave it out, or include it with "sure": false.
 - One task per action. Titles are short and imperative, and written in the SAME LANGUAGE as the text. Do not translate.
 
@@ -515,13 +515,13 @@ EVERY ITEM NEEDS A QUOTE
 
 FIELDS OF A TASK
 - "title": string.
-- "deadline": "YYYY-MM-DD" only when the text gives a date for THAT item; resolve relative dates ("Friday", "next week") against today. Otherwise null. Never invent one. Do not schedule anything: a clock time stays in the title's words.
+- "deadline": "YYYY-MM-DD" only when the text gives a date for THAT item; resolve relative dates ("Friday", "next week") against today, or against the day the text was written when it says so (an email's "Date:" line, a dated note). Otherwise null. Never invent one. Do not schedule anything: a clock time stays in the title's words.
 - "duration": estimated minutes, one of 15, 30, 45, 60, 90, 120, 180, 240, or null when you cannot tell.
 - "priority": 0 none, 1 low, 2 medium, 3 high. Only from urgency the text states.
 - "tags": zero to two lowercase tags without "#". Prefer the user's own: [${tags.map((t) => `"${t}"`).join(', ')}].
 - "notes": extra context from the text worth keeping with the task, or "".
 - "quote": as above.
-- "sure": false when you are not sure this is a task for the author, else true.`;
+- "sure": false when you are not sure this is a task for the user, else true.`;
 
   if (!structure) {
     return `${shared}
