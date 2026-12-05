@@ -25,6 +25,26 @@ function freePort(): Promise<number> {
   });
 }
 
+/**
+ * Starts the listener on a port the OS just handed out. It refuses port 0 by
+ * design (one fixed port, never scanned), so the port is probed first, and
+ * another test can take it before the listener binds. That is a bind error,
+ * not a hang: try again on a fresh port, and fail loudly on anything else.
+ */
+async function listenOnFreePort(listen: (port: number) => http.Server | null): Promise<{ port: number; server: http.Server }> {
+  for (let attempt = 1; ; attempt++) {
+    const port = await freePort();
+    const server = listen(port);
+    if (!server) throw new Error('listener refused to start');
+    const failure = await new Promise<NodeJS.ErrnoException | null>((resolve) => {
+      server.once('listening', () => resolve(null));
+      server.once('error', resolve);
+    });
+    if (!failure) return { port, server };
+    if (failure.code !== 'EADDRINUSE' || attempt >= 5) throw failure;
+  }
+}
+
 function post(port: number, host: string): Promise<{ status: number; challenge: string | undefined }> {
   return new Promise((resolve, reject) => {
     const req = http.request(
@@ -46,12 +66,9 @@ afterEach(async () => {
 
 describe('the dayGLANCE listener on the host kit', () => {
   it('binds loopback, logs as before, and keeps the localhost Host guard', async () => {
-    const port = await freePort();
     const logs: string[] = [];
-    const srv = startMcpServer({ token: TOKEN, portOverride: port, log: (m) => logs.push(m), logError: () => {} });
-    if (!srv) throw new Error('listener refused to start');
+    const { port, server: srv } = await listenOnFreePort((p) => startMcpServer({ token: TOKEN, portOverride: p, log: (m) => logs.push(m), logError: () => {} }));
     servers.push(srv);
-    await new Promise<void>((resolve) => srv.once('listening', () => resolve()));
 
     expect((srv.address() as net.AddressInfo).address).toBe('127.0.0.1');
     expect(logs).toEqual([`[dayGLANCE] MCP server listening on http://127.0.0.1:${port}/mcp`]);
@@ -76,11 +93,8 @@ describe('the dayGLANCE listener on the host kit', () => {
   });
 
   it('logs a collision with the dayGLANCE no-scan message', async () => {
-    const port = await freePort();
-    const first = startMcpServer({ token: TOKEN, portOverride: port, log: () => {}, logError: () => {} });
-    if (!first) throw new Error('listener refused to start');
+    const { port, server: first } = await listenOnFreePort((p) => startMcpServer({ token: TOKEN, portOverride: p, log: () => {}, logError: () => {} }));
     servers.push(first);
-    await new Promise<void>((resolve) => first.once('listening', () => resolve()));
 
     const errors: string[] = [];
     const second = startMcpServer({ token: TOKEN, portOverride: port, log: () => {}, logError: (m) => errors.push(m) });

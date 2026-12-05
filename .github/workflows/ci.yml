@@ -35,6 +35,12 @@ jobs:
       - name: Audit dependencies
         run: npm run audit
 
+      # Every package version the lockfiles pin, asked of the registry. Fails
+      # on a deprecated one not yet triaged in scripts/deprecation-check.mjs;
+      # an install from a warm cache, like the one above, prints none of them.
+      - name: Check for deprecated packages
+        run: npm run audit:deprecated
+
       - name: Lint
         run: npm run lint
 

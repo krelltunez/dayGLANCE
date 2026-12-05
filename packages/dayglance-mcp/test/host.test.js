@@ -109,18 +109,38 @@ function freePort() {
   });
 }
 
+/**
+ * Starts the listener on a port the OS just handed out. It refuses port 0 by
+ * design (one fixed port, never scanned), so the port is probed first, and
+ * another test can take it before the listener binds. That is a bind error,
+ * not a hang: try again on a fresh port, and fail loudly on anything else.
+ */
+async function listenOnFreePort(listen) {
+  for (let attempt = 1; ; attempt++) {
+    const port = await freePort();
+    const server = listen(port);
+    if (!server) throw new Error('listener refused to start');
+    const failure = await new Promise((resolve) => {
+      server.once('listening', () => resolve(null));
+      server.once('error', resolve);
+    });
+    if (!failure) return { port, server };
+    if (failure.code !== 'EADDRINUSE' || attempt >= 5) throw failure;
+  }
+}
+
 const TOKEN = generateMcpToken();
 let server;
 let client;
 
 beforeAll(async () => {
-  const port = await freePort();
   const quiet = () => {};
-  server = startMcpListener({
+  let port;
+  ({ port, server } = await listenOnFreePort((p) => startMcpListener({
     name: 'dayGLANCE host test',
     token: TOKEN,
-    portOverride: port,
-    defaultPort: port,
+    portOverride: p,
+    defaultPort: p,
     log: quiet,
     logError: quiet,
     createServer: () => {
@@ -129,9 +149,7 @@ beforeAll(async () => {
       registerResources(s, deps);
       return s;
     },
-  });
-  if (!server) throw new Error('listener refused to start');
-  await new Promise((resolve) => server.once('listening', resolve));
+  })));
   client = new Client({ name: 'dayglance-host-test', version: '0.0.0' });
   await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`), {
     requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } },
