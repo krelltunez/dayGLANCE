@@ -6,9 +6,12 @@
 // Japanese and Chinese, where one character is about one token and a
 // character cap sized for English would be off by a factor of four.
 
+// The output limit is stated only where a provider needs one (Anthropic),
+// and there it covers the model's thinking as well as its answer: the
+// current models think by default, so the limit leaves room for both.
 const HOSTED = Object.freeze({
   maxInputTokens: 8000,
-  maxOutputTokens: 8000,
+  maxOutputTokens: 16000,
   numCtx: undefined,
   maxExistingProjects: 150,
 });

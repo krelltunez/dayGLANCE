@@ -55,7 +55,7 @@ describe('GlanceFabs', () => {
     features.brainDump = undefined;
     expect(on).toContain('data-glance-pill="brainDump"');
     expect(on.indexOf('data-glance-pill="brainDump"')).toBeLessThan(on.indexOf('data-glance-pill="dailyNote"'));
-    expect(off).not.toContain('Brain dump');
-    expect(await render()).not.toContain('Brain dump');
+    expect(off).not.toContain('Brain Dump');
+    expect(await render()).not.toContain('Brain Dump');
   });
 });

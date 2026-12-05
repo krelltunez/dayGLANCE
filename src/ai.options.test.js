@@ -16,7 +16,7 @@ const REPLIES = {
   openai: (text, end) => ({ choices: [{ message: { content: text }, finish_reason: end ? 'length' : 'stop' }] }),
   openrouter: (text, end) => ({ choices: [{ message: { content: text }, finish_reason: end ? 'length' : 'stop' }] }),
   custom: (text, end) => ({ choices: [{ message: { content: text }, finish_reason: end ? 'length' : 'stop' }] }),
-  anthropic: (text, end) => ({ content: [{ text }], stop_reason: end ? 'max_tokens' : 'end_turn' }),
+  anthropic: (text, end) => ({ content: [{ type: 'text', text }], stop_reason: end ? 'max_tokens' : 'end_turn' }),
   gemini: (text, end) => ({ candidates: [{ content: { parts: [{ text }] }, finishReason: end ? 'MAX_TOKENS' : 'STOP' }] }),
   ollama: (text, end) => ({ message: { content: text }, done_reason: end ? 'length' : 'stop' }),
 };
@@ -61,7 +61,7 @@ describe('a call without options', () => {
 });
 
 describe('options', () => {
-  const OPTIONS = { maxOutputTokens: 8000, json: true, numCtx: 8192, language: null };
+  const OPTIONS = { maxOutputTokens: 16000, json: true, numCtx: 8192, language: null };
 
   it('asks each provider for JSON its own way, and never a custom endpoint', async () => {
     const bodies = {};
@@ -82,7 +82,7 @@ describe('options', () => {
   it('states the output limit where the provider needs one', async () => {
     const calls = mockFetch(() => ok(REPLIES.anthropic('{}')));
     await aiComplete('S', 'U', config('anthropic'), OPTIONS);
-    expect(calls[0].body.max_tokens).toBe(8000);
+    expect(calls[0].body.max_tokens).toBe(16000);
   });
 
   // MUTATION: drop num_ctx, and Ollama silently truncates the pasted text to
@@ -152,6 +152,44 @@ describe('a cut-off answer', () => {
     await expect(aiJSON('S', 'U', config('openai'))).rejects.toMatchObject({ code: 'AI_JSON' });
     mockFetch(() => ok(REPLIES.openai('{"tasks": [oops]}')));
     await expect(aiJSON('S', 'U', config('openai'))).rejects.toMatchObject({ code: 'AI_JSON' });
+  });
+});
+
+// The current Anthropic models think by default, so a reply opens with a
+// thinking block (its text empty unless a summary is asked for) and the
+// answer follows it.
+describe('an Anthropic reply with thinking', () => {
+  const thinking = { type: 'thinking', thinking: '', signature: 'sig' };
+
+  // MUTATION: read content[0] alone, and every call to a model that thinks
+  // fails with "Unexpected response format from Anthropic API" (the first
+  // brain dump on Claude Opus 5.5 did).
+  it('is read from its text blocks, not from the first block', async () => {
+    mockFetch(() => ok({ content: [thinking, { type: 'text', text: '{"tasks":[]}' }], stop_reason: 'end_turn' }));
+    expect(await aiJSON('S', 'U', config('anthropic'), { json: true, maxOutputTokens: 16000 })).toEqual({ tasks: [] });
+    mockFetch(() => ok({ content: [thinking, { type: 'text', text: 'Guten ' }, { type: 'text', text: 'Morgen.' }], stop_reason: 'end_turn' }));
+    expect(await aiComplete('S', 'U', config('anthropic'))).toBe('Guten Morgen.');
+  });
+
+  it('with no text block at all is still an unexpected format', async () => {
+    mockFetch(() => ok({ content: [thinking], stop_reason: 'end_turn' }));
+    await expect(aiComplete('S', 'U', config('anthropic'))).rejects.toThrow('Unexpected response format from Anthropic API');
+  });
+
+  // The limit covers thinking too. MUTATION: return the empty text, and a
+  // morning summary whose limit went on thinking shows as a blank card.
+  it('cut off before any answer is an error for a plain call too, never an empty answer', async () => {
+    mockFetch(() => ok({ content: [thinking], stop_reason: 'max_tokens' }));
+    await expect(aiComplete('S', 'U', config('anthropic'))).rejects.toMatchObject({ code: 'AI_TRUNCATED', model: 'm' });
+    // Cut off part-way, a plain call still returns what there is, as before.
+    mockFetch(() => ok({ content: [thinking, { type: 'text', text: 'Guten Mor' }], stop_reason: 'max_tokens' }));
+    expect(await aiComplete('S', 'U', config('anthropic'))).toBe('Guten Mor');
+  });
+
+  it('declined by the model says so, and is not retried', async () => {
+    const calls = mockFetch(() => ok({ content: [], stop_reason: 'refusal', stop_details: { type: 'refusal', category: null } }));
+    await expect(aiJSON('S', 'U', config('anthropic'), { json: true })).rejects.toThrow('The model declined this request');
+    expect(calls).toHaveLength(1);
   });
 });
 

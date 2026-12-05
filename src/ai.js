@@ -248,7 +248,11 @@ async function withRetry(fn, maxRetries = 3, signal = undefined) {
 //   language         null leaves the language paragraph out, for a prompt
 //                    that states the language of its answer itself.
 export async function aiComplete(systemPrompt, userMessage, config, options = {}) {
-  return (await aiCompleteDetailed(systemPrompt, userMessage, config, options)).text;
+  const { text, truncated } = await aiCompleteDetailed(systemPrompt, userMessage, config, options);
+  // Cut off before a word of the answer (the limit went on thinking): an
+  // error, as it was before truncation was read, never an empty answer.
+  if (truncated && !text) throw new AiTruncatedError(config?.model);
+  return text;
 }
 
 /**
@@ -337,10 +341,17 @@ async function _aiComplete(systemPrompt, userMessage, config, options = {}) {
         throw apiError(err.error?.message || `Anthropic API error: ${res.status}`, res.status);
       }
       const data = await res.json();
+      // A safety decline is an answer (HTTP 200) with nothing to read.
+      if (data.stop_reason === 'refusal') throw new Error('The model declined this request');
       const truncated = data.stop_reason === 'max_tokens';
-      const text = data.content?.[0]?.text;
-      if (text == null && !truncated) throw new Error('Unexpected response format from Anthropic API');
-      return { text: text ?? '', truncated };
+      // The answer is the TEXT blocks, wherever they sit. On the current
+      // models thinking is on by default, so the first block is a thinking
+      // block (with empty text) and the answer comes after it: reading
+      // content[0] alone found nothing there (#2488 field report).
+      const blocks = Array.isArray(data.content) ? data.content : [];
+      const texts = blocks.filter((b) => b?.type === 'text' && typeof b.text === 'string');
+      if (!texts.length && !truncated) throw new Error('Unexpected response format from Anthropic API');
+      return { text: texts.map((b) => b.text).join(''), truncated };
     }
 
     case 'gemini': {
