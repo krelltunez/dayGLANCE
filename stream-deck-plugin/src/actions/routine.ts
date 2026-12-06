@@ -7,6 +7,7 @@ import {
 } from "@elgato/streamdeck";
 import { DayGlanceState, onState, send, MSG_DAY_ROUTINE_COMPLETE } from "../client";
 import { renderKey, truncate } from "../render";
+import { setImage, setTitle } from "../deck";
 
 @action({ UUID: "com.dayglance.streamdeck.routine" })
 export class RoutineAction extends SingletonAction {
@@ -48,10 +49,10 @@ export class RoutineAction extends SingletonAction {
   private async renderOne(act: any, state: DayGlanceState): Promise<void> {
     const routine = state.nextRoutine;
     if (!routine) {
-      await act.setImage(renderKey({ value: "✓", sub: "routines done", barColor: "#22c55e" }));
+      await setImage(act, renderKey({ value: "✓", sub: "routines done", barColor: "#22c55e" }));
     } else {
-      await act.setImage(renderKey({ value: truncate(routine.name, 14), sub: routine.startTime ?? "routine" }));
+      await setImage(act, renderKey({ value: truncate(routine.name, 14), sub: routine.startTime ?? "routine" }));
     }
-    await act.setTitle("");
+    await setTitle(act, "");
   }
 }

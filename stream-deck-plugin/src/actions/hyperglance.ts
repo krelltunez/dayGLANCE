@@ -21,6 +21,7 @@ import {
   renderFocusSlot, renderFocusSlotKey, renderFocusSetupSlot,
   truncate,
 } from "../render";
+import { setImage, setStrip, setTitle } from "../deck";
 
 // Four operating modes:
 //   idle     — no active HG session; up to 4 scheduled sessions shown in slots
@@ -224,53 +225,53 @@ export class HyperGlanceAction extends SingletonAction {
       if (active?.completed) {
         // Completion screen — show project name with checkmark
         const barColor = active.colorHex;
-        await act.setImage(renderKey({ value: "✓", sub: truncate(active.title, 14), barColor }));
-        await act.setFeedback({ canvas: renderHGIdleSlot(
+        await setImage(act, renderKey({ value: "✓", sub: truncate(active.title, 14), barColor }));
+        await setStrip(act, renderHGIdleSlot(
           { title: "Session Complete!", colorHex: barColor, startTime: "press to exit" },
           false,
-        )});
+        ));
 
       } else if (active && !active.setup) {
         // Active session — reuse focus slot rendering; map HG phase names to focus names
         const phase = active.phase === "shortBreak" ? "break" : active.phase;
-        await act.setImage(renderFocusSlotKey(slotIndex, phase, active.secondsRemaining, active.cycleCount));
-        await act.setFeedback({ canvas: renderFocusSlot(slotIndex, phase, active.secondsRemaining, active.cycleCount) });
+        await setImage(act, renderFocusSlotKey(slotIndex, phase, active.secondsRemaining, active.cycleCount));
+        await setStrip(act, renderFocusSlot(slotIndex, phase, active.secondsRemaining, active.cycleCount));
 
       } else if (active?.setup) {
         // Setup screen
         const barColor = this.adjusting === "longBreak" ? "#16a34a" : this.adjusting === "break" ? "#22c55e" : active.colorHex;
         const value = this.adjusting === "work" ? `${active.workMinutes}m` : this.adjusting === "break" ? `${active.breakMinutes}m` : `${active.longBreakMinutes}m`;
         const sub = this.adjusting === "work" ? "work" : this.adjusting === "break" ? "break" : "long break";
-        await act.setImage(renderKey({ value, sub, barColor }));
-        await act.setFeedback({ canvas: renderFocusSetupSlot(slotIndex, active.workMinutes, active.breakMinutes, active.longBreakMinutes, this.adjusting) });
+        await setImage(act, renderKey({ value, sub, barColor }));
+        await setStrip(act, renderFocusSetupSlot(slotIndex, active.workMinutes, active.breakMinutes, active.longBreakMinutes, this.adjusting));
 
       } else {
         // Idle — show scheduled session for this slot
         const session = hg.scheduled[slotIndex] ?? null;
         const reachable = session?.reachable ?? false;
-        await act.setImage(renderHGIdleKey(session, reachable && this.pulseOn));
-        await act.setFeedback({ canvas: renderHGIdleSlot(session, reachable && this.pulseOn) });
+        await setImage(act, renderHGIdleKey(session, reachable && this.pulseOn));
+        await setStrip(act, renderHGIdleSlot(session, reachable && this.pulseOn));
       }
       return;
     }
 
     // Non-encoder key button
     if (active?.completed) {
-      await act.setImage(renderKey({ value: "✓", sub: truncate(active.title, 14), barColor: active.colorHex }));
+      await setImage(act, renderKey({ value: "✓", sub: truncate(active.title, 14), barColor: active.colorHex }));
     } else if (active && !active.setup) {
       const phase = active.phase === "shortBreak" ? "break" : active.phase;
       const m = Math.floor(active.secondsRemaining / 60);
       const s = active.secondsRemaining % 60;
       const barColor = phase === "work" ? active.colorHex : "#22c55e";
-      await act.setImage(renderKey({ value: `${m}:${s.toString().padStart(2, "0")}`, sub: phase === "work" ? "work" : "break", barColor }));
+      await setImage(act, renderKey({ value: `${m}:${s.toString().padStart(2, "0")}`, sub: phase === "work" ? "work" : "break", barColor }));
     } else if (active?.setup) {
       const barColor = this.adjusting === "longBreak" ? "#16a34a" : this.adjusting === "break" ? "#22c55e" : active.colorHex;
       const value = this.adjusting === "work" ? `${active.workMinutes}m` : this.adjusting === "break" ? `${active.breakMinutes}m` : `${active.longBreakMinutes}m`;
-      await act.setImage(renderKey({ value, sub: "press to start", barColor }));
+      await setImage(act, renderKey({ value, sub: "press to start", barColor }));
     } else {
       const session = hg.scheduled[this.keypadCursor] ?? null;
-      await act.setImage(renderHGIdleKey(session, session?.reachable && this.pulseOn));
+      await setImage(act, renderHGIdleKey(session, session?.reachable && this.pulseOn));
     }
-    await act.setTitle("");
+    await setTitle(act, "");
   }
 }

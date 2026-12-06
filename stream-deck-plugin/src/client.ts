@@ -54,6 +54,7 @@ type CommandPayload =
 
 type StateListener = (state: DayGlanceState) => void;
 type TokenListener = (token: string) => void;
+type LiveListener = (live: boolean) => void;
 
 const WS_URL = "ws://localhost:7892";
 const RETRY_MS = 3000;
@@ -62,6 +63,16 @@ let ws: WebSocket | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let lastState: DayGlanceState | null = null;
 const listeners = new Set<StateListener>();
+// Live from the first state on a connection until that connection closes: what
+// the keys draw from. Told before the state that made it live.
+let live = false;
+const liveListeners = new Set<LiveListener>();
+
+function setLive(next: boolean): void {
+  if (live === next) return;
+  live = next;
+  for (const listener of liveListeners) listener(next);
+}
 
 // dayGLANCE Desktop issues this Origin-less backend a session token on connect.
 // It is the credential the browser-based property inspector must present to the
@@ -90,6 +101,7 @@ function connect(): void {
       }
       if (msg.type === MSG_DAY_STATE) {
         lastState = msg as DayGlanceState;
+        setLive(true);
         for (const listener of listeners) listener(lastState);
       }
     } catch {
@@ -102,6 +114,10 @@ function connect(): void {
     // The old token is revoked server-side once this socket closes; the next
     // connection is issued a fresh one.
     sessionToken = null;
+    // The app is gone (closed, or restarting): an action that subscribes now has
+    // nothing to draw from until it is back.
+    lastState = null;
+    setLive(false);
     retryTimer = setTimeout(connect, RETRY_MS);
   });
 
@@ -123,6 +139,14 @@ export function onState(listener: StateListener): () => void {
   listeners.add(listener);
   if (lastState) listener(lastState);
   return () => listeners.delete(listener);
+}
+
+/** Subscribe to whether dayGLANCE Desktop is live (connected, and has sent a
+ *  state). Fires on each change, before the state that made it live reaches
+ *  onState's listeners. Returns an unsubscribe function. */
+export function onLive(listener: LiveListener): () => void {
+  liveListeners.add(listener);
+  return () => liveListeners.delete(listener);
 }
 
 /** The current dayGLANCE Desktop session token, or null if not yet connected. */

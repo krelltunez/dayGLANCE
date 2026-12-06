@@ -9,6 +9,7 @@ import {
 } from "@elgato/streamdeck";
 import { DayGlanceState, Task, onState, send, MSG_DAY_TASK_COMPLETE } from "../client";
 import { renderKey, renderStrip, stripTags, truncate } from "../render";
+import { setImage, setStrip, setTitle } from "../deck";
 
 @action({ UUID: "com.dayglance.streamdeck.up-next" })
 export class UpNextAction extends SingletonAction {
@@ -80,11 +81,11 @@ export class UpNextAction extends SingletonAction {
   private async renderOne(act: any, state: DayGlanceState): Promise<void> {
     const isEncoder = this.encoderRefs.has(act);
     const renderOpts = buildRenderOpts(state);
-    await act.setImage(renderKey(renderOpts));
+    await setImage(act, renderKey(renderOpts));
     if (isEncoder) {
-      await act.setFeedback({ canvas: renderStrip(renderOpts) });
+      await setStrip(act, renderStrip(renderOpts));
     } else {
-      await act.setTitle("");
+      await setTitle(act, "");
     }
   }
 }

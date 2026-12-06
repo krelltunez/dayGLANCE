@@ -11,6 +11,7 @@ import {
 } from "@elgato/streamdeck";
 import { DayGlanceState, onState } from "../client";
 import { renderProjectKey, renderProjectStrip } from "../render";
+import { setImage, setStrip, setTitle } from "../deck";
 
 @action({ UUID: "com.dayglance.streamdeck.project-progress" })
 export class ProjectProgressAction extends SingletonAction {
@@ -122,11 +123,11 @@ export class ProjectProgressAction extends SingletonAction {
       stripImg = renderProjectStrip(opts);
     }
 
-    await act.setImage(keyImg);
+    await setImage(act, keyImg);
     if (isEncoder) {
-      await act.setFeedback({ canvas: stripImg });
+      await setStrip(act, stripImg);
     } else {
-      await act.setTitle("");
+      await setTitle(act, "");
     }
   }
 }

@@ -8,6 +8,7 @@ import {
 } from "@elgato/streamdeck";
 import { DayGlanceState, onState, send, MSG_DAY_HABIT_INCREMENT } from "../client";
 import { renderKey, truncate } from "../render";
+import { setImage, setTitle } from "../deck";
 
 type Settings = { habitId: string | null };
 
@@ -65,14 +66,14 @@ export class HabitAction extends SingletonAction<Settings> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private async renderOne(action: any, habitId: string | null, state: DayGlanceState): Promise<void> {
     if (!habitId) {
-      await action.setImage(renderKey({ value: "Habit", sub: "select in settings", dim: true }));
-      await action.setTitle("");
+      await setImage(action, renderKey({ value: "Habit", sub: "select in settings", dim: true }));
+      await setTitle(action, "");
       return;
     }
     const habit = state.habits.find((h) => h.id === habitId);
     if (!habit) {
-      await action.setImage(renderKey({ value: "—", sub: "habit not found", dim: true }));
-      await action.setTitle("");
+      await setImage(action, renderKey({ value: "—", sub: "habit not found", dim: true }));
+      await setTitle(action, "");
       return;
     }
     const valueStr = `${habit.count}/${habit.target}`;
@@ -80,7 +81,7 @@ export class HabitAction extends SingletonAction<Settings> {
     const indicator = habit.complete ? "✓ " : exceeded ? "✗ " : "";
     const sub = indicator + truncate(habit.name, exceeded || habit.complete ? 12 : 14);
     const barColor = habit.complete ? "#22c55e" : habit.ringColorHex;
-    await action.setImage(renderKey({ value: valueStr, sub, barColor }));
-    await action.setTitle("");
+    await setImage(action, renderKey({ value: valueStr, sub, barColor }));
+    await setTitle(action, "");
   }
 }

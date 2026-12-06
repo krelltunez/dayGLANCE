@@ -11,6 +11,7 @@ import {
 } from "@elgato/streamdeck";
 import { DayGlanceState, onState, send, MSG_DAY_TASK_COMPLETE } from "../client";
 import { renderKey, renderStrip, stripTags, truncate } from "../render";
+import { setImage, setStrip, setTitle } from "../deck";
 
 @action({ UUID: "com.dayglance.streamdeck.agenda" })
 export class AgendaAction extends SingletonAction {
@@ -136,11 +137,11 @@ export class AgendaAction extends SingletonAction {
       renderOpts = { value: title, sub, barColor: task.colorHex, strikethrough: effectivelyDone };
     }
 
-    await act.setImage(renderKey(renderOpts));
+    await setImage(act, renderKey(renderOpts));
     if (isEncoder) {
-      await act.setFeedback({ canvas: renderStrip(renderOpts) });
+      await setStrip(act, renderStrip(renderOpts));
     } else {
-      await act.setTitle("");
+      await setTitle(act, "");
     }
   }
 }
