@@ -262,6 +262,49 @@ describe('paste → review', () => {
     const main = mount({ aiConfig: { ...AI_CONFIG, model: 'gpt-4.1-nano', featureModels: {} } }).app.brainDump;
     expect(main).toMatchObject({ model: 'gpt-4.1-nano', ownModel: false, light: true });
   });
+
+  // Main OpenAI for everything, Anthropic for Brain Dump (D: "Model choice").
+  describe('with a provider of its own', () => {
+    const OWN = { ...AI_CONFIG, featureProviders: { brainDump: { provider: 'anthropic', apiKey: 'sk-ant-own', baseUrl: '' } } };
+    let sent;
+    beforeEach(() => {
+      sent = [];
+      global.fetch = vi.fn(async (url, init) => {
+        sent.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+        return { ok: true, json: async () => ({ content: [{ type: 'text', text: JSON.stringify(REPLY) }], stop_reason: 'end_turn' }) };
+      });
+    });
+
+    // MUTATION: build the call from `aiConfig` and not the feature's config,
+    // and the pasted text goes to the provider the user moved it away from.
+    it('sends the text there, with its key, and nothing to the main provider', async () => {
+      const h = mount({ aiConfig: OWN });
+      const review = await h.app.brainDump.analyse(TEXT);
+      expect(titles(review.tasks)).toContain('Book the venue');
+      expect(sent).toHaveLength(1);
+      expect(sent[0].url).toBe('https://api.anthropic.com/v1/messages');
+      expect(sent[0].headers['x-api-key']).toBe('sk-ant-own');
+      expect(sent[0].body.model).toBe('claude-sonnet-5-5'); // its default: "gpt-4.1" is OpenAI's
+      expect(sent[0].body.messages[0].content).toContain(TEXT);
+      expect(JSON.stringify(sent)).not.toContain('sk-test');
+    });
+
+    it('says where the text goes', () => {
+      expect(mount({ aiConfig: OWN }).app.brainDump).toMatchObject({ available: true, provider: 'anthropic', providerLabel: 'Anthropic', model: 'claude-sonnet-5-5', ownModel: false });
+      const chosen = { ...OWN, featureModels: { brainDump: { openai: 'gpt-4.1', anthropic: 'claude-opus-5-5' } } };
+      expect(mount({ aiConfig: chosen }).app.brainDump).toMatchObject({ model: 'claude-opus-5-5', ownModel: true });
+    });
+
+    // MUTATION: offer it whenever the main provider is ready, and Analyze
+    // either fails or, with a fallback, sends the text to OpenAI after all.
+    it('is not offered while that provider has no key, and sends nothing', () => {
+      const h = mount({ aiConfig: { ...OWN, featureProviders: { brainDump: { provider: 'anthropic', apiKey: '', baseUrl: '' } } } });
+      expect(h.app.brainDump.available).toBe(false);
+      h.app.brainDump.openDialog(TEXT);
+      expect(h.app.brainDump.open).toBe(false);
+      expect(sent).toEqual([]);
+    });
+  });
 });
 
 // A text shared from another app opens the dialog with the text in it

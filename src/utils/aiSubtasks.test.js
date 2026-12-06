@@ -114,8 +114,12 @@ describe('the shape the on-device model is held to', () => {
     // The prompt every provider gets names the same keys and the same count.
     const prompt = aiSubtasksSystemPrompt();
     for (const key of ['subtasks', ...names]) expect(prompt, key).toContain(`"${key}"`);
+    // The prompt asks for 3–8. The schema stays inside that, and starts at
+    // five: the on-device model stops at the least it is allowed, and three
+    // left it room to skip a step the plan cannot do without.
     expect(prompt).toContain('3–8');
-    expect([list.value.min, list.value.max]).toEqual([3, 8]);
+    expect([list.value.min, list.value.max]).toEqual([5, 8]);
+    expect(list.description).toMatch(/Do not skip a step/);
     // An answer of that shape comes through the reader untouched.
     const answer = { subtasks: [{ title: 'Measure flour and milk', duration: 20 }, { title: 'Heat the pan', duration: 5 }, { title: 'Cook', duration: 15 }] };
     expect(readAiSubtasks(answer)).toEqual(answer.subtasks);

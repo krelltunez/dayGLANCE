@@ -100,6 +100,12 @@ providers. Nothing is remembered between calls.
   framework's default. Leaving it out to save window (as this first shipped)
   held the model to a shape nobody had shown it: the first real call ran for
   three minutes and ended in `exceededContextWindowSize`.
+- **A schema may ask for more than the prompt's least.** This model stops at
+  the smallest count it is allowed. Held to "three to eight" subtasks it
+  returned exactly three for "Make pancakes" and left out the batter, so the
+  subtask schema asks for five to eight and says not to skip a step
+  (`AI_SUBTASKS_SCHEMA`). A schema cannot make the model know more: the same
+  answer heated a stove to 350°F.
 - **A held answer gets a minute, and the plain question is always behind it.**
   `APPLE_GUIDED_TIMEOUT_MS`. When it runs out the model is told to stop, the
   question is asked in plain words, and no more schemas are sent until the app

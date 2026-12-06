@@ -54,7 +54,13 @@ export function aiActive(config) {
  * feature, and Settings shows those as off and locked until a key is set.
  */
 export function aiFeatureOn(config, key) {
-  return aiActive(config) && !!config.features?.[key];
+  if (!aiActive(config) || !config.features?.[key]) return false;
+  // A feature with a provider of its own runs there or not at all: it never
+  // falls back to the main one. The user chose where that feature's text
+  // goes, and a missing key must not send it somewhere else.
+  if (!featureProvider(config, key)) return true;
+  const own = aiConfigForFeature(config, key);
+  return aiHasCredentials(own) && !!own.model;
 }
 
 const PROVIDER_MODELS = {
@@ -114,21 +120,97 @@ const PROVIDER_LABELS = {
 };
 
 /**
+ * A feature's own provider, when the user chose one that is not the main one
+ * (docs/brain-dump-spec.md, "Model choice"): `{ provider, apiKey, baseUrl }`,
+ * or null when the feature runs on the main provider. `featureProviders` is
+ * `{ [featureKey]: { provider, apiKey, baseUrl } }`. The key is the feature's
+ * own: the main provider's key is never sent to another provider.
+ */
+export function featureProvider(config, featureKey) {
+  const own = config?.featureProviders?.[featureKey];
+  const provider = typeof own?.provider === 'string' ? own.provider : '';
+  if (!provider || provider === config?.provider || !PROVIDER_LABELS[provider]) return null;
+  return {
+    provider,
+    apiKey: typeof own.apiKey === 'string' ? own.apiKey : '',
+    baseUrl: typeof own.baseUrl === 'string' ? own.baseUrl : '',
+  };
+}
+
+/** Does this config call `provider` for anything: as the main provider, or as a feature's own. */
+export function aiConfigUsesProvider(config, provider) {
+  if (config?.provider === provider) return true;
+  return Object.keys(config?.featureProviders || {}).some((key) => featureProvider(config, key)?.provider === provider);
+}
+
+/**
+ * The config after the user picks `next` as a feature's provider ('' is
+ * "Same as above"). A key belongs to one provider: it is kept across "Same
+ * as above" and back (`last`), and dropped when another provider is chosen,
+ * so a key entered for one is never sent to another. Pure.
+ */
+export function withFeatureProvider(config, featureKey, next) {
+  const all = { ...(config.featureProviders || {}) };
+  const current = all[featureKey] || {};
+  const remembered = current.provider || current.last || '';
+  if (!next || next === config.provider) {
+    if (remembered) all[featureKey] = { ...current, provider: '', last: remembered };
+    else delete all[featureKey];
+  } else if (next === remembered) {
+    all[featureKey] = { ...current, provider: next };
+  } else {
+    all[featureKey] = { provider: next, apiKey: '', baseUrl: next === 'ollama' ? 'http://localhost:11434' : '' };
+  }
+  return { ...config, featureProviders: all };
+}
+
+/** The config after a feature's model is chosen for the provider it runs on (`null` clears it). Pure. */
+export function withFeatureModel(config, featureKey, id) {
+  const provider = featureProvider(config, featureKey)?.provider || config.provider;
+  const forFeature = { ...(config.featureModels?.[featureKey] || {}) };
+  if (id === null) delete forFeature[provider];
+  else forFeature[provider] = id;
+  return { ...config, featureModels: { ...(config.featureModels || {}), [featureKey]: forFeature } };
+}
+
+/**
+ * The model a provider is called with when nothing was chosen for it: the
+ * first of its refreshed list, else the recommended built-in one. Empty for a
+ * provider with no list (a custom endpoint): the model has to be typed.
+ */
+export function defaultModelFor(config, provider) {
+  if (provider === APPLE_PROVIDER) return APPLE_MODEL;
+  const refreshed = config?.modelLists?.[provider];
+  if (refreshed?.length) return refreshed[0].id;
+  const builtIn = PROVIDER_MODELS[provider] || [];
+  return (builtIn.find((m) => m.recommended) || builtIn[0])?.id || '';
+}
+
+/**
  * A feature's own model, when the user chose one (docs/brain-dump-spec.md,
  * "Model choice"). `featureModels` is `{ [featureKey]: { [provider]: id } }`:
  * keyed by provider, so switching provider and back keeps each choice, and a
- * choice made for one provider is never sent to another. Null means the
- * feature runs on the main model.
+ * choice made for one provider is never sent to another. The provider is the
+ * feature's own when it has one. Null means the feature runs on that
+ * provider's usual model.
  */
 export function featureModel(config, featureKey) {
-  const id = config?.featureModels?.[featureKey]?.[config?.provider];
+  const provider = featureProvider(config, featureKey)?.provider || config?.provider;
+  const id = config?.featureModels?.[featureKey]?.[provider];
   return typeof id === 'string' && id.trim() ? id.trim() : null;
 }
 
-/** The config a feature's calls use: the same provider and key, its own model if it has one. */
+/**
+ * The config a feature's calls use: its own provider, key and address when it
+ * has them, else the main ones; its own model when it has one. With a
+ * provider of its own and no model chosen it is that provider's default,
+ * never the main model: that id belongs to the main provider.
+ */
 export function aiConfigForFeature(config, featureKey) {
+  const own = featureProvider(config, featureKey);
   const model = featureModel(config, featureKey);
-  return model ? { ...config, model } : config;
+  if (!own) return model ? { ...config, model } : config;
+  return { ...config, ...own, model: model || defaultModelFor(config, own.provider) };
 }
 
 /**

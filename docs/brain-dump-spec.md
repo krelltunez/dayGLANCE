@@ -45,7 +45,7 @@ the extraction only feeds it.
 | D8 | **Creation goes through the existing pure planners** (`applyCreateGoal`, `applyCreateProject`, `applyCreateTask`), so a dump-created record is identical to a form-created or MCP-created one: colour inheritance, a project's New task defaults, assignees, the closed-project guard. |
 | D9 | **Create is all or nothing**, validated against live state at the moment of Create, not the state the proposal was built from. |
 | D10 | **One undo step, not redoable** (see Undo for why). |
-| D11 | **The feature has its own model setting, and it is optional**: left alone, the feature runs on the main model. No allowlist. (See Model choice.) |
+| D11 | **The feature has its own model setting and its own provider setting, both optional**: left alone, the feature runs on the main provider and its model. No allowlist. A provider of its own is never fallen back from. (See Model choice.) |
 | D12 | **Titles come back in the language of the pasted text, and the review asks before translating.** When the text is in another language than the app, the review asks once whether to translate the titles into the app's language. Nothing is translated unasked. (See Translation.) |
 | D13 | **No non-AI fallback.** Unlike voice input there is no deterministic parser behind this. With the feature off or AI not usable, the entry button is not shown. |
 | D14 | **The tag that links a task to Obsidian is never accepted from the model.** `obsidian` is stripped from proposed tags. |
@@ -55,7 +55,8 @@ the extraction only feeds it.
 Two options were on the table: restrict the feature to a list of allowed
 models, or give it its own model setting.
 
-**Decision: its own model setting, optional, same provider and key.**
+**Decision: its own model setting, optional.** Since then also its own
+provider, optional, with a key of its own (see "Its own provider" below).
 
 - An allowlist does not fit a bring-your-own-key app. OpenRouter exposes
   hundreds of ids, Ollama and Custom take any id, and ids retire: `ai.js`
@@ -87,8 +88,39 @@ How it works:
   the setting. Unknown ids get no note and are never blocked.
 - **Failure points at the setting.** When a reply is truncated or unreadable,
   the message names the model used and offers "Choose a model for brain dump".
-- Not in v1: a different *provider* for this feature. That needs a second key
-  and a second connection test.
+
+### Its own provider
+
+A cheap provider for the calls that run all day and another for the rare
+dump: "OpenAI for everything, Anthropic for Brain Dump".
+
+- `aiConfig.featureProviders = { brainDump: { provider, apiKey, baseUrl } }`.
+  Absent, empty, or the same as the main provider means "the main provider".
+  `featureProvider(config, featureKey)` reads it; `aiConfigForFeature` returns
+  the config a call is made with: the feature's provider, key and address,
+  and the model chosen for the feature on that provider
+  (`featureModels.brainDump[provider]`), else that provider's default
+  (`defaultModelFor`). Never the main model: that id belongs to the main
+  provider.
+- **A key belongs to one provider.** The main key is never sent to the
+  feature's provider, and the feature's key is never sent to another one:
+  choosing a different provider in Settings starts with an empty key
+  (`withFeatureProvider`). "Same as above" sets the entry aside and keeps
+  it, so going back does not ask for the key again.
+- **No fallback.** With a provider of its own the feature runs there or not
+  at all (`aiFeatureOn`). The user chose where a pasted text goes, so a
+  missing key or an on-device model that is not available switches the
+  feature off; it never sends the text to the main provider instead.
+- AI as a whole is still switched on by the main provider: with no usable
+  main provider there are no AI features, this one included.
+- Settings › AI, beneath the Brain Dump toggle: "Provider for Brain Dump"
+  ("Same as above (`<main provider>`)", then the others), and for a provider
+  of its own a key field (or the address for Ollama and Custom), the model
+  select for that provider, and a Test Connection of its own. The main Test
+  Connection tests the main provider only. The on-device model is offered
+  where the device has it, and has no model to choose.
+- The key is stored where the main key is: this device's AI settings, which
+  are not synced and are included in a backup.
 
 The input dialog always shows which model will run, so the choice is never
 hidden.

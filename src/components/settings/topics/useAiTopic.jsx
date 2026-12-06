@@ -5,7 +5,8 @@
 import React, { useState } from 'react';
 import { BarChart3, Brain, BrainCircuit, CalendarDays, CheckSquare, ExternalLink, Key, Loader, Mic, Moon, Server, Sparkles, Sun, Wifi, WifiOff, Zap } from 'lucide-react';
 import SettingsCard from '../SettingsCard.jsx';
-import { testConnection, fetchProviderModels, PROVIDER_MODELS, PROVIDER_LABELS, aiHasCredentials, featureModel, isLightModel } from '../../../ai.js';
+import BrainDumpProviderSettings from '../BrainDumpProviderSettings.jsx';
+import { testConnection, fetchProviderModels, PROVIDER_MODELS, PROVIDER_LABELS, aiHasCredentials } from '../../../ai.js';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../../context/FeaturesContext.jsx';
@@ -334,55 +335,18 @@ export default function useAiTopic() {
                         </span>
                       </label>
                     ))}
-                    {/* Brain dump's own model (docs/brain-dump-spec.md, "Model
-                        choice"): optional, same provider and key. Left on
-                        "Same as above" the feature runs on the main model.
-                        Stored per provider, so a choice made for one is
-                        never sent to another. */}
-                    {aiReady && !isApple && aiConfig.features.brainDump && (() => {
-                      const provider = aiConfig.provider;
-                      const listed = (aiConfig.modelLists?.[provider]?.length ? aiConfig.modelLists[provider] : PROVIDER_MODELS[provider]) || [];
-                      const own = featureModel(aiConfig, 'brainDump');
-                      const typing = aiConfig.featureModels?.brainDump?.[provider] !== undefined && !listed.some((m) => m.id === own);
-                      const setOwn = (id) => setAiConfig(prev => {
-                        const forFeature = { ...(prev.featureModels?.brainDump || {}) };
-                        if (id === null) delete forFeature[prev.provider];
-                        else forFeature[prev.provider] = id;
-                        return { ...prev, featureModels: { ...(prev.featureModels || {}), brainDump: forFeature } };
-                      });
-                      const effective = own || aiConfig.model;
-                      return (
-                        <div className="ml-10 space-y-1" data-ai-brain-dump-model>
-                          <label className={`block text-xs ${textSecondary}`}>{t('settings.aiBrainDumpModel')}</label>
-                          <select
-                            data-ai-brain-dump-model-select
-                            value={typing ? '__other__' : (own || '__same__')}
-                            onChange={(e) => {
-                              const v = e.target.value;
-                              setOwn(v === '__same__' ? null : v === '__other__' ? '' : v);
-                            }}
-                            className={`w-full px-3 py-1.5 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 ${darkMode ? 'bg-gray-700 text-white' : 'bg-white text-stone-900'} text-xs`}
-                          >
-                            <option value="__same__">{t('settings.aiBrainDumpModelSame', { model: aiConfig.model })}</option>
-                            {listed.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
-                            <option value="__other__">{t('settings.aiModelOther', { defaultValue: 'Other (type a model id)' })}</option>
-                          </select>
-                          {typing && (
-                            <input
-                              type="text"
-                              data-ai-brain-dump-model-input
-                              placeholder={t('settings.aiModelPlaceholder', { defaultValue: 'Model name' })}
-                              value={aiConfig.featureModels?.brainDump?.[provider] ?? ''}
-                              onChange={(e) => setOwn(e.target.value)}
-                              className={`w-full px-3 py-1.5 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 ${darkMode ? 'bg-gray-700 text-white' : 'bg-white text-stone-900'} text-xs`}
-                            />
-                          )}
-                          {isLightModel(provider, effective) && (
-                            <p className="text-xs text-amber-500" data-ai-brain-dump-light>{t('brainDump.lightModel')}</p>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    {/* Brain dump's own provider and model (docs/brain-dump-spec.md,
+                        "Model choice"): both optional. */}
+                    {aiReady && aiConfig.features.brainDump && (
+                      <BrainDumpProviderSettings
+                        aiConfig={aiConfig}
+                        setAiConfig={setAiConfig}
+                        appleState={appleIntelligence.state}
+                        darkMode={darkMode}
+                        borderClass={borderClass}
+                        textSecondary={textSecondary}
+                      />
+                    )}
                   </div>
                 </div>
             </SettingsCard>

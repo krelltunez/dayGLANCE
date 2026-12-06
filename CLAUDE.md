@@ -192,6 +192,13 @@ The rules that are load-bearing, each covered by a test:
 - **The model is the feature's own, optionally** (`featureModels`, keyed by
   provider, `aiConfigForFeature`). There is no allowlist: `light` on a
   built-in model is advice, and an unknown id is never refused.
+- **So is the provider, optionally, and then there is no fallback**
+  (`featureProviders`, `featureProvider`). It has a key of its own: the main
+  key is never sent to it, and its key is dropped when another provider is
+  chosen. With a provider of its own the feature runs there or not at all
+  (`aiFeatureOn`): a pasted text is never sent to the main provider instead.
+  Read the provider, key and model through `aiConfigForFeature`, never from
+  `aiConfig` directly.
 
 # Apple Intelligence provider
 
