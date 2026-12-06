@@ -1,5 +1,8 @@
 [versions]
-agp = "8.9.1" # first attempt for compileSdk 36; if the build names a different min AGP, use that
+# 8.13.2 is the first release whose own R8 (8.13.19) reads the metadata the
+# Kotlin 2.3 compiler writes; an older one shrinks the release build with a
+# warning per class it cannot read. It needs Gradle 8.13 or later.
+agp = "8.13.2"
 # Kotlin 2.3.0 and KSP 2.3.6 are the pair Google's own ML Kit GenAI sample builds
 # with. genai-prompt is compiled with Kotlin 2.4 (and brings kotlin-stdlib 2.4
 # and coroutines 1.11 with it); a compiler reads one version ahead of its own
