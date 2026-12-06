@@ -6,7 +6,7 @@
 //
 // The renderer sends the three messages src/appleIntelligence.js speaks:
 //   { op: 'status' }
-//   { op: 'complete', id, instructions, prompt }
+//   { op: 'complete', id, instructions, prompt, schema? }
 //   { op: 'cancel', id }
 // and each becomes one line to the helper, with a frame id of the main
 // process's own; the helper answers every line with one line carrying the
@@ -77,12 +77,16 @@ export function helperFrame(message: unknown, senderId: number, nextId: () => st
       if (typeof m.id !== 'string' || !m.id) return { kind: 'refused', reason: 'missing id' };
       if (typeof m.prompt !== 'string') return { kind: 'refused', reason: 'missing prompt' };
       const instructions = typeof m.instructions === 'string' ? m.instructions : '';
-      if (instructions.length + m.prompt.length > MAX_REQUEST_CHARS) return { kind: 'refused', reason: 'too long' };
+      // The answer's shape, as the JSON string the renderer made of it. Passed
+      // on as it is: the Swift core reads it, and answers "badSchema" to one
+      // it cannot use. Anything that is not a string is no schema.
+      const schema = typeof m.schema === 'string' && m.schema ? m.schema : undefined;
+      if (instructions.length + m.prompt.length + (schema?.length ?? 0) > MAX_REQUEST_CHARS) return { kind: 'refused', reason: 'too long' };
       const frameId = callFrameId(senderId, m.id);
       return {
         kind: 'complete',
         frameId,
-        line: JSON.stringify({ id: frameId, op: 'complete', instructions, prompt: m.prompt }) + '\n',
+        line: JSON.stringify({ id: frameId, op: 'complete', instructions, prompt: m.prompt, ...(schema ? { schema } : {}) }) + '\n',
       };
     }
     case 'cancel': {

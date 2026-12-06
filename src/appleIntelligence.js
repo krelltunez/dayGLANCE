@@ -9,7 +9,7 @@
 // Both speak the same three messages and answer the same shapes, so this
 // module is the only place that knows there are two:
 //   { op: 'status' }                           → { availability, contextSize? }
-//   { op: 'complete', id, instructions, prompt } → { text } | { error }
+//   { op: 'complete', id, instructions, prompt, schema? } → { text } | { error }
 //   { op: 'cancel', id }                       → { ok }
 //
 // The native side is kept as thin as it can be: it reports the framework's
@@ -209,6 +209,101 @@ function abortError() {
   return err;
 }
 
+// ── The answer's shape ───────────────────────────────────────────────────────
+//
+// Asked for JSON in plain words, this model gets the brackets wrong often
+// enough to matter (`{ "subtasks": [ { … } } }`). The framework can instead
+// hold it to a schema while it writes, and then the structure cannot be
+// wrong. A caller that wants JSON back says what shape, in this notation:
+//
+//   { kind: 'object', description?, properties: [{ name, description?, optional?, value: <schema> }] }
+//   { kind: 'array', items: <schema>, min?, max? }
+//   { kind: 'string', anyOf?: [...] }
+//   { kind: 'integer', min?, max? }   { kind: 'number' }   { kind: 'boolean' }
+//
+// The root is an object. Properties are a list because the model writes them
+// in the order given. It is this app's own notation, not JSON Schema: small
+// enough that the Swift that turns it into the framework's types
+// (AppleIntelligenceCore.swift) can be read in one sitting.
+
+const MAX_SCHEMA_DEPTH = 6;
+
+const count = (value) => (Number.isInteger(value) && value >= 0 ? value : undefined);
+
+function schemaNode(node, depth) {
+  if (!node || typeof node !== 'object' || depth > MAX_SCHEMA_DEPTH) return null;
+  switch (node.kind) {
+    case 'object': {
+      if (!Array.isArray(node.properties) || node.properties.length === 0) return null;
+      const names = new Set();
+      const properties = [];
+      for (const property of node.properties) {
+        // A name is a JSON key and part of a type name on the native side.
+        if (!property || typeof property.name !== 'string' || !/^[A-Za-z][A-Za-z0-9_]*$/.test(property.name)) return null;
+        if (names.has(property.name)) return null;
+        names.add(property.name);
+        const value = schemaNode(property.value, depth + 1);
+        if (!value) return null;
+        properties.push({
+          name: property.name,
+          ...(typeof property.description === 'string' && property.description ? { description: property.description } : {}),
+          ...(property.optional === true ? { optional: true } : {}),
+          value,
+        });
+      }
+      return {
+        kind: 'object',
+        ...(typeof node.description === 'string' && node.description ? { description: node.description } : {}),
+        properties,
+      };
+    }
+    case 'array': {
+      const items = schemaNode(node.items, depth + 1);
+      if (!items) return null;
+      const min = count(node.min);
+      const max = count(node.max);
+      if (min !== undefined && max !== undefined && min > max) return null;
+      return { kind: 'array', items, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) };
+    }
+    case 'string': {
+      if (node.anyOf === undefined) return { kind: 'string' };
+      if (!Array.isArray(node.anyOf) || node.anyOf.length === 0 || node.anyOf.some((choice) => typeof choice !== 'string' || !choice)) return null;
+      return { kind: 'string', anyOf: [...node.anyOf] };
+    }
+    case 'integer': {
+      const min = Number.isInteger(node.min) ? node.min : undefined;
+      const max = Number.isInteger(node.max) ? node.max : undefined;
+      if (min !== undefined && max !== undefined && min > max) return null;
+      return { kind: 'integer', ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) };
+    }
+    case 'number':
+      return { kind: 'number' };
+    case 'boolean':
+      return { kind: 'boolean' };
+    default:
+      return null;
+  }
+}
+
+/**
+ * A schema as the native side takes it: a clean copy holding only what the
+ * notation knows, or null when it is not a schema (the call then goes out
+ * without one, as before). Pure.
+ */
+export function appleSchema(schema) {
+  return schema?.kind === 'object' ? schemaNode(schema, 0) : null;
+}
+
+// The native side's ways of saying "not with this schema": its own
+// `badSchema`, and the framework's cases for a guide it does not support or
+// an answer it could not hold to the shape. The question itself is fine, so
+// it is asked once more in plain words.
+const SCHEMA_REFUSALS = /^(badschema|unsupportedguide|unsupportedgenerationguide|decodingfailure)$/;
+
+function schemaRefused(error) {
+  return SCHEMA_REFUSALS.test(String(error?.case || '').split('(')[0].toLowerCase());
+}
+
 // ── Completion ───────────────────────────────────────────────────────────────
 
 let sequence = 0;
@@ -218,14 +313,37 @@ let sequence = 0;
  * framework has no "stopped at the limit" signal: an answer that runs out of
  * window is an error (reason `context`), never a fragment.
  *
+ * `schema` holds the model to a shape (see above), and `text` is then JSON.
+ * A shell or a system that will not take the schema is asked once more
+ * without it: the schema is a help, the question does not depend on it.
+ *
  * A model that turns out not to be ready is asked for its status again, so
  * the app stops offering what it cannot run.
  */
-export async function appleComplete(instructions, prompt, { signal } = {}) {
+export async function appleComplete(instructions, prompt, { signal, schema } = {}) {
   const send = transport();
   if (!send) throw appleError('unavailable');
   if (signal?.aborted) throw abortError();
 
+  const shape = appleSchema(schema);
+  let reply = await completeOnce(send, instructions, prompt, signal, shape);
+  if (shape && schemaRefused(reply?.error)) {
+    // The case and the native side's own words about the schema: nothing of
+    // the user's is in either.
+    console.warn('[apple-intelligence] the schema was refused, asking without it:', reply.error.case, reply.error.message || '');
+    reply = await completeOnce(send, instructions, prompt, signal, null);
+  }
+
+  if (reply && typeof reply.text === 'string') return { text: reply.text, truncated: false };
+
+  const reason = appleErrorReason(reply?.error);
+  if (reason === 'notReady' || reason === 'unavailable') refreshAppleStatus();
+  throw appleError(reason, reply?.error?.message);
+}
+
+/** One `complete` message and its reply, as it came. Throws for a cancel, a timeout or a broken bridge. */
+async function completeOnce(send, instructions, prompt, signal, shape) {
+  if (signal?.aborted) throw abortError();
   const id = `ai-${Date.now().toString(36)}-${++sequence}`;
   // Best effort: the answer is dropped here whether or not the model stops.
   const stop = () => { Promise.resolve().then(() => send({ op: 'cancel', id })).catch(() => {}); };
@@ -238,10 +356,15 @@ export async function appleComplete(instructions, prompt, { signal } = {}) {
   });
   cancelled.catch(() => {});
 
-  let reply;
   try {
-    reply = await Promise.race([
-      ask(send, { op: 'complete', id, instructions: String(instructions ?? ''), prompt: String(prompt ?? '') }),
+    return await Promise.race([
+      ask(send, {
+        op: 'complete',
+        id,
+        instructions: String(instructions ?? ''),
+        prompt: String(prompt ?? ''),
+        ...(shape ? { schema: JSON.stringify(shape) } : {}),
+      }),
       cancelled,
     ]);
   } catch (err) {
@@ -252,12 +375,6 @@ export async function appleComplete(instructions, prompt, { signal } = {}) {
     signal?.removeEventListener?.('abort', onAbort);
     clearTimeout(timer);
   }
-
-  if (reply && typeof reply.text === 'string') return { text: reply.text, truncated: false };
-
-  const reason = appleErrorReason(reply?.error);
-  if (reason === 'notReady' || reason === 'unavailable') refreshAppleStatus();
-  throw appleError(reason, reply?.error?.message);
 }
 
 /** Test seam: forget what was learned about the device. */

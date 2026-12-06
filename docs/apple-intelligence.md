@@ -85,9 +85,31 @@ providers. Nothing is remembered between calls.
 - **The app's config gets a new identity when the status changes** (App.jsx),
   because the gate reads the module, not the config, and consumers are
   memoised on the config.
-- **No JSON mode, no output limit.** `aiJSON`'s extractor reads the answer. An
-  answer that outgrows the window is an error (`reason: 'context'`), never a
-  fragment, so `truncated` is always false.
+- **A JSON answer is held to a schema, where the caller gives one.** Asked for
+  JSON in plain words this model gets the brackets wrong: its first real
+  answer, to "Make pancakes", was
+  `{ "subtasks": [ { "title": "…", "duration": 20 } } }`, one subtask where
+  three to eight were asked for. The framework can hold the model to a schema
+  while it writes (guided generation), so a caller passes the shape as
+  `options.schema` and the answer's structure cannot be wrong. The notation is
+  this app's own and small (objects, lists, strings, integers, numbers,
+  booleans; `appleSchema` in `src/appleIntelligence.js`), and the Swift that
+  turns it into the framework's types is `dynamicSchema` in the shared core.
+  Generate subtasks and Brain Dump pass one; the other features are still
+  asked in words. The schema is not put into the prompt a second time
+  (`includeSchemaInPrompt: false`): the instructions already describe it, and
+  the window is small.
+- **The schema is a help, never a requirement.** A shell that does not know
+  the field ignores it. A device that refuses it (`badSchema`, an unsupported
+  guide, a decoding failure) is asked once more without it, and the refusal
+  is logged by its case name. The other providers never see it.
+- **The reader forgives what the model plainly meant, and nothing more.**
+  `parseAiJSON` reads strictly first; only then does it drop a trailing comma
+  and make each closing bracket the one its opener needs. A bracket that was
+  never closed is left alone: that is a cut-off answer, and closing it would
+  pass the first part of a list off as the whole.
+- **No output limit.** An answer that outgrows the window is an error
+  (`reason: 'context'`), never a fragment, so `truncated` is always false.
 - **An error is not retried.** The same text overflows the same window.
 - **The framework is weak-linked, and that is checked.** The app deploys to
   iOS 16 and the helper to macOS 11; a required link would stop either from
@@ -175,9 +197,10 @@ On a Mac with Apple Intelligence the second prints the model's answer.
 
 ## Later
 
-- **Schema-guided answers.** The framework can constrain an answer to a
-  schema (`GenerationSchema`), which would end malformed JSON from the small
-  model. It needs the reply schema passed across the bridge.
+- **Schemas for the remaining JSON features** (voice parsing, frame nudges,
+  rescheduling, duration estimates). They work through the lenient reader
+  today; each needs its shape written down as Brain Dump's is
+  (`src/brainDump/schema.js`).
 - **Private Cloud Compute.** iOS 27 adds `PrivateCloudComputeLanguageModel`,
   a larger Apple-hosted model with a larger window, behind the same session
   API. It needs a managed entitlement Apple grants on request, and the text

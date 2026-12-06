@@ -9,7 +9,7 @@ vi.mock('i18next', () => ({ default: { resolvedLanguage: 'en', language: 'en' } 
 
 import {
   APPLE_DEFAULT_CONTEXT, APPLE_MODEL, APPLE_PROVIDER, APPLE_TIMEOUT_MS,
-  appleAvailable, appleComplete, appleContextSize, appleErrorReason, appleOffered, appleStatus,
+  appleAvailable, appleComplete, appleContextSize, appleErrorReason, appleOffered, appleSchema, appleStatus,
   normalizeAppleStatus, parseAppleReply, refreshAppleStatus, resetAppleIntelligenceForTests, subscribeAppleStatus,
 } from './appleIntelligence.js';
 import {
@@ -340,6 +340,112 @@ describe('one answer', () => {
     controller.abort();
     await expect(appleComplete('a', 'b', { signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' });
     expect(sent).toEqual([]);
+  });
+});
+
+describe('the answer\'s shape', () => {
+  const subtasks = {
+    kind: 'object',
+    properties: [{
+      name: 'subtasks',
+      value: { kind: 'array', min: 3, max: 8, items: { kind: 'object', properties: [
+        { name: 'title', description: 'A short step', value: { kind: 'string' } },
+        { name: 'duration', optional: true, value: { kind: 'integer', min: 5, max: 240 } },
+      ] } },
+    }],
+  };
+
+  it('keeps a schema in the notation, in the order given', () => {
+    expect(appleSchema(subtasks)).toEqual(subtasks);
+    expect(appleSchema({ kind: 'object', description: 'd', properties: [
+      { name: 'a', value: { kind: 'string', anyOf: ['x', 'y'] } },
+      { name: 'b', value: { kind: 'number' } },
+      { name: 'c', value: { kind: 'boolean' } },
+    ] }).properties.map((p) => p.name)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('copies only what the notation knows', () => {
+    const clean = appleSchema({ kind: 'object', extra: 1, properties: [{ name: 'a', note: 'x', optional: 'yes', value: { kind: 'string', pattern: '.*' } }] });
+    expect(clean).toEqual({ kind: 'object', properties: [{ name: 'a', value: { kind: 'string' } }] });
+  });
+
+  it.each([
+    ['nothing', undefined],
+    ['a list at the root', { kind: 'array', items: { kind: 'string' } }],
+    ['an object with no properties', { kind: 'object', properties: [] }],
+    ['a property with no name', { kind: 'object', properties: [{ value: { kind: 'string' } }] }],
+    ['a name that is not a plain key', { kind: 'object', properties: [{ name: 'a b', value: { kind: 'string' } }] }],
+    ['the same name twice', { kind: 'object', properties: [{ name: 'a', value: { kind: 'string' } }, { name: 'a', value: { kind: 'string' } }] }],
+    ['a kind it does not know', { kind: 'object', properties: [{ name: 'a', value: { kind: 'date' } }] }],
+    ['a list of nothing', { kind: 'object', properties: [{ name: 'a', value: { kind: 'array' } }] }],
+    ['a list that cannot be filled', { kind: 'object', properties: [{ name: 'a', value: { kind: 'array', items: { kind: 'string' }, min: 5, max: 2 } }] }],
+    ['an empty choice', { kind: 'object', properties: [{ name: 'a', value: { kind: 'string', anyOf: [] } }] }],
+  ])('is no schema: %s', (_label, schema) => {
+    expect(appleSchema(schema)).toBeNull();
+  });
+
+  it('is no schema when it nests without end', () => {
+    const deep = { kind: 'object', properties: [{ name: 'a', value: null }] };
+    deep.properties[0].value = deep;
+    expect(appleSchema(deep)).toBeNull();
+  });
+
+  it('goes with the call as a JSON string, and the answer is the text', async () => {
+    const sent = mac(answering(available(), () => ({ text: '{"subtasks":[]}', guided: true })));
+    await expect(appleComplete('i', 'p', { schema: subtasks })).resolves.toEqual({ text: '{"subtasks":[]}', truncated: false });
+    expect(typeof sent[0].schema).toBe('string');
+    expect(JSON.parse(sent[0].schema)).toEqual(subtasks);
+  });
+
+  it('sends none when there is none, or when it is not one', async () => {
+    const sent = mac(answering(available(), () => ({ text: 'ok' })));
+    await appleComplete('i', 'p');
+    await appleComplete('i', 'p', { schema: { kind: 'array', items: { kind: 'string' } } });
+    expect(sent.filter((m) => m.op === 'complete').map((m) => 'schema' in m)).toEqual([false, false]);
+  });
+
+  it.each(['badSchema', 'unsupportedGuide', 'unsupportedGenerationGuide(FoundationModels.Context)', 'decodingFailure'])(
+    'asks once more in plain words when the device answers %s',
+    async (refusal) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const sent = iphone((message) => (
+          message.op !== 'complete' ? available()
+            : message.schema ? { error: { case: refusal, type: 'T', message: 'Answer has no properties' } }
+              : { text: '{"subtasks":[]}' }
+        ));
+        await expect(appleComplete('i', 'p', { schema: subtasks })).resolves.toEqual({ text: '{"subtasks":[]}', truncated: false });
+        const calls = sent.filter((m) => m.op === 'complete');
+        expect(calls.map((m) => 'schema' in m)).toEqual([true, false]);
+        expect(calls[0].id).not.toBe(calls[1].id);
+        expect(warn).toHaveBeenCalledTimes(1);
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
+
+  it('does not ask again for anything else, nor twice', async () => {
+    const sent = iphone(answering(available(), () => ({ error: { case: 'guardrailViolation' } })));
+    await expect(appleComplete('i', 'p', { schema: subtasks })).rejects.toMatchObject({ reason: 'guardrail' });
+    expect(sent.filter((m) => m.op === 'complete')).toHaveLength(1);
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const again = mac(answering(available(), () => ({ error: { case: 'decodingFailure' } })));
+      await expect(appleComplete('i', 'p', { schema: subtasks })).rejects.toMatchObject({ reason: 'failed' });
+      expect(again.filter((m) => m.op === 'complete')).toHaveLength(2);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('reaches the device from a caller of the AI client', async () => {
+    const sent = iphone(answering(available(), () => ({ text: '{"subtasks":[{"title":"a"}]}' })));
+    await refreshAppleStatus();
+    const config = { enabled: true, provider: APPLE_PROVIDER, apiKey: '', model: APPLE_MODEL, features: {} };
+    await expect(aiJSON('s', 'u', config, { schema: subtasks })).resolves.toEqual({ subtasks: [{ title: 'a' }] });
+    expect(JSON.parse(sent.find((m) => m.op === 'complete').schema)).toEqual(subtasks);
   });
 });
 

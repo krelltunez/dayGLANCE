@@ -7,6 +7,32 @@
 // So the list is taken where it plainly is, and each entry is read for what it
 // plainly says. Nothing is invented: an entry without a title is dropped.
 
+/**
+ * The answer's shape, for a provider that can be held to one while it writes
+ * (the on-device model, `appleIntelligence.js`): the structure the prompt
+ * describes in words. Left to itself that model returned one subtask and
+ * closed the list with the wrong bracket; held to this it returns three to
+ * eight, in valid JSON. The other providers ignore it.
+ */
+export const AI_SUBTASKS_SCHEMA = Object.freeze({
+  kind: 'object',
+  properties: [{
+    name: 'subtasks',
+    value: {
+      kind: 'array',
+      min: 3,
+      max: 8,
+      items: {
+        kind: 'object',
+        properties: [
+          { name: 'title', description: 'A short actionable step, 2 to 8 words', value: { kind: 'string' } },
+          { name: 'duration', description: 'Estimated minutes', value: { kind: 'integer', min: 5, max: 240 } },
+        ],
+      },
+    },
+  }],
+});
+
 const MAX_SUBTASKS = 20;
 const MAX_TITLE = 200;
 const MAX_MINUTES = 24 * 60;

@@ -173,9 +173,22 @@ describe('the three shells speak one protocol', () => {
     expect(source).toContain('AppleIntelligenceCalls.shared.cancel(');
   });
 
+  // The answer's shape reaches the one place that builds it, from both shells.
+  it.each([
+    ['the iPhone handler', 'dayglance-ios/DayGlance/WebView/AppleIntelligenceMessageHandler.swift', 'body["schema"] as? String'],
+    ['the Mac helper', HELPER_MAIN, 'message["schema"] as? String'],
+  ])('%s hands the schema to the core unread', (_label, file, read_) => {
+    const source = read(file);
+    expect(source).toContain(read_);
+    expect(source).toMatch(/AppleIntelligenceCalls\.shared\.start\([^)]*schema: schema\)/);
+    expect(read(CORE)).toContain('static func complete(instructions: String, prompt: String, schema: String? = nil)');
+    expect(read('electron/intelligenceProtocol.ts')).toContain('schema');
+    expect(web).toContain('schema: JSON.stringify(');
+  });
+
   it('the Mac helper reads the fields the main process writes', () => {
     const helper = read(HELPER_MAIN);
-    for (const field of ['id', 'op', 'prompt', 'instructions', 'target', 'reply']) {
+    for (const field of ['id', 'op', 'prompt', 'instructions', 'schema', 'target', 'reply']) {
       expect(helper, field).toContain(`"${field}"`);
     }
   });

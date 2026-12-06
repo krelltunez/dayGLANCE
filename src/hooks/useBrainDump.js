@@ -21,6 +21,7 @@ import {
 } from '../ai-prompts.js';
 import { limitsFor } from '../brainDump/limits.js';
 import { buildBrainDumpContext } from '../brainDump/context.js';
+import { BRAIN_DUMP_TRANSLATE_SCHEMA, brainDumpSchema } from '../brainDump/schema.js';
 import { normalizeBrainDumpReply } from '../brainDump/proposal.js';
 import { createReview, readTranslationReply, selectForCommit } from '../brainDump/reviewModel.js';
 import { planBrainDumpCommit } from '../brainDump/commit.js';
@@ -116,6 +117,7 @@ export default function useBrainDump(deps) {
       maxOutputTokens: limits.maxOutputTokens,
       numCtx: limits.numCtx,
       json: true,
+      schema: brainDumpSchema(context.structure),
       signal,
       // The titles keep the language of the text (D12); the prompt says so
       // itself, and the app-language paragraph would contradict it.
@@ -132,7 +134,7 @@ export default function useBrainDump(deps) {
     const cfg = aiConfigForFeature(live.current.aiConfig, BRAIN_DUMP_FEATURE);
     const limits = limitsFor(cfg.provider);
     const raw = await aiJSON(brainDumpTranslateSystemPrompt(), brainDumpTranslateUserPrompt(payload), cfg, {
-      maxOutputTokens: limits.maxOutputTokens, numCtx: limits.numCtx, json: true, signal,
+      maxOutputTokens: limits.maxOutputTokens, numCtx: limits.numCtx, json: true, schema: BRAIN_DUMP_TRANSLATE_SCHEMA, signal,
     });
     return readTranslationReply(raw, payload);
   }, []);

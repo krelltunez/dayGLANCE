@@ -11,7 +11,7 @@ import { installKeyboardInset } from './utils/keyboardInset.js';
 import { isStreamPosture } from './utils/obsidianVaultPosture.js';
 import { loadAIConfig, saveAIConfig, aiComplete, aiCompleteDetailed, aiJSON, parseAiJSON, AiTruncatedError, testConnection, DEFAULT_CONFIG, PROVIDER_MODELS, PROVIDER_LABELS, aiFeatureOn } from './ai.js';
 import { taskSuggestSystemPrompt, taskSuggestUserPrompt, frameNudgeSystemPrompt, frameNudgeUserPrompt, rescheduleSystemPrompt, rescheduleUserPrompt, aiSubtasksSystemPrompt, aiSubtasksUserPrompt, weeklySummarySystemPrompt, weeklySummaryUserPrompt, smartScheduleSystemPrompt, smartScheduleUserPrompt } from './ai-prompts.js';
-import { aiSubtasksFailure, readAiSubtasks } from './utils/aiSubtasks.js';
+import { AI_SUBTASKS_SCHEMA, aiSubtasksFailure, readAiSubtasks } from './utils/aiSubtasks.js';
 import useAppUpdates from './hooks/useAppUpdates.js';
 import { getStorageUsage, formatBytes } from './utils/storage.js';
 import { tombstoneCutoff, pruneCompletedTaskUids } from '@glance-apps/dayglance-vault';
@@ -7041,7 +7041,7 @@ const DayPlanner = () => {
       setSyncNotification({ type: 'error', title: t('task.generateSubtasksFailed'), message });
     };
     try {
-      const { text, truncated } = await aiCompleteDetailed(aiSubtasksSystemPrompt(), aiSubtasksUserPrompt({ title: stripWikilinks(taskTitle), notes: taskNotes }), aiConfig);
+      const { text, truncated } = await aiCompleteDetailed(aiSubtasksSystemPrompt(), aiSubtasksUserPrompt({ title: stripWikilinks(taskTitle), notes: taskNotes }), aiConfig, { schema: AI_SUBTASKS_SCHEMA });
       if (truncated) throw new AiTruncatedError(aiConfig?.model);
       answer = text;
       const newSubtasks = readAiSubtasks(parseAiJSON(text)).map(st => ({ id: crypto.randomUUID(), completed: false, ...st }));
@@ -8185,8 +8185,11 @@ const DayPlanner = () => {
       <RestoreConfirmModal />
       <AutoBackupManagerModal />
 
+      {/* Above every editor and sheet (the task editor is z-[80], the
+          dialogs z-[200]): a message about what the user just did has to be
+          seen where they did it, not found behind the form afterwards. */}
       {syncNotification && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setSyncNotification(null)}>
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[300]" data-sync-notification onClick={() => setSyncNotification(null)}>
           <div
             className={`${cardBg} rounded-lg shadow-xl p-6 ${borderClass} border max-w-sm w-full mx-4`}
             onClick={(e) => e.stopPropagation()}

@@ -253,6 +253,10 @@ async function withRetry(fn, maxRetries = 3, signal = undefined) {
 //   numCtx           Ollama's context window for this request. Its default
 //                    is a few thousand tokens and it drops the overflow
 //                    without an error.
+//   schema           the shape of a JSON answer, for a provider that can be
+//                    held to one while it writes (the on-device model; the
+//                    notation is in appleIntelligence.js). The others ignore
+//                    it: the prompt still has to describe the shape.
 //   signal           an AbortSignal; a cancelled call throws AiAbortedError
 //                    and is not retried.
 //   language         null leaves the language paragraph out, for a prompt
@@ -425,7 +429,7 @@ async function _aiComplete(systemPrompt, userMessage, config, options = {}) {
     // and no output limit to state: aiJSON's extractor reads its answer, and
     // an answer that outgrows the window is an error, not a fragment.
     case APPLE_PROVIDER:
-      return appleComplete(systemPrompt, userMessage, { signal });
+      return appleComplete(systemPrompt, userMessage, { signal, schema: options.schema });
 
     default:
       throw new Error(`Unknown provider: ${provider}`);
@@ -461,7 +465,12 @@ export function parseAiJSON(raw) {
   const candidates = [jsonMatch[1]];
   const braces = raw.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
   if (braces && braces[1] !== jsonMatch[1]) candidates.push(braces[1]);
-  for (const candidate of [...candidates, ...candidates.map(withoutTrailingCommas)]) {
+  const readings = [
+    ...candidates,
+    ...candidates.map(withoutTrailingCommas),
+    ...candidates.map((text) => withoutTrailingCommas(withMatchedBrackets(text))),
+  ];
+  for (const candidate of readings) {
     try {
       return JSON.parse(candidate);
     } catch { /* the next reading */ }
@@ -471,6 +480,41 @@ export function parseAiJSON(raw) {
 
 function withoutTrailingCommas(text) {
   return text.replace(/,(\s*[}\]])/g, '$1');
+}
+
+/**
+ * A small model closes a list with `}` or an object with `]`, or closes once
+ * too often: `{ "subtasks": [ { "title": "a" } } }`. Each closer is made the
+ * one its opener needs, and a closer with nothing open is dropped.
+ *
+ * A bracket that was never closed is NOT closed here. That is a cut-off
+ * answer, and closing it would pass the first part of a list off as the whole
+ * (see aiJSON): the text is returned as it came, and the parse fails.
+ */
+export function withMatchedBrackets(text) {
+  const CLOSER = { '{': '}', '[': ']' };
+  const open = [];
+  let out = '';
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      out += ch;
+      if (ch === '\\' && i + 1 < text.length) out += text[++i];
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') {
+      inString = true;
+      out += ch;
+    } else if (ch === '{' || ch === '[') {
+      open.push(ch);
+      out += ch;
+    } else if (ch === '}' || ch === ']') {
+      if (open.length) out += CLOSER[open.pop()];
+    } else {
+      out += ch;
+    }
+  }
+  return open.length || inString ? text : out;
 }
 
 // Check if a provider supports audio transcription

@@ -17,7 +17,7 @@ import Foundation
 // Newline-delimited JSON, both ways. Every request carries an id and gets
 // exactly one line back with the same id:
 //   in   {"id":"1","op":"status"}
-//        {"id":"2","op":"complete","instructions":"...","prompt":"..."}
+//        {"id":"2","op":"complete","instructions":"...","prompt":"...","schema":"<JSON>"?}
 //        {"id":"3","op":"cancel","target":"2"}
 //   out  {"id":"1","reply":"<JSON from AppleIntelligenceCore>"}
 // `reply` is a JSON document inside a string: the core's answer is passed
@@ -53,7 +53,10 @@ func handle(_ line: String) {
             return
         }
         let instructions = message["instructions"] as? String ?? ""
-        AppleIntelligenceCalls.shared.start(id: id, instructions: instructions, prompt: prompt) { result in
+        // The answer's shape, when the caller wants the model held to one:
+        // a JSON string, passed through to the core unread.
+        let schema = message["schema"] as? String
+        AppleIntelligenceCalls.shared.start(id: id, instructions: instructions, prompt: prompt, schema: schema) { result in
             emit(id: id, reply: result)
         }
     case "cancel":
