@@ -439,6 +439,15 @@ async function _aiComplete(systemPrompt, userMessage, config, options = {}) {
 export async function aiJSON(systemPrompt, userMessage, config, options = {}) {
   const { text: raw, truncated } = await aiCompleteDetailed(systemPrompt, userMessage, config, options);
   if (truncated) throw new AiTruncatedError(config?.model);
+  return parseAiJSON(raw);
+}
+
+/**
+ * The JSON in a model's answer. Throws `code: 'AI_JSON'` when there is none.
+ * Exported for a caller that keeps the answer's text to show when it cannot
+ * be used (Generate subtasks); everything else goes through `aiJSON`.
+ */
+export function parseAiJSON(raw) {
   // Extract JSON from the response (handles ```json fences and bare JSON)
   const jsonMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/) || raw.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
   // Both carry a code, so a caller can tell "the model answered, unreadably"

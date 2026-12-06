@@ -64,3 +64,27 @@ export function readAiSubtasks(result) {
   }
   return out;
 }
+
+const MAX_EXCERPT = 240;
+
+/**
+ * The start of what the model said, on one line, for the message shown when
+ * its answer could not be used. Shown on this screen only: it is never
+ * stored or logged. Empty when the model said nothing.
+ */
+export function aiAnswerExcerpt(answer) {
+  const text = typeof answer === 'string' ? answer.replace(/\s+/g, ' ').trim() : '';
+  return text.length > MAX_EXCERPT ? `${text.slice(0, MAX_EXCERPT)}…` : text;
+}
+
+/**
+ * Why "Generate subtasks" produced nothing: `{ unreadable, detail }`.
+ * `unreadable` is "the model answered, and its answer held no subtasks"; the
+ * detail is then the answer's first words, so the user (and a bug report) can
+ * see what it said. Anything else is the provider's or the device's own
+ * message. Pure.
+ */
+export function aiSubtasksFailure(err, answer) {
+  if (!err || err.code === 'AI_JSON') return { unreadable: true, detail: aiAnswerExcerpt(answer) };
+  return { unreadable: false, detail: typeof err.message === 'string' ? err.message : '' };
+}

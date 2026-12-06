@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readAiSubtasks } from './aiSubtasks.js';
+import { aiAnswerExcerpt, aiSubtasksFailure, readAiSubtasks } from './aiSubtasks.js';
 
 describe('the answer the prompt asks for', () => {
   it('is read as it is', () => {
@@ -72,5 +72,29 @@ describe('bounds', () => {
 
   it('cuts a runaway title', () => {
     expect(readAiSubtasks(['x'.repeat(500)])[0].title).toHaveLength(200);
+  });
+});
+
+describe('why nothing came', () => {
+  it('shows the first words of an answer that could not be used', () => {
+    const unreadable = Object.assign(new Error('Failed to parse AI JSON response'), { code: 'AI_JSON' });
+    expect(aiSubtasksFailure(unreadable, 'Sure!\n\n1. Book   the hall\n2. Send invitations'))
+      .toEqual({ unreadable: true, detail: 'Sure! 1. Book the hall 2. Send invitations' });
+    // An answer that parsed and held no subtasks: there is no error at all.
+    expect(aiSubtasksFailure(null, '{"subtasks":[]}')).toEqual({ unreadable: true, detail: '{"subtasks":[]}' });
+  });
+
+  it('passes on what the provider or the device said', () => {
+    const blocked = Object.assign(new Error('The on-device model’s safety filter blocked this request'), { code: 'AI_APPLE', reason: 'guardrail' });
+    expect(aiSubtasksFailure(blocked, '')).toEqual({ unreadable: false, detail: 'The on-device model’s safety filter blocked this request' });
+    // The answer is not shown beside a failure that is not about the answer.
+    expect(aiSubtasksFailure(new Error('OpenAI API error 401'), 'left over').detail).toBe('OpenAI API error 401');
+    expect(aiSubtasksFailure({}, '')).toEqual({ unreadable: false, detail: '' });
+  });
+
+  it('keeps an excerpt short and on one line', () => {
+    expect(aiAnswerExcerpt('x'.repeat(1000))).toBe(`${'x'.repeat(240)}…`);
+    expect(aiAnswerExcerpt('a\n\tb')).toBe('a b');
+    for (const nothing of [undefined, null, 42, '', '   ']) expect(aiAnswerExcerpt(nothing)).toBe('');
   });
 });

@@ -9,9 +9,9 @@ import { appendTaskDirect, writeDailyNoteDirect } from './utils/obsidianDirectWr
 import { emitBridgeIntent } from './utils/obsidianBridgeStream.js';
 import { installKeyboardInset } from './utils/keyboardInset.js';
 import { isStreamPosture } from './utils/obsidianVaultPosture.js';
-import { loadAIConfig, saveAIConfig, aiComplete, aiJSON, testConnection, DEFAULT_CONFIG, PROVIDER_MODELS, PROVIDER_LABELS, aiFeatureOn } from './ai.js';
+import { loadAIConfig, saveAIConfig, aiComplete, aiCompleteDetailed, aiJSON, parseAiJSON, AiTruncatedError, testConnection, DEFAULT_CONFIG, PROVIDER_MODELS, PROVIDER_LABELS, aiFeatureOn } from './ai.js';
 import { taskSuggestSystemPrompt, taskSuggestUserPrompt, frameNudgeSystemPrompt, frameNudgeUserPrompt, rescheduleSystemPrompt, rescheduleUserPrompt, aiSubtasksSystemPrompt, aiSubtasksUserPrompt, weeklySummarySystemPrompt, weeklySummaryUserPrompt, smartScheduleSystemPrompt, smartScheduleUserPrompt } from './ai-prompts.js';
-import { readAiSubtasks } from './utils/aiSubtasks.js';
+import { aiSubtasksFailure, readAiSubtasks } from './utils/aiSubtasks.js';
 import useAppUpdates from './hooks/useAppUpdates.js';
 import { getStorageUsage, formatBytes } from './utils/storage.js';
 import { tombstoneCutoff, pruneCompletedTaskUids } from '@glance-apps/dayglance-vault';
@@ -7032,11 +7032,21 @@ const DayPlanner = () => {
   const generateAISubtasks = useCallback(async (taskId, taskTitle, taskNotes, isInbox) => {
     if (!aiFeatureOn(aiConfig, 'aiSubtasks')) return;
     setAiSubtasksLoadingForTask(taskId);
+    // Kept for the message: when the answer cannot be used, its first words
+    // are what tells the user (and a bug report) what the model did say.
+    let answer = '';
+    const explain = (err) => {
+      const { unreadable, detail } = aiSubtasksFailure(err, answer);
+      const message = unreadable ? [t('task.generateSubtasksNone'), detail && `“${detail}”`].filter(Boolean).join(' ') : detail;
+      setSyncNotification({ type: 'error', title: t('task.generateSubtasksFailed'), message });
+    };
     try {
-      const result = await aiJSON(aiSubtasksSystemPrompt(), aiSubtasksUserPrompt({ title: stripWikilinks(taskTitle), notes: taskNotes }), aiConfig);
-      const newSubtasks = readAiSubtasks(result).map(st => ({ id: crypto.randomUUID(), completed: false, ...st }));
+      const { text, truncated } = await aiCompleteDetailed(aiSubtasksSystemPrompt(), aiSubtasksUserPrompt({ title: stripWikilinks(taskTitle), notes: taskNotes }), aiConfig);
+      if (truncated) throw new AiTruncatedError(aiConfig?.model);
+      answer = text;
+      const newSubtasks = readAiSubtasks(parseAiJSON(text)).map(st => ({ id: crypto.randomUUID(), completed: false, ...st }));
       if (newSubtasks.length === 0) {
-        setSyncNotification({ type: 'error', title: t('task.generateSubtasksFailed'), message: t('task.generateSubtasksNone') });
+        explain(null);
       } else {
         pushUndo({ key: 'subtasksAdded', taskId, count: newSubtasks.length });
         const updater = t => t.id === taskId ? { ...t, subtasks: [...(t.subtasks || []), ...newSubtasks] } : t;
@@ -7050,7 +7060,7 @@ const DayPlanner = () => {
       }
     } catch (err) {
       // The user pressed a button and is watching it: say why nothing came.
-      setSyncNotification({ type: 'error', title: t('task.generateSubtasksFailed'), message: err?.message || '' });
+      explain(err);
     }
     setAiSubtasksLoadingForTask(null);
   }, [aiConfig, pushUndo, updateRecurringTemplate, t]);
