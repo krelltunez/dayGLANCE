@@ -7,7 +7,9 @@ import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 
 // `portal`: render to document.body at fixed coordinates, anchored to the
 // wrapper this popover is placed in. For hosts that clip or stack their
-// content (ProjectCard is overflow-hidden; the PLANNER is a z-70 overlay).
+// content (ProjectCard is overflow-hidden; the PLANNER is a z-70 overlay; an
+// all-day deadline card sits in an opacity wrapper, which would fade the
+// picker and stack it under the next card, and the overflow list scrolls).
 // The wrapper must still carry `deadline-picker-container` so App's
 // click-outside handler treats the trigger button as inside.
 const DeadlinePickerPopover = ({ taskId, currentDeadline, onClose, portal = false }) => {
@@ -115,10 +117,15 @@ const DeadlinePickerPopover = ({ taskId, currentDeadline, onClose, portal = fals
     setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + delta, 1));
   };
 
-  // React events bubble through a portal to the host row, whose touch and
-  // double-click handlers (long-press reorder, open task) must not see them.
+  // React events bubble through a portal to the host row, whose touch,
+  // double-click and context-menu handlers (long-press reorder, open task,
+  // the task menu) must not see them.
   const portalGuards = portal
-    ? { onTouchStart: (e) => e.stopPropagation(), onDoubleClick: (e) => e.stopPropagation() }
+    ? {
+        onTouchStart: (e) => e.stopPropagation(),
+        onDoubleClick: (e) => e.stopPropagation(),
+        onContextMenu: (e) => e.stopPropagation(),
+      }
     : {};
 
   if (showCalendar) {

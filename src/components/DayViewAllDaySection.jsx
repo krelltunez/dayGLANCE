@@ -100,6 +100,8 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
   useEffect(() => {
     if (!overflowOpen) return;
     const onDown = (e) => {
+      // The deadline picker is portalled to the body, outside the popover.
+      if (e.target?.closest?.('.deadline-picker-popover')) return;
       if (!buttonRef.current?.contains(e.target) && !popoverRef.current?.contains(e.target)) {
         setOverflowOpen(false);
       }
@@ -288,7 +290,7 @@ const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, border
                       <Calendar size={14} />
                     </button>
                     {showDeadlinePicker === task.id && (
-                      <DeadlinePickerPopover taskId={task.id} currentDeadline={task.deadline} onClose={() => setShowDeadlinePicker(null)} />
+                      <DeadlinePickerPopover taskId={task.id} currentDeadline={task.deadline} onClose={() => setShowDeadlinePicker(null)} portal />
                     )}
                   </div>
                   {!isTablet && (
