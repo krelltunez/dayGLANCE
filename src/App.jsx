@@ -9,7 +9,7 @@ import { appendTaskDirect, writeDailyNoteDirect } from './utils/obsidianDirectWr
 import { emitBridgeIntent } from './utils/obsidianBridgeStream.js';
 import { installKeyboardInset } from './utils/keyboardInset.js';
 import { isStreamPosture } from './utils/obsidianVaultPosture.js';
-import { loadAIConfig, saveAIConfig, aiComplete, aiCompleteDetailed, aiJSON, parseAiJSON, AiTruncatedError, testConnection, DEFAULT_CONFIG, PROVIDER_MODELS, PROVIDER_LABELS, aiFeatureOn } from './ai.js';
+import { loadAIConfig, saveAIConfig, aiComplete, aiCompleteDetailed, aiConfigUsesProvider, aiJSON, parseAiJSON, AiTruncatedError, testConnection, DEFAULT_CONFIG, PROVIDER_MODELS, PROVIDER_LABELS, aiFeatureOn } from './ai.js';
 import { taskSuggestSystemPrompt, taskSuggestUserPrompt, frameNudgeSystemPrompt, frameNudgeUserPrompt, rescheduleSystemPrompt, rescheduleUserPrompt, aiSubtasksSystemPrompt, aiSubtasksUserPrompt, weeklySummarySystemPrompt, weeklySummaryUserPrompt, smartScheduleSystemPrompt, smartScheduleUserPrompt } from './ai-prompts.js';
 import { AI_SUBTASKS_SCHEMA, aiSubtasksFailure, readAiSubtasks } from './utils/aiSubtasks.js';
 import useAppUpdates from './hooks/useAppUpdates.js';
@@ -1763,9 +1763,9 @@ const DayPlanner = () => {
   // changes while the app runs. `aiHasCredentials` reads that from the
   // module, not from the config, so the config is given a NEW identity when
   // the answer changes: every consumer memoised on `aiConfig` re-reads it.
-  // Only while that provider is the one selected.
+  // Only while that provider is in use: the main one, or a feature's own.
   const appleIntelligence = useAppleIntelligenceStatus();
-  const appleIntelligenceState = rawAiConfig.provider === APPLE_PROVIDER ? appleIntelligence.state : null;
+  const appleIntelligenceState = aiConfigUsesProvider(rawAiConfig, APPLE_PROVIDER) ? appleIntelligence.state : null;
   const aiConfig = useMemo(
     () => (aiSuppressed ? { ...rawAiConfig, enabled: false }
       : appleIntelligenceState ? { ...rawAiConfig }
