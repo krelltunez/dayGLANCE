@@ -273,8 +273,10 @@ ones that are load-bearing:
   allowlist and must not be added.
 - **The library sets the Kotlin version.** `genai-prompt` is built with
   Kotlin 2.4; the compiler has to be 2.3 or later
-  (`dayglance-android/gradle/libs.versions.toml`). Only CI compiles the
-  Android shell here, so a library bump is proved by `android.yml`.
+  (`dayglance-android/gradle/libs.versions.toml`), and the Android Gradle
+  plugin one whose R8 reads that compiler's metadata (8.13.2 for Kotlin 2.3).
+  Only CI compiles the Android shell here, so a bump of any of the three is
+  proved by `android.yml`, whose R8 step warns when the plugin is behind.
 
 # JOBO ledger
 
