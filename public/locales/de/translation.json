@@ -977,6 +977,8 @@
     "addSubtask": "Unteraufgabe hinzufügen",
     "generateSubtasks": "Unteraufgaben generieren",
     "generatingSubtasks": "Unteraufgaben werden generiert…",
+    "generateSubtasksFailed": "Unteraufgaben konnten nicht erstellt werden",
+    "generateSubtasksNone": "Das Modell hat keine Unteraufgaben geliefert. Versuchen Sie es erneut.",
     "notesPlaceholder": "Notizen hinzufügen…",
     "subtaskPlaceholder": "Titel der Unteraufgabe",
     "title": "Titel",

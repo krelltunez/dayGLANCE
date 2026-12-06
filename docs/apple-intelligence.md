@@ -95,6 +95,17 @@ providers. Nothing is remembered between calls.
   and the helper's build script refuses to produce a binary that is not.
 - **Intel builds never reference the framework.**
   `#if canImport(FoundationModels) && !arch(x86_64)` around every use.
+- **The Mac helper keeps its main thread free.** stdin is read on its own
+  thread and the main thread runs its run loop. A tool that sits in
+  `readLine()` on the main thread never serves the main queue, and a framework
+  call that waits on it never returns.
+- **A call ends.** `appleComplete` gives up after `APPLE_TIMEOUT_MS` (three
+  minutes), tells the shell to stop, and reports `reason: 'timeout'`. A shell
+  that never answers must not leave a spinner up for good.
+- **A failure the user is watching is shown.** "Generate subtasks" used to
+  swallow every error; it now says why nothing came, and reads the list
+  leniently (`src/utils/aiSubtasks.js`), because a small model returns the
+  right subtasks in a slightly different wrapping often enough.
 
 ## Limits
 

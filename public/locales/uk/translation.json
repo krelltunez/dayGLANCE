@@ -1009,6 +1009,8 @@
     "addSubtask": "Додати підзавдання",
     "generateSubtasks": "Згенерувати підзавдання",
     "generatingSubtasks": "Генерація підзавдань...",
+    "generateSubtasksFailed": "Не вдалося створити підзавдання",
+    "generateSubtasksNone": "Модель не повернула жодного підзавдання. Спробуйте ще раз.",
     "notesPlaceholder": "Додайте нотатки...",
     "subtaskPlaceholder": "Назва підзавдання",
     "title": "Назва",

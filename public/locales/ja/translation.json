@@ -977,6 +977,8 @@
     "addSubtask": "サブタスクを追加",
     "generateSubtasks": "サブタスクを生成",
     "generatingSubtasks": "サブタスクを生成しています...",
+    "generateSubtasksFailed": "サブタスクを生成できませんでした",
+    "generateSubtasksNone": "モデルからサブタスクが返されませんでした。もう一度お試しください。",
     "notesPlaceholder": "メモを追加...",
     "subtaskPlaceholder": "サブタスクのタイトル",
     "title": "タイトル",

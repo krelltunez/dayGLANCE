@@ -977,6 +977,8 @@
     "addSubtask": "Add subtask",
     "generateSubtasks": "Generate subtasks",
     "generatingSubtasks": "Generating subtasks...",
+    "generateSubtasksFailed": "Could not generate subtasks",
+    "generateSubtasksNone": "The model returned no subtasks. Try again.",
     "notesPlaceholder": "Add notes...",
     "subtaskPlaceholder": "Subtask title",
     "title": "Title",

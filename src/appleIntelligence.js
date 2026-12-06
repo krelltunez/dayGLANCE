@@ -22,6 +22,12 @@ export const APPLE_PROVIDER = 'apple';
 export const APPLE_MODEL = 'apple-on-device';
 /** The framework's documented window, used until the device reports its own. */
 export const APPLE_DEFAULT_CONTEXT = 4096;
+/**
+ * How long one answer may take. A full window at an on-device pace is about a
+ * minute; past this the call is cancelled and reported, because a shell that
+ * never answers would otherwise leave a spinner up for good.
+ */
+export const APPLE_TIMEOUT_MS = 180_000;
 
 // ── Transport ────────────────────────────────────────────────────────────────
 
@@ -221,14 +227,14 @@ export async function appleComplete(instructions, prompt, { signal } = {}) {
   if (signal?.aborted) throw abortError();
 
   const id = `ai-${Date.now().toString(36)}-${++sequence}`;
+  // Best effort: the answer is dropped here whether or not the model stops.
+  const stop = () => { Promise.resolve().then(() => send({ op: 'cancel', id })).catch(() => {}); };
   let onAbort = null;
+  let timer = null;
   const cancelled = new Promise((_, reject) => {
-    onAbort = () => {
-      // Best effort: the answer is dropped here whether or not the model stops.
-      Promise.resolve().then(() => send({ op: 'cancel', id })).catch(() => {});
-      reject(abortError());
-    };
+    onAbort = () => { stop(); reject(abortError()); };
     signal?.addEventListener?.('abort', onAbort, { once: true });
+    timer = setTimeout(() => { stop(); reject(appleError('timeout')); }, APPLE_TIMEOUT_MS);
   });
   cancelled.catch(() => {});
 
@@ -239,11 +245,12 @@ export async function appleComplete(instructions, prompt, { signal } = {}) {
       cancelled,
     ]);
   } catch (err) {
-    if (err?.name === 'AbortError') throw err;
+    if (err?.name === 'AbortError' || err?.code === 'AI_APPLE') throw err;
     // The bridge itself failed (the helper died, the handler refused).
     throw appleError('failed', err?.message);
   } finally {
     signal?.removeEventListener?.('abort', onAbort);
+    clearTimeout(timer);
   }
 
   if (reply && typeof reply.text === 'string') return { text: reply.text, truncated: false };

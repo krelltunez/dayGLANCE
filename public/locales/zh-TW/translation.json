@@ -977,6 +977,8 @@
     "addSubtask": "新增子任務",
     "generateSubtasks": "產生子任務",
     "generatingSubtasks": "正在產生子任務…",
+    "generateSubtasksFailed": "無法產生子任務",
+    "generateSubtasksNone": "模型沒有傳回任何子任務。請再試一次。",
     "notesPlaceholder": "新增筆記…",
     "subtaskPlaceholder": "子任務標題",
     "title": "標題",
