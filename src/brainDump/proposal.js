@@ -4,6 +4,9 @@
 // Nothing the model says is taken on trust:
 //  - a reference that resolves to nothing becomes "none" (the task goes to the
 //    Inbox, the project stands alone);
+//  - a "new" goal or project that carries the title of one the user already
+//    has IS that one: it is not offered as new, and what the reply hangs on
+//    it goes to the existing record;
 //  - every item carries a QUOTE from the pasted text, and one whose quote is
 //    not in the text is shown unticked: the guard against invented tasks (D6);
 //  - doubt means unticked, never hidden (D7): an unverified quote, the model's
@@ -16,6 +19,7 @@
 // shape that holds nothing is not an error (the voiceParseResult.js rule).
 
 import { stripTags, stripWikilinksAndTags, TAG_NAME } from '../utils/taskUtils.js';
+import { foldTitle } from './context.js';
 import {
   DURATIONS, MAX_NEW_GOALS, MAX_NEW_PROJECTS, MAX_NOTES_CHARS, MAX_QUOTE_CHARS, MAX_TASKS, MAX_TITLE_CHARS,
 } from './limits.js';
@@ -130,16 +134,26 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
 
   const structure = !!context?.structure;
   const ids = context?.ids ?? { areas: new Map(), goals: new Map(), projects: new Map() };
+  const existing = context?.titles ?? { goals: new Map(), projects: new Map() };
   const foldedText = fold(text);
   const notices = { droppedTasks: 0, droppedProjects: 0, droppedGoals: 0 };
 
   // ── Goals ───────────────────────────────────────────────────────────────
   const goals = [];
   const goalKey = new Map(); // the model's key → ours
+  // The model's key → the id of the goal it repeated. A small model copies a
+  // goal out of the list it was shown and calls it new; made again, the user
+  // would have it twice.
+  const goalRepeats = new Map();
   if (structure) {
     for (const g of (reply.goals ?? []).filter(isRecord)) {
       const title = cleanTitle(g.title);
       if (!title) continue;
+      const already = existing.goals.get(foldTitle(title));
+      if (already != null) {
+        if (str(g.key)) goalRepeats.set(str(g.key), already);
+        continue;
+      }
       if (goals.length >= MAX_NEW_GOALS) { notices.droppedGoals += 1; continue; }
       const key = `g${goals.length + 1}`;
       if (str(g.key)) goalKey.set(str(g.key), key);
@@ -161,15 +175,22 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
   // ── Projects ────────────────────────────────────────────────────────────
   let projects = [];
   const projectKey = new Map();
+  const projectRepeats = new Map(); // as goalRepeats
   if (structure) {
     for (const p of (reply.projects ?? []).filter(isRecord)) {
       const title = cleanTitle(p.title);
       if (!title) continue;
+      const already = existing.projects.get(foldTitle(title));
+      if (already != null) {
+        if (str(p.key)) projectRepeats.set(str(p.key), already);
+        continue;
+      }
       if (projects.length >= MAX_NEW_PROJECTS) { notices.droppedProjects += 1; continue; }
       const key = `p${projects.length + 1}`;
       if (str(p.key)) projectKey.set(str(p.key), key);
       const ref = str(p.goal);
       const goal = ids.goals.has(ref) ? { kind: 'goal', id: ids.goals.get(ref) }
+        : goalRepeats.has(ref) ? { kind: 'goal', id: goalRepeats.get(ref) }
         : goalKey.has(ref) ? { kind: 'new', key: goalKey.get(ref) }
         : null;
       const quote = str(p.quote).slice(0, MAX_QUOTE_CHARS * 2);
@@ -187,6 +208,7 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
     const ref = str(t.project);
     const dest = !structure ? INBOX
       : ids.projects.has(ref) ? { kind: 'project', id: ids.projects.get(ref) }
+      : projectRepeats.has(ref) ? { kind: 'project', id: projectRepeats.get(ref) }
       : projectKey.has(ref) ? { kind: 'new', key: projectKey.get(ref) }
       : INBOX;
     // The same action twice in one place is one task.

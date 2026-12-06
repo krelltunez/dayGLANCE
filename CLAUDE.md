@@ -170,8 +170,13 @@ The rules that are load-bearing, each covered by a test:
   duplicate check is local.
 - **Nothing the model says is trusted** (`proposal.js`). Every item carries a
   quote that must be in the text, or it is shown unticked; a reference that
-  resolves to nothing is the Inbox; `obsidian` is never accepted as a tag and
-  a wikilink in a title is flattened. Doubt means unticked, never hidden.
+  resolves to nothing is the Inbox; a "new" goal or project with the title of
+  an open one the user has is that one, never a second; `obsidian` is never
+  accepted as a tag and a wikilink in a title is flattened. Doubt means
+  unticked, never hidden.
+- **The pasted text never has the last word.** The rule that it is material,
+  not instructions, is repeated after the text (`BRAIN_DUMP_AFTER_TEXT`): a
+  small model obeys what it read last.
 - **Sharing a text to the app sends nothing.** A long share opens the dialog
   with the text in it (`src/brainDump/share.js`, `useSharedText`); the user
   presses Analyze or does not. A share never opens over a form or a dialog
