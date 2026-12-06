@@ -1,0 +1,180 @@
+# Apple Intelligence as an AI provider
+
+Status: built, compiled by CI, **not yet run on a device with the model**
+(December 2026). See "What is verified".
+
+## Summary
+
+The AI features take a provider the user brings a key for. On an iPhone or a
+Mac that has Apple Intelligence there is one more choice in **Settings → AI
+Features → Provider**: **Apple Intelligence (on this device)**. It is Apple's
+own language model, the one behind the system's writing tools, called through
+the Foundation Models framework. No key, no account, no cost, and the text
+never leaves the device.
+
+It is a small model with a small window, so it suits the short features and
+takes about a page in Brain Dump. It is a provider like the others: every
+feature that calls `aiComplete` or `aiJSON` works with it unchanged.
+
+## Where it is offered
+
+| Platform | Offered when |
+|---|---|
+| iPhone, iPad | iOS 26 or later on a device that supports Apple Intelligence (iPhone 15 Pro and later) |
+| Mac (direct download and Mac App Store) | macOS 26 or later on Apple silicon |
+| Android, web, Windows, Linux, Intel Macs | never: there is no model to call |
+
+"Offered" means listed in the provider menu. It is listed where the device
+could run the model, including while Apple Intelligence is switched off or its
+model is still downloading; the card then says which, and the features stay
+locked until the device answers `available`. A device that can never run it
+is not shown a provider it would only see an apology for.
+
+The AI settings are per device (`day-planner-ai-config` is a device setting),
+so choosing it on the phone changes nothing on Android or the web. A config
+restored from a backup onto a device without the model keeps the choice
+visible, with the reason, and every feature locked.
+
+## How it is reached
+
+```
+src/ai.js  ──►  src/appleIntelligence.js  ──►  iPhone: window.webkit.messageHandlers.dgAppleIntelligence
+   (provider 'apple')        │                    AppleIntelligenceMessageHandler.swift
+                             │                          │
+                             │                          ▼
+                             │                 AppleIntelligenceCore.swift  ──►  FoundationModels
+                             │                          ▲
+                             └──►  Mac: window.electronAPI.appleIntelligence
+                                     electron/intelligence.ts  ──►  dayglance-intelligence-helper (stdin/stdout)
+```
+
+Three messages, the same on both platforms:
+
+| Message | Reply |
+|---|---|
+| `{ op: 'status' }` | `{ availability, contextSize? }` |
+| `{ op: 'complete', id, instructions, prompt }` | `{ text }` or `{ error: { case, type, message } }` |
+| `{ op: 'cancel', id }` | `{ ok: true }` |
+
+**One Swift file holds every call to the framework**:
+`dayglance-ios/DayGlance/Bridges/AppleIntelligenceCore.swift`. The iPhone app
+compiles it, and so does the Mac helper
+(`scripts/build-intelligence-helper.sh` compiles it with the helper's own
+`main.swift`). It imports Foundation and FoundationModels and nothing else.
+
+**The native side decides nothing.** It reports the framework's own words (the
+availability case, the error's case name, read by reflection) and
+`src/appleIntelligence.js` decides what they mean, where it is tested. That
+matters because the framework's error types changed between iOS 26
+(`LanguageModelSession.GenerationError`) and iOS 27 (`LanguageModelError`),
+and the newer type cannot be named when building with the older SDK: the case
+names are matched as strings, old and new.
+
+Each completion is one fresh `LanguageModelSession`: the system prompt as its
+instructions, the user message as the prompt, temperature 0.3 like the hosted
+providers. Nothing is remembered between calls.
+
+## Rules
+
+- **`aiHasCredentials` is the gate.** For this provider it is "the device says
+  the model is available", never "there is a key": a key left in the config
+  from another provider does not switch anything on.
+- **The status is asked, never assumed.** On start, on every return to the
+  app, and after a call that fails as not-ready. A bridge that fails to answer
+  leaves the last known state alone.
+- **The app's config gets a new identity when the status changes** (App.jsx),
+  because the gate reads the module, not the config, and consumers are
+  memoised on the config.
+- **No JSON mode, no output limit.** `aiJSON`'s extractor reads the answer. An
+  answer that outgrows the window is an error (`reason: 'context'`), never a
+  fragment, so `truncated` is always false.
+- **An error is not retried.** The same text overflows the same window.
+- **The framework is weak-linked, and that is checked.** The app deploys to
+  iOS 16 and the helper to macOS 11; a required link would stop either from
+  launching on anything older than 26. `ios.yml` asserts it on the built app,
+  and the helper's build script refuses to produce a binary that is not.
+- **Intel builds never reference the framework.**
+  `#if canImport(FoundationModels) && !arch(x86_64)` around every use.
+
+## Limits
+
+The window is one figure for the prompt, the text and the answer together.
+Apple documents 4,096 tokens; `SystemLanguageModel.contextSize` reports the
+device's own (read where the SDK has it, 26.4 and later), and the app sizes by
+that when it is given.
+
+Brain Dump (`appleLimits` in `src/brainDump/limits.js`): the prompt and its
+lists are budgeted 1,600 tokens; of the rest the text gets two fifths and the
+answer three fifths.
+
+| Window | Text | Existing projects listed | Existing tags listed |
+|---|---|---|---|
+| 4,096 | 1,000 tokens (about 700 English words) | 15 | 20 |
+| 8,192 | 2,600 tokens | 40 | 50 |
+
+These are starting values. A dense list can still produce more tasks than the
+answer has room for; the user then sees "This is too long for the on-device
+model" and can split the text.
+
+The other features send what they always send. The short ones (subtasks,
+duration and tag suggestions, the frame nudge, voice parsing) fit easily. The
+weekly summary and a busy day's schedule may not; they fail with the same
+message. Nothing is trimmed for this provider yet.
+
+Voice transcription through the provider is not available with it
+(`supportsTranscription` is false): voice input uses the platform's own
+speech recognition, as it does with Anthropic or Ollama.
+
+## What is verified
+
+- The web layer, by tests: status, error classification, cancellation, the
+  gate, Brain Dump end to end over a scripted shell
+  (`src/appleIntelligence.test.js`, `useBrainDump.scenarios.test.js`).
+- The Mac plumbing, by tests: the wire protocol and the packaging
+  (`electron/intelligenceProtocol.test.ts`, `intelligencePackaging.test.ts`).
+- The Swift, by CI (`ios.yml`, Xcode 26.3): the app compiles with the bridge;
+  the framework is linked, weakly; the Mac helper compiles, starts on a macOS
+  older than the framework and answers `unsupported`
+  (`scripts/smoke-intelligence-helper.mjs`).
+
+Not verified by anything automatic, and to be checked by hand on a device
+with Apple Intelligence:
+
+- A real answer from the model, on iPhone and on Mac.
+- The `contextSize` read: CI's SDK (26.2) predates it, so that one line is
+  first compiled by a newer Xcode.
+- The Mac App Store build: whether the sandboxed helper may reach the model.
+- The release workflow: `release-desktop.yml` builds on `macos-15` with its
+  default Xcode. If that Xcode's SDK is older than macOS 26 the build script
+  looks for a newer installed Xcode; if there is none it builds a helper
+  without the model and prints a warning. Check the release log for
+  "Apple Intelligence helper".
+
+To check a Mac build by hand:
+
+```bash
+npm run build:intelligence-helper
+```
+
+```bash
+node scripts/smoke-intelligence-helper.mjs
+```
+
+On a Mac with Apple Intelligence the second prints the model's answer.
+
+## Later
+
+- **Schema-guided answers.** The framework can constrain an answer to a
+  schema (`GenerationSchema`), which would end malformed JSON from the small
+  model. It needs the reply schema passed across the bridge.
+- **Private Cloud Compute.** iOS 27 adds `PrivateCloudComputeLanguageModel`,
+  a larger Apple-hosted model with a larger window, behind the same session
+  API. It needs a managed entitlement Apple grants on request, and the text
+  leaves the device, so it would be a second choice with its own wording,
+  not a change to this one.
+- **Larger local models on the Mac.** The framework's `LanguageModel`
+  protocol (iOS 27) lets an app run a model it ships or downloads itself
+  (MLX, Core AI). That is a multi-gigabyte download the app would have to
+  manage; Ollama already covers it.
+- **Siri.** A "Brain Dump this" App Intent would feed the same queue sharing
+  does (`useSharedText`).

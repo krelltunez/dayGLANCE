@@ -13,7 +13,8 @@
 // validation), reviewModel (the review's rules) and commit (the planner).
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { aiConfigForFeature, aiFeatureOn, aiJSON, featureModel, isLightModel, PROVIDER_LABELS } from '../ai.js';
+import { aiConfigForFeature, aiFeatureOn, aiJSON, featureModel, isLightModel, PROVIDER_LABELS, PROVIDER_MODELS } from '../ai.js';
+import { APPLE_PROVIDER } from '../appleIntelligence.js';
 import {
   brainDumpSystemPrompt, brainDumpUserPrompt,
   brainDumpTranslateSystemPrompt, brainDumpTranslateUserPrompt,
@@ -198,7 +199,8 @@ export default function useBrainDump(deps) {
     provider: config.provider,
     providerLabel: PROVIDER_LABELS[config.provider] || config.provider,
     baseUrl: config.baseUrl,
-    model: config.model,
+    // The on-device model has a name to read, not an id.
+    model: config.provider === APPLE_PROVIDER ? PROVIDER_MODELS[APPLE_PROVIDER][0].label : config.model,
     ownModel: !!featureModel(aiConfig, BRAIN_DUMP_FEATURE),
     light: isLightModel(config.provider, config.model),
     structure: !!goalsProjectsEnabled,

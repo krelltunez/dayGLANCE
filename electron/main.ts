@@ -11,6 +11,7 @@ import type http from 'node:http';
 import { registerSubscriptionHandlers } from './subscription.js';
 import { registerCalendarHandlers } from './calendar.js';
 import { registerSpeechHandlers } from './speech.js';
+import { registerIntelligenceHandlers } from './intelligence.js';
 import { registerStorefrontHandlers } from './storefront.js';
 import { registerICloudHandlers } from './icloud.js';
 import { registerObsidianHandlers } from './obsidian.js';
@@ -1898,6 +1899,8 @@ app.whenReady().then(async () => {
   // Before any window exists: the preload reads speech support synchronously
   // as the renderer boots (electron/preload.ts), so the handler must be there.
   registerSpeechHandlers();
+  // The same holds for Apple Intelligence (electron/intelligence.ts).
+  registerIntelligenceHandlers();
   logStartup('storage migration: done');
 
   desktopSettings = loadDesktopSettings(app.getPath('userData'));

@@ -39,7 +39,7 @@ export function buildBrainDumpContext({
     areas: [],
     goals: [],
     projects: [],
-    tags: [...new Set(tags.map((t) => String(t).toLowerCase()))].filter((t) => t !== 'obsidian').slice(0, MAX_EXISTING_TAGS),
+    tags: [...new Set(tags.map((t) => String(t).toLowerCase()))].filter((t) => t !== 'obsidian').slice(0, limits.maxExistingTags ?? MAX_EXISTING_TAGS),
     // alias → id, and id → alias for the entries listed.
     ids: { areas: new Map(), goals: new Map(), projects: new Map() },
   };

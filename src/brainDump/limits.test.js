@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateTokens, limitsFor, measureInput, TEXT_FILE } from './limits.js';
+import { appleLimits, estimateTokens, limitsFor, measureInput, TEXT_FILE } from './limits.js';
 
 describe('estimateTokens', () => {
   it('counts four characters to a token for Latin text, rounding up', () => {
@@ -47,6 +47,49 @@ describe('measureInput', () => {
     expect(limitsFor('openai').numCtx).toBeUndefined();
     // The window has room for the input cap, the prompt and an answer.
     expect(limitsFor('ollama').maxInputTokens).toBeLessThan(limitsFor('ollama').numCtx / 2);
+  });
+});
+
+// Apple's on-device model (docs/apple-intelligence.md): one small window for
+// the prompt, the text and the answer together.
+describe('the on-device model', () => {
+  it('takes about a page at the documented window, and more on a device with a larger one', () => {
+    expect(appleLimits(4096).maxInputTokens).toBe(1000);
+    expect(appleLimits(8192).maxInputTokens).toBe(2600);
+    expect(limitsFor('apple', 4096)).toEqual(appleLimits(4096));
+  });
+
+  // MUTATION: size the text by the window alone, and a text that "fits"
+  // leaves no room for the prompt or for a single task of the answer.
+  it('leaves most of the window for the prompt and the answer', () => {
+    for (const size of [4096, 8192, 32768]) {
+      const { maxInputTokens } = appleLimits(size);
+      expect(maxInputTokens).toBeLessThan((size - 1600) / 2);
+      expect(maxInputTokens).toBeGreaterThan(size / 5);
+    }
+  });
+
+  it('sends a shorter list of what exists, to fit', () => {
+    expect(appleLimits(4096).maxExistingProjects).toBeLessThan(limitsFor('ollama').maxExistingProjects);
+    expect(appleLimits(4096).maxExistingTags).toBe(20);
+    expect(appleLimits(8192).maxExistingProjects).toBeGreaterThan(appleLimits(4096).maxExistingProjects);
+  });
+
+  it('states no output limit and no window: the system owns both', () => {
+    expect(appleLimits(4096).maxOutputTokens).toBeUndefined();
+    expect(appleLimits(4096).numCtx).toBeUndefined();
+  });
+
+  it('falls back to the documented window for a size that is not one', () => {
+    for (const size of [undefined, null, 0, -1, NaN, 'big']) expect(appleLimits(size)).toEqual(appleLimits(4096));
+    // No shell to ask in this suite: the documented window.
+    expect(limitsFor('apple')).toEqual(appleLimits(4096));
+    expect(measureInput('a'.repeat(4000), 'apple')).toMatchObject({ tokens: 1000, max: 1000, over: false });
+    expect(measureInput('a'.repeat(4004), 'apple').over).toBe(true);
+  });
+
+  it('never goes below a floor a short note still fits', () => {
+    expect(appleLimits(1200).maxInputTokens).toBe(500);
   });
 });
 

@@ -559,6 +559,8 @@ These features are **off by default**. Enable what you want; nothing runs in the
 
 Bring your own OpenAI-compatible API key (OpenAI, Ollama, OpenRouter, etc.). No key is ever stored on our servers.
 
+On an iPhone or a Mac with Apple Intelligence you can skip the key: choose **Apple Intelligence (on this device)** as the provider and the features run on Apple's on-device model. Nothing is sent anywhere. It is a small model, best for the short features and for Brain Dump on about a page of text.
+
 Once enabled in **Settings → AI**:
 
 | Feature | What it does |

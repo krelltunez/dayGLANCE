@@ -32,6 +32,15 @@ struct WebView: UIViewRepresentable {
             name: NativeHttpMessageHandler.name
         )
 
+        // Apple's on-device model, as an AI provider (src/appleIntelligence.js):
+        // a message handler for the same reasons, and because an answer takes
+        // many seconds (AppleIntelligenceMessageHandler).
+        config.userContentController.addScriptMessageHandler(
+            AppleIntelligenceMessageHandler(),
+            contentWorld: .page,
+            name: AppleIntelligenceMessageHandler.name
+        )
+
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
 

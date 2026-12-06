@@ -15,6 +15,7 @@ dist-app
 electron/native/calendar-helper/build/
 electron/native/icloud-helper/build/
 electron/native/speech-helper/build/
+electron/native/intelligence-helper/build/
 electron/*.provisionprofile
 outputs
 dayglance-android/app/src/main/assets/web
