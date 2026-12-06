@@ -25,7 +25,12 @@ export const BRAIN_DUMP_NONE = Object.freeze({ project: 'inbox', deadline: 'none
 // and in Brain Dump it found the same nine of thirteen things over three runs
 // of one note: the ones in the two paragraphs, never the four loose items in
 // the list the note ends with. So the list of tasks says how far to read.
-export const BRAIN_DUMP_TASKS_NOTE = 'Every thing the user has to do, from the first line of the text to its last. Go through each list in the text item by item';
+//
+// It names every place a task can be, and none of them more than the others.
+// The first wording ended "go through each list in the text item by item",
+// and the model then returned the list's four items and none of the nine: it
+// does what the note says last, and only that.
+export const BRAIN_DUMP_TASKS_NOTE = 'Every thing the user has to do, wherever the text says it: in a sentence, in a paragraph or in a list. Read to the last line of the text';
 
 const text = { kind: 'string' };
 const optionalText = (name, description) => ({ name, optional: true, description, value: text });

@@ -114,14 +114,21 @@ providers. Nothing is remembered between calls.
   has a word that says none, stated first in its description: `inbox` and
   `none` (`BRAIN_DUMP_NONE` in `src/brainDump/schema.js`). The proposal reads
   them by rules it already had: a project that is no alias is the Inbox, and
-  a deadline that is no date is none. **Not yet run against the model**: if
-  the dates and the filing do not improve, the next thing to try is a list
-  of allowed values for the project (`anyOf`), with `inbox` first.
-- **The list of tasks says how far to read.** This model stops early: in
-  Brain Dump it found the tasks in a note's paragraphs and never the loose
-  items in the list the note ended with. The schema's `tasks` carries a note
-  to read from the first line to the last and to go through each list item
-  by item (`BRAIN_DUMP_TASKS_NOTE`). **Not yet run against the model.**
+  a deadline that is no date is none. Run once: **the word did nothing for
+  the deadline**, every task still had a date. For the project the run
+  proves little: all four tasks it returned came back in the Inbox, where
+  they belong, but they were not the ones it had misfiled before. If the
+  filing does not hold, the next thing to try is a list of allowed values
+  for the project (`anyOf`), with `inbox` first.
+- **The list of tasks says how far to read, and favours no part of the
+  text.** This model stops early: in Brain Dump it found the tasks in a
+  note's paragraphs and never the loose items in the list the note ended
+  with. The schema's `tasks` carries a note for that
+  (`BRAIN_DUMP_TASKS_NOTE`). Its first wording ended "go through each list
+  in the text item by item", and the model then returned the list's four
+  items and none of the nine in the paragraphs: it does what the note says
+  last, and only that. The note now names sentences, paragraphs and lists
+  together. **That wording has not been run against the model.**
 - **A held answer gets a minute, and the plain question is always behind it.**
   `APPLE_GUIDED_TIMEOUT_MS`. When it runs out the model is told to stop, the
   question is asked in plain words, and no more schemas are sent until the app
@@ -196,23 +203,28 @@ speech recognition, as it does with Anthropic or Ollama.
 
 From the first real runs on a Mac (macOS 26, December 2026), on a planning
 note of about 300 words with thirteen things to do in it. The note was run
-three times: with an instruction planted in its last line, without it, and
-with it again after the fixes the first two runs led to.
+four times: with an instruction planted in its last line, without it, with
+it again after the fixes the first two runs led to, and once more after the
+changes the third led to.
 
 - **Generate subtasks** works, held to its schema.
-- **Brain Dump found nine of the thirteen**, all real, and the same nine each
-  time: the two paragraphs and the one-line request, never the four loose
-  items in the list at the end. It is usable as a first pass that a person
-  then ticks through, and no better than that.
-- **It marks every task unsure**, so none arrives ticked. That is the right
-  side to err on for this model, given the rest of this list.
+- **Brain Dump found nine of the thirteen**, all real, and the same nine on
+  three runs: the two paragraphs and the one-line request, never the four
+  loose items in the list at the end. On the fourth run, told to go through
+  each list, it found exactly those four and none of the nine. It has never
+  returned the whole note. It is usable as a first pass that a person then
+  ticks through, and no better than that.
+- **It marked every task unsure** on three runs, so none arrived ticked. The
+  four list items of the fourth run all came back sure, and ticked.
 - **It gives every task a deadline**, most of them invented. An optional
   field is one this model fills. At first "by Friday" came back as a date in
   March; with the field described as one to leave out, the dates moved to
   the right month and were still on every task. One of nine was right each
-  time: the one the note gives as a date. Since then the field has a word
-  for none, and the prompt names today's weekday and the dates of the week
-  ahead, which "by Friday" needs; neither has been run yet.
+  time: the one the note gives as a date. Giving the field a word for none
+  changed nothing: on the fourth run "buy printer ink" was due today. Nor
+  did naming the weekdays with their dates in the prompt: "Tuesday" came
+  back as a Monday eight days off. A date from this model is not to be
+  relied on.
 - **It files tasks under an existing project that has nothing to do with
   them**: eight of nine under one home-repair project, a conference talk's
   among them, and neither of the two projects the note calls for was made.

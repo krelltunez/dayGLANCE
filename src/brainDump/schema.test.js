@@ -93,11 +93,21 @@ describe('the shape the on-device model is held to', () => {
 
   // The model stopped at the note's paragraphs and never reached its list.
   // The note reaches the native side: `appleSchema` keeps a description.
-  it.each([[false], [true]])('tells the model to read the whole text, lists included (structure %s)', (structure) => {
+  it.each([[false], [true]])('tells the model to read the whole text (structure %s)', (structure) => {
     const tasks = appleSchema(brainDumpSchema(structure)).properties.find((p) => p.name === 'tasks');
     expect(tasks.description).toBe(BRAIN_DUMP_TASKS_NOTE);
-    expect(tasks.description).toContain('from the first line of the text to its last');
-    expect(tasks.description).toContain('item by item');
+    expect(tasks.description).toContain('Read to the last line of the text');
+  });
+
+  // Told to "go through each list item by item", the model returned the
+  // list's four items and dropped the nine in the paragraphs. So no kind of
+  // place is given an instruction of its own: they are named together, once.
+  it('names every place a task can be together, and singles none out', () => {
+    expect(BRAIN_DUMP_TASKS_NOTE).toContain('in a sentence, in a paragraph or in a list');
+    for (const place of ['sentence', 'paragraph', 'list']) {
+      expect(BRAIN_DUMP_TASKS_NOTE.split(place)).toHaveLength(2);
+    }
+    expect(BRAIN_DUMP_TASKS_NOTE).not.toMatch(/item by item|each list|every list/i);
   });
 
   // The two words are read by rules the proposal already had: a reference

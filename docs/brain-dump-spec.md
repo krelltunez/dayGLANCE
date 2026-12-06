@@ -291,8 +291,9 @@ nothing.
 - Today's date with its weekday, the date of each of the seven days after
   it, and the time zone (`brainDumpDays`). A date alone does not say what
   day of the week it is, and a small model cannot work it out: "Tuesday",
-  read on a Sunday, came back as that Sunday. With the list, a weekday in
-  the text is a line to copy.
+  read on a Sunday, came back as that Sunday (Gemini Nano). With the list
+  the same model gave that task no date, which is the safe side; Apple's
+  model still got it wrong. The hosted models did not need it.
 - Existing areas, open goals and open projects (status `active` or `on-hold`;
   never completed or archived), each with a **short alias** in place of its
   id: `A1`, `G1`, `P1`. Aliases are mapped back locally. They cost fewer
