@@ -93,10 +93,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         viewBinding = true
         buildConfig = true
@@ -128,6 +124,12 @@ android {
             buildConfigField("boolean", "BILLING_ENABLED", "false")
             buildConfigField("String", "LAUNCHER_PROMO_URL", "\"https://github.com/krelltunez/GLANCElauncher/releases/latest\"")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
