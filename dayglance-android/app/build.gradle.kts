@@ -207,6 +207,10 @@ dependencies {
     // Chrome Custom Tabs — privacy policy link in PermissionsRationaleActivity
     implementation(libs.browser)
 
+    // ML Kit GenAI Prompt API — Gemini Nano, the system's on-device model, as an
+    // AI provider (bridge/GeminiNanoBridge.kt, docs/gemini-nano.md)
+    implementation(libs.mlkit.genai.prompt)
+
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.json)

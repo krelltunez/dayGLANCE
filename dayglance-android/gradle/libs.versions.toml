@@ -16,6 +16,7 @@ splashscreen = "1.0.1"
 documentfile = "1.0.1"
 billing = "8.0.0"
 browser = "1.8.0"
+mlkitGenaiPrompt = "1.0.0-beta5" # beta: pin it, and read the release notes before raising it
 junit = "4.13.2"
 json = "20240303"
 junitExt = "1.2.1"
@@ -67,6 +68,11 @@ json = { group = "org.json", name = "json", version.ref = "json" }
 
 # Chrome Custom Tabs (Health Connect permission rationale — privacy policy link)
 browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
+
+# ML Kit GenAI Prompt API (Gemini Nano through AICore). The plain artifact only:
+# its Structured Output add-on (genai-schema-compiler) needs KSP 2.3.6, which
+# needs Kotlin 2.x.
+mlkit-genai-prompt = { group = "com.google.mlkit", name = "genai-prompt", version.ref = "mlkitGenaiPrompt" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }
