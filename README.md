@@ -561,6 +561,8 @@ Bring your own OpenAI-compatible API key (OpenAI, Ollama, OpenRouter, etc.). No 
 
 On an iPhone or a Mac with Apple Intelligence you can skip the key: choose **Apple Intelligence (on this device)** as the provider and the features run on Apple's on-device model. Nothing is sent anywhere. It is a small model, best for the short features and for Brain Dump on about a page of text.
 
+On an Android phone or tablet that has Gemini Nano (recent Pixel and Galaxy flagships, among others) the same goes for **Gemini Nano (on this device)**: Google's on-device model, no key, nothing sent anywhere. The first time, Settings offers to download the model.
+
 Once enabled in **Settings → AI**:
 
 | Feature | What it does |

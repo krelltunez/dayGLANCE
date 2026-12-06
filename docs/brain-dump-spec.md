@@ -258,6 +258,12 @@ documented 4,096, with 15 existing projects and 20 tags listed
 (`appleLimits`). Its window is shared by the prompt, the text and the answer,
 and overrunning it is an error rather than a shorter answer.
 
+Gemini Nano, Android's on-device model (`docs/gemini-nano.md`), has a fourth:
+about 1,400 tokens of text at its documented 4,000-token input limit, with
+the same 15 projects and 20 tags (`nanoLimits`). Its answer has a ceiling of
+its own, stated with the call, and it cannot be held to a schema: the answer
+is read leniently, and a cut-off one is reported as cut off.
+
 `estimateTokens(text)` is pure and deliberately conservative: CJK, kana and
 hangul characters count one each, everything else four characters to a token.
 The app ships Japanese and Chinese, where a character cap would be off by a

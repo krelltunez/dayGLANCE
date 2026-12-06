@@ -52,6 +52,7 @@ const { useState, useCallback } = await import('react');
 const { detachDeletedProject, reparentDeletedGoal } = await import('../utils/deleteCascade.js');
 const { reviewReducer } = await import('../brainDump/reviewModel.js');
 const appleIntelligence = await import('../appleIntelligence.js');
+const geminiNano = await import('../geminiNano.js');
 const { shredState } = await import('@glance-apps/dayglance-vault');
 
 const TEXT = `Kickoff, Tuesday. Private aside: the board is nervous about cash.
@@ -682,6 +683,95 @@ describe('on the on-device model', () => {
     // window too, and a held answer has overflowed on its own). The plain
     // question is not asked twice: the same text overflows the same window.
     expect(sent.filter((m) => m.op === 'complete').map((m) => 'schema' in m)).toEqual([true, false]);
+  });
+});
+
+// Gemini Nano, Android's on-device model (docs/gemini-nano.md): the same
+// feature through the Android shell. No schema it can be held to, so the
+// answer is read out of whatever the model wrote around it.
+describe('on Gemini Nano', () => {
+  const NANO_CONFIG = { enabled: true, provider: 'nano', apiKey: '', model: 'gemini-nano-on-device', features: { brainDump: true } };
+  const { refreshNanoStatus, resetGeminiNanoForTests, NANO_MAX_OUTPUT_TOKENS } = geminiNano;
+  let sent;
+  let status;
+  let answer;
+
+  beforeEach(async () => {
+    resetGeminiNanoForTests();
+    sent = [];
+    status = { status: 'AVAILABLE', tokenLimit: 4000, model: 'nano-v3', sdk: 36 };
+    answer = () => ({ text: 'Here is what I found:\n```json\n' + JSON.stringify(REPLY) + '\n```' });
+    const win = {};
+    win.DayGlanceGeminiNano = {
+      send: (callbackId, messageJson) => {
+        const message = JSON.parse(messageJson);
+        sent.push(message);
+        const reply = message.op === 'status' ? status : message.op === 'complete' ? answer(message) : { ok: true };
+        Promise.resolve().then(() => win.__dgGeminiNanoDispatch(callbackId, JSON.stringify(reply)));
+      },
+    };
+    globalThis.window = win;
+    await refreshNanoStatus();
+  });
+  afterEach(() => { delete globalThis.window; resetGeminiNanoForTests(); });
+
+  it('is offered once the device has the model, with a name to read', () => {
+    const h = mount({ aiConfig: NANO_CONFIG });
+    expect(h.app.brainDump.available).toBe(true);
+    expect(h.app.brainDump.provider).toBe('nano');
+    expect(h.app.brainDump.model).toBe('Gemini Nano');
+    expect(h.app.brainDump.light).toBe(true);
+  });
+
+  it('is not offered while the model is still to be downloaded', async () => {
+    status = { status: 'DOWNLOADABLE', sdk: 36 };
+    await refreshNanoStatus();
+    expect(mount({ aiConfig: NANO_CONFIG }).app.brainDump.available).toBe(false);
+  });
+
+  // D1 holds here in the strongest form: the text does not leave the device.
+  it('reads the text on the device: one message to the shell, nothing to the network', async () => {
+    const h = mount({ aiConfig: NANO_CONFIG });
+    const review = await h.app.brainDump.analyse(TEXT);
+    expect(fetchCalls).toEqual([]);
+    const calls = sent.filter((m) => m.op === 'complete');
+    expect(calls).toHaveLength(1);
+    // One text: the instructions, then the pasted text. The answer gets the
+    // model's whole ceiling.
+    expect(calls[0].text).toContain('book the venue');
+    expect(calls[0].maxOutputTokens).toBe(NANO_MAX_OUTPUT_TOKENS);
+    expect('schema' in calls[0]).toBe(false);
+    // The same proposal the hosted providers' reply makes, read out of prose.
+    expect(titles(review.tasks)).toEqual(REPLY.tasks.map((t) => t.title));
+    expect(h.app.unscheduledTasks).toEqual(SEED.unscheduledTasks);
+  });
+
+  it('runs there as the feature\'s own provider, and the main key goes nowhere', async () => {
+    const h = mount({ aiConfig: {
+      ...AI_CONFIG,
+      featureProviders: { brainDump: { provider: 'nano', apiKey: '' } },
+    } });
+    expect(h.app.brainDump.provider).toBe('nano');
+    await h.app.brainDump.analyse(TEXT);
+    expect(fetchCalls).toEqual([]);
+    expect(sent.filter((m) => m.op === 'complete')).toHaveLength(1);
+  });
+
+  it('says so when the text outgrows the model, and does not ask twice', async () => {
+    answer = () => ({ error: { case: 'REQUEST_TOO_LARGE', code: 12 } });
+    const h = mount({ aiConfig: NANO_CONFIG });
+    let thrown;
+    try { await h.app.brainDump.analyse(TEXT); } catch (err) { thrown = err; }
+    expect(classifyBrainDumpError(thrown)).toEqual({ kind: 'provider', message: 'This is too long for the on-device model' });
+    expect(sent.filter((m) => m.op === 'complete')).toHaveLength(1);
+  });
+
+  it('reports an answer that ran out of room as a cut-off answer, not as nonsense', async () => {
+    answer = () => ({ text: '{"tasks":[{"title":"Book the venue"', stopped: 'MAX_TOKENS' });
+    const h = mount({ aiConfig: NANO_CONFIG });
+    let thrown;
+    try { await h.app.brainDump.analyse(TEXT); } catch (err) { thrown = err; }
+    expect(classifyBrainDumpError(thrown).kind).toBe('truncated');
   });
 });
 

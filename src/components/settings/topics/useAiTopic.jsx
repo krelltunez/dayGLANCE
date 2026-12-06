@@ -10,17 +10,12 @@ import { testConnection, fetchProviderModels, PROVIDER_MODELS, PROVIDER_LABELS, 
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../../context/FeaturesContext.jsx';
-import { APPLE_PROVIDER, appleOffered } from '../../../appleIntelligence.js';
+import OnDeviceModelNotice from '../OnDeviceModelNotice.jsx';
+import { APPLE_PROVIDER } from '../../../appleIntelligence.js';
+import { NANO_PROVIDER } from '../../../geminiNano.js';
+import { isOnDeviceProvider, onDeviceOffered } from '../../../onDeviceAi.js';
 import useAppleIntelligenceStatus from '../../../hooks/useAppleIntelligenceStatus.js';
-
-// Why Apple Intelligence cannot be called on this device, as a locale key
-// (src/appleIntelligence.js lists the states). Null while it can.
-function appleStatusKey(state) {
-  if (state === 'available') return null;
-  if (state === 'notEnabled') return 'settings.aiAppleNotEnabled';
-  if (state === 'modelNotReady') return 'settings.aiAppleNotReady';
-  return 'settings.aiAppleUnavailable';
-}
+import useGeminiNanoStatus from '../../../hooks/useGeminiNanoStatus.js';
 
 export default function useAiTopic() {
   const { t } = useTranslation();
@@ -31,11 +26,12 @@ export default function useAiTopic() {
     aiConfig, setAiConfig, aiSuppressed, aiConnectionStatus, setAiConnectionStatus,
     aiConnectionMessage, setAiConnectionMessage, aiOllamaHelp, setAiOllamaHelp,
   } = useFeaturesCtx();
-  // Apple's on-device model: listed only where the device could run it, and
-  // re-read here so the page follows the system's settings while it is open.
-  const appleIntelligence = useAppleIntelligenceStatus();
-  const isApple = aiConfig.provider === APPLE_PROVIDER;
-  const appleProblem = isApple ? appleStatusKey(appleIntelligence.state) : null;
+  // The on-device models (Apple Intelligence, Gemini Nano): listed only where
+  // the device could run one, and re-read here so the page follows the system
+  // while it is open. Neither has a key, an address or a model to choose.
+  useAppleIntelligenceStatus();
+  useGeminiNanoStatus();
+  const isOnDevice = isOnDeviceProvider(aiConfig.provider);
   // AI sub-features can only be switched on once the provider can be called.
   const aiReady = aiHasCredentials(aiConfig);
   // The live model list fetch (see the model selector below).
@@ -58,7 +54,7 @@ export default function useAiTopic() {
               cardId="ai"
               icon={BrainCircuit}
               title={t('settings.aiFeatures')}
-              hint={isApple ? null : t('settings.aiByoApiKey')}
+              hint={isOnDevice ? null : t('settings.aiByoApiKey')}
               switchLabel={t('settings.enableAIFeatures')}
               checked={aiConfig.enabled}
               onToggle={(next) => {
@@ -72,6 +68,7 @@ export default function useAiTopic() {
                   <div>
                     <label className={`block text-sm ${textSecondary} mb-1`}>{t('settings.aiProvider')}</label>
                     <select
+                      data-ai-provider-select
                       value={aiConfig.provider}
                       onChange={(e) => {
                         const provider = e.target.value;
@@ -91,13 +88,15 @@ export default function useAiTopic() {
                         // A config restored from another device can name it
                         // where it cannot run: it stays listed so the select
                         // shows what is chosen, with the reason below.
-                        .filter(([key]) => key !== APPLE_PROVIDER || isApple || appleOffered())
+                        .filter(([key]) => !isOnDeviceProvider(key) || key === aiConfig.provider || onDeviceOffered(key))
                         .map(([key, label]) => (
                         <option key={key} value={key}>
                           {key === 'ollama'
                             ? t('settings.aiProviderOllama', { defaultValue: 'Ollama (Local)' })
                             : key === APPLE_PROVIDER
                               ? t('settings.aiProviderApple')
+                            : key === NANO_PROVIDER
+                              ? t('settings.aiProviderNano')
                             : key === 'custom'
                               ? t('settings.aiProviderCustom', { defaultValue: 'Custom (OpenAI-compatible)' })
                               : label}
@@ -106,18 +105,13 @@ export default function useAiTopic() {
                     </select>
                   </div>
 
-                  {/* Apple Intelligence has no key, address or model to
+                  {/* An on-device model has no key, address or model to
                       choose: what it is, and why it cannot run when it
                       cannot. */}
-                  {isApple && (
-                    <div data-ai-apple-info className="space-y-1">
-                      <p className={`text-xs ${textSecondary}`}>{t('settings.aiAppleInfo')}</p>
-                      {appleProblem && <p className="text-xs text-amber-500" data-ai-apple-problem={appleIntelligence.state}>{t(appleProblem)}</p>}
-                    </div>
-                  )}
+                  {isOnDevice && <OnDeviceModelNotice provider={aiConfig.provider} textSecondary={textSecondary} />}
 
                   {/* API Key */}
-                  {aiConfig.provider !== 'ollama' && !isApple && (
+                  {aiConfig.provider !== 'ollama' && !isOnDevice && (
                     <div>
                       <label className={`block text-sm ${textSecondary} mb-1`}>
                         <Key size={12} className="inline mr-1" />
@@ -167,7 +161,7 @@ export default function useAiTopic() {
                       Gemini report), so the list can be refreshed from
                       the provider and any id can be typed. A model not
                       in the list shows as "Other" with the id editable. */}
-                  {!isApple && (
+                  {!isOnDevice && (
                   <div>
                     <label className={`block text-sm ${textSecondary} mb-1`}>{t('settings.aiModel')}</label>
                     {(() => {
@@ -297,7 +291,7 @@ export default function useAiTopic() {
                   {/* Per-feature toggles */}
                   <div className="space-y-2 mt-2">
                     <p className={`text-xs font-medium ${textSecondary}`}>{t('settings.aiFeaturesList')}</p>
-                    {!aiReady && !isApple && <p className="text-xs text-amber-500" data-ai-needs-key>{t('settings.aiNeedsKey')}</p>}
+                    {!aiReady && !isOnDevice && <p className="text-xs text-amber-500" data-ai-needs-key>{t('settings.aiNeedsKey')}</p>}
                     {[
                       { key: 'voiceTaskInput', label: t('settings.aiVoiceTaskInput'), icon: <Mic size={12} /> },
                       { key: 'morningSummary', label: t('settings.aiMorningSummary'), icon: <Sun size={12} /> },
@@ -341,7 +335,6 @@ export default function useAiTopic() {
                       <BrainDumpProviderSettings
                         aiConfig={aiConfig}
                         setAiConfig={setAiConfig}
-                        appleState={appleIntelligence.state}
                         darkMode={darkMode}
                         borderClass={borderClass}
                         textSecondary={textSecondary}

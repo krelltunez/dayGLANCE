@@ -1,0 +1,208 @@
+# Gemini Nano as an AI provider
+
+Status: built, compiled and unit-tested by CI, **not yet run on a device with
+the model** (December 2026). See "What is verified".
+
+## Summary
+
+On an Android phone or tablet that has Gemini Nano there is one more choice in
+**Settings → AI Features → Provider**: **Gemini Nano (on this device)**. It is
+Google's on-device language model, the one the system's own AI features use,
+served by AICore and called through ML Kit's GenAI Prompt API. No key, no
+account, no cost, and the text never leaves the device.
+
+It is the Android counterpart of Apple Intelligence
+(`docs/apple-intelligence.md`) and follows the same design: a provider like
+the others, so every feature that calls `aiComplete` or `aiJSON` works with it
+unchanged, and it can be Brain Dump's own provider while a hosted one does the
+rest (`docs/brain-dump-spec.md`, "Its own provider").
+
+It is a small model with a small input limit, so it suits the short features
+and takes about a page in Brain Dump.
+
+## Where it is offered
+
+| Device says | Provider menu | Settings shows |
+|---|---|---|
+| `AVAILABLE` | listed | what it is; features unlock |
+| `DOWNLOADABLE` | listed | "not on this device yet" and **Download the model** |
+| `DOWNLOADING` | listed | "Downloading the model… 40%" |
+| `UNAVAILABLE`, or the library could not be asked, on Android 14 or later | listed | "not available on this device right now", with the library's word |
+| the same on Android 13 or earlier | not listed | nothing |
+| iPhone, Mac, web, Windows, Linux | not listed | nothing |
+
+Which devices have the model is Google's list and it changes: recent Pixel and
+Galaxy S flagships and a growing number of others. The app never decides by
+model name. It asks the device (`checkStatus`) and shows what it says.
+
+"Unavailable" on a recent Android is listed, with the reason, because that is
+also what a supported phone answers until AICore has fetched its
+configuration: such a phone should be told what is missing, not shown nothing.
+Android 13 and earlier never had AICore, so those are not shown a provider
+they would only see an apology for.
+
+The model is a download of a few gigabytes that the system owns and shares
+between apps. The app starts it only when the user presses **Download the
+model**. It carries on if the app is closed, and Settings follows it.
+
+The AI settings are per device, so choosing it on the phone changes nothing
+elsewhere. A config restored from a backup onto a device without the model
+keeps the choice visible, with the reason, and every feature locked.
+
+## How it is reached
+
+```
+src/ai.js  ──►  src/geminiNano.js  ──►  window.DayGlanceGeminiNano.send(id, json)
+ (provider 'nano')      ▲                 GeminiNanoBridge.kt  ──►  ML Kit GenAI Prompt API  ──►  AICore
+                        │                         │
+                        └── window.__dgGeminiNanoDispatch(id, replyText)
+                            window.__dgGeminiNanoEvent(text)      (download progress)
+```
+
+One entry point, four messages:
+
+| Message | Reply |
+|---|---|
+| `{ op: 'status' }` | `{ status, tokenLimit?, model?, sdk }` or `{ error, sdk }` |
+| `{ op: 'download' }` | `{ ok }` or `{ error }`, when the download ends |
+| `{ op: 'complete', id, text, maxOutputTokens? }` | `{ text, stopped? }` or `{ error: { case, code?, message?, retryDelayMs? } }` |
+| `{ op: 'cancel', id }` | `{ ok }` |
+
+**One Kotlin file calls the library**:
+`dayglance-android/app/src/main/java/com/dayglance/app/bridge/GeminiNanoBridge.kt`.
+The shapes it answers with, and what it accepts from the page, are in
+`GeminiNanoProtocol.kt` beside it, which needs no model and no WebView and is
+held by JVM unit tests.
+
+**The native side decides nothing.** It reports the library's own words (the
+status name, the error code's name) and `src/geminiNano.js` decides what they
+mean, where it is tested. A code the library adds later arrives as `CODE_n`
+and is an unclassified failure until the page learns it.
+
+Each completion is one request of one text: the instructions, a blank line,
+the prompt. Nothing is remembered between calls.
+
+## Rules
+
+- **`aiHasCredentials` is the gate.** For this provider it is "the device says
+  the model is available", never "there is a key": a key left in the config
+  from another provider does not switch anything on.
+- **The device is asked only where the answer is used.** Asking wakes AICore,
+  so nothing is asked at start. It is asked while Settings is open, and while
+  a feature runs on this provider (the main one or Brain Dump's own): then on
+  start, on every return to the app, and every five seconds while a download
+  runs. A bridge that fails to answer leaves the last known state alone.
+- **The app's config gets a new identity when the status changes** (App.jsx),
+  because the gate reads the module, not the config, and consumers are
+  memoised on the config.
+- **No answer is held to a schema.** The library's structured output is
+  generated at build time from annotated Kotlin classes, so the app's
+  run-time shapes (`options.schema`) cannot use it. An answer asked for as
+  JSON is read by `parseAiJSON`, the lenient reader the other small models
+  already rely on. This is the main difference from Apple Intelligence, and
+  the first thing to look at if answers come back malformed.
+- **An output ceiling is always stated.** The library's default has been a
+  few hundred tokens, which cuts a list of subtasks short. A call that names
+  none gets `NANO_DEFAULT_OUTPUT_TOKENS`; none goes above the model's own
+  ceiling (`NANO_MAX_OUTPUT_TOKENS`).
+- **The ceiling is a help, never a requirement.** If a call with one fails
+  for a reason the app has no word for, the same call is made once without
+  it; if that answers, no ceiling is stated until the app restarts
+  (`nanoCeilingState`), and the case is logged.
+- **A cut-off answer is reported as one.** The model says when it stopped at
+  the ceiling (`stopped: 'MAX_TOKENS'`), and the app reports `truncated` as it
+  does for the hosted providers. Half a list is never read as the list.
+- **A busy model is asked again, twice at most.** AICore serves one request
+  at a time across the whole phone. `BUSY` is retried after the wait the
+  library names, or one second then two, never more than ten.
+- **Nothing else is retried.** The same text overflows the same limit, and a
+  spent allowance is not refilled by asking.
+- **Only while the app is on screen.** The system refuses a call from the
+  background (`BACKGROUND_USE_BLOCKED`), and every call here starts from a
+  tap. The bridge is not on the headless refresh's allowlist
+  (`src/headless/headlessMode.js`), and must not be added to it.
+- **A call ends.** `nanoComplete` gives up after `NANO_TIMEOUT_MS` (three
+  minutes), tells the shell to stop, and reports `reason: 'timeout'`.
+- **The callback id is validated before it is used.** It is interpolated into
+  the script the shell evaluates, so only `[a-z0-9_]{1,40}` is accepted, and
+  the reply itself travels as a quoted string literal that the page parses,
+  never as code.
+- **The library needs a Kotlin 2.3 compiler.** `genai-prompt` is built with
+  Kotlin 2.4 and brings its standard library; an older compiler cannot read
+  it. `gradle/libs.versions.toml` says so beside the version.
+
+## Limits
+
+The input has a limit of its own, about 4,000 tokens, and the answer a
+ceiling of its own, 4,096. The device reports its input limit
+(`getTokenLimit`), and the app sizes by that when it is given.
+
+Brain Dump (`nanoLimits` in `src/brainDump/limits.js`): the prompt and its
+lists are budgeted 1,600 tokens, and the text gets three fifths of the rest.
+Not all of it, because the token estimate is rough and the answer to a full
+page has to fit its ceiling.
+
+| Input limit | Text | Existing projects listed | Existing tags listed |
+|---|---|---|---|
+| 4,000 | 1,400 tokens (about 1,000 English words) | 15 | 20 |
+| 8,000 | 3,800 tokens | 40 | 50 |
+
+These are starting values. The other features send what they always send:
+the short ones fit easily, and the weekly summary or a busy day's schedule
+may not, failing with "This is too long for the on-device model". Nothing is
+trimmed for this provider yet.
+
+The system also keeps an allowance per app
+(`PER_APP_BATTERY_USE_QUOTA_EXCEEDED`). Running out says so and is not
+retried.
+
+Voice transcription through the provider is not available with it: voice
+input uses the platform's own speech recognition.
+
+## What is verified
+
+- The web layer, by tests: status, the offered rule, the download, error
+  classification, the busy retry, the output ceiling and its fallback,
+  cancellation, the gate, Test Connection, Brain Dump end to end over a
+  scripted shell (`src/geminiNano.test.js`,
+  `src/components/settings/OnDeviceModelNotice.test.jsx`,
+  `src/hooks/useBrainDump.scenarios.test.js`).
+- Settings, in a real browser over a stand-in bridge: the provider is listed,
+  the download runs with its progress, Test Connection answers, and nothing
+  is asked of the bridge before Settings opens.
+- The Kotlin, by CI (`android.yml`): the bridge compiles against the library
+  in both flavors, and the protocol's unit tests pass
+  (`GeminiNanoProtocolTest`).
+
+Not verified by anything automatic, and to be checked by hand on a phone with
+Gemini Nano:
+
+- A real status, download and answer from the model. No part of this has
+  called AICore.
+- That the device accepts an output ceiling (the fallback covers a refusal).
+- What `getTokenLimit` and `getBaseModelName` report. Test Connection shows
+  both ("Model: … · input limit … tokens").
+- How well the model keeps to JSON without a schema, on Generate subtasks and
+  Brain Dump.
+- The release build. CI builds debug only, and the release build is minified.
+  The bridge's methods are kept by the default `@JavascriptInterface` rule
+  and the library ships its own rules, but nothing has run them.
+
+To check by hand: Settings → AI Features → Provider → Gemini Nano, download
+the model if asked, press Test Connection, then try Generate subtasks on a
+task.
+
+Use of the library is under Google's ML Kit terms, including the "ML Kit
+GenAI API Additional Terms".
+
+## Later
+
+- **Structured output.** The library can hold an answer to a class
+  (`@Generable`, a KSP processor). It would need a Kotlin class per shape,
+  kept equal to the prompts as `src/brainDump/schema.test.js` does for
+  Apple's schema. Worth it if the lenient reader turns out not to be enough.
+- **A cached prefix.** The library can keep a prompt's fixed first part warm
+  (`PromptPrefix`) on some devices. It stores that text on disk, and the
+  instructions here carry the user's project and tag names, so it stays off.
+- **Warm-up.** `warmup()` before the first call shortens it. It also wakes
+  AICore for a call that may never come.
