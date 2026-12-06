@@ -129,7 +129,9 @@ the prompt. Nothing is remembered between calls.
   never as code.
 - **The library needs a Kotlin 2.3 compiler.** `genai-prompt` is built with
   Kotlin 2.4 and brings its standard library; an older compiler cannot read
-  it. `gradle/libs.versions.toml` says so beside the version.
+  it. The Android Gradle plugin follows the compiler: its R8 has to read the
+  metadata that compiler writes (8.13.2 for Kotlin 2.3).
+  `gradle/libs.versions.toml` says so beside each version.
 
 ## Limits
 
@@ -188,13 +190,12 @@ Gemini Nano:
   both flavors) and that passes, but nothing has installed and run a minified
   build with the library in it.
 
-R8 prints a warning there, a dozen times a flavor: "An error occurred when
-parsing kotlin metadata". The R8 that comes with the Android Gradle plugin in
-use (8.9.1) predates Kotlin 2.3, and the library's own classes are Kotlin
-2.4. It shrinks the code all the same and leaves that metadata as it found
-it. Only Kotlin reflection reads the metadata, and the app uses none, so
-nothing depends on it. A newer plugin clears the warning (Google's table:
-R8 8.13.19 for Kotlin 2.3, 9.1.29 for 2.4); that is a change of its own.
+The shrinker has to be able to read what the compiler writes. The R8 that
+came with Android Gradle plugin 8.9.1 predates Kotlin 2.3 and warned, a dozen
+times a flavor, "An error occurred when parsing kotlin metadata". Plugin
+8.13.2 brings R8 8.13.19, which reads it, and the step is clean. A warning
+like that after a Kotlin or library bump means the plugin is behind again
+(Google's table: developer.android.com/studio/build/kotlin-d8-r8-versions).
 
 To check by hand: Settings → AI Features → Provider → Gemini Nano, download
 the model if asked, press Test Connection, then try Generate subtasks on a
