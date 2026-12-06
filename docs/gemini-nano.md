@@ -1,7 +1,8 @@
 # Gemini Nano as an AI provider
 
-Status: built, compiled and unit-tested by CI, **not yet run on a device with
-the model** (December 2026). See "What is verified".
+Status: built, compiled and unit-tested by CI, and **run on a Samsung phone
+with the model** (December 2026): Brain Dump answers, and well. See "What the
+model is like" and "What is verified".
 
 ## Summary
 
@@ -161,6 +162,30 @@ retried.
 Voice transcription through the provider is not available with it: voice
 input uses the platform's own speech recognition.
 
+## What the model is like
+
+From the first real run, Brain Dump on a Samsung phone (December 2026), on
+the same planning note of about 300 words that Apple's on-device model was
+given (`docs/apple-intelligence.md`, "What the model is like"):
+
+- **It found all thirteen things to do**, and left out what belongs to other
+  people, the opinions and the decision already made. Apple's model found
+  nine.
+- **The JSON was read without a schema.** The lenient reader was enough.
+- **The structure was right**: a new goal for the kitchen, a new project for
+  its four tasks, the rest in the Inbox. The one dated task got its date and
+  its urgency.
+- **It is too sure.** "Maybe look into a standing desk at some point? not
+  sure it's worth it" arrived ticked, as a plain task.
+- **A weekday is not a date it can be trusted with.** "Call the dentist
+  Tuesday at 3pm", read on a Sunday, came back due today, and the time was
+  dropped from the title.
+- **Its tags are guesses.** Contractor quotes for a kitchen were tagged
+  `automotive`.
+
+So with this provider the review is for the dates and the doubtful items, not
+for whether the tasks are there.
+
 ## What is verified
 
 - The web layer, by tests: status, the offered rule, the download, error
@@ -179,13 +204,13 @@ input uses the platform's own speech recognition.
 Not verified by anything automatic, and to be checked by hand on a phone with
 Gemini Nano:
 
-- A real status, download and answer from the model. No part of this has
-  called AICore.
+- The download from Settings, its progress, and Test Connection's line
+  ("Model: … · input limit … tokens"): a real answer has come from the model,
+  so the status and the call work, but nobody has reported these three.
 - That the device accepts an output ceiling (the fallback covers a refusal).
 - What `getTokenLimit` and `getBaseModelName` report. Test Connection shows
   both ("Model: … · input limit … tokens").
-- How well the model keeps to JSON without a schema, on Generate subtasks and
-  Brain Dump.
+- Generate subtasks, and the other short features, on the model.
 - The release build on a device. CI shrinks it (`android.yml`, the R8 step,
   both flavors) and that passes, but nothing has installed and run a minified
   build with the library in it.
