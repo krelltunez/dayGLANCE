@@ -6,7 +6,8 @@ name: Android
 #
 # Debug builds only: no keystore, no web assets (the release-only asset guard in
 # app/build.gradle.kts does not run). Both distribution flavors are unit-tested,
-# since `play` and `github` compile different BuildConfig values.
+# since `play` and `github` compile different BuildConfig values. The release
+# build's code shrinking is run too, without producing an app.
 #
 # The unit tests also read dayglance-ios/TestFixtures (the shared widget snapshot
 # fixture), so a change there runs this too.
@@ -64,6 +65,14 @@ jobs:
 
       - name: Build and unit-test
         run: ./gradlew --stacktrace :app:assembleGithubDebug :app:testPlayDebugUnitTest :app:testGithubDebugUnitTest
+
+      # The release build is minified and the debug build is not, so a library
+      # R8 cannot shrink (a class it names that is not there) would otherwise
+      # first fail on the machine building a release. This runs R8 alone: it
+      # needs no keystore, and stops short of the step that asks for the web
+      # assets.
+      - name: Shrink the release build
+        run: ./gradlew --stacktrace :app:minifyGithubReleaseWithR8 :app:minifyPlayReleaseWithR8
 
       - name: Upload test reports
         if: failure()
