@@ -184,9 +184,17 @@ Gemini Nano:
   both ("Model: … · input limit … tokens").
 - How well the model keeps to JSON without a schema, on Generate subtasks and
   Brain Dump.
-- The release build. CI builds debug only, and the release build is minified.
-  The bridge's methods are kept by the default `@JavascriptInterface` rule
-  and the library ships its own rules, but nothing has run them.
+- The release build on a device. CI shrinks it (`android.yml`, the R8 step,
+  both flavors) and that passes, but nothing has installed and run a minified
+  build with the library in it.
+
+R8 prints a warning there, a dozen times a flavor: "An error occurred when
+parsing kotlin metadata". The R8 that comes with the Android Gradle plugin in
+use (8.9.1) predates Kotlin 2.3, and the library's own classes are Kotlin
+2.4. It shrinks the code all the same and leaves that metadata as it found
+it. Only Kotlin reflection reads the metadata, and the app uses none, so
+nothing depends on it. A newer plugin clears the warning (Google's table:
+R8 8.13.19 for Kotlin 2.3, 9.1.29 for 2.4); that is a change of its own.
 
 To check by hand: Settings → AI Features → Provider → Gemini Nano, download
 the model if asked, press Test Connection, then try Generate subtasks on a
