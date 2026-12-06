@@ -107,6 +107,16 @@ providers. Nothing is remembered between calls.
   subtask schema asks for five to eight and says not to skip a step
   (`AI_SUBTASKS_SCHEMA`). A schema cannot make the model know more: the same
   answer heated a stove to 350°F.
+- **A field that is usually empty gets a word for empty.** This model fills
+  a field it is allowed to leave out. In Brain Dump it gave every task a
+  date and filed nearly all of them under an existing project, with both
+  fields optional. So a task's project and deadline are required, and each
+  has a word that says none, stated first in its description: `inbox` and
+  `none` (`BRAIN_DUMP_NONE` in `src/brainDump/schema.js`). The proposal reads
+  them by rules it already had: a project that is no alias is the Inbox, and
+  a deadline that is no date is none. **Not yet run against the model**: if
+  the dates and the filing do not improve, the next thing to try is a list
+  of allowed values for the project (`anyOf`), with `inbox` first.
 - **A held answer gets a minute, and the plain question is always behind it.**
   `APPLE_GUIDED_TIMEOUT_MS`. When it runs out the model is told to stop, the
   question is asked in plain words, and no more schemas are sent until the app

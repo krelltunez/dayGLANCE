@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAIN_DUMP_TRANSLATE_SCHEMA, brainDumpSchema } from './schema.js';
+import { BRAIN_DUMP_NONE, BRAIN_DUMP_TRANSLATE_SCHEMA, brainDumpSchema } from './schema.js';
 import { appleSchema } from '../appleIntelligence.js';
 import { brainDumpSystemPrompt, brainDumpTranslateSystemPrompt } from '../ai-prompts.js';
 import { buildBrainDumpContext } from './context.js';
@@ -55,17 +55,30 @@ describe('the shape the on-device model is held to', () => {
     expect(names(brainDumpSchema(true))).toEqual(['language', 'goals', 'projects', 'tasks']);
   });
 
-  // What the prompt writes as null the schema lets the model leave out, and
-  // nothing else: a title or a quote left out is an item that cannot be shown.
-  it('lets the model leave out exactly what the prompt writes as null', () => {
+  // What the prompt writes as null the schema gives the model a way to say,
+  // and nothing else: a title or a quote left out is an item that cannot be
+  // shown. The way is to leave the field out, or, for a task's project and
+  // deadline, a word: this model fills a field it may leave out.
+  it('gives the model a way to say none for exactly what the prompt writes as null', () => {
     const optional = (node) => node.properties.filter((p) => p.optional).map((p) => p.name);
+    const worded = (node) => node.properties.filter((p) => !p.optional && Object.hasOwn(BRAIN_DUMP_NONE, p.name)).map((p) => p.name);
     const nulls = (entry) => Object.entries(entry).filter(([, v]) => v === null).map(([k]) => k);
     const example = promptExample(true);
     const schema = brainDumpSchema(true);
     const list = (name) => schema.properties.find((p) => p.name === name).value.items;
-    expect(optional(list('tasks'))).toEqual(nulls(example.tasks[0]));
+    expect([...worded(list('tasks')), ...optional(list('tasks'))]).toEqual(nulls(example.tasks[0]));
+    expect(worded(list('tasks'))).toEqual(['project', 'deadline']);
     expect(optional(list('goals'))).toEqual(nulls(example.goals[0]));
     expect(optional(list('projects'))).toEqual(nulls(example.projects[0]));
+  });
+
+  // The word comes first: a description that opens with what to copy is one
+  // this model copies from.
+  it('tells the model the word for none before anything else', () => {
+    const property = (name) => brainDumpSchema(true).properties.find((p) => p.name === 'tasks').value.items.properties.find((p) => p.name === name);
+    expect(property('project').description.startsWith('"inbox" unless')).toBe(true);
+    expect(property('deadline').description.startsWith('"none" unless')).toBe(true);
+    expect(brainDumpSchema(false).properties.find((p) => p.name === 'tasks').value.items.properties.map((p) => p.name)).not.toContain('project');
   });
 
   it('an answer with the optional fields left out reads as one with nulls', () => {
@@ -76,5 +89,30 @@ describe('the shape the on-device model is held to', () => {
     const read = (raw) => normalizeBrainDumpReply(raw, { text, context, openTasks: [], todayDate: '2026-12-06' });
     expect(read(lean)).toEqual(read(full));
     expect(read(lean).tasks).toHaveLength(1);
+  });
+
+  // The two words are read by rules the proposal already had: a reference
+  // that resolves to nothing is the Inbox, and a deadline has to be a date.
+  it('an answer with the words for none reads as one with nulls', () => {
+    const text = 'Book the hall by Friday and send the invitations.';
+    const context = buildBrainDumpContext({
+      structure: true,
+      todayDate: '2026-12-06',
+      projects: [{ id: 'proj-1', title: 'Summer party', status: 'active' }],
+    });
+    const task = { title: 'Book the hall', duration: null, priority: 0, tags: [], notes: '', quote: 'Book the hall', sure: true };
+    const read = (fields) => normalizeBrainDumpReply(
+      { language: 'en', goals: [], projects: [], tasks: [{ ...task, ...fields }] },
+      { text, context, openTasks: [], todayDate: '2026-12-06' },
+    );
+    const nulls = read({ project: null, deadline: null });
+    expect(read({ project: BRAIN_DUMP_NONE.project, deadline: BRAIN_DUMP_NONE.deadline })).toEqual(nulls);
+    expect(read({ project: 'Inbox', deadline: 'None' })).toEqual(nulls);
+    expect(nulls.tasks[0].dest).toEqual({ kind: 'inbox' });
+    expect(nulls.tasks[0].deadline).toBeNull();
+    // And a real answer is still read as one.
+    const filed = read({ project: context.projects[0].alias, deadline: '2026-12-11' });
+    expect(filed.tasks[0].dest).toEqual({ kind: 'project', id: 'proj-1' });
+    expect(filed.tasks[0].deadline).toBe('2026-12-11');
   });
 });
