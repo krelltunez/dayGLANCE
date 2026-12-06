@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { aiAnswerExcerpt, aiSubtasksFailure, readAiSubtasks } from './aiSubtasks.js';
+import { AI_SUBTASKS_SCHEMA, aiAnswerExcerpt, aiSubtasksFailure, readAiSubtasks } from './aiSubtasks.js';
+import { appleSchema } from '../appleIntelligence.js';
+import { aiSubtasksSystemPrompt } from '../ai-prompts.js';
 
 describe('the answer the prompt asks for', () => {
   it('is read as it is', () => {
@@ -96,5 +98,26 @@ describe('why nothing came', () => {
     expect(aiAnswerExcerpt('x'.repeat(1000))).toBe(`${'x'.repeat(240)}…`);
     expect(aiAnswerExcerpt('a\n\tb')).toBe('a b');
     for (const nothing of [undefined, null, 42, '', '   ']) expect(aiAnswerExcerpt(nothing)).toBe('');
+  });
+});
+
+describe('the shape the on-device model is held to', () => {
+  it('is a schema the native side takes whole', () => {
+    expect(appleSchema(AI_SUBTASKS_SCHEMA)).toEqual(AI_SUBTASKS_SCHEMA);
+  });
+
+  it('is the shape the prompt describes, and the reader reads', () => {
+    const list = AI_SUBTASKS_SCHEMA.properties[0];
+    const names = list.value.items.properties.map((p) => p.name);
+    expect(list.name).toBe('subtasks');
+    expect(names).toEqual(['title', 'duration']);
+    // The prompt every provider gets names the same keys and the same count.
+    const prompt = aiSubtasksSystemPrompt();
+    for (const key of ['subtasks', ...names]) expect(prompt, key).toContain(`"${key}"`);
+    expect(prompt).toContain('3–8');
+    expect([list.value.min, list.value.max]).toEqual([3, 8]);
+    // An answer of that shape comes through the reader untouched.
+    const answer = { subtasks: [{ title: 'Measure flour and milk', duration: 20 }, { title: 'Heat the pan', duration: 5 }, { title: 'Cook', duration: 15 }] };
+    expect(readAiSubtasks(answer)).toEqual(answer.subtasks);
   });
 });

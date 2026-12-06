@@ -22,6 +22,14 @@ import FoundationModels
 ///   complete  {"text": "..."}
 ///             {"error": {"case": "...", "type": "...", "message": "..."}}
 ///
+/// A `complete` may carry a schema: the shape of the answer, as a JSON string
+/// in the web layer's own small notation (see `dynamicSchema`). The model is
+/// then held to it while it writes (guided generation), and `text` is the
+/// answer as JSON. Asked for JSON in plain words this model closes a list
+/// with the wrong bracket often enough to matter; held to a schema it cannot.
+/// A schema this file cannot build is answered with the case "badSchema",
+/// and the web layer asks again without one.
+///
 /// The app deploys to systems older than the framework (iOS 16, macOS 11), so
 /// every use is behind an availability check and the framework is weak-linked;
 /// on an older system `status` answers "unsupported" and nothing else is
@@ -45,10 +53,10 @@ enum AppleIntelligenceCore {
 
     /// The reply to `{op: "complete"}`: one answer, from a session made for
     /// this call and dropped after it. Nothing is remembered between calls.
-    static func complete(instructions: String, prompt: String) async -> String {
+    static func complete(instructions: String, prompt: String, schema: String? = nil) async -> String {
         #if canImport(FoundationModels) && !arch(x86_64)
         if #available(iOS 26.0, macOS 26.0, *) {
-            return await respond(instructions: instructions, prompt: prompt)
+            return await respond(instructions: instructions, prompt: prompt, schema: schema)
         }
         #endif
         return failure(named: "unavailable", message: "")
@@ -80,17 +88,123 @@ enum AppleIntelligenceCore {
     }
 
     @available(iOS 26.0, macOS 26.0, *)
-    private static func respond(instructions: String, prompt: String) async -> String {
+    private static func respond(instructions: String, prompt: String, schema: String?) async -> String {
         guard case .available = SystemLanguageModel.default.availability else {
             return failure(named: "unavailable", message: "")
+        }
+        // Built before the session: a schema that cannot be built is the
+        // caller's mistake, and is told apart from anything the model says.
+        var shape: GenerationSchema?
+        if let schema, !schema.isEmpty {
+            do {
+                shape = try generationSchema(from: schema)
+            } catch {
+                return failure(named: "badSchema", message: String(describing: error))
+            }
         }
         do {
             let session = LanguageModelSession(instructions: instructions.isEmpty ? nil : instructions)
             // The same temperature the hosted providers are called with.
-            let response = try await session.respond(to: prompt, options: GenerationOptions(temperature: 0.3))
+            let options = GenerationOptions(temperature: 0.3)
+            if let shape {
+                // The instructions already describe the shape, in the words
+                // every provider gets, so the schema is not put in the prompt
+                // a second time: the window is small and the answer is held
+                // to the schema either way.
+                let response = try await session.respond(to: prompt, schema: shape, includeSchemaInPrompt: false, options: options)
+                return json(["text": response.content.jsonString, "guided": true])
+            }
+            let response = try await session.respond(to: prompt, options: options)
             return json(["text": response.content])
         } catch {
             return failure(for: error)
+        }
+    }
+
+    // MARK: - The answer's shape
+
+    private struct SchemaProblem: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    /// The web layer's schema, as the framework's. The notation is the web
+    /// layer's own (src/appleIntelligence.js), small on purpose:
+    ///   {"kind": "object", "properties": [{"name", "description"?, "optional"?, "value": <schema>}]}
+    ///   {"kind": "array", "items": <schema>, "min"?, "max"?}
+    ///   {"kind": "string", "anyOf"?: [..]}
+    ///   {"kind": "integer", "min"?, "max"?}   {"kind": "number"}   {"kind": "boolean"}
+    /// Properties are a list, not a dictionary: the model writes them in the
+    /// order given, and a dictionary would lose it on the way here.
+    @available(iOS 26.0, macOS 26.0, *)
+    private static func generationSchema(from text: String) throws -> GenerationSchema {
+        guard let data = text.data(using: .utf8),
+              let node = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw SchemaProblem(description: "the schema is not a JSON object")
+        }
+        guard node["kind"] as? String == "object" else {
+            throw SchemaProblem(description: "the schema's root is not an object")
+        }
+        // Every object but the root is a dependency the others refer to by
+        // name, which is how the framework resolves a nested type.
+        var dependencies: [DynamicGenerationSchema] = []
+        let root = try objectSchema(node, name: "Answer", dependencies: &dependencies)
+        return try GenerationSchema(root: root, dependencies: dependencies)
+    }
+
+    @available(iOS 26.0, macOS 26.0, *)
+    private static func objectSchema(_ node: [String: Any], name: String, dependencies: inout [DynamicGenerationSchema]) throws -> DynamicGenerationSchema {
+        guard let listed = node["properties"] as? [[String: Any]], !listed.isEmpty else {
+            throw SchemaProblem(description: "\(name) has no properties")
+        }
+        var properties: [DynamicGenerationSchema.Property] = []
+        for entry in listed {
+            guard let key = entry["name"] as? String, !key.isEmpty, let value = entry["value"] as? [String: Any] else {
+                throw SchemaProblem(description: "\(name) has a property without a name or a value")
+            }
+            properties.append(DynamicGenerationSchema.Property(
+                name: key,
+                description: entry["description"] as? String,
+                schema: try dynamicSchema(value, name: "\(name)_\(key)", dependencies: &dependencies),
+                isOptional: entry["optional"] as? Bool ?? false
+            ))
+        }
+        return DynamicGenerationSchema(name: name, description: node["description"] as? String, properties: properties)
+    }
+
+    /// `name` is where this node sits in the schema, and is the type name of
+    /// an object found there: unique by construction, as the framework needs.
+    @available(iOS 26.0, macOS 26.0, *)
+    private static func dynamicSchema(_ node: [String: Any], name: String, dependencies: inout [DynamicGenerationSchema]) throws -> DynamicGenerationSchema {
+        switch node["kind"] as? String {
+        case "object":
+            let object = try objectSchema(node, name: name, dependencies: &dependencies)
+            dependencies.append(object)
+            return DynamicGenerationSchema(referenceTo: name)
+        case "array":
+            guard let items = node["items"] as? [String: Any] else {
+                throw SchemaProblem(description: "\(name) is a list of nothing")
+            }
+            return DynamicGenerationSchema(
+                arrayOf: try dynamicSchema(items, name: "\(name)_item", dependencies: &dependencies),
+                minimumElements: node["min"] as? Int,
+                maximumElements: node["max"] as? Int
+            )
+        case "string":
+            if let choices = node["anyOf"] as? [String], !choices.isEmpty {
+                return DynamicGenerationSchema(type: String.self, guides: [.anyOf(choices)])
+            }
+            return DynamicGenerationSchema(type: String.self)
+        case "integer":
+            var guides: [GenerationGuide<Int>] = []
+            if let least = node["min"] as? Int { guides.append(.minimum(least)) }
+            if let most = node["max"] as? Int { guides.append(.maximum(most)) }
+            return DynamicGenerationSchema(type: Int.self, guides: guides)
+        case "number":
+            return DynamicGenerationSchema(type: Double.self)
+        case "boolean":
+            return DynamicGenerationSchema(type: Bool.self)
+        default:
+            throw SchemaProblem(description: "\(name) is of a kind this build does not know")
         }
     }
     #endif
@@ -135,12 +249,12 @@ final class AppleIntelligenceCalls: @unchecked Sendable {
     private var tasks: [String: Task<Void, Never>] = [:]
     private let lock = NSLock()
 
-    func start(id: String, instructions: String, prompt: String, reply: @escaping @Sendable (String) -> Void) {
+    func start(id: String, instructions: String, prompt: String, schema: String? = nil, reply: @escaping @Sendable (String) -> Void) {
         // Held across creating the task: its own clean-up takes this lock, so
         // it cannot run before the task is in the table.
         lock.lock()
         tasks[id] = Task {
-            let result = await AppleIntelligenceCore.complete(instructions: instructions, prompt: prompt)
+            let result = await AppleIntelligenceCore.complete(instructions: instructions, prompt: prompt, schema: schema)
             self.forget(id)
             reply(result)
         }

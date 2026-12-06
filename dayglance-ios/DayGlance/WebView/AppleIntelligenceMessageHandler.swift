@@ -5,7 +5,7 @@ import WebKit
 /// resolves with a JSON string.
 ///
 ///   {op: "status"}                              → AppleIntelligenceCore.status()
-///   {op: "complete", id, instructions, prompt}  → AppleIntelligenceCore.complete()
+///   {op: "complete", id, instructions, prompt, schema?}  → AppleIntelligenceCore.complete()
 ///   {op: "cancel", id}                          → {"ok": true}
 ///
 /// A message handler with a reply, like NativeHttpMessageHandler and for the
@@ -51,7 +51,9 @@ final class AppleIntelligenceMessageHandler: NSObject, WKScriptMessageHandlerWit
                 return
             }
             let instructions = body["instructions"] as? String ?? ""
-            AppleIntelligenceCalls.shared.start(id: id, instructions: instructions, prompt: prompt) { result in
+            // The answer's shape, as a JSON string, passed to the core unread.
+            let schema = body["schema"] as? String
+            AppleIntelligenceCalls.shared.start(id: id, instructions: instructions, prompt: prompt, schema: schema) { result in
                 answer.send(result)
             }
         case "cancel":

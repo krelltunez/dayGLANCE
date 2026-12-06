@@ -225,6 +225,13 @@ Models framework) one more AI provider, `apple`, on iPhone and Mac
   thread and the main thread runs its run loop; blocked in `readLine()` it
   never serves the main queue, and a framework call that waits there never
   returns. A call also ends on its own (`APPLE_TIMEOUT_MS`).
+- **A JSON answer is held to a schema.** In plain words this model closes a
+  list with the wrong bracket. A caller passes the answer's shape as
+  `options.schema` (the app's own small notation, `appleSchema`), the Swift
+  core turns it into the framework's guided generation, and a device that
+  refuses it is asked once more without it. A schema and its prompt describe
+  one shape: `src/brainDump/schema.test.js` compares the two key by key, so a
+  field added to a prompt's example is added to the schema too.
 - **Its window is one figure for prompt, text and answer**, and overrunning
   it is an error, not a shorter answer. Sizes come from the device
   (`appleContextSize`); Brain Dump's are `appleLimits`.

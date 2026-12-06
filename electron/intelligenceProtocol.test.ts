@@ -60,6 +60,20 @@ describe('helperFrame', () => {
     expect(sent(helperFrame({ op: 'complete', id: 'a', prompt: 'p' }, 1, ids())).instructions).toBe('');
   });
 
+  it('passes the answer\'s shape on as it came, and nothing else as one', () => {
+    const schema = JSON.stringify({ kind: 'object', properties: [{ name: 'a', value: { kind: 'string' } }] });
+    expect(sent(helperFrame({ op: 'complete', id: 'a', prompt: 'p', schema }, 1, ids())).schema).toBe(schema);
+    for (const not of [undefined, '', { kind: 'object' }, 7, null]) {
+      const line = sent(helperFrame({ op: 'complete', id: 'a', prompt: 'p', schema: not }, 1, ids()));
+      expect('schema' in line, JSON.stringify(not)).toBe(false);
+    }
+  });
+
+  it('counts the shape in the size of a call', () => {
+    const big = 'x'.repeat(MAX_REQUEST_CHARS);
+    expect(helperFrame({ op: 'complete', id: 'a', prompt: 'p', schema: big }, 1, ids()).kind).toBe('refused');
+  });
+
   it.each([
     ['nothing', null],
     ['a string', 'status'],

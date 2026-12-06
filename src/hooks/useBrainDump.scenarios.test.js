@@ -621,6 +621,8 @@ describe('on the on-device model', () => {
     expect(fetchCalls).toEqual([]);
     const calls = sent.filter((m) => m.op === 'complete');
     expect(calls).toHaveLength(1);
+    // Held to the answer's shape: the model cannot get the brackets wrong.
+    expect(JSON.parse(calls[0].schema).properties.map((p) => p.name)).toContain('tasks');
     expect(calls[0].prompt).toContain('book the venue');
     // The same proposal the hosted providers' reply makes, read out of prose.
     expect(titles(review.tasks)).toEqual(REPLY.tasks.map((t) => t.title));
