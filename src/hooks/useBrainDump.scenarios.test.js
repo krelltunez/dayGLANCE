@@ -635,8 +635,10 @@ describe('on the on-device model', () => {
     let thrown;
     try { await h.app.brainDump.analyse(TEXT); } catch (err) { thrown = err; }
     expect(classifyBrainDumpError(thrown)).toEqual({ kind: 'provider', message: 'This is too long for the on-device model' });
-    // One attempt: the same text would overflow the same window again.
-    expect(sent.filter((m) => m.op === 'complete')).toHaveLength(1);
+    // Asked held to the schema, then once in plain words (the schema takes
+    // window too, and a held answer has overflowed on its own). The plain
+    // question is not asked twice: the same text overflows the same window.
+    expect(sent.filter((m) => m.op === 'complete').map((m) => 'schema' in m)).toEqual([true, false]);
   });
 });
 

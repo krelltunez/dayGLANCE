@@ -107,11 +107,10 @@ enum AppleIntelligenceCore {
             // The same temperature the hosted providers are called with.
             let options = GenerationOptions(temperature: 0.3)
             if let shape {
-                // The instructions already describe the shape, in the words
-                // every provider gets, so the schema is not put in the prompt
-                // a second time: the window is small and the answer is held
-                // to the schema either way.
-                let response = try await session.respond(to: prompt, schema: shape, includeSchemaInPrompt: false, options: options)
+                // The schema goes into the prompt as well (the framework's
+                // default). Left out, the model was held to a shape nobody
+                // had shown it, and its first real call ran for minutes.
+                let response = try await session.respond(to: prompt, schema: shape, options: options)
                 return json(["text": response.content.jsonString, "guided": true])
             }
             let response = try await session.respond(to: prompt, options: options)

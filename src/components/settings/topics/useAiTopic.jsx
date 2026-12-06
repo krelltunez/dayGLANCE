@@ -244,7 +244,9 @@ export default function useAiTopic() {
                           setAiOllamaHelp(null);
                           const result = await testConnection(aiConfig);
                           setAiConnectionStatus(result.success ? 'success' : 'error');
-                          setAiConnectionMessage(result.message);
+                          // A failure shows its message. A success shows "Connected", and
+                          // under it whatever more the provider's test found out.
+                          setAiConnectionMessage(result.success ? (result.detail || '') : result.message);
                           setAiOllamaHelp(result.ollamaHelp || null);
                         }}
                         disabled={aiConnectionStatus === 'testing'}
@@ -268,6 +270,9 @@ export default function useAiTopic() {
                         <span className="text-xs text-red-500 truncate max-w-[180px]" title={aiConnectionMessage}>{aiConnectionMessage}</span>
                       )}
                     </div>
+                    {aiConnectionStatus === 'success' && aiConnectionMessage && (
+                      <p className={`text-xs ${textSecondary}`} data-ai-connection-detail>{aiConnectionMessage}</p>
+                    )}
                     {aiOllamaHelp && (
                       <div className={`text-xs p-3 rounded-lg ${darkMode ? 'bg-red-900/30 border border-red-800/50' : 'bg-red-50 border border-red-200'}`}>
                         <p className="text-red-500 font-medium mb-1.5">{t('settings.aiOllamaConnectionError', { defaultValue: "Could not reach Ollama. Make sure it's running and CORS is enabled for this origin. See setup guide →" })}</p>
