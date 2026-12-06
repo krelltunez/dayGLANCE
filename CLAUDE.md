@@ -221,6 +221,10 @@ Models framework) one more AI provider, `apple`, on iPhone and Mac
   `appleAvailable()` for this provider; a key left from another provider
   switches nothing on. The status is asked on start and on every return to
   the app, and App.jsx gives `aiConfig` a new identity when it changes.
+- **The Mac helper keeps its main thread free.** stdin is read on its own
+  thread and the main thread runs its run loop; blocked in `readLine()` it
+  never serves the main queue, and a framework call that waits there never
+  returns. A call also ends on its own (`APPLE_TIMEOUT_MS`).
 - **Its window is one figure for prompt, text and answer**, and overrunning
   it is an error, not a shorter answer. Sizes come from the device
   (`appleContextSize`); Brain Dump's are `appleLimits`.

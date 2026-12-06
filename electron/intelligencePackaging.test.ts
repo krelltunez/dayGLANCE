@@ -180,6 +180,19 @@ describe('the three shells speak one protocol', () => {
     }
   });
 
+  // A tool that sits in readLine() on its main thread never serves the main
+  // queue, and a framework call that waits on it never returns: the app shows
+  // a spinner for ever. The speech helper learned the same thing.
+  it('the Mac helper keeps its main thread free', () => {
+    const helper = read(HELPER_MAIN).replace(/^\s*\/\/.*$/gm, '');
+    expect(helper).toContain('RunLoop.main.run()');
+    const loop = helper.indexOf('while let line = readLine(');
+    const thread = helper.indexOf('Thread {');
+    expect(thread).toBeGreaterThan(-1);
+    expect(loop).toBeGreaterThan(thread);
+    expect(loop).toBeLessThan(helper.indexOf('reader.start()'));
+  });
+
   it('the preload and the main process use the same channels', () => {
     const preload = read('electron/preload.ts');
     const main = read('electron/intelligence.ts');

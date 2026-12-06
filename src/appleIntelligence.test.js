@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('i18next', () => ({ default: { resolvedLanguage: 'en', language: 'en' } }));
 
 import {
-  APPLE_DEFAULT_CONTEXT, APPLE_MODEL, APPLE_PROVIDER,
+  APPLE_DEFAULT_CONTEXT, APPLE_MODEL, APPLE_PROVIDER, APPLE_TIMEOUT_MS,
   appleAvailable, appleComplete, appleContextSize, appleErrorReason, appleOffered, appleStatus,
   normalizeAppleStatus, parseAppleReply, refreshAppleStatus, resetAppleIntelligenceForTests, subscribeAppleStatus,
 } from './appleIntelligence.js';
@@ -238,6 +238,33 @@ describe('one answer', () => {
     expect(typeof sent[0].id).toBe('string');
   });
 
+  it('gives up on a shell that never answers, and tells the model to stop', async () => {
+    vi.useFakeTimers();
+    try {
+      const sent = mac((message) => (message.op === 'complete' ? new Promise(() => {}) : { ok: true }));
+      const call = appleComplete('a', 'b');
+      const failed = expect(call).rejects.toMatchObject({ code: 'AI_APPLE', reason: 'timeout' });
+      await vi.advanceTimersByTimeAsync(APPLE_TIMEOUT_MS - 1);
+      expect(sent.some((m) => m.op === 'cancel')).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await failed;
+      expect(sent.find((m) => m.op === 'cancel')).toMatchObject({ id: sent[0].id });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves no timer behind an answer', async () => {
+    vi.useFakeTimers();
+    try {
+      mac(answering(available(), () => ({ text: 'ok' })));
+      await appleComplete('a', 'b');
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('gives each call its own id', async () => {
     const sent = mac(answering(available(), () => ({ text: 'ok' })));
     await appleComplete('a', 'b');
@@ -370,6 +397,27 @@ describe('the provider in the AI client', () => {
     await refreshAppleStatus();
     await expect(aiJSON('s', 'u', config, { json: true })).resolves.toEqual({ subtasks: ['a', 'b'] });
     await expect(aiJSON('s', 'u', config, { json: true })).resolves.toEqual({ subtasks: ['a', 'b'] });
+  });
+
+  it('reads an answer a small model got nearly right', async () => {
+    const replies = [
+      // A comma after the last entry.
+      '{"subtasks":[{"title":"a","duration":30,},{"title":"b"},]}',
+      // A fence that holds a sentence as well as the object.
+      '```\nHere are the subtasks:\n{"subtasks":[{"title":"a"}]}\n```',
+    ];
+    iphone(answering(available(), () => ({ text: replies.shift() })));
+    await refreshAppleStatus();
+    await expect(aiJSON('s', 'u', config)).resolves.toEqual({ subtasks: [{ title: 'a', duration: 30 }, { title: 'b' }] });
+    await expect(aiJSON('s', 'u', config)).resolves.toEqual({ subtasks: [{ title: 'a' }] });
+  });
+
+  it('says so when the answer is not JSON at all', async () => {
+    const replies = ['I cannot help with that.', '{"subtasks": [{"title": "a"'];
+    iphone(answering(available(), () => ({ text: replies.shift() })));
+    await refreshAppleStatus();
+    await expect(aiJSON('s', 'u', config)).rejects.toMatchObject({ code: 'AI_JSON' });
+    await expect(aiJSON('s', 'u', config)).rejects.toMatchObject({ code: 'AI_JSON' });
   });
 
   it('does not ask again for an error the model will repeat', async () => {

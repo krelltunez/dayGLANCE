@@ -977,6 +977,8 @@
     "addSubtask": "Aggiungi sottoattività",
     "generateSubtasks": "Genera sottoattività",
     "generatingSubtasks": "Generazione sottoattività…",
+    "generateSubtasksFailed": "Impossibile generare le sottoattività",
+    "generateSubtasksNone": "Il modello non ha restituito alcuna sottoattività. Riprova.",
     "notesPlaceholder": "Aggiungi note…",
     "subtaskPlaceholder": "Titolo sottoattività",
     "title": "Titolo",

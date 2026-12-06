@@ -977,6 +977,8 @@
     "addSubtask": "Ajouter une sous-tâche",
     "generateSubtasks": "Générer des sous-tâches",
     "generatingSubtasks": "Génération des sous-tâches…",
+    "generateSubtasksFailed": "Impossible de générer les sous-tâches",
+    "generateSubtasksNone": "Le modèle n’a renvoyé aucune sous-tâche. Réessayez.",
     "notesPlaceholder": "Ajouter des notes…",
     "subtaskPlaceholder": "Titre de la sous-tâche",
     "title": "Titre",

@@ -11,6 +11,7 @@ import { installKeyboardInset } from './utils/keyboardInset.js';
 import { isStreamPosture } from './utils/obsidianVaultPosture.js';
 import { loadAIConfig, saveAIConfig, aiComplete, aiJSON, testConnection, DEFAULT_CONFIG, PROVIDER_MODELS, PROVIDER_LABELS, aiFeatureOn } from './ai.js';
 import { taskSuggestSystemPrompt, taskSuggestUserPrompt, frameNudgeSystemPrompt, frameNudgeUserPrompt, rescheduleSystemPrompt, rescheduleUserPrompt, aiSubtasksSystemPrompt, aiSubtasksUserPrompt, weeklySummarySystemPrompt, weeklySummaryUserPrompt, smartScheduleSystemPrompt, smartScheduleUserPrompt } from './ai-prompts.js';
+import { readAiSubtasks } from './utils/aiSubtasks.js';
 import useAppUpdates from './hooks/useAppUpdates.js';
 import { getStorageUsage, formatBytes } from './utils/storage.js';
 import { tombstoneCutoff, pruneCompletedTaskUids } from '@glance-apps/dayglance-vault';
@@ -7033,15 +7034,10 @@ const DayPlanner = () => {
     setAiSubtasksLoadingForTask(taskId);
     try {
       const result = await aiJSON(aiSubtasksSystemPrompt(), aiSubtasksUserPrompt({ title: stripWikilinks(taskTitle), notes: taskNotes }), aiConfig);
-      const newSubtasks = (result?.subtasks || [])
-        .filter(st => st?.title?.trim())
-        .map(st => ({
-          id: crypto.randomUUID(),
-          title: st.title.trim(),
-          completed: false,
-          ...(st.duration ? { duration: st.duration } : {}),
-        }));
-      if (newSubtasks.length > 0) {
+      const newSubtasks = readAiSubtasks(result).map(st => ({ id: crypto.randomUUID(), completed: false, ...st }));
+      if (newSubtasks.length === 0) {
+        setSyncNotification({ type: 'error', title: t('task.generateSubtasksFailed'), message: t('task.generateSubtasksNone') });
+      } else {
         pushUndo({ key: 'subtasksAdded', taskId, count: newSubtasks.length });
         const updater = t => t.id === taskId ? { ...t, subtasks: [...(t.subtasks || []), ...newSubtasks] } : t;
         if (typeof taskId === 'string' && taskId.startsWith('recurring-')) {
@@ -7052,9 +7048,12 @@ const DayPlanner = () => {
           setTasks(prev => prev.map(updater));
         }
       }
-    } catch {}
+    } catch (err) {
+      // The user pressed a button and is watching it: say why nothing came.
+      setSyncNotification({ type: 'error', title: t('task.generateSubtasksFailed'), message: err?.message || '' });
+    }
     setAiSubtasksLoadingForTask(null);
-  }, [aiConfig, pushUndo, updateRecurringTemplate]);
+  }, [aiConfig, pushUndo, updateRecurringTemplate, t]);
 
   // Focus mode: compute the current block tasks (used to snapshot when entering
   // focus mode), over the day as it holds (utils/focusBlock.js).

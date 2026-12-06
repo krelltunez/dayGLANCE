@@ -446,11 +446,22 @@ export async function aiJSON(systemPrompt, userMessage, config, options = {}) {
   if (!jsonMatch) {
     throw Object.assign(new Error('AI response did not contain valid JSON'), { code: 'AI_JSON' });
   }
-  try {
-    return JSON.parse(jsonMatch[1]);
-  } catch {
-    throw Object.assign(new Error('Failed to parse AI JSON response'), { code: 'AI_JSON' });
+  // Strict first. Only an answer that fails that is read leniently: the
+  // object inside a fence that held more than the object, and the comma a
+  // small model leaves after the last entry of a list.
+  const candidates = [jsonMatch[1]];
+  const braces = raw.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+  if (braces && braces[1] !== jsonMatch[1]) candidates.push(braces[1]);
+  for (const candidate of [...candidates, ...candidates.map(withoutTrailingCommas)]) {
+    try {
+      return JSON.parse(candidate);
+    } catch { /* the next reading */ }
   }
+  throw Object.assign(new Error('Failed to parse AI JSON response'), { code: 'AI_JSON' });
+}
+
+function withoutTrailingCommas(text) {
+  return text.replace(/,(\s*[}\]])/g, '$1');
 }
 
 // Check if a provider supports audio transcription

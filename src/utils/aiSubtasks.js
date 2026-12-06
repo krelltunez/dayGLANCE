@@ -1,0 +1,66 @@
+// What "Generate subtasks" makes of a model's answer.
+//
+// The prompt asks for { "subtasks": [{ "title", "duration" }] }. A large model
+// returns exactly that. A small one (the on-device model, a local one) returns
+// the same list in a slightly different wrapping often enough that reading
+// only the exact shape turned a usable answer into nothing at all, silently.
+// So the list is taken where it plainly is, and each entry is read for what it
+// plainly says. Nothing is invented: an entry without a title is dropped.
+
+const MAX_SUBTASKS = 20;
+const MAX_TITLE = 200;
+const MAX_MINUTES = 24 * 60;
+
+// The key the prompt names first, then the ones a model reaches for instead.
+const LIST_KEYS = ['subtasks', 'tasks', 'steps', 'items'];
+const TITLE_KEYS = ['title', 'name', 'task', 'step', 'text'];
+
+function listOf(result) {
+  if (Array.isArray(result)) return result;
+  if (!result || typeof result !== 'object') return [];
+  for (const key of LIST_KEYS) if (Array.isArray(result[key])) return result[key];
+  return [];
+}
+
+function titleOf(entry) {
+  if (typeof entry === 'string') return entry;
+  if (!entry || typeof entry !== 'object') return '';
+  for (const key of TITLE_KEYS) if (typeof entry[key] === 'string' && entry[key].trim()) return entry[key];
+  return '';
+}
+
+// "1. Book the hall", "- Book the hall", "[ ] Book the hall": the marker a
+// model puts in front of a line it was asked to return as data.
+function cleanTitle(raw) {
+  return raw
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(?:[-*•]\s+|\d{1,2}[.)]\s+|\[[ xX]?\]\s*)+/, '')
+    .trim()
+    .slice(0, MAX_TITLE);
+}
+
+function durationOf(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const raw = entry.duration;
+  // 30, "30", "30 min": whole minutes. Anything else is no estimate.
+  const minutes = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number.parseFloat(raw) : NaN;
+  if (!Number.isFinite(minutes) || minutes <= 0 || minutes > MAX_MINUTES) return null;
+  return Math.round(minutes);
+}
+
+/**
+ * The subtasks in a model's parsed answer: `[{ title, duration? }]`, in the
+ * order given, at most twenty. Empty when the answer holds none. Pure.
+ */
+export function readAiSubtasks(result) {
+  const out = [];
+  for (const entry of listOf(result)) {
+    const title = cleanTitle(titleOf(entry));
+    if (!title) continue;
+    const duration = durationOf(entry);
+    out.push(duration ? { title, duration } : { title });
+    if (out.length === MAX_SUBTASKS) break;
+  }
+  return out;
+}

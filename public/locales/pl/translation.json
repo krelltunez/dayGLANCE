@@ -1005,6 +1005,8 @@
     "addSubtask": "Dodaj podzadanie",
     "generateSubtasks": "Generuj podzadania",
     "generatingSubtasks": "Generowanie podzadań...",
+    "generateSubtasksFailed": "Nie udało się wygenerować podzadań",
+    "generateSubtasksNone": "Model nie zwrócił żadnych podzadań. Spróbuj ponownie.",
     "notesPlaceholder": "Dodaj notatki...",
     "subtaskPlaceholder": "Tytuł podzadania",
     "title": "Tytuł",

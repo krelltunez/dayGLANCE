@@ -66,8 +66,23 @@ func handle(_ line: String) {
     }
 }
 
-// The answers are produced on other threads; this one only reads.
-while let line = readLine(strippingNewline: true) {
-    if !line.isEmpty { handle(line) }
+// stdin is read on its own thread, and the main thread runs its run loop.
+// A command-line tool that blocks the main thread in readLine() leaves the
+// main queue unserved for as long as it lives; the framework is free to
+// deliver its work there (the speech helper's recogniser does), and a call
+// that waits for it would never return. So the main thread stays free.
+let reader = Thread {
+    while let line = readLine(strippingNewline: true) {
+        if !line.isEmpty { handle(line) }
+    }
+    // EOF: the parent is gone. Nothing to report to; leave quietly.
+    exit(0)
 }
-exit(0)
+reader.stackSize = 1 << 20
+reader.start()
+
+// A run loop with nothing attached returns at once, and the tool would fall
+// off the end of this file. The timer is only there to be attached.
+let keepAlive = Timer(timeInterval: 3600, repeats: true) { _ in }
+RunLoop.main.add(keepAlive, forMode: .common)
+RunLoop.main.run()
