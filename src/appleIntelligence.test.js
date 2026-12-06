@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('i18next', () => ({ default: { resolvedLanguage: 'en', language: 'en' } }));
 
 import {
-  APPLE_DEFAULT_CONTEXT, APPLE_MODEL, APPLE_PROVIDER, APPLE_TIMEOUT_MS,
-  appleAvailable, appleComplete, appleContextSize, appleErrorReason, appleOffered, appleSchema, appleStatus,
+  APPLE_DEFAULT_CONTEXT, APPLE_GUIDED_TIMEOUT_MS, APPLE_MODEL, APPLE_PROVIDER, APPLE_TIMEOUT_MS,
+  appleAvailable, appleComplete, appleContextSize, appleErrorReason, appleGuidedCheck, appleGuidedState, appleOffered, appleSchema, appleStatus,
   normalizeAppleStatus, parseAppleReply, refreshAppleStatus, resetAppleIntelligenceForTests, subscribeAppleStatus,
 } from './appleIntelligence.js';
 import {
@@ -404,7 +404,7 @@ describe('the answer\'s shape', () => {
     expect(sent.filter((m) => m.op === 'complete').map((m) => 'schema' in m)).toEqual([false, false]);
   });
 
-  it.each(['badSchema', 'unsupportedGuide', 'unsupportedGenerationGuide(FoundationModels.Context)', 'decodingFailure'])(
+  it.each(['badSchema', 'unsupportedGuide', 'unsupportedGenerationGuide(FoundationModels.Context)', 'decodingFailure', 'exceededContextWindowSize', 'contextSizeExceeded'])(
     'asks once more in plain words when the device answers %s',
     async (refusal) => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -438,6 +438,155 @@ describe('the answer\'s shape', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  // The first real call held to a schema ran for three minutes on a Mac and
+  // ended in "too long for the on-device model", where the plain call had
+  // answered in seconds.
+  describe('when the held answer does not come', () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const hangsWhenHeld = () => mac((message) => (
+      message.op !== 'complete' ? { ok: true }
+        : message.schema ? new Promise(() => {})
+          : { text: '{"subtasks":[{"title":"a"}]}' }
+    ));
+
+    it('asks in plain words after a minute, and tells the model to stop', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const sent = hangsWhenHeld();
+        const call = appleComplete('i', 'p', { schema: subtasks });
+        await vi.advanceTimersByTimeAsync(APPLE_GUIDED_TIMEOUT_MS - 1);
+        expect(sent.filter((m) => m.op === 'complete')).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(1);
+        await expect(call).resolves.toEqual({ text: '{"subtasks":[{"title":"a"}]}', truncated: false });
+        const calls = sent.filter((m) => m.op === 'complete');
+        expect(calls.map((m) => 'schema' in m)).toEqual([true, false]);
+        expect(sent.find((m) => m.op === 'cancel')).toMatchObject({ id: calls[0].id });
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('pays for it once: the rest of the session asks in plain words', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const sent = hangsWhenHeld();
+        expect(appleGuidedState()).toBe('untried');
+        const first = appleComplete('i', 'p', { schema: subtasks });
+        await vi.advanceTimersByTimeAsync(APPLE_GUIDED_TIMEOUT_MS);
+        await first;
+        expect(appleGuidedState()).toBe('off');
+        await appleComplete('i', 'p', { schema: subtasks });
+        expect(sent.filter((m) => m.op === 'complete').map((m) => 'schema' in m)).toEqual([true, false, false]);
+        expect(warn).toHaveBeenCalledTimes(1);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('the plain question still has its own, longer, time', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        mac((message) => (message.op === 'complete' ? new Promise(() => {}) : { ok: true }));
+        const call = appleComplete('i', 'p', { schema: subtasks });
+        const failed = expect(call).rejects.toMatchObject({ reason: 'timeout' });
+        await vi.advanceTimersByTimeAsync(APPLE_GUIDED_TIMEOUT_MS + APPLE_TIMEOUT_MS - 1);
+        await vi.advanceTimersByTimeAsync(1);
+        await failed;
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('a cancelled call is cancelled, not asked again', async () => {
+      const sent = hangsWhenHeld();
+      const controller = new AbortController();
+      const call = appleComplete('i', 'p', { schema: subtasks, signal: controller.signal });
+      const failed = expect(call).rejects.toMatchObject({ name: 'AbortError' });
+      await vi.advanceTimersByTimeAsync(10);
+      controller.abort();
+      await failed;
+      expect(sent.filter((m) => m.op === 'complete')).toHaveLength(1);
+      expect(appleGuidedState()).toBe('untried');
+    });
+  });
+
+  it('a refusal does not switch held answers off: the next schema may be fine', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const sent = mac((message) => (message.op !== 'complete' ? { ok: true } : message.schema ? { error: { case: 'badSchema' } } : { text: 'x' }));
+      await appleComplete('i', 'p', { schema: subtasks });
+      expect(appleGuidedState()).toBe('untried');
+      await appleComplete('i', 'p', { schema: subtasks });
+      expect(sent.filter((m) => m.op === 'complete').map((m) => 'schema' in m)).toEqual([true, false, true, false]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  describe('the check behind Test Connection', () => {
+    it('asks a made-up question held to a schema, and says how long it took', async () => {
+      const sent = mac(answering(available(), () => ({ text: '{"steps":[{"title":"Boil water","minutes":3}]}' })));
+      const check = await appleGuidedCheck();
+      expect(check.ok).toBe(true);
+      expect(typeof check.ms).toBe('number');
+      expect(appleGuidedState()).toBe('ok');
+      const call = sent.find((m) => m.op === 'complete');
+      expect(appleSchema(JSON.parse(call.schema))).toEqual(JSON.parse(call.schema));
+      expect(call.prompt).toContain('tea');
+    });
+
+    it.each([
+      ['the device refuses', () => ({ error: { case: 'unsupportedGuide(x)' } }), 'unsupportedGuide'],
+      ['the answer is not JSON', () => ({ text: 'Sure! Step one' }), 'not JSON'],
+      ['the window overflows', () => ({ error: { case: 'exceededContextWindowSize' } }), 'exceededContextWindowSize'],
+    ])('says why when %s', async (_label, reply, why) => {
+      mac(answering(available(), reply));
+      await expect(appleGuidedCheck()).resolves.toEqual({ ok: false, why });
+    });
+
+    it('gives up after its own short time, and switches held answers off', async () => {
+      vi.useFakeTimers();
+      try {
+        mac((message) => (message.op === 'complete' ? new Promise(() => {}) : { ok: true }));
+        const check = appleGuidedCheck({ timeoutMs: 5000 });
+        await vi.advanceTimersByTimeAsync(5000);
+        await expect(check).resolves.toEqual({ ok: false, why: 'timeout' });
+        expect(appleGuidedState()).toBe('off');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('is no check where there is no bridge', async () => {
+      await expect(appleGuidedCheck()).resolves.toEqual({ ok: false, why: 'unavailable' });
+    });
+
+    it('is the second line of Test Connection', async () => {
+      const config = { enabled: true, provider: APPLE_PROVIDER, apiKey: '', model: APPLE_MODEL, features: {} };
+      iphone((message) => (
+        message.op === 'status' ? available()
+          : message.schema ? { text: '{"steps":[]}' }
+            : { text: 'Connection successful' }
+      ));
+      const works = await testConnection(config);
+      expect(works).toMatchObject({ success: true, message: 'Connection successful' });
+      expect(works.detail).toMatch(/^Structured answers: working \(\d+\.\d s\)$/);
+
+      resetAppleIntelligenceForTests();
+      iphone((message) => (
+        message.op === 'status' ? available()
+          : message.schema ? { error: { case: 'decodingFailure' } }
+            : { text: 'Connection successful' }
+      ));
+      const plain = await testConnection(config);
+      expect(plain.success).toBe(true);
+      expect(plain.detail).toBe('Structured answers: not working here (decodingFailure). The app asks in plain words instead.');
+    });
   });
 
   it('reaches the device from a caller of the AI client', async () => {
@@ -557,7 +706,7 @@ describe('the provider in the AI client', () => {
     expect((await testConnection(config)).message).toBe('The Apple Intelligence model is not ready on this device yet');
 
     availability = available();
-    await expect(testConnection(config)).resolves.toEqual({ success: true, message: 'Connection successful' });
+    await expect(testConnection(config)).resolves.toMatchObject({ success: true, message: 'Connection successful' });
     expect(aiHasCredentials(config)).toBe(true);
   });
 });

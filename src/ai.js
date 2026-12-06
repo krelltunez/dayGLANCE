@@ -2,7 +2,7 @@
 // All calls go directly from the browser to the user-configured provider endpoint.
 
 import { withLanguage, currentAiLanguage } from './utils/aiLanguage.js';
-import { APPLE_PROVIDER, APPLE_MODEL, appleAvailable, appleComplete, appleError, refreshAppleStatus } from './appleIntelligence.js';
+import { APPLE_PROVIDER, APPLE_MODEL, appleAvailable, appleComplete, appleError, appleGuidedCheck, refreshAppleStatus } from './appleIntelligence.js';
 
 const DEFAULT_CONFIG = {
   enabled: false,
@@ -694,6 +694,20 @@ export async function fetchProviderModels(config) {
   return models;
 }
 
+// The on-device model answers a plain question on any device that has it.
+// Whether it can also be held to a schema (which is what makes its JSON
+// reliable) is a second thing, and the one that has gone wrong: so the test
+// asks for one and says what happened, in a line a person can read back.
+async function appleConnectionDetail(config) {
+  if (config?.provider !== APPLE_PROVIDER) return {};
+  const check = await appleGuidedCheck();
+  return {
+    detail: check.ok
+      ? `Structured answers: working (${(check.ms / 1000).toFixed(1)} s)`
+      : `Structured answers: not working here (${check.why}). The app asks in plain words instead.`,
+  };
+}
+
 export async function testConnection(config) {
   if (config?.provider === APPLE_PROVIDER) {
     // Ask the device now: the user may have just switched it on. A model that
@@ -709,7 +723,7 @@ export async function testConnection(config) {
       'Test',
       { ...config, enabled: true }
     );
-    return { success: true, message: result.trim() };
+    return { success: true, message: result.trim(), ...(await appleConnectionDetail(config)) };
   } catch (err) {
     const isOllama = config.provider === 'ollama';
     const isNetworkError = err.message === 'Failed to fetch' || err.name === 'TypeError';

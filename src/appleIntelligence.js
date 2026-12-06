@@ -28,6 +28,14 @@ export const APPLE_DEFAULT_CONTEXT = 4096;
  * never answers would otherwise leave a spinner up for good.
  */
 export const APPLE_TIMEOUT_MS = 180_000;
+/**
+ * How long an answer held to a schema may take before the question is asked
+ * again in plain words. Guided generation is the part of the framework this
+ * app knows least: its first real call on a Mac ran for three minutes and
+ * never answered, where the plain call had answered in seconds. So it gets a
+ * short lead, and the plain call is always behind it.
+ */
+export const APPLE_GUIDED_TIMEOUT_MS = 60_000;
 
 // ── Transport ────────────────────────────────────────────────────────────────
 
@@ -295,13 +303,27 @@ export function appleSchema(schema) {
 }
 
 // The native side's ways of saying "not with this schema": its own
-// `badSchema`, and the framework's cases for a guide it does not support or
-// an answer it could not hold to the shape. The question itself is fine, so
-// it is asked once more in plain words.
-const SCHEMA_REFUSALS = /^(badschema|unsupportedguide|unsupportedgenerationguide|decodingfailure)$/;
+// `badSchema`, the framework's cases for a guide it does not support or an
+// answer it could not hold to the shape, and a window the schema's own text
+// overflowed. The question itself is fine, so it is asked once more in plain
+// words.
+const SCHEMA_REFUSALS = /^(badschema|unsupportedguide|unsupportedgenerationguide|decodingfailure|exceededcontextwindowsize|contextsizeexceeded)$/;
 
 function schemaRefused(error) {
   return SCHEMA_REFUSALS.test(String(error?.case || '').split('(')[0].toLowerCase());
+}
+
+// Whether answers held to a schema work on this device, as far as this run
+// of the app has seen:
+//   untried  nothing has been asked with a schema yet
+//   ok       one came back
+//   off      one ran out of time: no more are tried until the app restarts,
+//            so a device where guided generation hangs pays for it once
+let guided = 'untried';
+
+/** `untried`, `ok` or `off` (see above). */
+export function appleGuidedState() {
+  return guided;
 }
 
 // ── Completion ───────────────────────────────────────────────────────────────
@@ -325,14 +347,10 @@ export async function appleComplete(instructions, prompt, { signal, schema } = {
   if (!send) throw appleError('unavailable');
   if (signal?.aborted) throw abortError();
 
-  const shape = appleSchema(schema);
-  let reply = await completeOnce(send, instructions, prompt, signal, shape);
-  if (shape && schemaRefused(reply?.error)) {
-    // The case and the native side's own words about the schema: nothing of
-    // the user's is in either.
-    console.warn('[apple-intelligence] the schema was refused, asking without it:', reply.error.case, reply.error.message || '');
-    reply = await completeOnce(send, instructions, prompt, signal, null);
-  }
+  const shape = guided === 'off' ? null : appleSchema(schema);
+  let reply;
+  if (shape) reply = await completeGuided(send, instructions, prompt, signal, shape);
+  if (reply === undefined) reply = await completeOnce(send, instructions, prompt, signal, null, APPLE_TIMEOUT_MS);
 
   if (reply && typeof reply.text === 'string') return { text: reply.text, truncated: false };
 
@@ -341,8 +359,75 @@ export async function appleComplete(instructions, prompt, { signal, schema } = {
   throw appleError(reason, reply?.error?.message);
 }
 
+/**
+ * The answer held to a schema, or `undefined` when the question should be
+ * asked in plain words instead: the device refused the schema, or it ran out
+ * of its (short) time. Nothing of the user's is logged: the case, and the
+ * native side's own words about the schema.
+ */
+async function completeGuided(send, instructions, prompt, signal, shape) {
+  let reply;
+  try {
+    reply = await completeOnce(send, instructions, prompt, signal, shape, APPLE_GUIDED_TIMEOUT_MS);
+  } catch (err) {
+    if (err?.reason !== 'timeout') throw err;
+    guided = 'off';
+    console.warn('[apple-intelligence] an answer held to a schema ran out of time; asking in plain words, and for the rest of this session');
+    return undefined;
+  }
+  if (schemaRefused(reply?.error)) {
+    console.warn('[apple-intelligence] the schema was refused, asking without it:', reply.error.case, reply.error.message || '');
+    return undefined;
+  }
+  if (typeof reply?.text === 'string') guided = 'ok';
+  return reply ?? null;
+}
+
+// A question of the kind the features ask: a short list of small objects,
+// with a count and a number range. Made up, so nothing of the user's is in it.
+const CHECK = {
+  instructions: 'Break the task into steps. Return ONLY valid JSON: { "steps": [{ "title": "Short step", "minutes": 5 }] }',
+  prompt: 'Task: "Make a cup of tea"',
+  schema: {
+    kind: 'object',
+    properties: [{
+      name: 'steps',
+      value: {
+        kind: 'array',
+        min: 2,
+        max: 4,
+        items: { kind: 'object', properties: [{ name: 'title', value: { kind: 'string' } }, { name: 'minutes', value: { kind: 'integer', min: 1, max: 60 } }] },
+      },
+    }],
+  },
+};
+
+/**
+ * Whether answers held to a schema work on this device, found by asking for
+ * one: `{ ok: true, ms }` or `{ ok: false, why }`. For Test Connection, so a
+ * person can see it (and report it) without reading a console. A failure
+ * here switches guided answers off for the session, like any other.
+ */
+export async function appleGuidedCheck({ timeoutMs = 30_000 } = {}) {
+  const send = transport();
+  if (!send) return { ok: false, why: 'unavailable' };
+  const started = Date.now();
+  try {
+    const reply = await completeOnce(send, CHECK.instructions, CHECK.prompt, undefined, CHECK.schema, timeoutMs);
+    if (typeof reply?.text === 'string') {
+      JSON.parse(reply.text);
+      guided = 'ok';
+      return { ok: true, ms: Date.now() - started };
+    }
+    return { ok: false, why: String(reply?.error?.case || 'no answer').split('(')[0] };
+  } catch (err) {
+    if (err?.reason === 'timeout') guided = 'off';
+    return { ok: false, why: err?.reason === 'timeout' ? 'timeout' : err instanceof SyntaxError ? 'not JSON' : (err?.reason || 'failed') };
+  }
+}
+
 /** One `complete` message and its reply, as it came. Throws for a cancel, a timeout or a broken bridge. */
-async function completeOnce(send, instructions, prompt, signal, shape) {
+async function completeOnce(send, instructions, prompt, signal, shape, timeoutMs) {
   if (signal?.aborted) throw abortError();
   const id = `ai-${Date.now().toString(36)}-${++sequence}`;
   // Best effort: the answer is dropped here whether or not the model stops.
@@ -352,7 +437,7 @@ async function completeOnce(send, instructions, prompt, signal, shape) {
   const cancelled = new Promise((_, reject) => {
     onAbort = () => { stop(); reject(abortError()); };
     signal?.addEventListener?.('abort', onAbort, { once: true });
-    timer = setTimeout(() => { stop(); reject(appleError('timeout')); }, APPLE_TIMEOUT_MS);
+    timer = setTimeout(() => { stop(); reject(appleError('timeout')); }, timeoutMs);
   });
   cancelled.catch(() => {});
 
@@ -380,6 +465,7 @@ async function completeOnce(send, instructions, prompt, signal, shape) {
 /** Test seam: forget what was learned about the device. */
 export function resetAppleIntelligenceForTests() {
   status = UNKNOWN;
+  guided = 'untried';
   pending = null;
   listeners.clear();
   sequence = 0;

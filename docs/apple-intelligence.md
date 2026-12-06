@@ -96,9 +96,21 @@ providers. Nothing is remembered between calls.
   booleans; `appleSchema` in `src/appleIntelligence.js`), and the Swift that
   turns it into the framework's types is `dynamicSchema` in the shared core.
   Generate subtasks and Brain Dump pass one; the other features are still
-  asked in words. The schema is not put into the prompt a second time
-  (`includeSchemaInPrompt: false`): the instructions already describe it, and
-  the window is small.
+  asked in words. The schema goes into the prompt as well, which is the
+  framework's default. Leaving it out to save window (as this first shipped)
+  held the model to a shape nobody had shown it: the first real call ran for
+  three minutes and ended in `exceededContextWindowSize`.
+- **A held answer gets a minute, and the plain question is always behind it.**
+  `APPLE_GUIDED_TIMEOUT_MS`. When it runs out the model is told to stop, the
+  question is asked in plain words, and no more schemas are sent until the app
+  restarts (`appleGuidedState`), so a device where guided generation hangs
+  pays for it once. An overflowed window under a schema falls back the same
+  way, without switching anything off.
+- **Test Connection says whether held answers work.** After the plain test it
+  asks one made-up question under a schema (`appleGuidedCheck`) and shows
+  "Structured answers: working (2.1 s)" or the reason they are not. This is
+  the part of the framework the app knows least, and a line a person can read
+  back is worth more than a console.
 - **The schema is a help, never a requirement.** A shell that does not know
   the field ignores it. A device that refuses it (`badSchema`, an unsupported
   guide, a decoding failure) is asked once more without it, and the refusal
