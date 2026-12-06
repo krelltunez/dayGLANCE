@@ -135,6 +135,8 @@ const CalendarHeader = () => {
     if (!weekDeadlinePopover) return;
     const onDown = (e) => {
       const btnEl = weekDeadlineBtnRefs.current[weekDeadlinePopover.dateStr];
+      // The deadline picker is portalled to the body, outside the popover.
+      if (e.target?.closest?.('.deadline-picker-popover')) return;
       if (!weekDeadlinePopoverRef.current?.contains(e.target) && !btnEl?.contains(e.target)) {
         setWeekDeadlinePopover(null);
       }
@@ -522,7 +524,7 @@ const CalendarHeader = () => {
                     <button onClick={(e) => { e.stopPropagation(); setShowDeadlinePicker(showDeadlinePicker === task.id ? null : task.id); }} className="hover:bg-white/20 rounded p-1 transition-colors bg-white/20" title={`Deadline: ${formatDeadlineDate(task.deadline)}`}>
                       <Calendar size={14} />
                     </button>
-                    {showDeadlinePicker === task.id && <DeadlinePickerPopover taskId={task.id} currentDeadline={task.deadline} onClose={() => setShowDeadlinePicker(null)} />}
+                    {showDeadlinePicker === task.id && <DeadlinePickerPopover taskId={task.id} currentDeadline={task.deadline} onClose={() => setShowDeadlinePicker(null)} portal />}
                   </div>
                   <button onClick={() => openMobileEditTask(task, true)} className="hover:bg-white/20 rounded p-1 transition-colors" title={t('common.edit')}>
                     <Pencil size={14} />
@@ -802,6 +804,7 @@ const CalendarHeader = () => {
                           taskId={task.id}
                           currentDeadline={task.deadline}
                           onClose={() => setShowDeadlinePicker(null)}
+                          portal
                         />
                       )}
                     </div>

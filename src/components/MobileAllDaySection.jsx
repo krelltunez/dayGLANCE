@@ -346,6 +346,7 @@ const MobileAllDaySection = () => {
                           taskId={task.id}
                           currentDeadline={task.deadline}
                           onClose={() => setShowDeadlinePicker(null)}
+                          portal
                         />
                       )}
                     </div>

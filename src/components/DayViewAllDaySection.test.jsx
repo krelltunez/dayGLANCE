@@ -3,7 +3,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, create } from 'react-test-renderer';
 
-const fixture = vi.hoisted(() => ({ planner: {}, features: {} }));
+const fixture = vi.hoisted(() => ({ planner: {}, features: {}, picker: null }));
 vi.mock('../context/DayPlannerContext.jsx', () => ({ useDayPlannerCtx: () => fixture.planner }));
 vi.mock('../context/FeaturesContext.jsx', () => ({ useFeaturesCtx: () => fixture.features }));
 vi.mock('../context/SyncContext.jsx', () => ({ useSyncCtx: () => ({}) }));
@@ -11,7 +11,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, opts = {}) => (opts.count !== undefined ? `${key}(${opts.count})` : key) }),
 }));
 vi.mock('./AllDayTaskCard.jsx', () => ({ default: ({ task }) => <div data-card={task.id}>{task.title}</div> }));
-vi.mock('./DeadlinePickerPopover.jsx', () => ({ default: () => null }));
+vi.mock('./DeadlinePickerPopover.jsx', () => ({ default: (props) => { fixture.picker = props; return null; } }));
 vi.mock('./NotesSubtasksPanel.jsx', () => ({ default: () => null }));
 
 import DayViewAllDaySection, { chipsBeforeMore } from './DayViewAllDaySection.jsx';
@@ -180,5 +180,47 @@ describe('chipsBeforeMore (the 2-row cap)', () => {
   it('takes another row limit', () => {
     expect(chipsBeforeMore([0, 4, 8], 1)).toBe(0);
     expect(chipsBeforeMore([0, 4, 8], 3)).toBeNull();
+  });
+});
+
+// A deadline card sits in an opacity wrapper, which fades whatever is drawn
+// inside it and stacks it under the next card; the popover's list scrolls.
+// So the deadline picker is portalled to the body, and the popover does not
+// take a press on it for an outside click.
+describe('DayViewAllDaySection deadline picker', () => {
+  const target = { getBoundingClientRect: () => ({ left: 100, bottom: 50 }), contains: () => false };
+
+  beforeEach(() => {
+    fixture.picker = null;
+    Object.assign(fixture.planner, {
+      showDeadlinePicker: 'd', setShowDeadlinePicker: vi.fn(),
+      longPressTimerRef: { current: null }, longPressTriggeredRef: { current: false },
+    });
+  });
+
+  it('a chip opens it portalled, out of the card', () => {
+    render();
+    expect(fixture.picker).toMatchObject({ taskId: 'd', currentDeadline: dateStr, portal: true });
+  });
+
+  it('a press on it leaves the popover it was opened from open', () => {
+    const listeners = {};
+    const add = vi.spyOn(document, 'addEventListener').mockImplementation((type, fn) => { (listeners[type] ??= new Set()).add(fn); });
+    const remove = vi.spyOn(document, 'removeEventListener').mockImplementation((type, fn) => { listeners[type]?.delete(fn); });
+    try {
+      fixture.planner.dayAllDayCollapsed = true;
+      const r = render();
+      act(() => byTestId(r, 'all-day-deadline-count')[0].props.onClick({ stopPropagation() {}, currentTarget: target }));
+      expect(fixture.picker).toMatchObject({ taskId: 'd', portal: true });
+      const press = (inPicker) => act(() => [...(listeners.mousedown ?? [])].forEach(fn => fn({
+        target: { closest: (sel) => (inPicker && sel === '.deadline-picker-popover' ? {} : null) },
+      })));
+      press(true);
+      expect(byTestId(r, 'all-day-popover')).toHaveLength(1);
+      press(false);
+      expect(byTestId(r, 'all-day-popover')).toHaveLength(0);
+    } finally {
+      add.mockRestore(); remove.mockRestore();
+    }
   });
 });
