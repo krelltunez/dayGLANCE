@@ -2,7 +2,9 @@
 // All calls go directly from the browser to the user-configured provider endpoint.
 
 import { withLanguage, currentAiLanguage } from './utils/aiLanguage.js';
-import { APPLE_PROVIDER, APPLE_MODEL, appleAvailable, appleComplete, appleError, appleGuidedCheck, refreshAppleStatus } from './appleIntelligence.js';
+import { APPLE_PROVIDER, APPLE_MODEL, appleComplete, appleError, appleGuidedCheck, refreshAppleStatus } from './appleIntelligence.js';
+import { NANO_PROVIDER, NANO_MODEL, nanoComplete, nanoError, refreshNanoStatus } from './geminiNano.js';
+import { isOnDeviceProvider, onDeviceAvailable } from './onDeviceAi.js';
 
 const DEFAULT_CONFIG = {
   enabled: false,
@@ -29,12 +31,13 @@ const DEFAULT_CONFIG = {
 /**
  * Whether the configured provider can be called: an API key, or Ollama, which
  * runs locally and needs none (the same rule the briefings use before a call),
- * or Apple Intelligence, which needs none either but has to be there: the
- * device has to have the model, switched on and downloaded. A key left in the
- * config from another provider does not stand in for that.
+ * or a model on the device (Apple Intelligence, Gemini Nano), which needs none
+ * either but has to be there: the device has to have the model, switched on
+ * and downloaded. A key left in the config from another provider does not
+ * stand in for that.
  */
 export function aiHasCredentials(config) {
-  if (config?.provider === APPLE_PROVIDER) return appleAvailable();
+  if (isOnDeviceProvider(config?.provider)) return onDeviceAvailable(config.provider);
   return config?.provider === 'ollama' || !!(config?.apiKey && String(config.apiKey).trim());
 }
 
@@ -106,6 +109,10 @@ const PROVIDER_MODELS = {
   [APPLE_PROVIDER]: [
     { id: APPLE_MODEL, label: 'Apple Intelligence', recommended: true, light: true },
   ],
+  // The same on Android: the system's Gemini Nano (src/geminiNano.js).
+  [NANO_PROVIDER]: [
+    { id: NANO_MODEL, label: 'Gemini Nano', recommended: true, light: true },
+  ],
   custom: [],
 };
 
@@ -116,6 +123,7 @@ const PROVIDER_LABELS = {
   gemini: 'Google Gemini',
   ollama: 'Ollama (Local)',
   [APPLE_PROVIDER]: 'Apple Intelligence (on this device)',
+  [NANO_PROVIDER]: 'Gemini Nano (on this device)',
   custom: 'Custom (OpenAI-compatible)',
 };
 
@@ -179,7 +187,8 @@ export function withFeatureModel(config, featureKey, id) {
  * provider with no list (a custom endpoint): the model has to be typed.
  */
 export function defaultModelFor(config, provider) {
-  if (provider === APPLE_PROVIDER) return APPLE_MODEL;
+  // An on-device provider has one model, the system's, and no list to refresh.
+  if (isOnDeviceProvider(provider)) return PROVIDER_MODELS[provider][0].id;
   const refreshed = config?.modelLists?.[provider];
   if (refreshed?.length) return refreshed[0].id;
   const builtIn = PROVIDER_MODELS[provider] || [];
@@ -513,6 +522,12 @@ async function _aiComplete(systemPrompt, userMessage, config, options = {}) {
     case APPLE_PROVIDER:
       return appleComplete(systemPrompt, userMessage, { signal, schema: options.schema });
 
+    // Android's on-device model, through the shell. No JSON mode and no
+    // schema it can be held to at run time: aiJSON's extractor reads its
+    // answer. It does say when it stopped at the output ceiling.
+    case NANO_PROVIDER:
+      return nanoComplete(systemPrompt, userMessage, { signal, maxOutputTokens: options.maxOutputTokens });
+
     default:
       throw new Error(`Unknown provider: ${provider}`);
   }
@@ -790,7 +805,23 @@ async function appleConnectionDetail(config) {
   };
 }
 
+// What the device said about Gemini Nano, in a line a person can read back:
+// the model it runs differs between phones, and so does its window.
+function nanoConnectionDetail(config, status) {
+  if (config?.provider !== NANO_PROVIDER || !status) return {};
+  return { detail: `Model: ${status.model || 'Gemini Nano'} · input limit ${status.tokenLimit} tokens` };
+}
+
 export async function testConnection(config) {
+  let nano = null;
+  if (config?.provider === NANO_PROVIDER) {
+    // Ask the device now: the model may have just finished downloading.
+    nano = await refreshNanoStatus();
+    if (nano.state !== 'available') {
+      const waiting = nano.state === 'downloadable' || nano.state === 'downloading';
+      return { success: false, message: nanoError(waiting ? 'notReady' : 'unavailable').message, ollamaHelp: null };
+    }
+  }
   if (config?.provider === APPLE_PROVIDER) {
     // Ask the device now: the user may have just switched it on. A model that
     // cannot answer says why, not "AI is not configured".
@@ -805,7 +836,7 @@ export async function testConnection(config) {
       'Test',
       { ...config, enabled: true }
     );
-    return { success: true, message: result.trim(), ...(await appleConnectionDetail(config)) };
+    return { success: true, message: result.trim(), ...(await appleConnectionDetail(config)), ...nanoConnectionDetail(config, nano) };
   } catch (err) {
     const isOllama = config.provider === 'ollama';
     const isNetworkError = err.message === 'Failed to fetch' || err.name === 'TypeError';

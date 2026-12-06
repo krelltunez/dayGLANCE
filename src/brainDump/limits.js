@@ -1,13 +1,15 @@
 // Brain dump: how much one call may take in and give back
 // (docs/brain-dump-spec.md, "Limits"). Starting values, to tune against real
-// dumps. Pure, but for one read: the on-device model's window is the device's
-// own figure (appleContextSize), which `limitsFor` looks up unless it is given.
+// dumps. Pure, but for one read: an on-device model's window is the device's
+// own figure (appleContextSize, nanoTokenLimit), which `limitsFor` looks up
+// unless it is given.
 //
 // The input cap is on ESTIMATED TOKENS, not characters: the app ships
 // Japanese and Chinese, where one character is about one token and a
 // character cap sized for English would be off by a factor of four.
 
 import { APPLE_PROVIDER, APPLE_DEFAULT_CONTEXT, appleContextSize } from '../appleIntelligence.js';
+import { NANO_PROVIDER, NANO_DEFAULT_TOKEN_LIMIT, NANO_MAX_OUTPUT_TOKENS, nanoTokenLimit } from '../geminiNano.js';
 
 // The output limit is stated only where a provider needs one (Anthropic),
 // and there it covers the model's thinking as well as its answer: the
@@ -48,6 +50,25 @@ export function appleLimits(contextSize) {
   });
 }
 
+// Gemini Nano, Android's on-device model: the input has a limit of its own
+// (about 4,000 tokens) and the answer a ceiling of its own (4,096), which is
+// stated with the call. The prompt and its lists take about 1,600 of the
+// input; the text gets three fifths of the rest, not all of it, because the
+// estimate is rough and the answer to a full page has to fit its ceiling. So
+// about a page of notes (docs/gemini-nano.md).
+const NANO_PROMPT_TOKENS = 1600;
+export function nanoLimits(tokenLimit) {
+  const size = Number.isFinite(tokenLimit) && tokenLimit > 0 ? tokenLimit : NANO_DEFAULT_TOKEN_LIMIT;
+  const roomy = size >= 8000;
+  return Object.freeze({
+    maxInputTokens: Math.max(500, Math.round(((size - NANO_PROMPT_TOKENS) * 0.6) / 100) * 100),
+    maxOutputTokens: NANO_MAX_OUTPUT_TOKENS,
+    numCtx: undefined,
+    maxExistingProjects: roomy ? 40 : 15,
+    maxExistingTags: roomy ? 50 : 20,
+  });
+}
+
 export const MAX_TASKS = 100;
 export const MAX_NEW_PROJECTS = 15;
 export const MAX_NEW_GOALS = 3;
@@ -71,6 +92,7 @@ export const MAX_EMAIL_BYTES = 10 * 1024 * 1024;
 
 export function limitsFor(provider, contextSize) {
   if (provider === APPLE_PROVIDER) return appleLimits(contextSize ?? appleContextSize());
+  if (provider === NANO_PROVIDER) return nanoLimits(contextSize ?? nanoTokenLimit());
   return provider === 'ollama' ? OLLAMA : HOSTED;
 }
 

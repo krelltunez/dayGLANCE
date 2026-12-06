@@ -7,6 +7,7 @@ import useBackClose from '../../hooks/useBackClose.js';
 import { classifyBrainDumpError } from '../../hooks/useBrainDump.js';
 import { measureInput } from '../../brainDump/limits.js';
 import { APPLE_PROVIDER } from '../../appleIntelligence.js';
+import { NANO_PROVIDER } from '../../geminiNano.js';
 import { readDumpFile } from '../../brainDump/files.js';
 import { reviewGroups, reviewReducer, selectForCommit, translationPayload } from '../../brainDump/reviewModel.js';
 import { formatDeadlineDate } from '../../utils/taskUtils.js';
@@ -482,7 +483,9 @@ function BrainDumpDialog({ brainDump }) {
               ? t('brainDump.privacyOllama', { url: brainDump.baseUrl || 'http://localhost:11434' })
               : brainDump.provider === APPLE_PROVIDER
                 ? t('brainDump.privacyApple')
-                : t('brainDump.privacy', { provider: brainDump.providerLabel })}
+                : brainDump.provider === NANO_PROVIDER
+                  ? t('brainDump.privacyNano')
+                  : t('brainDump.privacy', { provider: brainDump.providerLabel })}
           </p>
         </div>
 

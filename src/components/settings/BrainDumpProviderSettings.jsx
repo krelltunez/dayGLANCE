@@ -13,18 +13,14 @@ import {
   aiConfigForFeature, aiHasCredentials, defaultModelFor, featureModel, featureProvider, isLightModel,
   PROVIDER_LABELS, PROVIDER_MODELS, testConnection, withFeatureModel, withFeatureProvider,
 } from '../../ai.js';
-import { APPLE_PROVIDER, appleOffered } from '../../appleIntelligence.js';
+import { APPLE_PROVIDER } from '../../appleIntelligence.js';
+import { NANO_PROVIDER } from '../../geminiNano.js';
+import { isOnDeviceProvider, onDeviceOffered } from '../../onDeviceAi.js';
+import OnDeviceModelNotice from './OnDeviceModelNotice.jsx';
 
 const FEATURE = 'brainDump';
 
-function appleStatusKey(state) {
-  if (state === 'available') return null;
-  if (state === 'notEnabled') return 'settings.aiAppleNotEnabled';
-  if (state === 'modelNotReady') return 'settings.aiAppleNotReady';
-  return 'settings.aiAppleUnavailable';
-}
-
-export default function BrainDumpProviderSettings({ aiConfig, setAiConfig, appleState, darkMode, borderClass, textSecondary }) {
+export default function BrainDumpProviderSettings({ aiConfig, setAiConfig, darkMode, borderClass, textSecondary }) {
   const { t } = useTranslation();
   // The test of the feature's own provider: null, 'testing', or its result.
   const [test, setTest] = useState(null);
@@ -32,13 +28,14 @@ export default function BrainDumpProviderSettings({ aiConfig, setAiConfig, apple
   const own = featureProvider(aiConfig, FEATURE);
   const config = aiConfigForFeature(aiConfig, FEATURE);
   const provider = config.provider;
-  const isApple = provider === APPLE_PROVIDER;
+  const onDevice = isOnDeviceProvider(provider);
   const ready = aiHasCredentials(config);
   const input = `w-full px-3 py-1.5 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 ${darkMode ? 'bg-gray-700 text-white' : 'bg-white text-stone-900'} text-xs`;
 
   const label = (key) => (
     key === 'ollama' ? t('settings.aiProviderOllama', { defaultValue: 'Ollama (Local)' })
       : key === APPLE_PROVIDER ? t('settings.aiProviderApple')
+        : key === NANO_PROVIDER ? t('settings.aiProviderNano')
         : key === 'custom' ? t('settings.aiProviderCustom', { defaultValue: 'Custom (OpenAI-compatible)' })
           : PROVIDER_LABELS[key]
   );
@@ -74,20 +71,21 @@ export default function BrainDumpProviderSettings({ aiConfig, setAiConfig, apple
           {Object.keys(PROVIDER_LABELS)
             .filter((key) => key !== aiConfig.provider)
             // Listed only where the device could run it, as in the main list.
-            .filter((key) => key !== APPLE_PROVIDER || isApple || appleOffered())
+            .filter((key) => !isOnDeviceProvider(key) || key === provider || onDeviceOffered(key))
             .map((key) => <option key={key} value={key}>{label(key)}</option>)}
         </select>
       </div>
 
       {own && (
         <>
-          <p className={`text-xs ${textSecondary}`} data-ai-brain-dump-provider-hint>
-            {isApple ? t('settings.aiAppleInfo') : t('settings.aiBrainDumpProviderHint', { provider: label(provider) })}
-          </p>
-          {isApple && appleStatusKey(appleState) && (
-            <p className="text-xs text-amber-500" data-ai-brain-dump-provider-problem>{t(appleStatusKey(appleState))}</p>
-          )}
-          {!isApple && provider !== 'ollama' && (
+          {onDevice
+            ? <OnDeviceModelNotice provider={provider} textSecondary={textSecondary} />
+            : (
+              <p className={`text-xs ${textSecondary}`} data-ai-brain-dump-provider-hint>
+                {t('settings.aiBrainDumpProviderHint', { provider: label(provider) })}
+              </p>
+            )}
+          {!onDevice && provider !== 'ollama' && (
             <div className="space-y-1">
               <label className={`block text-xs ${textSecondary}`}><Key size={11} className="inline mr-1" />{t('settings.aiApiKey')}</label>
               <input
@@ -116,7 +114,7 @@ export default function BrainDumpProviderSettings({ aiConfig, setAiConfig, apple
               />
             </div>
           )}
-          {!isApple && !ready && (
+          {!onDevice && !ready && (
             <p className="text-xs text-amber-500" data-ai-brain-dump-provider-needs-key>
               {t('settings.aiBrainDumpProviderNeedsKey', { provider: label(provider) })}
             </p>
@@ -124,8 +122,8 @@ export default function BrainDumpProviderSettings({ aiConfig, setAiConfig, apple
         </>
       )}
 
-      {/* The on-device model is one model: there is nothing to choose. */}
-      {!isApple && (
+      {/* An on-device model is one model: there is nothing to choose. */}
+      {!onDevice && (
         <div className="space-y-1" data-ai-brain-dump-model>
           <label className={`block text-xs ${textSecondary}`}>{t('settings.aiBrainDumpModel')}</label>
           <select

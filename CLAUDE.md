@@ -243,6 +243,39 @@ Models framework) one more AI provider, `apple`, on iPhone and Mac
   it is an error, not a shorter answer. Sizes come from the device
   (`appleContextSize`); Brain Dump's are `appleLimits`.
 
+# Gemini Nano provider
+
+`src/geminiNano.js` makes Android's on-device model (Gemini Nano, served by
+AICore, called through ML Kit's GenAI Prompt API) one more AI provider,
+`nano` (`docs/gemini-nano.md`). It is the Android counterpart of the Apple
+Intelligence provider and shares its rules through `src/onDeviceAi.js`. The
+ones that are load-bearing:
+
+- **One Kotlin file calls the library**: `GeminiNanoBridge.kt`. What it
+  accepts and answers is `GeminiNanoProtocol.kt`, which the JVM tests hold.
+  The callback id is interpolated into an evaluated script, so its shape is
+  checked before use, and a reply travels as a quoted string, never as code.
+- **The native side decides nothing.** It reports the library's own status
+  and error names; what they mean is decided in `src/geminiNano.js`, by name,
+  never by the message.
+- **The gate is the device's answer, not a key** (`aiHasCredentials` through
+  `onDeviceAvailable`). A provider is on-device if `isOnDeviceProvider` says
+  so: ask that, not `=== APPLE_PROVIDER`, wherever the two behave alike.
+- **The device is asked only where the answer is used**: while Settings is
+  open or a feature runs on this provider (`useGeminiNanoStatus({ watch })`).
+  Asking wakes AICore, so never at start for everyone.
+- **The model is downloaded only when the user asks**, from Settings.
+- **No answer is held to a schema.** The library's structured output is fixed
+  at build time, so `options.schema` is not sent and `parseAiJSON` reads the
+  answer. An output ceiling is always stated, and a call does not depend on
+  the device accepting it.
+- **Only while the app is on screen.** The bridge is not on the headless
+  allowlist and must not be added.
+- **The library sets the Kotlin version.** `genai-prompt` is built with
+  Kotlin 2.4; the compiler has to be 2.3 or later
+  (`dayglance-android/gradle/libs.versions.toml`). Only CI compiles the
+  Android shell here, so a library bump is proved by `android.yml`.
+
 # JOBO ledger
 
 `src/jobo/` holds the plan-versus-actual ledger (#1726). The design is

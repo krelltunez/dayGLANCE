@@ -1,14 +1,18 @@
 [versions]
 agp = "8.9.1" # first attempt for compileSdk 36; if the build names a different min AGP, use that
-kotlin = "1.9.24"
-ksp = "1.9.24-1.0.20"
+# Kotlin 2.3.0 and KSP 2.3.6 are the pair Google's own ML Kit GenAI sample builds
+# with. genai-prompt is compiled with Kotlin 2.4 (and brings kotlin-stdlib 2.4
+# and coroutines 1.11 with it); a compiler reads one version ahead of its own
+# and no further, so 1.9 could not read it at all.
+kotlin = "2.3.0"
+ksp = "2.3.6"
 coreKtx = "1.13.1"
 appcompat = "1.7.0"
 material = "1.12.0"
 constraintlayout = "2.1.4"
 healthConnect = "1.1.0" # stable — unblocked by the compileSdk 36 + AGP bump
 workManager = "2.9.0"
-room = "2.6.1"
+room = "2.8.4" # KSP 2.3 runs processors as KSP2 only, which Room supports from 2.7
 coroutines = "1.8.1"
 lifecycleViewmodel = "2.8.2"
 webkit = "1.11.0"
@@ -16,6 +20,7 @@ splashscreen = "1.0.1"
 documentfile = "1.0.1"
 billing = "8.0.0"
 browser = "1.8.0"
+mlkitGenaiPrompt = "1.0.0-beta5" # beta: pin it, and read the release notes before raising it
 junit = "4.13.2"
 json = "20240303"
 junitExt = "1.2.1"
@@ -53,11 +58,11 @@ androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscree
 # DocumentFile (Storage Access Framework — Obsidian vault file I/O)
 androidx-documentfile = { group = "androidx.documentfile", name = "documentfile", version.ref = "documentfile" }
 
-# Google Play Billing — use the plain Java artifact, NOT billing-ktx. The 8.x
-# -ktx artifact ships Kotlin 2.1 metadata, which this project's Kotlin 1.9
-# compiler can't read ("incompatible version of Kotlin ... metadata is 2.1.0").
-# We only call base BillingClient callback APIs (suspend wrapping is done locally
-# with kotlinx-coroutines), so the ktx extensions aren't needed.
+# Google Play Billing — the plain Java artifact, not billing-ktx. We only call
+# base BillingClient callback APIs (suspend wrapping is done locally with
+# kotlinx-coroutines), so the ktx extensions aren't needed. (It was first chosen
+# because the 8.x -ktx artifact ships Kotlin 2.1 metadata, which the Kotlin 1.9
+# compiler this project then used could not read.)
 billing = { group = "com.android.billingclient", name = "billing", version.ref = "billing" }
 
 # org.json for JVM unit tests. The mockable android.jar stubs every org.json
@@ -67,6 +72,11 @@ json = { group = "org.json", name = "json", version.ref = "json" }
 
 # Chrome Custom Tabs (Health Connect permission rationale — privacy policy link)
 browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
+
+# ML Kit GenAI Prompt API (Gemini Nano through AICore). The plain artifact only:
+# its Structured Output add-on (genai-schema-compiler) fixes an answer's shape
+# at build time, and the app's shapes are built at run time.
+mlkit-genai-prompt = { group = "com.google.mlkit", name = "genai-prompt", version.ref = "mlkitGenaiPrompt" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }

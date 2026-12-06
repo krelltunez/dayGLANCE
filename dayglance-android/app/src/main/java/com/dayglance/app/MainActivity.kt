@@ -45,6 +45,7 @@ import com.dayglance.app.BuildConfig
 import com.dayglance.app.billing.BillingManager
 import com.dayglance.app.billing.SubscriptionBridge
 import com.dayglance.app.bridge.DirectAccessBridge
+import com.dayglance.app.bridge.GeminiNanoBridge
 import com.dayglance.app.bridge.NativeBridge
 import com.dayglance.app.bridge.ObsidianBridge
 import com.dayglance.app.bridge.SpeechBridge
@@ -75,6 +76,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var nativeBridge: NativeBridge
     private lateinit var obsidianBridge: ObsidianBridge
     private lateinit var directAccessBridge: DirectAccessBridge
+    private lateinit var geminiNanoBridge: GeminiNanoBridge
     // Native GLANCEvault SSE reader (Path 2). Owns the /events socket + lifecycle;
     // pushes frames into the WebView. Foreground/background is driven from onStart/
     // onStop; the renderer drives enable/disable via the NativeBridge callbacks.
@@ -289,6 +291,7 @@ class MainActivity : AppCompatActivity() {
             // launcher must run on the main thread.
             runOnUiThread { directAccessPicker.launch(null) }
         }
+        geminiNanoBridge = GeminiNanoBridge(webView)
 
         // Native SSE reader. frameSink hops to the main thread and pushes the JSON
         // message into the renderer's bridge receiver. The message is already valid
@@ -545,6 +548,8 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(obsidianBridge, "DayGlanceObsidian")
         // Direct Access sync folder — window.DayGlanceDirectAccess
         webView.addJavascriptInterface(directAccessBridge, "DayGlanceDirectAccess")
+        // Gemini Nano, the system's on-device model — window.DayGlanceGeminiNano
+        webView.addJavascriptInterface(geminiNanoBridge, "DayGlanceGeminiNano")
         // Expose subscription/billing methods — window.DayGlanceBilling
         webView.addJavascriptInterface(subscriptionBridge, "DayGlanceBilling")
 
@@ -668,6 +673,8 @@ class MainActivity : AppCompatActivity() {
         keyboardProbe = null
         // Release the platform speech recognizer (no-op if never attached).
         if (::nativeBridge.isInitialized) nativeBridge.destroySpeechBridge()
+        // Stop any answer still being written and let go of the model.
+        if (::geminiNanoBridge.isInitialized) geminiNanoBridge.destroy()
         rendererAlive = false
         if (live?.get() === this) live = null
         // Tear the SSE reader down cleanly — no leaked connection or coroutine.

@@ -41,6 +41,8 @@ import { directAccessTransport } from './sync/directAccessTransport.js';
 import useDirectAccessStatus from './hooks/useDirectAccessStatus.js';
 import useAppleIntelligenceStatus from './hooks/useAppleIntelligenceStatus.js';
 import { APPLE_PROVIDER } from './appleIntelligence.js';
+import useGeminiNanoStatus from './hooks/useGeminiNanoStatus.js';
+import { NANO_PROVIDER } from './geminiNano.js';
 import { evaluateSnapshotPush } from './utils/widgetSnapshotDedupe.js';
 import { buildLauncherSnapshot, launcherSnapshotFingerprint } from './utils/launcherSnapshot.js';
 import { readInboxFilterPrefs, inboxCountOf } from './utils/inboxFilter.js';
@@ -1766,11 +1768,17 @@ const DayPlanner = () => {
   // Only while that provider is in use: the main one, or a feature's own.
   const appleIntelligence = useAppleIntelligenceStatus();
   const appleIntelligenceState = aiConfigUsesProvider(rawAiConfig, APPLE_PROVIDER) ? appleIntelligence.state : null;
+  // Gemini Nano (src/geminiNano.js) is the same on Android. The device is
+  // asked only while that provider is in use: asking wakes the system's AI
+  // service, which a phone that never chose it has no reason to do.
+  const usesGeminiNano = aiConfigUsesProvider(rawAiConfig, NANO_PROVIDER);
+  const geminiNano = useGeminiNanoStatus({ watch: usesGeminiNano });
+  const geminiNanoState = usesGeminiNano ? geminiNano.state : null;
   const aiConfig = useMemo(
     () => (aiSuppressed ? { ...rawAiConfig, enabled: false }
-      : appleIntelligenceState ? { ...rawAiConfig }
+      : appleIntelligenceState || geminiNanoState ? { ...rawAiConfig }
       : rawAiConfig),
-    [rawAiConfig, aiSuppressed, appleIntelligenceState],
+    [rawAiConfig, aiSuppressed, appleIntelligenceState, geminiNanoState],
   );
 
   // Frames owned by me — the everyday set used for AI gating (smart-schedule /

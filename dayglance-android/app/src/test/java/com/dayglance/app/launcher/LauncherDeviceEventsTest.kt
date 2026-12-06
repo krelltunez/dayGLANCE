@@ -51,8 +51,20 @@ class LauncherDeviceEventsTest {
         out.sortedWith(compareBy<CalEvent>({ it.id.startsWith("task-") }, { it.start }))
     }
 
-    /** Key order and number boxing aside, the same JSON. */
-    private fun normalised(o: JSONObject): Map<String, Any?> = JSONObject(o.toString()).toMap()
+    /**
+     * Key order and number boxing aside, the same JSON. Written with the
+     * methods Android's org.json has too: the test compiles against that one's
+     * signatures (which have no toMap) and runs on the library's.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun normalised(o: JSONObject): Map<String, Any?> = plain(JSONObject(o.toString())) as Map<String, Any?>
+
+    private fun plain(value: Any?): Any? = when (value) {
+        null, JSONObject.NULL -> null
+        is JSONObject -> value.keys().asSequence().associateWith { plain(value.get(it)) }
+        is JSONArray -> (0 until value.length()).map { plain(value.get(it)) }
+        else -> value
+    }
 
     @Test
     fun `the restore keywords are the web layer's`() {
