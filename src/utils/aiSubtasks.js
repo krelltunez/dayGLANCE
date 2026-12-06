@@ -11,16 +11,23 @@
  * The answer's shape, for a provider that can be held to one while it writes
  * (the on-device model, `appleIntelligence.js`): the structure the prompt
  * describes in words. Left to itself that model returned one subtask and
- * closed the list with the wrong bracket; held to this it returns three to
- * eight, in valid JSON. The other providers ignore it.
+ * closed the list with the wrong bracket; held to this it returns valid
+ * JSON. The other providers ignore it.
+ *
+ * The prompt asks every provider for three to eight. This asks for five to
+ * eight, because the on-device model stops at whatever the least allowed is:
+ * with three it broke "Make pancakes" into heating the stove, mixing the dry
+ * ingredients and pouring the batter, and there is no batter in that plan.
+ * Five is where a plan of this size stops having room to skip a step.
  */
 export const AI_SUBTASKS_SCHEMA = Object.freeze({
   kind: 'object',
   properties: [{
     name: 'subtasks',
+    description: 'Every step needed to finish the task, in the order they are done. Do not skip a step.',
     value: {
       kind: 'array',
-      min: 3,
+      min: 5,
       max: 8,
       items: {
         kind: 'object',
