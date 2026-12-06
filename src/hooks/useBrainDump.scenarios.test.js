@@ -422,6 +422,35 @@ describe('Create', () => {
     expect(app.unscheduledTasks.slice(1).every((t) => !t.projectId)).toBe(true);
   });
 
+  // The on-device model copied one of the user's goals out of the prompt and
+  // returned it as a new goal, quote and all. Reply → review → Create → state:
+  // the user still has the goal once, and the new project hangs on it.
+  it('does not make a goal or a project the user already has a second time', async () => {
+    reply = {
+      ...REPLY,
+      goals: [{ key: 'g1', title: 'Run the Conference', quote: 'Kickoff, Tuesday' }],
+      projects: [
+        { key: 'p1', title: 'Website', goal: 'g1', quote: 'Website: write the landing page copy' },
+        { key: 'p2', title: 'venue', goal: 'g1', quote: 'book the venue' },
+      ],
+      tasks: [
+        { title: 'Book the venue', project: 'p2', quote: 'book the venue before 2026-12-20', sure: true },
+        { title: 'Write the landing page copy', project: 'p1', quote: 'write the landing page copy', sure: true },
+        { title: 'Pick a template', project: 'p1', quote: 'pick a template', sure: true },
+      ],
+    };
+    const h = mount();
+    const review = await h.app.brainDump.analyse(TEXT);
+    expect(review.goals).toEqual([]);
+    expect(titles(review.projects)).toEqual(['Website']);
+    expect(h.app.brainDump.create(review)).toMatchObject({ ok: true, counts: { goals: 0, projects: 1, tasks: 3 } });
+    const app = await h.settle();
+    expect(app.gp.goals.map((g) => g.id)).toEqual(['goal-1']);
+    expect(titles(app.gp.projects.filter((p) => p.status !== 'completed'))).toEqual(['Venue', 'Website']);
+    expect(app.gp.projects.find((p) => p.title === 'Website').goalId).toBe('goal-1');
+    expect(app.unscheduledTasks.find((t) => t.title === 'Book the venue').projectId).toBe('proj-1');
+  });
+
   it('creates nothing when nothing is ticked', async () => {
     const h = mount();
     const review = await h.app.brainDump.analyse(TEXT);

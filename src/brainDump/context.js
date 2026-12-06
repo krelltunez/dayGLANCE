@@ -16,6 +16,13 @@ const isOpenGoal = (g) => !!g && (g.status ?? 'active') === 'active';
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 /**
+ * A goal's or project's title as two are compared: whitespace and case
+ * folded, end punctuation off. "Rule of 55 (Early Retirement)" and
+ * "rule of 55 (early retirement)." are one goal.
+ */
+export const foldTitle = (title) => clean(String(title ?? '').normalize('NFKC')).toLowerCase().replace(/[.!?。！？]+$/u, '').trim();
+
+/**
  * @param {object} input
  * @param {object[]} input.goals
  * @param {object[]} input.projects
@@ -42,6 +49,10 @@ export function buildBrainDumpContext({
     tags: [...new Set(tags.map((t) => String(t).toLowerCase()))].filter((t) => t !== 'obsidian').slice(0, limits.maxExistingTags ?? MAX_EXISTING_TAGS),
     // alias → id, and id → alias for the entries listed.
     ids: { areas: new Map(), goals: new Map(), projects: new Map() },
+    // Every open goal and project by its folded title, the ones the prompt
+    // had no room to list included: what a "new" one in the reply is checked
+    // against (proposal.js). The first of a title wins.
+    titles: { goals: new Map(), projects: new Map() },
   };
   if (!structure) return context;
 
@@ -53,13 +64,21 @@ export function buildBrainDumpContext({
     context.ids.areas.set(alias, a.id);
     context.areas.push({ alias, title: clean(a.name) });
   });
-  goals.filter((g) => isOpenGoal(g) && isVisible(g) && clean(g.title)).slice(0, limits.maxExistingProjects).forEach((g, i) => {
+  const openGoals = goals.filter((g) => isOpenGoal(g) && isVisible(g) && clean(g.title));
+  const openProjects = projects.filter((p) => isActiveProject(p) && isVisible(p) && clean(p.title));
+  for (const [list, byTitle] of [[openGoals, context.titles.goals], [openProjects, context.titles.projects]]) {
+    for (const item of list) {
+      const title = foldTitle(item.title);
+      if (title && !byTitle.has(title)) byTitle.set(title, item.id);
+    }
+  }
+  openGoals.slice(0, limits.maxExistingProjects).forEach((g, i) => {
     const alias = `G${i + 1}`;
     goalAlias.set(g.id, alias);
     context.ids.goals.set(alias, g.id);
     context.goals.push({ alias, title: clean(g.title), area: areaAlias.get(g.areaId) || null });
   });
-  projects.filter((p) => isActiveProject(p) && isVisible(p) && clean(p.title)).slice(0, limits.maxExistingProjects).forEach((p, i) => {
+  openProjects.slice(0, limits.maxExistingProjects).forEach((p, i) => {
     const alias = `P${i + 1}`;
     context.ids.projects.set(alias, p.id);
     context.projects.push({ alias, title: clean(p.title), goal: goalAlias.get(p.goalId) || null });

@@ -88,6 +88,98 @@ describe('references', () => {
     expect(p.tasks.map((t) => t.dest.key)).toEqual(['p1', 'p1', 'p2', 'p2', 'p3', 'p3']);
   });
 
+  // The on-device model, shown the user's goals so that it could hang things
+  // on them, copied one into its answer as a new goal, with a quote from the
+  // note (so it verified, and was ticked): Create would have made a second
+  // "Rule of 55 (Early Retirement)".
+  // MUTATION: skip the title check, and the user gets the goal twice.
+  it('takes a "new" goal with an existing goal\'s title for the existing goal', () => {
+    const p = read({
+      goals: [
+        { key: 'g1', title: '  run the Conference. ', quote: 'Kickoff notes' },
+        { key: 'g2', title: 'Launch the website', quote: 'Website' },
+      ],
+      projects: [
+        { key: 'p1', title: 'Landing page', quote: 'landing page', goal: 'g1' },
+        { key: 'p2', title: 'Analytics', quote: 'set up analytics', goal: 'g2' },
+      ],
+      tasks: [
+        task({ title: 'Write the copy', quote: 'write the landing page copy', project: 'p1' }),
+        task({ title: 'Pick a template', quote: 'pick a template', project: 'p1' }),
+        task({ title: 'Set up analytics', quote: 'set up analytics', project: 'p2' }),
+        task({ title: 'Check analytics', quote: 'set up analytics', project: 'p2' }),
+      ],
+    });
+    // Not offered as new, and the one that IS new keeps the first key.
+    expect(p.goals.map((g) => [g.key, g.title])).toEqual([['g1', 'Launch the website']]);
+    // What the reply hung on the repeat hangs on the goal the user has.
+    expect(p.projects.map((x) => [x.title, x.goal])).toEqual([
+      ['Landing page', { kind: 'goal', id: 'goal-1' }],
+      ['Analytics', { kind: 'new', key: 'g1' }],
+    ]);
+  });
+
+  it('takes a "new" project with an existing project\'s title for the existing project', () => {
+    const p = read({
+      projects: [{ key: 'p1', title: 'VENUE', quote: 'book the venue' }],
+      tasks: [
+        task({ project: 'p1' }),
+        task({ title: 'Send the invitations', quote: 'send the invitations', project: 'p1' }),
+      ],
+    });
+    expect(p.projects).toEqual([]);
+    expect(p.tasks.map((t) => t.dest)).toEqual([{ kind: 'project', id: 'proj-1' }, { kind: 'project', id: 'proj-1' }]);
+    // In their project, not held back by a new one that was never ticked.
+    expect(p.tasks.every((t) => t.ticked)).toBe(true);
+  });
+
+  it('knows every open goal and project by title, listed in the prompt or not', () => {
+    // The on-device model is shown fifteen of each at most.
+    const many = (n, make) => Array.from({ length: n }, (_, i) => make(i + 1));
+    const ctx = buildBrainDumpContext({
+      goals: many(20, (i) => ({ id: `goal-${i}`, title: `Goal ${i}`, status: 'active' })),
+      projects: many(20, (i) => ({ id: `proj-${i}`, title: `Project ${i}`, status: 'active' })),
+      structure: true, provider: 'apple', todayDate: '2026-12-05',
+    });
+    expect(ctx.goals).toHaveLength(15);
+    const p = normalizeBrainDumpReply({
+      goals: [{ key: 'g1', title: 'Goal 19', quote: 'Kickoff notes' }],
+      projects: [{ key: 'p1', title: 'Project 20', quote: 'book the venue', goal: 'g1' }],
+      tasks: [task({ project: 'p1' }), task({ title: 'Send the invitations', quote: 'send the invitations', project: 'p1' })],
+    }, { text: TEXT, context: ctx });
+    expect(p.goals).toEqual([]);
+    expect(p.projects).toEqual([]);
+    expect(p.tasks.map((t) => t.dest.id)).toEqual(['proj-20', 'proj-20']);
+  });
+
+  it('does not take a finished goal or project for the one being proposed', () => {
+    const ctx = buildBrainDumpContext({
+      goals: [{ id: 'goal-old', title: 'Launch the website', status: 'completed' }],
+      projects: [{ id: 'proj-old', title: 'Landing page', status: 'completed' }],
+      structure: true, provider: 'openai', todayDate: '2026-12-05',
+    });
+    const p = normalizeBrainDumpReply({
+      goals: [{ key: 'g1', title: 'Launch the website', quote: 'Website' }],
+      projects: [{ key: 'p1', title: 'Landing page', quote: 'landing page', goal: 'g1' }],
+      tasks: [
+        task({ title: 'Write the copy', quote: 'write the landing page copy', project: 'p1' }),
+        task({ title: 'Pick a template', quote: 'pick a template', project: 'p1' }),
+      ],
+    }, { text: TEXT, context: ctx });
+    expect(p.goals.map((g) => g.title)).toEqual(['Launch the website']);
+    expect(p.projects.map((x) => x.goal)).toEqual([{ kind: 'new', key: 'g1' }]);
+  });
+
+  it('does not take another user\'s goal for this one', () => {
+    const ctx = buildBrainDumpContext({
+      goals: [{ id: 'goal-theirs', title: 'Launch the website', status: 'active', owner: 'b' }],
+      structure: true, provider: 'openai', todayDate: '2026-12-05',
+      isVisible: (g) => g.owner !== 'b',
+    });
+    const p = normalizeBrainDumpReply({ goals: [{ key: 'g1', title: 'Launch the website', quote: 'Website' }], tasks: [] }, { text: TEXT, context: ctx });
+    expect(p.goals).toHaveLength(1);
+  });
+
   // D4. MUTATION: keep a project with one task, and every stray action item
   // becomes a project of its own.
   it('drops a new project with fewer than two tasks, and sends its task to the Inbox', () => {
