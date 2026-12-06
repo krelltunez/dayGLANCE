@@ -288,7 +288,11 @@ nothing.
 
 ### Context sent
 
-- Today's date and the time zone (for "next Friday").
+- Today's date with its weekday, the date of each of the seven days after
+  it, and the time zone (`brainDumpDays`). A date alone does not say what
+  day of the week it is, and a small model cannot work it out: "Tuesday",
+  read on a Sunday, came back as that Sunday. With the list, a weekday in
+  the text is a line to copy.
 - Existing areas, open goals and open projects (status `active` or `on-hold`;
   never completed or archived), each with a **short alias** in place of its
   id: `A1`, `G1`, `P1`. Aliases are mapped back locally. They cost fewer

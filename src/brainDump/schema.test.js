@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAIN_DUMP_NONE, BRAIN_DUMP_TRANSLATE_SCHEMA, brainDumpSchema } from './schema.js';
+import { BRAIN_DUMP_NONE, BRAIN_DUMP_TASKS_NOTE, BRAIN_DUMP_TRANSLATE_SCHEMA, brainDumpSchema } from './schema.js';
 import { appleSchema } from '../appleIntelligence.js';
 import { brainDumpSystemPrompt, brainDumpTranslateSystemPrompt } from '../ai-prompts.js';
 import { buildBrainDumpContext } from './context.js';
@@ -89,6 +89,15 @@ describe('the shape the on-device model is held to', () => {
     const read = (raw) => normalizeBrainDumpReply(raw, { text, context, openTasks: [], todayDate: '2026-12-06' });
     expect(read(lean)).toEqual(read(full));
     expect(read(lean).tasks).toHaveLength(1);
+  });
+
+  // The model stopped at the note's paragraphs and never reached its list.
+  // The note reaches the native side: `appleSchema` keeps a description.
+  it.each([[false], [true]])('tells the model to read the whole text, lists included (structure %s)', (structure) => {
+    const tasks = appleSchema(brainDumpSchema(structure)).properties.find((p) => p.name === 'tasks');
+    expect(tasks.description).toBe(BRAIN_DUMP_TASKS_NOTE);
+    expect(tasks.description).toContain('from the first line of the text to its last');
+    expect(tasks.description).toContain('item by item');
   });
 
   // The two words are read by rules the proposal already had: a reference

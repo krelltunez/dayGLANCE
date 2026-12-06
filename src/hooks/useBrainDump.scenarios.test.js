@@ -191,7 +191,7 @@ describe('paste → review', () => {
     expect(system).toContain('- P1: Venue (goal G1)');
     expect(system).toContain('- G1: Run the conference (area A1)');
     expect(system).not.toContain('Old stuff'); // a completed project is not a destination
-    expect(system).toContain('Today is 2026-12-05.');
+    expect(system).toContain('Today is Saturday, 2026-12-05.');
   });
 
   // The duplicate check is local. MUTATION: put the task list in the prompt
