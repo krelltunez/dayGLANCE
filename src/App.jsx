@@ -38,6 +38,8 @@ import { LOCAL_EDIT_KEY } from './sync/snapshotFileSync.js';
 import { createICloudSnapshotTransport } from './sync/icloudSnapshotTransport.js';
 import { directAccessTransport } from './sync/directAccessTransport.js';
 import useDirectAccessStatus from './hooks/useDirectAccessStatus.js';
+import useAppleIntelligenceStatus from './hooks/useAppleIntelligenceStatus.js';
+import { APPLE_PROVIDER } from './appleIntelligence.js';
 import { evaluateSnapshotPush } from './utils/widgetSnapshotDedupe.js';
 import { buildLauncherSnapshot, launcherSnapshotFingerprint } from './utils/launcherSnapshot.js';
 import { readInboxFilterPrefs, inboxCountOf } from './utils/inboxFilter.js';
@@ -1754,9 +1756,20 @@ const DayPlanner = () => {
   // When suppressed we force `enabled: false` so all AI calls short-circuit, without
   // mutating the user's stored config (they keep their settings if they ever leave
   // the CN storefront). When not suppressed this is the raw config unchanged.
+  //
+  // Apple Intelligence (src/appleIntelligence.js) needs no key but does need
+  // the model to be on the device, which only the device can say and which
+  // changes while the app runs. `aiHasCredentials` reads that from the
+  // module, not from the config, so the config is given a NEW identity when
+  // the answer changes: every consumer memoised on `aiConfig` re-reads it.
+  // Only while that provider is the one selected.
+  const appleIntelligence = useAppleIntelligenceStatus();
+  const appleIntelligenceState = rawAiConfig.provider === APPLE_PROVIDER ? appleIntelligence.state : null;
   const aiConfig = useMemo(
-    () => (aiSuppressed ? { ...rawAiConfig, enabled: false } : rawAiConfig),
-    [rawAiConfig, aiSuppressed],
+    () => (aiSuppressed ? { ...rawAiConfig, enabled: false }
+      : appleIntelligenceState ? { ...rawAiConfig }
+      : rawAiConfig),
+    [rawAiConfig, aiSuppressed, appleIntelligenceState],
   );
 
   // Frames owned by me — the everyday set used for AI gating (smart-schedule /

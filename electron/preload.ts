@@ -382,6 +382,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
   },
 
+  // Apple Intelligence (macOS): Apple's on-device language model as an AI
+  // provider, through a signed Swift helper the main process drives
+  // (electron/intelligence.ts). The renderer speaks the same three messages
+  // to it that the iPhone shell answers (src/appleIntelligence.js).
+  // `supported` says only that the helper shipped (false on Windows/Linux);
+  // whether this Mac can run the model is the helper's own `status` answer.
+  appleIntelligence: {
+    supported: (() => {
+      try { return ipcRenderer.sendSync('intelligence:supports') === true; } catch { return false; }
+    })(),
+    send: (message: unknown): Promise<unknown> => ipcRenderer.invoke('intelligence:send', message),
+  },
+
   // Tray popup listens for the signal to focus the quick-add input.
   onFocusQuickAdd: (callback: () => void) => {
     const handler = () => callback();

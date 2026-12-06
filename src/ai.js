@@ -2,6 +2,7 @@
 // All calls go directly from the browser to the user-configured provider endpoint.
 
 import { withLanguage, currentAiLanguage } from './utils/aiLanguage.js';
+import { APPLE_PROVIDER, APPLE_MODEL, appleAvailable, appleComplete, appleError, refreshAppleStatus } from './appleIntelligence.js';
 
 const DEFAULT_CONFIG = {
   enabled: false,
@@ -27,9 +28,13 @@ const DEFAULT_CONFIG = {
 
 /**
  * Whether the configured provider can be called: an API key, or Ollama, which
- * runs locally and needs none (the same rule the briefings use before a call).
+ * runs locally and needs none (the same rule the briefings use before a call),
+ * or Apple Intelligence, which needs none either but has to be there: the
+ * device has to have the model, switched on and downloaded. A key left in the
+ * config from another provider does not stand in for that.
  */
 export function aiHasCredentials(config) {
+  if (config?.provider === APPLE_PROVIDER) return appleAvailable();
   return config?.provider === 'ollama' || !!(config?.apiKey && String(config.apiKey).trim());
 }
 
@@ -91,6 +96,10 @@ const PROVIDER_MODELS = {
     { id: 'mistral', label: 'Mistral' },
     { id: 'gemma2', label: 'Gemma 2' },
   ],
+  // One model, the system's, and a small one (src/appleIntelligence.js).
+  [APPLE_PROVIDER]: [
+    { id: APPLE_MODEL, label: 'Apple Intelligence', recommended: true, light: true },
+  ],
   custom: [],
 };
 
@@ -100,6 +109,7 @@ const PROVIDER_LABELS = {
   anthropic: 'Anthropic',
   gemini: 'Google Gemini',
   ollama: 'Ollama (Local)',
+  [APPLE_PROVIDER]: 'Apple Intelligence (on this device)',
   custom: 'Custom (OpenAI-compatible)',
 };
 
@@ -270,7 +280,7 @@ export async function aiComplete(systemPrompt, userMessage, config, options = {}
  * alone cannot show.
  */
 export async function aiCompleteDetailed(systemPrompt, userMessage, config, options = {}) {
-  if (!config?.enabled || !config.apiKey && config.provider !== 'ollama') {
+  if (!config?.enabled || !aiHasCredentials(config)) {
     throw new Error('AI is not configured');
   }
 
@@ -411,6 +421,12 @@ async function _aiComplete(systemPrompt, userMessage, config, options = {}) {
       return { text: data.message.content, truncated: data.done_reason === 'length' };
     }
 
+    // The system's own model, through the native shell. It has no JSON mode
+    // and no output limit to state: aiJSON's extractor reads its answer, and
+    // an answer that outgrows the window is an error, not a fragment.
+    case APPLE_PROVIDER:
+      return appleComplete(systemPrompt, userMessage, { signal });
+
     default:
       throw new Error(`Unknown provider: ${provider}`);
   }
@@ -446,7 +462,7 @@ export function supportsTranscription(config) {
 // Transcribe audio using the configured AI provider
 // Uses OpenAI Whisper API for openai/custom, Gemini multimodal for gemini
 export async function aiTranscribe(audioBlob, config) {
-  if (!config?.enabled || (!config.apiKey && config.provider !== 'ollama')) {
+  if (!config?.enabled || !aiHasCredentials(config)) {
     throw new Error('AI is not configured');
   }
 
@@ -615,6 +631,14 @@ export async function fetchProviderModels(config) {
 }
 
 export async function testConnection(config) {
+  if (config?.provider === APPLE_PROVIDER) {
+    // Ask the device now: the user may have just switched it on. A model that
+    // cannot answer says why, not "AI is not configured".
+    const { state } = await refreshAppleStatus();
+    if (state !== 'available') {
+      return { success: false, message: appleError(state === 'modelNotReady' ? 'notReady' : 'unavailable').message, ollamaHelp: null };
+    }
+  }
   try {
     const result = await aiComplete(
       'You are a helpful assistant. Respond with exactly: "Connection successful"',

@@ -30,6 +30,11 @@ on:
       - 'package-lock.json'
       - 'vite.config.ios.js'
       - 'scripts/gen-ios-project.sh'
+      # The Mac app's Apple Intelligence helper shares a Swift file with the
+      # iPhone app and is compiled below.
+      - 'electron/native/intelligence-helper/**'
+      - 'scripts/build-intelligence-helper.sh'
+      - 'scripts/smoke-intelligence-helper.mjs'
       - '.github/workflows/ios.yml'
   pull_request:
     paths:
@@ -40,6 +45,11 @@ on:
       - 'package-lock.json'
       - 'vite.config.ios.js'
       - 'scripts/gen-ios-project.sh'
+      # The Mac app's Apple Intelligence helper shares a Swift file with the
+      # iPhone app and is compiled below.
+      - 'electron/native/intelligence-helper/**'
+      - 'scripts/build-intelligence-helper.sh'
+      - 'scripts/smoke-intelligence-helper.mjs'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
 
@@ -117,6 +127,40 @@ jobs:
             -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+      # Apple Intelligence (docs/apple-intelligence.md). The app deploys to iOS
+      # 16 and uses FoundationModels, which arrived in iOS 26, behind
+      # availability checks. If the linker records the framework as REQUIRED,
+      # the app does not launch on iOS 16 to 25 at all, and no phone this
+      # project is tested on would show it. Two things are asserted on what
+      # was just built: the framework IS linked (so the bridge compiled to
+      # the real thing, not to its "unsupported" stand-in), and only weakly.
+      - name: Verify FoundationModels is weak-linked in the app
+        run: |
+          APP=$(find "$HOME/Library/Developer/Xcode/DerivedData" -type d -path '*/Build/Products/Debug-iphonesimulator/DayGlance.app' | head -1)
+          if [ -z "$APP" ]; then echo "::error::built DayGlance.app not found"; exit 1; fi
+          LINKS=$(for bin in "$APP/DayGlance" "$APP"/*.dylib; do [ -f "$bin" ] && otool -L "$bin"; done | grep FoundationModels || true)
+          echo "$LINKS"
+          if [ -z "$LINKS" ]; then
+            echo "::error::FoundationModels is not linked: AppleIntelligenceCore.swift compiled to its stand-in."
+            exit 1
+          fi
+          if echo "$LINKS" | grep -v weak | grep -q .; then
+            echo "::error::FoundationModels is linked as a required library: the app would not launch before iOS 26."
+            exit 1
+          fi
+          echo "FoundationModels is linked, and only weakly."
+
+      # The Mac app's helper for the same provider compiles the same core
+      # file (dayglance-ios/DayGlance/Bridges/AppleIntelligenceCore.swift),
+      # and no other workflow that runs on a pull request compiles any Swift
+      # for the Mac. Build it here, then run it: this runner's macOS is older
+      # than the framework, so a helper that starts and answers "unsupported"
+      # is the proof that the weak link holds at run time.
+      - name: Build and run the Mac Apple Intelligence helper
+        run: |
+          bash scripts/build-intelligence-helper.sh
+          node scripts/smoke-intelligence-helper.mjs
 
       # The widget extension's own unit tests (dayglance-ios/DayGlanceWidgetTests):
       # the live-shaped snapshot fixture, written by `npm run ios:vectors` from

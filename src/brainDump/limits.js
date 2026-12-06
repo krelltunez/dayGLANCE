@@ -1,10 +1,13 @@
 // Brain dump: how much one call may take in and give back
 // (docs/brain-dump-spec.md, "Limits"). Starting values, to tune against real
-// dumps. Pure.
+// dumps. Pure, but for one read: the on-device model's window is the device's
+// own figure (appleContextSize), which `limitsFor` looks up unless it is given.
 //
 // The input cap is on ESTIMATED TOKENS, not characters: the app ships
 // Japanese and Chinese, where one character is about one token and a
 // character cap sized for English would be off by a factor of four.
+
+import { APPLE_PROVIDER, APPLE_DEFAULT_CONTEXT, appleContextSize } from '../appleIntelligence.js';
 
 // The output limit is stated only where a provider needs one (Anthropic),
 // and there it covers the model's thinking as well as its answer: the
@@ -25,6 +28,25 @@ const OLLAMA = Object.freeze({
   numCtx: 8192,
   maxExistingProjects: 60,
 });
+
+// Apple's on-device model: one window, a few thousand tokens, shared by the
+// prompt, the text and the answer, and overrunning it is an error rather
+// than a shorter answer. The prompt and its lists take about 1,600 of it;
+// of what is left the text gets two fifths and the answer the rest, since a
+// task comes back longer than the line it was read from. So about a page of
+// notes at 4,096 tokens (docs/apple-intelligence.md).
+const APPLE_PROMPT_TOKENS = 1600;
+export function appleLimits(contextSize) {
+  const size = Number.isFinite(contextSize) && contextSize > 0 ? contextSize : APPLE_DEFAULT_CONTEXT;
+  const roomy = size >= 8000;
+  return Object.freeze({
+    maxInputTokens: Math.max(500, Math.round(((size - APPLE_PROMPT_TOKENS) * 0.4) / 100) * 100),
+    maxOutputTokens: undefined,
+    numCtx: undefined,
+    maxExistingProjects: roomy ? 40 : 15,
+    maxExistingTags: roomy ? 50 : 20,
+  });
+}
 
 export const MAX_TASKS = 100;
 export const MAX_NEW_PROJECTS = 15;
@@ -47,7 +69,8 @@ export const EMAIL_FILE = /\.eml$/i;
  */
 export const MAX_EMAIL_BYTES = 10 * 1024 * 1024;
 
-export function limitsFor(provider) {
+export function limitsFor(provider, contextSize) {
+  if (provider === APPLE_PROVIDER) return appleLimits(contextSize ?? appleContextSize());
   return provider === 'ollama' ? OLLAMA : HOSTED;
 }
 

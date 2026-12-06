@@ -51,6 +51,7 @@ const { default: useGoalsProjects } = await import('./useGoalsProjects.js');
 const { useState, useCallback } = await import('react');
 const { detachDeletedProject, reparentDeletedGoal } = await import('../utils/deleteCascade.js');
 const { reviewReducer } = await import('../brainDump/reviewModel.js');
+const appleIntelligence = await import('../appleIntelligence.js');
 const { shredState } = await import('@glance-apps/dayglance-vault');
 
 const TEXT = `Kickoff, Tuesday. Private aside: the board is nervous about cash.
@@ -574,6 +575,66 @@ describe('translation (D12)', () => {
     const h = mount({ structure: false });
     const review = await h.app.brainDump.analyse(GERMAN);
     expect(await h.app.brainDump.translate(review.tasks.map((t) => ({ id: t.key, title: t.title })))).toBeNull();
+  });
+});
+
+// Apple's on-device model (docs/apple-intelligence.md): the same feature
+// through the native shell, with a far smaller window.
+describe('on the on-device model', () => {
+  const APPLE_CONFIG = { enabled: true, provider: 'apple', apiKey: '', model: 'apple-on-device', features: { brainDump: true } };
+  const { refreshAppleStatus, resetAppleIntelligenceForTests } = appleIntelligence;
+  let sent;
+  let answer;
+
+  beforeEach(async () => {
+    resetAppleIntelligenceForTests();
+    sent = [];
+    answer = () => ({ text: 'Here is what I found:\n```json\n' + JSON.stringify(REPLY) + '\n```' });
+    globalThis.window = { webkit: { messageHandlers: { dgAppleIntelligence: {
+      postMessage: async (message) => {
+        sent.push(message);
+        return JSON.stringify(message.op === 'status' ? { availability: 'available', contextSize: 4096 } : answer(message));
+      },
+    } } } };
+    await refreshAppleStatus();
+  });
+  afterEach(() => { delete globalThis.window; resetAppleIntelligenceForTests(); });
+
+  it('is offered once the device has the model, with a name to read', () => {
+    const h = mount({ aiConfig: APPLE_CONFIG });
+    expect(h.app.brainDump.available).toBe(true);
+    expect(h.app.brainDump.provider).toBe('apple');
+    expect(h.app.brainDump.model).toBe('Apple Intelligence');
+    expect(h.app.brainDump.light).toBe(true);
+  });
+
+  it('is not offered while the device has no model to ask', async () => {
+    globalThis.window.webkit.messageHandlers.dgAppleIntelligence.postMessage = async () => JSON.stringify({ availability: 'modelNotReady' });
+    await refreshAppleStatus();
+    expect(mount({ aiConfig: APPLE_CONFIG }).app.brainDump.available).toBe(false);
+  });
+
+  // D1 holds here in the strongest form: the text does not leave the device.
+  it('reads the text on the device: one message to the shell, nothing to the network', async () => {
+    const h = mount({ aiConfig: APPLE_CONFIG });
+    const review = await h.app.brainDump.analyse(TEXT);
+    expect(fetchCalls).toEqual([]);
+    const calls = sent.filter((m) => m.op === 'complete');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].prompt).toContain('book the venue');
+    // The same proposal the hosted providers' reply makes, read out of prose.
+    expect(titles(review.tasks)).toEqual(REPLY.tasks.map((t) => t.title));
+    expect(h.app.unscheduledTasks).toEqual(SEED.unscheduledTasks);
+  });
+
+  it('says so when the text and its answer outgrow the model', async () => {
+    answer = () => ({ error: { case: 'exceededContextWindowSize', type: '', message: '' } });
+    const h = mount({ aiConfig: APPLE_CONFIG });
+    let thrown;
+    try { await h.app.brainDump.analyse(TEXT); } catch (err) { thrown = err; }
+    expect(classifyBrainDumpError(thrown)).toEqual({ kind: 'provider', message: 'This is too long for the on-device model' });
+    // One attempt: the same text would overflow the same window again.
+    expect(sent.filter((m) => m.op === 'complete')).toHaveLength(1);
   });
 });
 

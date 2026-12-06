@@ -77,8 +77,14 @@ check('Resources/app-update.yml update feed', existsSync(join(resourcesDir, 'app
 // Bundled Swift helpers, both modes. Each is declared in mac.extraResources and
 // silently absent from the artifact if its build step was skipped: the calendar
 // helper degrades to CalDAV, but the speech helper IS desktop voice input
-// without an AI provider — nothing else serves that. Assert both shipped.
-for (const rel of ['calendar-helper/dayglance-calendar-helper', 'speech-helper/dayglance-speech-helper']) {
+// without an AI provider — nothing else serves that. The intelligence helper
+// IS the Apple Intelligence provider on the Mac (docs/apple-intelligence.md):
+// without it the app never offers it. Assert all three shipped.
+for (const rel of [
+  'calendar-helper/dayglance-calendar-helper',
+  'speech-helper/dayglance-speech-helper',
+  'intelligence-helper/dayglance-intelligence-helper',
+]) {
   const present = existsSync(join(resourcesDir, ...rel.split('/')));
   console.log(`${present ? 'OK  ' : 'FAIL'} Resources/${rel}: ${present ? 'present' : 'absent'} (expected present)`);
   if (!present) problems.push(`missing helper Resources/${rel}`);

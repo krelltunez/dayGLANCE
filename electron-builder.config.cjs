@@ -186,6 +186,10 @@ module.exports = {
       // On-device speech recognition for voice input without an AI provider
       // (built by scripts/build-speech-helper.sh, driven by electron/speech.ts).
       { from: 'electron/native/speech-helper/build/dayglance-speech-helper', to: 'speech-helper/dayglance-speech-helper' },
+      // Apple's on-device language model as an AI provider (built by
+      // scripts/build-intelligence-helper.sh, driven by electron/intelligence.ts).
+      // Both builds: it needs no network, no key and no entitlement.
+      { from: 'electron/native/intelligence-helper/build/dayglance-intelligence-helper', to: 'intelligence-helper/dayglance-intelligence-helper' },
       ...(isMasBuild ? [] : [{ from: 'node_modules/@glance-apps/mcp-bridge', to: 'mcp-bridge' }]),
     ],
     target: [

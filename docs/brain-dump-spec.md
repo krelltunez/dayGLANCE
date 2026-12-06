@@ -220,6 +220,12 @@ against real dumps, not measured ones.
 | Existing projects listed in the prompt | 150, open only | 60 |
 | Existing tags listed | 50 | 50 |
 
+Apple's on-device model (`docs/apple-intelligence.md`) has a third set, sized
+by the window the device reports: about 1,000 tokens of text at the
+documented 4,096, with 15 existing projects and 20 tags listed
+(`appleLimits`). Its window is shared by the prompt, the text and the answer,
+and overrunning it is an error rather than a shorter answer.
+
 `estimateTokens(text)` is pure and deliberately conservative: CJK, kana and
 hangul characters count one each, everything else four characters to a token.
 The app ships Japanese and Chinese, where a character cap would be off by a

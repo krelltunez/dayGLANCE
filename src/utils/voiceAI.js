@@ -1,4 +1,4 @@
-import { supportsTranscription } from '../ai.js';
+import { aiHasCredentials, supportsTranscription } from '../ai.js';
 
 /**
  * Whether the voice pipeline uses AI — the one place that rule lives.
@@ -15,7 +15,7 @@ import { supportsTranscription } from '../ai.js';
  * while the pipeline itself ignored it — so with AI on and the toggle off the
  * button vanished, and where it did show, the toggle changed nothing.
  */
-export const aiKeyed = (c) => !!(c?.apiKey || c?.provider === 'ollama');
+export const aiKeyed = (c) => aiHasCredentials(c);
 
 /** Parse the transcript with the model, rather than the deterministic parser? */
 export const voiceUsesAI = (c) =>

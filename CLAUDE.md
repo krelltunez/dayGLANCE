@@ -193,6 +193,38 @@ The rules that are load-bearing, each covered by a test:
   provider, `aiConfigForFeature`). There is no allowlist: `light` on a
   built-in model is advice, and an unknown id is never refused.
 
+# Apple Intelligence provider
+
+`src/appleIntelligence.js` makes Apple's on-device model (the Foundation
+Models framework) one more AI provider, `apple`, on iPhone and Mac
+(`docs/apple-intelligence.md`). The rules that are load-bearing:
+
+- **One Swift file holds every call to the framework**:
+  `dayglance-ios/DayGlance/Bridges/AppleIntelligenceCore.swift`. The iPhone
+  app compiles it and so does the Mac helper
+  (`scripts/build-intelligence-helper.sh`). It imports Foundation and
+  FoundationModels only; an iPhone-only import breaks the next Mac release.
+  `electron/intelligencePackaging.test.ts` guards it.
+- **The native side decides nothing.** It reports the framework's own case
+  names; what they mean is decided in `src/appleIntelligence.js`, by string,
+  because the error types differ between iOS 26 and 27 and the newer one
+  cannot be named when building with the older SDK. Read the case, never the
+  message.
+- **The framework is weak-linked, and CI checks it.** The app deploys to
+  iOS 16 and the helper to macOS 11. A required link stops both from
+  launching on anything older than 26, and no device in testing would show
+  it: `ios.yml` asserts it on the built app and runs the helper on a macOS
+  older than the framework. Every use sits behind
+  `#if canImport(FoundationModels) && !arch(x86_64)` and an availability
+  check.
+- **The gate is the device's answer, not a key.** `aiHasCredentials` asks
+  `appleAvailable()` for this provider; a key left from another provider
+  switches nothing on. The status is asked on start and on every return to
+  the app, and App.jsx gives `aiConfig` a new identity when it changes.
+- **Its window is one figure for prompt, text and answer**, and overrunning
+  it is an error, not a shorter answer. Sizes come from the device
+  (`appleContextSize`); Brain Dump's are `appleLimits`.
+
 # JOBO ledger
 
 `src/jobo/` holds the plan-versus-actual ledger (#1726). The design is

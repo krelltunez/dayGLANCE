@@ -9,6 +9,17 @@ import { testConnection, fetchProviderModels, PROVIDER_MODELS, PROVIDER_LABELS, 
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../../context/FeaturesContext.jsx';
+import { APPLE_PROVIDER, appleOffered } from '../../../appleIntelligence.js';
+import useAppleIntelligenceStatus from '../../../hooks/useAppleIntelligenceStatus.js';
+
+// Why Apple Intelligence cannot be called on this device, as a locale key
+// (src/appleIntelligence.js lists the states). Null while it can.
+function appleStatusKey(state) {
+  if (state === 'available') return null;
+  if (state === 'notEnabled') return 'settings.aiAppleNotEnabled';
+  if (state === 'modelNotReady') return 'settings.aiAppleNotReady';
+  return 'settings.aiAppleUnavailable';
+}
 
 export default function useAiTopic() {
   const { t } = useTranslation();
@@ -19,6 +30,11 @@ export default function useAiTopic() {
     aiConfig, setAiConfig, aiSuppressed, aiConnectionStatus, setAiConnectionStatus,
     aiConnectionMessage, setAiConnectionMessage, aiOllamaHelp, setAiOllamaHelp,
   } = useFeaturesCtx();
+  // Apple's on-device model: listed only where the device could run it, and
+  // re-read here so the page follows the system's settings while it is open.
+  const appleIntelligence = useAppleIntelligenceStatus();
+  const isApple = aiConfig.provider === APPLE_PROVIDER;
+  const appleProblem = isApple ? appleStatusKey(appleIntelligence.state) : null;
   // AI sub-features can only be switched on once the provider can be called.
   const aiReady = aiHasCredentials(aiConfig);
   // The live model list fetch (see the model selector below).
@@ -41,7 +57,7 @@ export default function useAiTopic() {
               cardId="ai"
               icon={BrainCircuit}
               title={t('settings.aiFeatures')}
-              hint={t('settings.aiByoApiKey')}
+              hint={isApple ? null : t('settings.aiByoApiKey')}
               switchLabel={t('settings.enableAIFeatures')}
               checked={aiConfig.enabled}
               onToggle={(next) => {
@@ -70,10 +86,17 @@ export default function useAiTopic() {
                       }}
                       className={`w-full px-3 py-2 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 ${darkMode ? 'bg-gray-700 text-white' : 'bg-white text-stone-900'} text-sm`}
                     >
-                      {Object.entries(PROVIDER_LABELS).map(([key, label]) => (
+                      {Object.entries(PROVIDER_LABELS)
+                        // A config restored from another device can name it
+                        // where it cannot run: it stays listed so the select
+                        // shows what is chosen, with the reason below.
+                        .filter(([key]) => key !== APPLE_PROVIDER || isApple || appleOffered())
+                        .map(([key, label]) => (
                         <option key={key} value={key}>
                           {key === 'ollama'
                             ? t('settings.aiProviderOllama', { defaultValue: 'Ollama (Local)' })
+                            : key === APPLE_PROVIDER
+                              ? t('settings.aiProviderApple')
                             : key === 'custom'
                               ? t('settings.aiProviderCustom', { defaultValue: 'Custom (OpenAI-compatible)' })
                               : label}
@@ -82,8 +105,18 @@ export default function useAiTopic() {
                     </select>
                   </div>
 
+                  {/* Apple Intelligence has no key, address or model to
+                      choose: what it is, and why it cannot run when it
+                      cannot. */}
+                  {isApple && (
+                    <div data-ai-apple-info className="space-y-1">
+                      <p className={`text-xs ${textSecondary}`}>{t('settings.aiAppleInfo')}</p>
+                      {appleProblem && <p className="text-xs text-amber-500" data-ai-apple-problem={appleIntelligence.state}>{t(appleProblem)}</p>}
+                    </div>
+                  )}
+
                   {/* API Key */}
-                  {aiConfig.provider !== 'ollama' && (
+                  {aiConfig.provider !== 'ollama' && !isApple && (
                     <div>
                       <label className={`block text-sm ${textSecondary} mb-1`}>
                         <Key size={12} className="inline mr-1" />
@@ -133,6 +166,7 @@ export default function useAiTopic() {
                       Gemini report), so the list can be refreshed from
                       the provider and any id can be typed. A model not
                       in the list shows as "Other" with the id editable. */}
+                  {!isApple && (
                   <div>
                     <label className={`block text-sm ${textSecondary} mb-1`}>{t('settings.aiModel')}</label>
                     {(() => {
@@ -198,6 +232,7 @@ export default function useAiTopic() {
                       );
                     })()}
                   </div>
+                  )}
 
                   {/* Test Connection */}
                   <div className="space-y-2">
@@ -256,7 +291,7 @@ export default function useAiTopic() {
                   {/* Per-feature toggles */}
                   <div className="space-y-2 mt-2">
                     <p className={`text-xs font-medium ${textSecondary}`}>{t('settings.aiFeaturesList')}</p>
-                    {!aiReady && <p className="text-xs text-amber-500" data-ai-needs-key>{t('settings.aiNeedsKey')}</p>}
+                    {!aiReady && !isApple && <p className="text-xs text-amber-500" data-ai-needs-key>{t('settings.aiNeedsKey')}</p>}
                     {[
                       { key: 'voiceTaskInput', label: t('settings.aiVoiceTaskInput'), icon: <Mic size={12} /> },
                       { key: 'morningSummary', label: t('settings.aiMorningSummary'), icon: <Sun size={12} /> },
@@ -299,7 +334,7 @@ export default function useAiTopic() {
                         "Same as above" the feature runs on the main model.
                         Stored per provider, so a choice made for one is
                         never sent to another. */}
-                    {aiReady && aiConfig.features.brainDump && (() => {
+                    {aiReady && !isApple && aiConfig.features.brainDump && (() => {
                       const provider = aiConfig.provider;
                       const listed = (aiConfig.modelLists?.[provider]?.length ? aiConfig.modelLists[provider] : PROVIDER_MODELS[provider]) || [];
                       const own = featureModel(aiConfig, 'brainDump');
