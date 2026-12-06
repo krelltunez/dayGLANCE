@@ -1,5 +1,6 @@
 package com.dayglance.app.bridge
 
+import android.os.Build
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import com.google.mlkit.genai.common.DownloadStatus
@@ -31,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap
  *   send(callbackId, messageJson) → void; later
  *     window.__dgGeminiNanoDispatch(callbackId, replyJsonText)
  * with these messages and replies:
- *   { op: "status" }                          → { status, tokenLimit?, model? } | { error }
+ *   { op: "status" }                          → { status, tokenLimit?, model?, sdk } | { error, sdk }
  *   { op: "download" }                        → { ok } | { error }   (when the download ends)
  *   { op: "complete", id, text, maxOutputTokens? } → { text, stopped? } | { error }
  *   { op: "cancel", id }                      → { ok }
@@ -66,7 +67,9 @@ class GeminiNanoBridge(private val webView: WebView) {
         val id = callbackId!!
         val message = GeminiNanoProtocol.parse(messageJson)
         when (GeminiNanoProtocol.op(message)) {
-            "status" -> answerWith(id) { status() }
+            // The system's API level goes with either answer: the page uses it
+            // to tell a phone that may yet get the model from one that never will.
+            "status" -> answerWith(id, { it.put("sdk", Build.VERSION.SDK_INT) }) { status() }
             "download" -> download(id)
             "complete" -> {
                 val key = message!!.optString("id", "")
@@ -84,8 +87,11 @@ class GeminiNanoBridge(private val webView: WebView) {
         }
     }
 
-    /** Runs [block] off the page's thread and answers with what it returns, or with why it could not. */
-    private fun answerWith(id: String, block: suspend () -> JSONObject): Job = scope.launch {
+    /**
+     * Runs [block] off the page's thread and answers with what it returns, or
+     * with why it could not. [also] adds to either answer.
+     */
+    private fun answerWith(id: String, also: (JSONObject) -> Unit = {}, block: suspend () -> JSONObject): Job = scope.launch {
         val reply = try {
             block()
         } catch (e: CancellationException) {
@@ -99,6 +105,7 @@ class GeminiNanoBridge(private val webView: WebView) {
             // the class name says which, and the page treats all as "not here".
             GeminiNanoProtocol.error(e.javaClass.simpleName, message = e.message)
         }
+        also(reply)
         answer(id, reply)
     }
 
