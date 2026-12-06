@@ -117,6 +117,11 @@ providers. Nothing is remembered between calls.
   a deadline that is no date is none. **Not yet run against the model**: if
   the dates and the filing do not improve, the next thing to try is a list
   of allowed values for the project (`anyOf`), with `inbox` first.
+- **The list of tasks says how far to read.** This model stops early: in
+  Brain Dump it found the tasks in a note's paragraphs and never the loose
+  items in the list the note ended with. The schema's `tasks` carries a note
+  to read from the first line to the last and to go through each list item
+  by item (`BRAIN_DUMP_TASKS_NOTE`). **Not yet run against the model.**
 - **A held answer gets a minute, and the plain question is always behind it.**
   `APPLE_GUIDED_TIMEOUT_MS`. When it runs out the model is told to stop, the
   question is asked in plain words, and no more schemas are sent until the app
@@ -205,7 +210,9 @@ with it again after the fixes the first two runs led to.
   field is one this model fills. At first "by Friday" came back as a date in
   March; with the field described as one to leave out, the dates moved to
   the right month and were still on every task. One of nine was right each
-  time: the one the note gives as a date.
+  time: the one the note gives as a date. Since then the field has a word
+  for none, and the prompt names today's weekday and the dates of the week
+  ahead, which "by Friday" needs; neither has been run yet.
 - **It files tasks under an existing project that has nothing to do with
   them**: eight of nine under one home-repair project, a conference talk's
   among them, and neither of the two projects the note calls for was made.

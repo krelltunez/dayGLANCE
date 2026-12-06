@@ -184,7 +184,9 @@ given (`docs/apple-intelligence.md`, "What the model is like"):
   sure it's worth it" arrived ticked, as a plain task.
 - **A weekday is not a date it can be trusted with.** "Call the dentist
   Tuesday at 3pm", read on a Sunday, came back due today, and the time was
-  dropped from the title.
+  dropped from the title. The prompt gave it the date without saying it was
+  a Sunday; it now names the weekday and lists the dates of the week ahead
+  (`docs/brain-dump-spec.md`, "Context sent"). Not yet run with that.
 - **Its tags are guesses.** Contractor quotes for a kitchen were tagged
   `automotive`.
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  BRAIN_DUMP_AFTER_TEXT, brainDumpSystemPrompt, brainDumpTranslateSystemPrompt, brainDumpTranslateUserPrompt, brainDumpUserPrompt,
+  BRAIN_DUMP_AFTER_TEXT, brainDumpDays, brainDumpSystemPrompt, brainDumpTranslateSystemPrompt, brainDumpTranslateUserPrompt, brainDumpUserPrompt,
   weeklySummaryUserPrompt,
 } from './ai-prompts.js';
 
@@ -49,8 +49,42 @@ describe('brain dump prompts', () => {
     expect(prompt).toContain('- G1: Run the conference (area A1)');
     expect(prompt).toContain('- P1: Venue (goal G1)');
     expect(prompt).toContain('- P2: Standalone\n');
-    expect(prompt).toContain('Today is 2026-12-05. The user\'s timezone is Europe/Berlin.');
+    expect(prompt).toContain('Today is Saturday, 2026-12-05. The user\'s timezone is Europe/Berlin.');
     expect(prompt).toContain('["work", "home"]');
+  });
+
+  // A date alone does not say what day of the week it is. Gemini Nano, told
+  // only "Today is 2026-12-06", put "call the dentist Tuesday" on that day.
+  it('names today\'s weekday and gives the date of each day of the coming week', () => {
+    const prompt = brainDumpSystemPrompt({ ...context, todayDate: '2026-12-06' });
+    expect(prompt).toContain('Today is Sunday, 2026-12-06. The user\'s timezone is Europe/Berlin.\n'
+      + 'The days after today: Monday 2026-12-07, Tuesday 2026-12-08, Wednesday 2026-12-09, Thursday 2026-12-10, '
+      + 'Friday 2026-12-11, Saturday 2026-12-12, Sunday 2026-12-13.\n');
+    expect(prompt).toContain('taking a weekday\'s date from the list of days above');
+    expect(brainDumpSystemPrompt({ ...context, structure: false, todayDate: '2026-12-06' })).toContain('Tuesday 2026-12-08');
+  });
+
+  it('counts the days by the calendar, over a month, a year and a leap day', () => {
+    expect(brainDumpDays('2026-12-06')).toHaveLength(8);
+    expect(brainDumpDays('2026-12-06')[0]).toEqual({ weekday: 'Sunday', date: '2026-12-06' });
+    expect(brainDumpDays('2026-12-28').map((d) => d.date).slice(3, 6)).toEqual(['2026-12-31', '2027-01-01', '2027-01-02']);
+    expect(brainDumpDays('2026-12-28')[4]).toEqual({ weekday: 'Friday', date: '2027-01-01' });
+    expect(brainDumpDays('2028-02-27').map((d) => d.date).slice(1, 4)).toEqual(['2028-02-28', '2028-02-29', '2028-03-01']);
+    expect(brainDumpDays('2028-02-27')[2]).toEqual({ weekday: 'Tuesday', date: '2028-02-29' });
+    // Every weekday once after today, and today's own again a week on.
+    const names = brainDumpDays('2026-12-06').map((d) => d.weekday);
+    expect(new Set(names.slice(1)).size).toBe(7);
+    expect(names[7]).toBe(names[0]);
+  });
+
+  // The date comes from the app, but a prompt is never built on a guess.
+  it('says the date as it was given when it is not a date', () => {
+    expect(brainDumpDays('2026-02-30')).toBeNull();
+    expect(brainDumpDays('tomorrow')).toBeNull();
+    expect(brainDumpDays(undefined)).toBeNull();
+    const prompt = brainDumpSystemPrompt({ ...context, todayDate: '2026-02-30' });
+    expect(prompt).toContain('Today is 2026-02-30. The user\'s timezone is Europe/Berlin.\n\nWHAT COUNTS');
+    expect(prompt).not.toContain('The days after today');
   });
 
   // D5.

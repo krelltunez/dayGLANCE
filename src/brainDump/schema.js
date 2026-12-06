@@ -21,6 +21,12 @@
 // no alias and no key is the Inbox, and a deadline that is no date is none.
 export const BRAIN_DUMP_NONE = Object.freeze({ project: 'inbox', deadline: 'none' });
 
+// This model stops early. Held to "three to eight" subtasks it gave three,
+// and in Brain Dump it found the same nine of thirteen things over three runs
+// of one note: the ones in the two paragraphs, never the four loose items in
+// the list the note ends with. So the list of tasks says how far to read.
+export const BRAIN_DUMP_TASKS_NOTE = 'Every thing the user has to do, from the first line of the text to its last. Go through each list in the text item by item';
+
 const text = { kind: 'string' };
 const optionalText = (name, description) => ({ name, optional: true, description, value: text });
 
@@ -80,7 +86,7 @@ export function brainDumpSchema(structure) {
         { name: 'goals', value: { kind: 'array', items: goal } },
         { name: 'projects', value: { kind: 'array', items: project } },
       ] : []),
-      { name: 'tasks', value: { kind: 'array', items: task(structure) } },
+      { name: 'tasks', description: BRAIN_DUMP_TASKS_NOTE, value: { kind: 'array', items: task(structure) } },
     ],
   };
 }
