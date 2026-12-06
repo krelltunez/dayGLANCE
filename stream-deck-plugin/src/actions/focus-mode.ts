@@ -15,6 +15,7 @@ import {
   MSG_DAY_FOCUS_SET_DURATION, MSG_DAY_FOCUS_DISMISS_STATS, MSG_DAY_TASK_COMPLETE,
 } from "../client";
 import { renderKey, renderStrip, renderFocusSlot, renderFocusSlotKey, renderFocusSetupSlot } from "../render";
+import { setImage, setStrip, setTitle } from "../deck";
 
 // Three operating modes for the Focus encoder:
 //   idle   — panel closed (active=false)
@@ -167,42 +168,42 @@ export class FocusAction extends SingletonAction {
         const idleKeyOpts = slotIndex === 0
           ? { value: "Focus", sub: available ? "press to start" : "unavailable", dim: !available, barColor: "#f97316" }
           : { value: `${slotIndex + 1}`, sub: `cycle ${slotIndex + 1}`, dim: true, barColor: "#f97316" };
-        await act.setImage(renderKey(idleKeyOpts));
+        await setImage(act, renderKey(idleKeyOpts));
         // Strip mirrors the key: slot 0 = Focus label, slots 1-3 = pending rings
         const idleStrip = slotIndex === 0
           ? renderStrip(idleKeyOpts)
           : renderFocusSlot(slotIndex, "work", 0, 0);
-        await act.setFeedback({ canvas: idleStrip });
+        await setStrip(act, idleStrip);
       } else if (setup) {
         // Setup screen open: slots 0-2 show durations; slot 3 = pending ring
         const barColor = this.adjusting === "longBreak" ? "#16a34a" : this.adjusting === "break" ? "#22c55e" : "#f97316";
         const value = this.adjusting === "work" ? `${workMinutes}m` : this.adjusting === "break" ? `${breakMinutes}m` : `${longBreakMinutes}m`;
         const sub = this.adjusting === "work" ? "work" : this.adjusting === "break" ? "break" : "long break";
-        await act.setImage(renderKey({ value, sub, barColor }));
-        await act.setFeedback({ canvas: renderFocusSetupSlot(slotIndex, workMinutes, breakMinutes, longBreakMinutes, this.adjusting) });
+        await setImage(act, renderKey({ value, sub, barColor }));
+        await setStrip(act, renderFocusSetupSlot(slotIndex, workMinutes, breakMinutes, longBreakMinutes, this.adjusting));
       } else {
         // Session active: per-slot Pomodoro view
-        await act.setImage(renderFocusSlotKey(slotIndex, phase, secondsRemaining, cycles));
-        await act.setFeedback({ canvas: renderFocusSlot(slotIndex, phase, secondsRemaining, cycles) });
+        await setImage(act, renderFocusSlotKey(slotIndex, phase, secondsRemaining, cycles));
+        await setStrip(act, renderFocusSlot(slotIndex, phase, secondsRemaining, cycles));
       }
       return;
     }
 
     // Non-encoder key button
     if (!active) {
-      await act.setImage(renderKey({ value: "Focus", sub: available ? "press to start" : "unavailable", dim: !available, barColor: "#f97316" }));
+      await setImage(act, renderKey({ value: "Focus", sub: available ? "press to start" : "unavailable", dim: !available, barColor: "#f97316" }));
     } else if (setup) {
       const barColor = this.adjusting === "longBreak" ? "#16a34a" : this.adjusting === "break" ? "#22c55e" : "#f97316";
       const value = this.adjusting === "work" ? `${workMinutes}m` : this.adjusting === "break" ? `${breakMinutes}m` : `${longBreakMinutes}m`;
-      await act.setImage(renderKey({ value, sub: "press to start", barColor }));
+      await setImage(act, renderKey({ value, sub: "press to start", barColor }));
     } else {
       const m = Math.floor(secondsRemaining / 60);
       const s = secondsRemaining % 60;
       const time = `${m}:${s.toString().padStart(2, "0")}`;
       const sub = running ? (phase === "work" ? "work" : "break") : "paused";
       const barColor = phase === "work" ? "#f97316" : "#22c55e";
-      await act.setImage(renderKey({ value: time, sub, barColor }));
+      await setImage(act, renderKey({ value: time, sub, barColor }));
     }
-    await act.setTitle("");
+    await setTitle(act, "");
   }
 }

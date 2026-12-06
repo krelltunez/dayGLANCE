@@ -11,6 +11,7 @@ import {
 } from "@elgato/streamdeck";
 import { DayGlanceState, onState } from "../client";
 import { renderKey, renderStrip, stripTags, truncate } from "../render";
+import { setImage, setStrip, setTitle } from "../deck";
 
 type DisplayMode = "date" | "next-event" | "focus";
 const MODES: DisplayMode[] = ["date", "next-event", "focus"];
@@ -163,11 +164,11 @@ export class QuickGlanceAction extends SingletonAction {
       }
     }
 
-    await act.setImage(renderKey(renderOpts));
+    await setImage(act, renderKey(renderOpts));
     if (isEncoder) {
-      await act.setFeedback({ canvas: renderStrip(renderOpts) });
+      await setStrip(act, renderStrip(renderOpts));
     } else {
-      await act.setTitle("");
+      await setTitle(act, "");
     }
   }
 }

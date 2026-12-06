@@ -1,6 +1,8 @@
-import streamDeck from "@elgato/streamdeck";
+import streamDeck, { type Action } from "@elgato/streamdeck";
+import type { JsonObject } from "@elgato/utils";
 
-import { getSessionToken, onToken } from "./client";
+import { getSessionToken, onLive, onToken } from "./client";
+import { drawOffline, forget, forgetAll, setLive } from "./deck";
 import { AgendaAction } from "./actions/agenda";
 import { FocusAction } from "./actions/focus-mode";
 import { GoalProgressAction } from "./actions/goal-progress";
@@ -16,6 +18,29 @@ import { HyperGlanceAction } from "./actions/hyperglance";
 // an unhandled rejection. Without this handler Node 15+ terminates the process.
 process.on("unhandledRejection", (reason) => {
   console.error("[dayGLANCE] unhandledRejection:", reason);
+});
+
+// ── Drawing (deck.ts) ──────────────────────────────────────────────────────
+// Registered before the actions: Stream Deck calls listeners in the order they
+// were added, and a key that appears must be forgotten before its action draws
+// it, or the draw is taken for the picture it already shows and not sent.
+function offline(action: Action<JsonObject>): void {
+  const drawn = action.isDial() ? drawOffline(action, true) : action.isKey() ? drawOffline(action, false) : null;
+  drawn?.catch((e) => console.error("[dayGLANCE] offline render:", e));
+}
+streamDeck.actions.onWillAppear((ev) => {
+  forget(ev.action.id);
+  offline(ev.action);
+});
+streamDeck.actions.onWillDisappear((ev) => forget(ev.action.id));
+// A device that is unplugged and plugged in again starts blank (or with the
+// manifest's images): what was sent to it before is no longer on its keys.
+streamDeck.devices.onDeviceDidConnect(() => forgetAll());
+streamDeck.devices.onDeviceDidDisconnect(() => forgetAll());
+// When the app goes away every visible key says so. When it comes back, the
+// state that made it live redraws every action.
+onLive((live) => {
+  if (setLive(live) && !live) for (const action of streamDeck.actions) offline(action);
 });
 
 streamDeck.actions.registerAction(new AgendaAction());

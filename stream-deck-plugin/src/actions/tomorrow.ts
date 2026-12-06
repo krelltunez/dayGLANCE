@@ -10,6 +10,7 @@ import {
 } from "@elgato/streamdeck";
 import { DayGlanceState, onState } from "../client";
 import { renderKey, renderStrip, stripTags, truncate } from "../render";
+import { setImage, setStrip, setTitle } from "../deck";
 
 @action({ UUID: "com.dayglance.streamdeck.tomorrow" })
 export class TomorrowAction extends SingletonAction {
@@ -109,11 +110,11 @@ export class TomorrowAction extends SingletonAction {
       renderOpts = { value: title, sub, barColor: task.colorHex };
     }
 
-    await act.setImage(renderKey(renderOpts));
+    await setImage(act, renderKey(renderOpts));
     if (isEncoder) {
-      await act.setFeedback({ canvas: renderStrip(renderOpts) });
+      await setStrip(act, renderStrip(renderOpts));
     } else {
-      await act.setTitle("");
+      await setTitle(act, "");
     }
   }
 }

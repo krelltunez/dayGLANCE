@@ -8583,6 +8583,17 @@ let ws = null;
 let retryTimer;
 let lastState = null;
 const listeners = new Set();
+// Live from the first state on a connection until that connection closes: what
+// the keys draw from. Told before the state that made it live.
+let live$1 = false;
+const liveListeners = new Set();
+function setLive$1(next) {
+    if (live$1 === next)
+        return;
+    live$1 = next;
+    for (const listener of liveListeners)
+        listener(next);
+}
 // dayGLANCE Desktop issues this Origin-less backend a session token on connect.
 // It is the credential the browser-based property inspector must present to the
 // same server (which rejects all browser origins otherwise), so we relay it via
@@ -8608,6 +8619,7 @@ function connect() {
             }
             if (msg.type === MSG_DAY_STATE) {
                 lastState = msg;
+                setLive$1(true);
                 for (const listener of listeners)
                     listener(lastState);
             }
@@ -8621,6 +8633,10 @@ function connect() {
         // The old token is revoked server-side once this socket closes; the next
         // connection is issued a fresh one.
         sessionToken = null;
+        // The app is gone (closed, or restarting): an action that subscribes now has
+        // nothing to draw from until it is back.
+        lastState = null;
+        setLive$1(false);
         retryTimer = setTimeout(connect, RETRY_MS);
     });
     ws.on("error", () => {
@@ -8641,6 +8657,13 @@ function onState(listener) {
         listener(lastState);
     return () => listeners.delete(listener);
 }
+/** Subscribe to whether dayGLANCE Desktop is live (connected, and has sent a
+ *  state). Fires on each change, before the state that made it live reaches
+ *  onState's listeners. Returns an unsubscribe function. */
+function onLive(listener) {
+    liveListeners.add(listener);
+    return () => liveListeners.delete(listener);
+}
 /** The current dayGLANCE Desktop session token, or null if not yet connected. */
 function getSessionToken() {
     return sessionToken;
@@ -8655,61 +8678,30 @@ function onToken(listener) {
 }
 connect();
 
-/******************************************************************************
-Copyright (c) Microsoft Corporation.
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
-AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
-LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
-OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
-PERFORMANCE OF THIS SOFTWARE.
-***************************************************************************** */
-/* global Reflect, Promise, SuppressedError, Symbol, Iterator */
-
-
-function __esDecorate(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
-    function accept(f) { if (f !== void 0 && typeof f !== "function") throw new TypeError("Function expected"); return f; }
-    var kind = contextIn.kind, key = kind === "getter" ? "get" : kind === "setter" ? "set" : "value";
-    var target = !descriptorIn && ctor ? contextIn["static"] ? ctor : ctor.prototype : null;
-    var descriptor = descriptorIn || (target ? Object.getOwnPropertyDescriptor(target, contextIn.name) : {});
-    var _, done = false;
-    for (var i = decorators.length - 1; i >= 0; i--) {
-        var context = {};
-        for (var p in contextIn) context[p] = p === "access" ? {} : contextIn[p];
-        for (var p in contextIn.access) context.access[p] = contextIn.access[p];
-        context.addInitializer = function (f) { if (done) throw new TypeError("Cannot add initializers after decoration has completed"); extraInitializers.push(accept(f || null)); };
-        var result = (0, decorators[i])(kind === "accessor" ? { get: descriptor.get, set: descriptor.set } : descriptor[key], context);
-        if (kind === "accessor") {
-            if (result === void 0) continue;
-            if (result === null || typeof result !== "object") throw new TypeError("Object expected");
-            if (_ = accept(result.get)) descriptor.get = _;
-            if (_ = accept(result.set)) descriptor.set = _;
-            if (_ = accept(result.init)) initializers.unshift(_);
-        }
-        else if (_ = accept(result)) {
-            if (kind === "field") initializers.unshift(_);
-            else descriptor[key] = _;
-        }
+// From thingGLANCE's and lastGLANCE's stream-deck-plugin (src/lastSent.ts): keep a fix in step.
+// What each key and dial was last sent, by its context id, so that a redraw
+// which would send the same picture sends nothing. Every key is redrawn on each
+// state from the app and on a tick, and most of those redraws change nothing:
+// sent anyway, each one is a write over USB to the device. Kept apart from
+// deck.ts so it can be tested without the SDK.
+class LastSent {
+    last = new Map();
+    /** Whether `value` differs from what `id` was last sent. When it does, it is recorded as sent. */
+    isNew(id, value) {
+        if (this.last.get(id) === value)
+            return false;
+        this.last.set(id, value);
+        return true;
     }
-    if (target) Object.defineProperty(target, contextIn.name, descriptor);
-    done = true;
-}
-function __runInitializers(thisArg, initializers, value) {
-    var useValue = arguments.length > 2;
-    for (var i = 0; i < initializers.length; i++) {
-        value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
+    /** Forget what `id` was sent, so its next draw is sent whatever it is (it appeared, or a send failed). */
+    forget(id) {
+        this.last.delete(id);
     }
-    return useValue ? value : void 0;
+    /** Forget every key: a device came or went, and what it shows is no longer known. */
+    clear() {
+        this.last.clear();
+    }
 }
-typeof SuppressedError === "function" ? SuppressedError : function (error, suppressed, message) {
-    var e = new Error(message);
-    return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
-};
 
 const FONT = "-apple-system, 'Helvetica Neue', Arial, sans-serif";
 const ORANGE = "#f97316";
@@ -9124,6 +9116,139 @@ function escape(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+// Everything the actions put on a key or a dial goes through here, for two
+// reasons.
+//
+// A key is sent only what changed. Every action redraws all its keys on each
+// state from the app (several a second while a timer runs) and on its own
+// timers, and most of those redraws are the picture the key already shows;
+// sent anyway, each one is a write over USB to the device.
+//
+// While dayGLANCE Desktop is not running, every key and dial says so, whatever
+// its action draws. The actions keep the last state they had and their timers
+// (the HyperGlance pulse, Quick Glance's rotation, the minute countdowns) keep
+// drawing from it; here those draws become the offline picture, which is
+// already shown, so nothing is sent.
+//
+// No SDK import, so the rules can be tested on their own: plugin.ts wires it to
+// Stream Deck and to the app's connection.
+const OFFLINE = { value: "dayGLANCE", sub: "not running", dim: true };
+const CHANNELS = ["image", "title", "strip"];
+const sent = new LastSent();
+let live = false;
+/** Record whether the app is live. Answers whether that changed. Set it before
+ * the state that made it live reaches the actions, so they draw that state. */
+function setLive(next) {
+    if (live === next)
+        return false;
+    live = next;
+    return true;
+}
+async function put(act, channel, value, push) {
+    const key = `${act.id}\u0000${channel}`;
+    if (!sent.isNew(key, value))
+        return;
+    try {
+        await push();
+    }
+    catch (err) {
+        // Not known to have arrived: the next draw sends it again.
+        sent.forget(key);
+        throw err;
+    }
+}
+/** A key's image (on a dial, its icon). */
+function setImage(act, image) {
+    const shown = live ? image : renderKey(OFFLINE);
+    return put(act, "image", shown, () => act.setImage(shown));
+}
+/** A key's title. */
+function setTitle(act, title) {
+    const shown = live ? title : "";
+    return put(act, "title", shown, () => act.setTitle(shown));
+}
+/** A dial's touch strip. */
+function setStrip(act, canvas) {
+    const shown = live ? canvas : renderStrip(OFFLINE);
+    return put(act, "strip", shown, () => act.setFeedback({ canvas: shown }));
+}
+/** Show that the app is not running on a key or a dial, which has no state to draw from. */
+async function drawOffline(act, dial) {
+    if (live)
+        return;
+    await setImage(act, "");
+    if (dial)
+        await setStrip(act, "");
+    else
+        await setTitle(act, "");
+}
+/** Forget what a key was sent: it appeared (a page or profile switched to it)
+ * and shows the manifest's image until it is drawn. */
+function forget(id) {
+    for (const channel of CHANNELS)
+        sent.forget(`${id}\u0000${channel}`);
+}
+/** Forget every key: a device came or went, and what it shows is no longer known. */
+function forgetAll() {
+    sent.clear();
+}
+
+/******************************************************************************
+Copyright (c) Microsoft Corporation.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+***************************************************************************** */
+/* global Reflect, Promise, SuppressedError, Symbol, Iterator */
+
+
+function __esDecorate(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
+    function accept(f) { if (f !== void 0 && typeof f !== "function") throw new TypeError("Function expected"); return f; }
+    var kind = contextIn.kind, key = kind === "getter" ? "get" : kind === "setter" ? "set" : "value";
+    var target = !descriptorIn && ctor ? contextIn["static"] ? ctor : ctor.prototype : null;
+    var descriptor = descriptorIn || (target ? Object.getOwnPropertyDescriptor(target, contextIn.name) : {});
+    var _, done = false;
+    for (var i = decorators.length - 1; i >= 0; i--) {
+        var context = {};
+        for (var p in contextIn) context[p] = p === "access" ? {} : contextIn[p];
+        for (var p in contextIn.access) context.access[p] = contextIn.access[p];
+        context.addInitializer = function (f) { if (done) throw new TypeError("Cannot add initializers after decoration has completed"); extraInitializers.push(accept(f || null)); };
+        var result = (0, decorators[i])(kind === "accessor" ? { get: descriptor.get, set: descriptor.set } : descriptor[key], context);
+        if (kind === "accessor") {
+            if (result === void 0) continue;
+            if (result === null || typeof result !== "object") throw new TypeError("Object expected");
+            if (_ = accept(result.get)) descriptor.get = _;
+            if (_ = accept(result.set)) descriptor.set = _;
+            if (_ = accept(result.init)) initializers.unshift(_);
+        }
+        else if (_ = accept(result)) {
+            if (kind === "field") initializers.unshift(_);
+            else descriptor[key] = _;
+        }
+    }
+    if (target) Object.defineProperty(target, contextIn.name, descriptor);
+    done = true;
+}
+function __runInitializers(thisArg, initializers, value) {
+    var useValue = arguments.length > 2;
+    for (var i = 0; i < initializers.length; i++) {
+        value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
+    }
+    return useValue ? value : void 0;
+}
+typeof SuppressedError === "function" ? SuppressedError : function (error, suppressed, message) {
+    var e = new Error(message);
+    return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
+};
+
 let AgendaAction = (() => {
     let _classDecorators = [action({ UUID: "com.dayglance.streamdeck.agenda" })];
     let _classDescriptor;
@@ -9256,12 +9381,12 @@ let AgendaAction = (() => {
                             : "";
                 renderOpts = { value: title, sub, barColor: task.colorHex, strikethrough: effectivelyDone };
             }
-            await act.setImage(renderKey(renderOpts));
+            await setImage(act, renderKey(renderOpts));
             if (isEncoder) {
-                await act.setFeedback({ canvas: renderStrip(renderOpts) });
+                await setStrip(act, renderStrip(renderOpts));
             }
             else {
-                await act.setTitle("");
+                await setTitle(act, "");
             }
         }
     });
@@ -9473,36 +9598,36 @@ let FocusAction = (() => {
                     const idleKeyOpts = slotIndex === 0
                         ? { value: "Focus", sub: available ? "press to start" : "unavailable", dim: !available, barColor: "#f97316" }
                         : { value: `${slotIndex + 1}`, sub: `cycle ${slotIndex + 1}`, dim: true, barColor: "#f97316" };
-                    await act.setImage(renderKey(idleKeyOpts));
+                    await setImage(act, renderKey(idleKeyOpts));
                     // Strip mirrors the key: slot 0 = Focus label, slots 1-3 = pending rings
                     const idleStrip = slotIndex === 0
                         ? renderStrip(idleKeyOpts)
                         : renderFocusSlot(slotIndex, "work", 0, 0);
-                    await act.setFeedback({ canvas: idleStrip });
+                    await setStrip(act, idleStrip);
                 }
                 else if (setup) {
                     // Setup screen open: slots 0-2 show durations; slot 3 = pending ring
                     const barColor = this.adjusting === "longBreak" ? "#16a34a" : this.adjusting === "break" ? "#22c55e" : "#f97316";
                     const value = this.adjusting === "work" ? `${workMinutes}m` : this.adjusting === "break" ? `${breakMinutes}m` : `${longBreakMinutes}m`;
                     const sub = this.adjusting === "work" ? "work" : this.adjusting === "break" ? "break" : "long break";
-                    await act.setImage(renderKey({ value, sub, barColor }));
-                    await act.setFeedback({ canvas: renderFocusSetupSlot(slotIndex, workMinutes, breakMinutes, longBreakMinutes, this.adjusting) });
+                    await setImage(act, renderKey({ value, sub, barColor }));
+                    await setStrip(act, renderFocusSetupSlot(slotIndex, workMinutes, breakMinutes, longBreakMinutes, this.adjusting));
                 }
                 else {
                     // Session active: per-slot Pomodoro view
-                    await act.setImage(renderFocusSlotKey(slotIndex, phase, secondsRemaining, cycles));
-                    await act.setFeedback({ canvas: renderFocusSlot(slotIndex, phase, secondsRemaining, cycles) });
+                    await setImage(act, renderFocusSlotKey(slotIndex, phase, secondsRemaining, cycles));
+                    await setStrip(act, renderFocusSlot(slotIndex, phase, secondsRemaining, cycles));
                 }
                 return;
             }
             // Non-encoder key button
             if (!active) {
-                await act.setImage(renderKey({ value: "Focus", sub: available ? "press to start" : "unavailable", dim: !available, barColor: "#f97316" }));
+                await setImage(act, renderKey({ value: "Focus", sub: available ? "press to start" : "unavailable", dim: !available, barColor: "#f97316" }));
             }
             else if (setup) {
                 const barColor = this.adjusting === "longBreak" ? "#16a34a" : this.adjusting === "break" ? "#22c55e" : "#f97316";
                 const value = this.adjusting === "work" ? `${workMinutes}m` : this.adjusting === "break" ? `${breakMinutes}m` : `${longBreakMinutes}m`;
-                await act.setImage(renderKey({ value, sub: "press to start", barColor }));
+                await setImage(act, renderKey({ value, sub: "press to start", barColor }));
             }
             else {
                 const m = Math.floor(secondsRemaining / 60);
@@ -9510,9 +9635,9 @@ let FocusAction = (() => {
                 const time = `${m}:${s.toString().padStart(2, "0")}`;
                 const sub = running ? (phase === "work" ? "work" : "break") : "paused";
                 const barColor = phase === "work" ? "#f97316" : "#22c55e";
-                await act.setImage(renderKey({ value: time, sub, barColor }));
+                await setImage(act, renderKey({ value: time, sub, barColor }));
             }
-            await act.setTitle("");
+            await setTitle(act, "");
         }
     });
     return _classThis;
@@ -9629,12 +9754,12 @@ let GoalProgressAction = (() => {
                 keyImg = renderGoalKey(opts);
                 stripImg = renderGoalStrip(opts);
             }
-            await act.setImage(keyImg);
+            await setImage(act, keyImg);
             if (isEncoder) {
-                await act.setFeedback({ canvas: stripImg });
+                await setStrip(act, stripImg);
             }
             else {
-                await act.setTitle("");
+                await setTitle(act, "");
             }
         }
     });
@@ -9770,12 +9895,12 @@ let ProjectProgressAction = (() => {
                 keyImg = renderProjectKey(opts);
                 stripImg = renderProjectStrip(opts);
             }
-            await act.setImage(keyImg);
+            await setImage(act, keyImg);
             if (isEncoder) {
-                await act.setFeedback({ canvas: stripImg });
+                await setStrip(act, stripImg);
             }
             else {
-                await act.setTitle("");
+                await setTitle(act, "");
             }
         }
     });
@@ -9856,14 +9981,14 @@ let HabitAction = (() => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         async renderOne(action, habitId, state) {
             if (!habitId) {
-                await action.setImage(renderKey({ value: "Habit", sub: "select in settings", dim: true }));
-                await action.setTitle("");
+                await setImage(action, renderKey({ value: "Habit", sub: "select in settings", dim: true }));
+                await setTitle(action, "");
                 return;
             }
             const habit = state.habits.find((h) => h.id === habitId);
             if (!habit) {
-                await action.setImage(renderKey({ value: "—", sub: "habit not found", dim: true }));
-                await action.setTitle("");
+                await setImage(action, renderKey({ value: "—", sub: "habit not found", dim: true }));
+                await setTitle(action, "");
                 return;
             }
             const valueStr = `${habit.count}/${habit.target}`;
@@ -9871,8 +9996,8 @@ let HabitAction = (() => {
             const indicator = habit.complete ? "✓ " : exceeded ? "✗ " : "";
             const sub = indicator + truncate(habit.name, exceeded || habit.complete ? 12 : 14);
             const barColor = habit.complete ? "#22c55e" : habit.ringColorHex;
-            await action.setImage(renderKey({ value: valueStr, sub, barColor }));
-            await action.setTitle("");
+            await setImage(action, renderKey({ value: valueStr, sub, barColor }));
+            await setTitle(action, "");
         }
     });
     return _classThis;
@@ -9985,12 +10110,12 @@ let TomorrowAction = (() => {
                         : "";
                 renderOpts = { value: title, sub, barColor: task.colorHex };
             }
-            await act.setImage(renderKey(renderOpts));
+            await setImage(act, renderKey(renderOpts));
             if (isEncoder) {
-                await act.setFeedback({ canvas: renderStrip(renderOpts) });
+                await setStrip(act, renderStrip(renderOpts));
             }
             else {
-                await act.setTitle("");
+                await setTitle(act, "");
             }
         }
     });
@@ -10085,12 +10210,12 @@ let UpNextAction = (() => {
         async renderOne(act, state) {
             const isEncoder = this.encoderRefs.has(act);
             const renderOpts = buildRenderOpts(state);
-            await act.setImage(renderKey(renderOpts));
+            await setImage(act, renderKey(renderOpts));
             if (isEncoder) {
-                await act.setFeedback({ canvas: renderStrip(renderOpts) });
+                await setStrip(act, renderStrip(renderOpts));
             }
             else {
-                await act.setTitle("");
+                await setTitle(act, "");
             }
         }
     });
@@ -10308,12 +10433,12 @@ let QuickGlanceAction = (() => {
                     renderOpts = { value: `${m}:${s.toString().padStart(2, "0")}`, sub, barColor };
                 }
             }
-            await act.setImage(renderKey(renderOpts));
+            await setImage(act, renderKey(renderOpts));
             if (isEncoder) {
-                await act.setFeedback({ canvas: renderStrip(renderOpts) });
+                await setStrip(act, renderStrip(renderOpts));
             }
             else {
-                await act.setTitle("");
+                await setTitle(act, "");
             }
         }
     });
@@ -10406,12 +10531,12 @@ let RoutineAction = (() => {
         async renderOne(act, state) {
             const routine = state.nextRoutine;
             if (!routine) {
-                await act.setImage(renderKey({ value: "✓", sub: "routines done", barColor: "#22c55e" }));
+                await setImage(act, renderKey({ value: "✓", sub: "routines done", barColor: "#22c55e" }));
             }
             else {
-                await act.setImage(renderKey({ value: truncate(routine.name, 14), sub: routine.startTime ?? "routine" }));
+                await setImage(act, renderKey({ value: truncate(routine.name, 14), sub: routine.startTime ?? "routine" }));
             }
-            await act.setTitle("");
+            await setTitle(act, "");
         }
     });
     return _classThis;
@@ -10642,53 +10767,53 @@ let HyperGlanceAction = (() => {
                 if (active?.completed) {
                     // Completion screen — show project name with checkmark
                     const barColor = active.colorHex;
-                    await act.setImage(renderKey({ value: "✓", sub: truncate(active.title, 14), barColor }));
-                    await act.setFeedback({ canvas: renderHGIdleSlot({ title: "Session Complete!", colorHex: barColor, startTime: "press to exit" }, false) });
+                    await setImage(act, renderKey({ value: "✓", sub: truncate(active.title, 14), barColor }));
+                    await setStrip(act, renderHGIdleSlot({ title: "Session Complete!", colorHex: barColor, startTime: "press to exit" }, false));
                 }
                 else if (active && !active.setup) {
                     // Active session — reuse focus slot rendering; map HG phase names to focus names
                     const phase = active.phase === "shortBreak" ? "break" : active.phase;
-                    await act.setImage(renderFocusSlotKey(slotIndex, phase, active.secondsRemaining, active.cycleCount));
-                    await act.setFeedback({ canvas: renderFocusSlot(slotIndex, phase, active.secondsRemaining, active.cycleCount) });
+                    await setImage(act, renderFocusSlotKey(slotIndex, phase, active.secondsRemaining, active.cycleCount));
+                    await setStrip(act, renderFocusSlot(slotIndex, phase, active.secondsRemaining, active.cycleCount));
                 }
                 else if (active?.setup) {
                     // Setup screen
                     const barColor = this.adjusting === "longBreak" ? "#16a34a" : this.adjusting === "break" ? "#22c55e" : active.colorHex;
                     const value = this.adjusting === "work" ? `${active.workMinutes}m` : this.adjusting === "break" ? `${active.breakMinutes}m` : `${active.longBreakMinutes}m`;
                     const sub = this.adjusting === "work" ? "work" : this.adjusting === "break" ? "break" : "long break";
-                    await act.setImage(renderKey({ value, sub, barColor }));
-                    await act.setFeedback({ canvas: renderFocusSetupSlot(slotIndex, active.workMinutes, active.breakMinutes, active.longBreakMinutes, this.adjusting) });
+                    await setImage(act, renderKey({ value, sub, barColor }));
+                    await setStrip(act, renderFocusSetupSlot(slotIndex, active.workMinutes, active.breakMinutes, active.longBreakMinutes, this.adjusting));
                 }
                 else {
                     // Idle — show scheduled session for this slot
                     const session = hg.scheduled[slotIndex] ?? null;
                     const reachable = session?.reachable ?? false;
-                    await act.setImage(renderHGIdleKey(session, reachable && this.pulseOn));
-                    await act.setFeedback({ canvas: renderHGIdleSlot(session, reachable && this.pulseOn) });
+                    await setImage(act, renderHGIdleKey(session, reachable && this.pulseOn));
+                    await setStrip(act, renderHGIdleSlot(session, reachable && this.pulseOn));
                 }
                 return;
             }
             // Non-encoder key button
             if (active?.completed) {
-                await act.setImage(renderKey({ value: "✓", sub: truncate(active.title, 14), barColor: active.colorHex }));
+                await setImage(act, renderKey({ value: "✓", sub: truncate(active.title, 14), barColor: active.colorHex }));
             }
             else if (active && !active.setup) {
                 const phase = active.phase === "shortBreak" ? "break" : active.phase;
                 const m = Math.floor(active.secondsRemaining / 60);
                 const s = active.secondsRemaining % 60;
                 const barColor = phase === "work" ? active.colorHex : "#22c55e";
-                await act.setImage(renderKey({ value: `${m}:${s.toString().padStart(2, "0")}`, sub: phase === "work" ? "work" : "break", barColor }));
+                await setImage(act, renderKey({ value: `${m}:${s.toString().padStart(2, "0")}`, sub: phase === "work" ? "work" : "break", barColor }));
             }
             else if (active?.setup) {
                 const barColor = this.adjusting === "longBreak" ? "#16a34a" : this.adjusting === "break" ? "#22c55e" : active.colorHex;
                 const value = this.adjusting === "work" ? `${active.workMinutes}m` : this.adjusting === "break" ? `${active.breakMinutes}m` : `${active.longBreakMinutes}m`;
-                await act.setImage(renderKey({ value, sub: "press to start", barColor }));
+                await setImage(act, renderKey({ value, sub: "press to start", barColor }));
             }
             else {
                 const session = hg.scheduled[this.keypadCursor] ?? null;
-                await act.setImage(renderHGIdleKey(session, session?.reachable && this.pulseOn));
+                await setImage(act, renderHGIdleKey(session, session?.reachable && this.pulseOn));
             }
-            await act.setTitle("");
+            await setTitle(act, "");
         }
     });
     return _classThis;
@@ -10698,6 +10823,30 @@ let HyperGlanceAction = (() => {
 // an unhandled rejection. Without this handler Node 15+ terminates the process.
 process.on("unhandledRejection", (reason) => {
     console.error("[dayGLANCE] unhandledRejection:", reason);
+});
+// ── Drawing (deck.ts) ──────────────────────────────────────────────────────
+// Registered before the actions: Stream Deck calls listeners in the order they
+// were added, and a key that appears must be forgotten before its action draws
+// it, or the draw is taken for the picture it already shows and not sent.
+function offline(action) {
+    const drawn = action.isDial() ? drawOffline(action, true) : action.isKey() ? drawOffline(action, false) : null;
+    drawn?.catch((e) => console.error("[dayGLANCE] offline render:", e));
+}
+streamDeck.actions.onWillAppear((ev) => {
+    forget(ev.action.id);
+    offline(ev.action);
+});
+streamDeck.actions.onWillDisappear((ev) => forget(ev.action.id));
+// A device that is unplugged and plugged in again starts blank (or with the
+// manifest's images): what was sent to it before is no longer on its keys.
+streamDeck.devices.onDeviceDidConnect(() => forgetAll());
+streamDeck.devices.onDeviceDidDisconnect(() => forgetAll());
+// When the app goes away every visible key says so. When it comes back, the
+// state that made it live redraws every action.
+onLive((live) => {
+    if (setLive(live) && !live)
+        for (const action of streamDeck.actions)
+            offline(action);
 });
 streamDeck.actions.registerAction(new AgendaAction());
 streamDeck.actions.registerAction(new TomorrowAction());

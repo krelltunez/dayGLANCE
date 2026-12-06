@@ -514,7 +514,7 @@ Import events from any iCal-compatible source: Google Calendar, Nextcloud Calend
 
 ### Stream Deck Plugin
 
-The plugin extends dayGLANCE to your Stream Deck, connecting locally to the desktop app over WebSocket and staying in two-way sync, so anything you do on the Stream Deck reflects in the app and vice versa. Requires the desktop app to be installed on the same system as the Stream Deck software.
+The plugin extends dayGLANCE to your Stream Deck, connecting locally to the desktop app over WebSocket and staying in two-way sync, so anything you do on the Stream Deck reflects in the app and vice versa. Requires the desktop app to be installed on the same system as the Stream Deck software. While the desktop app is closed, every key and dial says that dayGLANCE is not running.
 
 **Setup:** See [Elgato Marketplace](https://marketplace.elgato.com/product/dayglance-22e1e573-0a61-4b0b-9112-e09500917d8e) for more details.
 
