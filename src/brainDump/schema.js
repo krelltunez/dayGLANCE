@@ -7,9 +7,19 @@
 // Asked in plain words, the on-device model closed a list with the wrong
 // bracket in an answer of one item. This answer nests three lists.
 //
-// What the prompt writes as null ("deadline": null) is an optional property
+// What the prompt writes as null ("duration": null) is an optional property
 // here: the model leaves it out, and the proposal reads a missing value as
 // none (proposal.js reads every field for itself and trusts none of them).
+//
+// Two of a task's fields are not optional, though the prompt writes them as
+// null: its project and its deadline. An optional field is one this model
+// fills. Over three runs of one note it gave all nine tasks a date, one of
+// them right, and filed eight under an existing project that had nothing to
+// do with them. Leaving a field out is not something it does, so each of the
+// two has a word that says "none" (BRAIN_DUMP_NONE), stated first in its
+// description. The proposal needs no change to read them: a project that is
+// no alias and no key is the Inbox, and a deadline that is no date is none.
+export const BRAIN_DUMP_NONE = Object.freeze({ project: 'inbox', deadline: 'none' });
 
 const text = { kind: 'string' };
 const optionalText = (name, description) => ({ name, optional: true, description, value: text });
@@ -19,8 +29,16 @@ function task(structure) {
     kind: 'object',
     properties: [
       { name: 'title', value: text },
-      ...(structure ? [optionalText('project', 'The alias of an existing project, the key of a new one from this answer, or left out for the Inbox')] : []),
-      optionalText('deadline', 'Leave out unless the text names a date or a day for this very item. YYYY-MM-DD'),
+      ...(structure ? [{
+        name: 'project',
+        description: `"${BRAIN_DUMP_NONE.project}" unless the task plainly belongs to a project: then the alias of that existing project, or the key of a new one from this answer`,
+        value: text,
+      }] : []),
+      {
+        name: 'deadline',
+        description: `"${BRAIN_DUMP_NONE.deadline}" unless the text names a date or a day for this very item: then that day as YYYY-MM-DD`,
+        value: text,
+      },
       { name: 'duration', optional: true, description: 'Estimated minutes: 15, 30, 45, 60, 90, 120, 180 or 240', value: { kind: 'integer', min: 15, max: 240 } },
       { name: 'priority', description: '0 none, 1 low, 2 medium, 3 high', value: { kind: 'integer', min: 0, max: 3 } },
       { name: 'tags', value: { kind: 'array', max: 2, items: text } },
