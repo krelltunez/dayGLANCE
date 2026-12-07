@@ -535,11 +535,10 @@ The days after today: ${after.map((d) => `${d.weekday} ${d.date}`).join(', ')}.`
 export function brainDumpSystemPrompt(context) {
   const { todayDate, timezone, structure, areas = [], goals = [], projects = [], tags = [] } = context;
   // What this provider is asked for (brainDump/limits.js). A model that dates
-  // every task at random is asked for no dates, and one that files tasks
-  // under whichever project comes next in the list is shown no list. Both
-  // default to on: that is the prompt every other provider gets.
+  // every task at random is asked for no dates. On by default: that is the
+  // prompt every other provider gets. (`structure` is the context's too: the
+  // user's switch, and a provider that can be trusted with projects.)
   const dates = context.dates !== false;
-  const existing = context.existing !== false;
   const today = dates ? `\n\n${brainDumpToday(todayDate, timezone)}` : '';
   const deadlineRule = dates
     ? '\n- "deadline": "YYYY-MM-DD" only when the text gives a date for THAT item; resolve relative dates ("Friday", "next week") against today, taking a weekday\'s date from the list of days above, or against the day the text was written when it says so (an email\'s "Date:" line, a dated note). Otherwise null. Never invent one. Do not schedule anything: a clock time stays in the title\'s words.'
@@ -579,30 +578,6 @@ Return ONLY a JSON object, no other text:
   const goalTitle = '"title" (a short name for the outcome, not the sentence it came from)';
   const targetDateRule = dates ? ', "targetDate" ("YYYY-MM-DD" only if the text gives one, else null)' : '';
   const targetDateKey = dates ? ' "targetDate": null,' : '';
-  const answer = (areaKey) => `Return ONLY a JSON object, no other text:
-{
-  "language": "en",
-  "goals": [{ "key": "g1", "title": "",${areaKey}${targetDateKey} "quote": "" }],
-  "projects": [{ "key": "p1", "title": "", "goal": null, "quote": "" }],
-  "tasks": [{ "title": "", "project": null,${deadlineKey} "duration": null, "priority": 0, "tags": [], "notes": "", "quote": "", "sure": true }]
-}
-"language" is the language the text is mostly written in, as a tag ("en", "de", "ja"). Use [] for a list with nothing in it.`;
-
-  // Nothing of the user's own is listed, so there is nothing to file under
-  // but the Inbox and what this answer makes.
-  if (!existing) {
-    return `${shared}
-- "project": where the task belongs: the key of a NEW project from your own answer ("p1"), or null for the Inbox.
-
-PROJECTS AND GOALS
-- A task goes to the Inbox (null), unless it belongs to a new project from your own answer.
-- Create a NEW project only for several related tasks that lead to one deliverable. Never for a single task. A new project has "key" ("p1", "p2", ...), "title", "goal" (a new goal's key such as "g1", or null) and "quote".
-- Create a NEW goal only when the text itself states an outcome to reach ("Goal: ...", "by March we want ..."). Most texts hold none. A new goal has "key" ("g1", ...), ${goalTitle}${targetDateRule} and "quote".
-- Never create an area.
-
-${answer('')}`;
-  }
-
   return `${shared}
 - "project": where the task belongs: the alias of an EXISTING project below ("P3"), the key of a NEW project from your own answer ("p1"), or null for the Inbox.
 
@@ -620,7 +595,14 @@ PROJECTS AND GOALS
 - Create a NEW goal only when the text itself states an outcome to reach ("Goal: ...", "by March we want ..."). Most texts hold none. A new goal has "key" ("g1", ...), ${goalTitle}, "area" (an existing area's alias or null)${targetDateRule} and "quote".
 - Never create an area. Never repeat an existing project or goal as a new one.
 
-${answer(' "area": null,')}`;
+Return ONLY a JSON object, no other text:
+{
+  "language": "en",
+  "goals": [{ "key": "g1", "title": "", "area": null,${targetDateKey} "quote": "" }],
+  "projects": [{ "key": "p1", "title": "", "goal": null, "quote": "" }],
+  "tasks": [{ "title": "", "project": null,${deadlineKey} "duration": null, "priority": 0, "tags": [], "notes": "", "quote": "", "sure": true }]
+}
+"language" is the language the text is mostly written in, as a tag ("en", "de", "ja"). Use [] for a list with nothing in it.`;
 }
 
 // The rule comes twice: in the instructions, and again after the text. A

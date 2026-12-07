@@ -88,46 +88,41 @@ describe('brain dump prompts', () => {
   });
 
   // Apple's on-device model (docs/apple-intelligence.md) dated every task at
-  // random and filed tasks under the user's projects in the order they were
-  // listed. It is told of no date and shown no project.
-  describe('for a provider that is asked for no dates and shown no structure', () => {
-    const plain = { ...context, dates: false, existing: false };
+  // random, filed tasks under the user's projects in the order they were
+  // listed, and made one project up to hold nine unrelated tasks. Its
+  // context has no structure and no dates (context.js), so it is asked for
+  // tasks alone.
+  describe('for a provider that is asked for tasks alone and for no dates', () => {
+    const plain = { ...context, structure: false, dates: false };
 
-    it('names none of the user\'s areas, goals or projects', () => {
+    it('names none of the user\'s areas, goals or projects, and asks for none', () => {
       const prompt = brainDumpSystemPrompt(plain);
-      for (const word of ['Venue', 'Standalone', 'Run the conference', 'EXISTING', 'alias', 'P1', 'G1', 'A1', '"area"']) expect(prompt).not.toContain(word);
-      expect(prompt).toContain('- "project": where the task belongs: the key of a NEW project from your own answer ("p1"), or null for the Inbox.');
-      expect(prompt).toContain('A task goes to the Inbox (null), unless it belongs to a new project from your own answer.');
+      for (const word of ['Venue', 'Standalone', 'Run the conference', 'EXISTING', 'alias', 'P1', 'G1', 'A1', '"area"', '"project"', '"goals"', '"projects"', 'PROJECTS AND GOALS']) {
+        expect(prompt).not.toContain(word);
+      }
       // Its tags are still the user's.
       expect(prompt).toContain('["work", "home"]');
     });
 
     it('asks for no date, gives it no calendar, and says where a day goes', () => {
-      for (const structure of [true, false]) {
-        const prompt = brainDumpSystemPrompt({ ...plain, structure });
-        for (const word of ['"deadline"', '"targetDate"', 'YYYY', 'Today is', 'The days after today', '2026-12-05']) expect(prompt).not.toContain(word);
-        expect(prompt).toContain('- Give no dates. A day or a time the text names for an item stays in its title\'s words.');
-      }
+      const prompt = brainDumpSystemPrompt(plain);
+      for (const word of ['"deadline"', '"targetDate"', 'YYYY', 'Today is', 'The days after today', '2026-12-05']) expect(prompt).not.toContain(word);
+      expect(prompt).toContain('- Give no dates. A day or a time the text names for an item stays in its title\'s words.');
     });
 
     it('ends with the shape it is asked for', () => {
-      const prompt = brainDumpSystemPrompt(plain);
-      expect(prompt).toContain('"goals": [{ "key": "g1", "title": "", "quote": "" }]');
-      expect(prompt).toContain('"tasks": [{ "title": "", "project": null, "duration": null, "priority": 0, "tags": [], "notes": "", "quote": "", "sure": true }]');
-      expect(brainDumpSystemPrompt({ ...plain, structure: false }))
+      expect(brainDumpSystemPrompt(plain))
         .toContain('"tasks": [{ "title": "", "duration": null, "priority": 0, "tags": [], "notes": "", "quote": "", "sure": true }]');
     });
 
-    // Each switch is its own.
-    it('can be asked for dates without being shown the structure, and the other way round', () => {
-      const dated = brainDumpSystemPrompt({ ...context, existing: false });
-      expect(dated).toContain('"deadline"');
-      expect(dated).toContain('"goals": [{ "key": "g1", "title": "", "targetDate": null, "quote": "" }]');
-      expect(dated).not.toContain('Venue');
+    // The switch for dates is its own.
+    it('can be shown the structure and asked for no dates', () => {
       const shown = brainDumpSystemPrompt({ ...context, dates: false });
       expect(shown).toContain('- P1: Venue (goal G1)');
       expect(shown).not.toContain('"deadline"');
+      expect(shown).not.toContain('"targetDate"');
       expect(shown).toContain('"goals": [{ "key": "g1", "title": "", "area": null, "quote": "" }]');
+      expect(shown).toContain('"tasks": [{ "title": "", "project": null, "duration": null, "priority": 0, "tags": [], "notes": "", "quote": "", "sure": true }]');
     });
   });
 
@@ -136,7 +131,7 @@ describe('brain dump prompts', () => {
   // after the scale; a small model takes what a line opens with, so the line
   // opens with the answer for most tasks.
   it('states a priority of 0 first, and a level only for urgency the text itself states', () => {
-    for (const variant of [context, { ...context, structure: false }, { ...context, dates: false, existing: false }]) {
+    for (const variant of [context, { ...context, structure: false }, { ...context, structure: false, dates: false }]) {
       const line = brainDumpSystemPrompt(variant).split('\n').find((l) => l.startsWith('- "priority"'));
       expect(line).toBe('- "priority": 0, unless the text itself says how urgent or important THAT item is: then 1 low, 2 medium, 3 high. Never estimate one: most tasks are 0.');
     }
@@ -146,7 +141,6 @@ describe('brain dump prompts', () => {
   // completely finished".
   it('asks for a goal\'s title as a short name, not its sentence', () => {
     expect(brainDumpSystemPrompt(context)).toContain('"title" (a short name for the outcome, not the sentence it came from)');
-    expect(brainDumpSystemPrompt({ ...context, existing: false })).toContain('"title" (a short name for the outcome, not the sentence it came from)');
   });
 
   // D5.

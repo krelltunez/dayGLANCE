@@ -42,11 +42,11 @@ export function buildBrainDumpContext({
   const context = {
     todayDate,
     timezone: timezone || '',
-    structure: !!structure,
-    // What this provider is asked for (limits.js): whether it is shown the
-    // user's areas, goals and projects to file under, and whether it is asked
-    // for dates. The prompt, the schema and the proposal all read these two.
-    existing: limits.existingStructure !== false,
+    // What this provider is asked for (limits.js): goals and projects as
+    // well as tasks, and dates. Structure needs both the user's switch and a
+    // provider that can be trusted with it. The prompt, the schema and the
+    // proposal all read these two from here.
+    structure: !!structure && limits.structure !== false,
     dates: limits.dates !== false,
     areas: [],
     goals: [],
@@ -59,7 +59,7 @@ export function buildBrainDumpContext({
     // against (proposal.js). The first of a title wins.
     titles: { goals: new Map(), projects: new Map() },
   };
-  if (!structure) return context;
+  if (!context.structure) return context;
 
   const openGoals = goals.filter((g) => isOpenGoal(g) && isVisible(g) && clean(g.title));
   const openProjects = projects.filter((p) => isActiveProject(p) && isVisible(p) && clean(p.title));
@@ -69,11 +69,6 @@ export function buildBrainDumpContext({
       if (title && !byTitle.has(title)) byTitle.set(title, item.id);
     }
   }
-  // A provider that is shown none of it gets no alias, so nothing in its
-  // reply can name one of the user's own. The titles above are still kept:
-  // a "new" project with the name of one the user has is that one.
-  if (!context.existing) return context;
-
   const goalAlias = new Map();
   const areaAlias = new Map();
   areas.filter((a) => a && clean(a.name)).forEach((a, i) => {

@@ -44,23 +44,25 @@ const optionalText = (name, description) => ({ name, optional: true, description
 // kitchen renovation completely finished"). It follows a field's description
 // closely, so each title says what a title is. The capital is also put there
 // by the proposal, whatever the model does (capitalizeTitle).
-const TASK_TITLE = 'A few words that say what to do, starting with a capital letter';
+// Asked for "a few words", it wrote "Call dentist" for "call the dentist
+// Tuesday at 3pm" and "Get quotes" for "get three quotes from contractors".
+// A provider that is asked for no dates has nowhere else to keep the day, so
+// the title's description says to keep it.
+const TASK_TITLE = 'What to do, in a short phrase that starts with a capital letter';
+const TASK_TITLE_KEEPS = `${TASK_TITLE}. Keep a number, a day or a time the text gives for it`;
 const PROJECT_TITLE = 'A short name of a few words, starting with a capital letter';
 const GOAL_TITLE = 'A short name for the outcome, six words at most, starting with a capital letter. Not the sentence it came from';
 
-// `dates` and `existing` are the context's (context.js, from limits.js): a
-// provider that is asked for no dates has no date field to fill, and one that
-// is shown none of the user's projects is told of no alias to write.
-function task(structure, { dates, existing }) {
+// `dates` is the context's (context.js, from limits.js): a provider that is
+// asked for no dates has no date field to fill.
+function task(structure, { dates }) {
   return {
     kind: 'object',
     properties: [
-      { name: 'title', description: TASK_TITLE, value: text },
+      { name: 'title', description: dates ? TASK_TITLE : TASK_TITLE_KEEPS, value: text },
       ...(structure ? [{
         name: 'project',
-        description: existing
-          ? `"${BRAIN_DUMP_NONE.project}" unless the task plainly belongs to a project: then the alias of that existing project, or the key of a new one from this answer`
-          : `"${BRAIN_DUMP_NONE.project}" unless the task belongs to a new project from this answer: then that project's key`,
+        description: `"${BRAIN_DUMP_NONE.project}" unless the task plainly belongs to a project: then the alias of that existing project, or the key of a new one from this answer`,
         value: text,
       }] : []),
       ...(dates ? [{
@@ -78,43 +80,42 @@ function task(structure, { dates, existing }) {
   };
 }
 
-const goal = ({ dates, existing }) => ({
+const goal = ({ dates }) => ({
   kind: 'object',
   properties: [
     { name: 'key', value: text },
     { name: 'title', description: GOAL_TITLE, value: text },
-    ...(existing ? [optionalText('area', 'The alias of an existing area')] : []),
+    optionalText('area', 'The alias of an existing area'),
     ...(dates ? [optionalText('targetDate', 'YYYY-MM-DD, only when the text gives one')] : []),
     { name: 'quote', description: 'Words copied verbatim from the text', value: text },
   ],
 });
 
-const project = ({ existing }) => ({
+const project = () => ({
   kind: 'object',
   properties: [
     { name: 'key', value: text },
     { name: 'title', description: PROJECT_TITLE, value: text },
-    optionalText('goal', existing
-      ? 'The alias of an existing goal, or the key of a new one from this answer'
-      : 'The key of a new goal from this answer'),
+    optionalText('goal', 'The alias of an existing goal, or the key of a new one from this answer'),
     { name: 'quote', description: 'Words copied verbatim from the text', value: text },
   ],
 });
 
 /**
  * The proposal: tasks alone, or with goals and projects when the user has
- * them switched on. `asked` is the context (or its `dates` and `existing`):
- * what this provider is asked for, both on unless it says otherwise.
+ * them switched on (the context's `structure`). `asked` is the context, or
+ * its `dates`: whether this provider is asked for dates, yes unless it says
+ * otherwise.
  */
 export function brainDumpSchema(structure, asked = {}) {
-  const shape = { dates: asked?.dates !== false, existing: asked?.existing !== false };
+  const shape = { dates: asked?.dates !== false };
   return {
     kind: 'object',
     properties: [
       { name: 'language', description: 'The language of the text, as a tag: en, de, ja', value: text },
       ...(structure ? [
         { name: 'goals', value: { kind: 'array', items: goal(shape) } },
-        { name: 'projects', value: { kind: 'array', items: project(shape) } },
+        { name: 'projects', value: { kind: 'array', items: project() } },
       ] : []),
       { name: 'tasks', description: BRAIN_DUMP_TASKS_NOTE, value: { kind: 'array', items: task(structure, shape) } },
     ],

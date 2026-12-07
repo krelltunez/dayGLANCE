@@ -301,15 +301,18 @@ nothing.
 - The user's tag vocabulary.
 - With Goals & Projects off: none of the structure, and a schema with only
   `tasks`.
-- **A provider can be asked for less** (`existingStructure` and `dates` in
-  `limits.js`, carried by the context as `existing` and `dates`; the prompt,
-  the schema and the proposal all read them). Apple's on-device model is
-  shown none of the user's areas, goals and projects, and is asked for no
-  dates: it filed tasks under the listed projects one after the other
-  whatever the task was, and dated every task with about one date in ten
-  right (`docs/apple-intelligence.md`). Its tasks land in the Inbox or in a
-  project its own answer makes, undated, and a day the text names stays in
-  the title. Every other provider is asked for everything.
+- **A provider can be asked for less** (`structure` and `dates` in
+  `limits.js`, carried by the context; the prompt, the schema and the
+  proposal all read them there). The context's `structure` is the user's
+  switch AND a provider that can be trusted with it. Apple's on-device
+  model is asked for tasks alone and for no dates: it filed tasks under the
+  listed projects one after the other whatever the task was, made one
+  project up to hold nine unrelated tasks when it was shown none, and dated
+  every task with about one date in ten right
+  (`docs/apple-intelligence.md`). Its tasks land in the Inbox, undated, a
+  day the text names stays in the title, and the user files them in the
+  review, which keeps its project menu. Every other provider is asked for
+  everything.
 
 Titles of existing tasks are **not** sent. The exact-match check in D7 is
 done locally.
