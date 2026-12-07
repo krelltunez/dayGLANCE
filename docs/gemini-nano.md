@@ -234,7 +234,13 @@ run to run, so one run is not proof of what a change did:
   this model is sent the rule as it stood before, word for word
   (`priorityRule: 'brief'` in `nanoLimits`; a test holds the two prompts
   equal but for that line), and its guesses are dropped by the check above
-  instead. **Not yet run on the phone with that.** The same runs left out
+  instead. **Not yet run on the phone with that.** Since a run is the only
+  thing that says what a wording does, everything this model is sent for a
+  brain dump (the instructions, the text, the rule after it) is kept word
+  for word in `src/brainDump/fixtures/nano-prompt.txt` and
+  `nano-prompt-tasks-only.txt`, and the scenarios fail when it changes, a
+  line every provider shares included. The failure says what to do: run
+  the note on a phone, record the run here, then accept the new prompt. The same runs left out
   the standing desk the note itself doubts, and nothing that is someone
   else's to do.
 - **Its tags are guesses.** Contractor quotes for a kitchen were tagged
@@ -252,7 +258,7 @@ one and has to be added by hand.
 - The web layer, by tests: status, the offered rule, the download, error
   classification, the busy retry, the output ceiling and its fallback,
   cancellation, the gate, Test Connection, Brain Dump end to end over a
-  scripted shell (`src/geminiNano.test.js`,
+  scripted shell and the exact prompt it is sent (`src/geminiNano.test.js`,
   `src/components/settings/OnDeviceModelNotice.test.jsx`,
   `src/hooks/useBrainDump.scenarios.test.js`).
 - Settings, in a real browser over a stand-in bridge: the provider is listed,
