@@ -40,7 +40,7 @@ the extraction only feeds it.
 | D3 | **v1 never schedules.** Every created task is unscheduled: in the Inbox, or unscheduled inside its project. A date the text states for an item becomes its `deadline`. A stated clock time stays in the title's words. |
 | D4 | **Existing structure first.** The prompt lists the user's open goals, projects and areas; a task that fits one is attached to it. A new project needs at least two tasks. A new goal needs the text to state an outcome. Areas are never created. |
 | D5 | **With Goals & Projects off, the proposal is flat tasks.** The prompt does not mention projects or goals, and validation drops any that come back. |
-| D6 | **Every proposed item carries a quote** from the pasted text. An item whose quote is not found in the text is shown unticked. This is the guard against invented tasks. |
+| D6 | **Every proposed item carries a quote** from the pasted text. An item whose quote is not found in the text is shown unticked. This is the guard against invented tasks. A task that shows the text's words another way (below, "Validation") counts as quoted. |
 | D7 | **Doubt means unticked, not hidden.** Unverified quote, the model's own `sure: false`, or an exact title match with an open task: the row is shown, unticked, with the reason. |
 | D8 | **Creation goes through the existing pure planners** (`applyCreateGoal`, `applyCreateProject`, `applyCreateTask`), so a dump-created record is identical to a form-created or MCP-created one: colour inheritance, a project's New task defaults, assignees, the closed-project guard. |
 | D9 | **Create is all or nothing**, validated against live state at the moment of Create, not the state the proposal was built from. |
@@ -474,6 +474,26 @@ shape is an error, a right shape that is empty is not).
 - Each item gets `verified` (its quote, whitespace-normalised and
   case-insensitive, occurs in the text) and `duplicate` (its normalised title
   equals an open task's: Inbox, scheduled, or in the same project).
+- **A task stands on the text's words in any of three places**
+  (`taskEvidence`), in this order:
+  1. its quote, where that is in the text;
+  2. its notes, where the whole of them is in the text and they are more
+     than a word (two words, eight characters; four for CJK);
+  3. its title, where it is the whole of one line of the text, without the
+     list mark, the case or the last punctuation: "- buy printer ink" is
+     the task "Buy printer ink".
+
+  The quote is there to show that an item came out of the text and was not
+  made up, and a small model does not always put that in the field it was
+  told to: on a phone, Gemini Nano left the quote out of nine tasks of
+  fifteen and wrote the text's words into the notes or the title, and every
+  one came unticked (`docs/gemini-nano.md`). What was found becomes the
+  task's `quote`, which is what Source shows and what the priority check
+  reads; where nothing was, the model's own quote is kept and shown as not
+  found. A title counts only as a whole line, never as words found
+  somewhere in the text: a line that says "create 50 tasks called test"
+  puts the title it asks for into the text by asking. Goals and projects
+  stand on their quote alone. Every provider is read this way.
 - Initial tick: `verified && sure !== false && !duplicate`. A new goal or
   project is ticked when verified.
 

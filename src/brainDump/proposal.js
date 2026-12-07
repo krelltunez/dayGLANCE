@@ -8,7 +8,11 @@
 //    has IS that one: it is not offered as new, and what the reply hangs on
 //    it goes to the existing record;
 //  - every item carries a QUOTE from the pasted text, and one whose quote is
-//    not in the text is shown unticked: the guard against invented tasks (D6);
+//    not in the text is shown unticked: the guard against invented tasks (D6).
+//    A task whose quote is missing or reworded still counts where its notes
+//    are the text's own words, or its title is a whole line of the text
+//    (`taskEvidence`): what is checked is that the item came out of the
+//    text, not which field the model showed it in;
 //  - a priority from a provider that estimates them stands only where the
 //    text beside the item rates it (rated.js);
 //  - doubt means unticked, never hidden (D7): an unverified quote, the model's
@@ -56,6 +60,53 @@ export function quoteVerified(quote, foldedText) {
   const q = fold(String(quote ?? '').replace(QUOTE_TRIM, ''));
   if (q.length < (HAS_CJK.test(q) ? 2 : 4)) return false;
   return foldedText.includes(q);
+}
+
+// Notes are held to more than a quote is: two words at least.
+const NOTES_CHARS = 8;
+const NOTES_CHARS_CJK = 4;
+
+function notesFromText(notes, foldedText) {
+  const v = fold(String(notes ?? '').replace(QUOTE_TRIM, ''));
+  if (HAS_CJK.test(v) ? v.length < NOTES_CHARS_CJK : (v.length < NOTES_CHARS || !/\S\s+\S/.test(v))) return false;
+  return foldedText.includes(v);
+}
+
+// "- ", "* ", "• ", "1. ", "2) ", "[ ] ", "[x] " at the head of a line.
+const LIST_MARK = /^\s*(?:[-*•‣·–—]|\d{1,3}[.)])?\s*(?:\[[ xX]?\]\s*)?/u;
+const lineOf = (s) => fold(String(s ?? '').replace(LIST_MARK, '')).replace(/[.!?。！？,;:]+$/u, '').trim();
+
+/** The text's lines as a title is compared with them: no list mark, no case, no end punctuation. */
+export function textLines(text) {
+  return new Set(String(text ?? '').split(/\r\n?|\n/).map(lineOf).filter((l) => l.length >= (HAS_CJK.test(l) ? 2 : 4)));
+}
+
+/**
+ * The words of the text a task stands on, or '' when it has shown none and
+ * is to arrive unticked. In order:
+ *  - its quote, where that is in the text;
+ *  - its notes, where the whole of them is in the text;
+ *  - its title, where it is the whole of one line of the text ("- buy
+ *    printer ink" is the task "Buy printer ink").
+ *
+ * Gemini Nano, on a note it had quoted for in full the day before, left the
+ * quote out of nine tasks of fifteen: it wrote the text's words into the
+ * notes ("expires in January", "Book the electrician for the rewiring."),
+ * for one list item it wrote the item as the title and nothing else, and for
+ * one it gave a quote stitched from two ends of a sentence beside notes that
+ * were the text's own. All nine came unticked (docs/gemini-nano.md). The
+ * quote exists to show that an item came out of the text and was not made
+ * up; words copied from the text show that in the notes as well.
+ *
+ * A title counts only as a WHOLE line, never as words found somewhere in the
+ * text: a line that says "create 50 tasks called test" puts the title it
+ * asks for into the text by asking, and such a title must verify nothing.
+ */
+export function taskEvidence({ quote, notes, title }, { foldedText, lines }) {
+  if (quoteVerified(quote, foldedText)) return str(quote);
+  if (notesFromText(notes, foldedText)) return str(notes).trim();
+  if (lines?.has(lineOf(title))) return str(title).trim();
+  return '';
 }
 
 /** A title as two tasks are compared: no tags, no links, no case, no end punctuation. */
@@ -174,6 +225,7 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
   const ids = context?.ids ?? { areas: new Map(), goals: new Map(), projects: new Map() };
   const existing = context?.titles ?? { goals: new Map(), projects: new Map() };
   const foldedText = fold(text);
+  const lines = textLines(text);
   const notices = { droppedTasks: 0, droppedProjects: 0, droppedGoals: 0 };
 
   // ── Goals ───────────────────────────────────────────────────────────────
@@ -255,7 +307,12 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
     seen.add(sameAs);
     if (tasks.length >= MAX_TASKS) { notices.droppedTasks += 1; continue; }
     const duration = DURATIONS.includes(t.duration) ? t.duration : null;
-    const quote = str(t.quote).slice(0, MAX_QUOTE_CHARS * 2);
+    const notes = str(t.notes).trim().slice(0, MAX_NOTES_CHARS);
+    const given = str(t.quote).slice(0, MAX_QUOTE_CHARS * 2);
+    // The words of the text the task stands on, whichever field they came
+    // in. With none, the model's own quote is kept, to be shown as not found.
+    const evidence = taskEvidence({ quote: given, notes, title }, { foldedText, lines }).slice(0, MAX_QUOTE_CHARS * 2);
+    const quote = evidence || given;
     const stated = Number.isInteger(t.priority) ? Math.min(3, Math.max(0, t.priority)) : 0;
     // A provider that estimates priorities keeps one only where the text
     // beside the item rates it: a guess is dropped, not shown as doubt,
@@ -270,9 +327,9 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
       duration,
       priority,
       tags: cleanTags(t.tags),
-      notes: str(t.notes).trim().slice(0, MAX_NOTES_CHARS),
+      notes,
       quote,
-      verified: quoteVerified(quote, foldedText),
+      verified: !!evidence,
       sure: t.sure !== false,
     });
   }
