@@ -180,6 +180,12 @@ The rules that are load-bearing, each covered by a test:
   proposal checks for a rating word beside the item's quote. It is a gate:
   the level stays the model's, and a hosted provider is not checked. A new
   language in the app needs its words added there.
+- **Gemini Nano gets the priority rule in its earlier, brief wording**
+  (`priorityRule` in `limits.js`, on the context). The full rule made it
+  leave out the urgent task itself, on three runs running. This model gives
+  the same answer to the same prompt, so its prompt is changed only on
+  evidence from a run, and a change to a shared line is a change to its
+  prompt too: check what it does to `nano` before rewording one.
 - **A provider can be asked for less, in one place** (`structure` and
   `dates` in `limits.js`, on the context). Apple's model is asked for tasks
   alone and for no dates, because it filled projects and dates at random:

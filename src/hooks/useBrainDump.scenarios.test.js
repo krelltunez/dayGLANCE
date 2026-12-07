@@ -1007,6 +1007,22 @@ I have to submit the abstract by Dec 18, this one is urgent!!
     expect((await hosted.app.brainDump.analyse(NOTE)).tasks.map((t) => t.priority)).toEqual([3, 3, 1]);
   });
 
+  // With the full priority rule this model left out the note's urgent item
+  // and one beside it, three runs running (docs/gemini-nano.md). It is sent
+  // the brief one, and the other providers still get the full one.
+  // MUTATION: drop `priorityRule` from this provider's limits, and the
+  // phone is sent the rule that cost it the two tasks.
+  it('is sent the brief priority rule, where the hosted providers and Apple\'s model get the full one', async () => {
+    const h = mount({ aiConfig: NANO_CONFIG });
+    await h.app.brainDump.analyse(TEXT);
+    const [call] = sent.filter((m) => m.op === 'complete');
+    expect(call.text).toContain('then 1 low, 2 medium, 3 high. Never estimate one');
+    expect(call.text).not.toContain('A deadline is not a priority');
+
+    await mount().app.brainDump.analyse(TEXT);
+    expect(JSON.stringify(fetchCalls[0].body)).toContain('A deadline is not a priority');
+  });
+
   it('runs there as the feature\'s own provider, and the main key goes nowhere', async () => {
     const h = mount({ aiConfig: {
       ...AI_CONFIG,

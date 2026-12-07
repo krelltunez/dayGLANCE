@@ -53,6 +53,11 @@ describe('buildBrainDumpContext', () => {
     expect(c.goals.map((g) => g.title)).toEqual(['Ship the app']);
   });
 
+  it('says which wording of the priority rule the prompt carries', () => {
+    expect(buildBrainDumpContext({ ...base, structure: true, provider: 'nano' }).priorityRule).toBe('brief');
+    for (const provider of [undefined, 'apple', 'openai', 'ollama']) expect(buildBrainDumpContext({ ...base, structure: true, provider }).priorityRule).toBe('full');
+  });
+
   it('says whose priorities are checked against the text: the on-device models\'', () => {
     for (const provider of ['apple', 'nano']) expect(buildBrainDumpContext({ ...base, structure: true, provider }).ratedInText).toBe(true);
     for (const provider of [undefined, 'openai', 'ollama']) expect(buildBrainDumpContext({ ...base, structure: true, provider }).ratedInText).toBe(false);

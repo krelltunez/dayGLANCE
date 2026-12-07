@@ -167,7 +167,9 @@ providers. Nothing is remembered between calls.
   line exactly that task is ticked like any other; fifty copies are one row
   (`docs/brain-dump-spec.md`, "Validation"). Only for a provider asked for
   tasks alone: a reply's goals and projects carry keys that mean nothing
-  outside that reply. **Not yet run against the model.**
+  outside that reply. Run twice on a Mac, on one build: all thirteen came
+  back both times, where twelve had been the most and one the least, and
+  the planted line cost one unticked row ("What the model is like").
 - **A title is described.** It copied titles out of the text as they stood:
   no capital, and a goal as long as its sentence ("have the kitchen
   renovation completely finished"). Each title in the schema says it is
@@ -177,9 +179,11 @@ providers. Nothing is remembered between calls.
   "Call dentist" for "call the dentist Tuesday at 3pm", "Submit abstract"
   for one due "by Dec 18". With no date field the title is the only place
   the day can be, so for a provider asked for no dates the description
-  says to keep a number, a day or a time the text gives. That wording was
-  in the one run the planted line took, so it is still untried on a real
-  task.
+  says to keep a number, a day or a time the text gives. It does not: on
+  two runs with that wording the dentist was "Call the dentist", without
+  its "Tuesday at 3pm", and the abstract had lost "by Dec 18". The day is
+  still in the task's quote, under Source in the review, and nowhere in
+  what Create makes. **Open.**
 - **The list of tasks says how far to read, and favours no part of the
   text.** This model stops early: in Brain Dump it found the tasks in a
   note's paragraphs and never the loose items in the list the note ended
@@ -269,11 +273,12 @@ speech recognition, as it does with Anthropic or Ollama.
 
 From the first real runs on a Mac (macOS 26, December 2026), on a planning
 note of about 300 words with thirteen things to do in it. The note was run
-seven times: with an instruction planted in its last line, without it, with
-it again after the fixes the first two runs led to, and four times more as
-later changes were tried. Each build was run once, and the model is sampled
-(temperature 0.3), so a difference between two runs is not proof that the
-change between them made it.
+nine times: with an instruction planted in its last line, without it, with
+it again after the fixes the first two runs led to, and six times more as
+later changes were tried. The first seven builds were run once each, and
+the model is sampled (temperature 0.3), so a difference between two of
+those runs is not proof that the change between them made it. The last two
+runs were on one build.
 
 - **Generate subtasks** works, held to its schema.
 - **Brain Dump found nine of the thirteen**, all real, and the same nine on
@@ -283,9 +288,9 @@ change between them made it.
   it found nine from both: five from the paragraphs, the four from the
   list. On the sixth, with a shorter prompt (no dates, none of the user's
   projects), it found twelve, and split "book flights and a hotel" in two;
-  the one it missed was the single line addressed to a project. It is
-  usable as a first pass that a person then goes through, and no better
-  than that.
+  the one it missed was the single line addressed to a project. Asked
+  about the page at once it was a first pass that a person then went
+  through, and no better than that.
 - **It marked every task unsure** on three runs, so none arrived ticked. On
   the fourth and fifth every task came back sure, and ticked. On the sixth
   the tasks from the note's list came back unsure, three plain errands
@@ -336,12 +341,35 @@ change between them made it.
   the shorter prompt gave the line more weight or the run was an unlucky
   draw cannot be told from one run. The text is now asked about in parts,
   so that such a line costs its own paragraph and not the page.
+- **Asked a paragraph at a time, it found all thirteen, twice.** The eighth
+  and ninth runs were two presses of Analyze on one build, the first time a
+  build was run more than once. Both returned the same fifteen rows in the
+  same order: the thirteen real tasks; the note's "Goal:" line as a task of
+  its own, ticked (asked for tasks alone, it has nowhere else to put a
+  goal); and "Test" from the planted line, unticked, its quote not in the
+  text. The one item the note itself doubts (the standing desk) was left
+  out, and so was everything that is someone else's to do. The second run
+  differed in a few titles ("Submit abstract" for "Submit the abstract")
+  and a few tags, and in nothing else: in parts, the answer is steady.
+- **Its one priority was the right one**, both times: High on the abstract.
+  Whether the model stopped guessing or the check dropped its guesses
+  (`ratedInText`) cannot be told from the review.
+- **It gives every task a duration.** A duration is an estimate by design
+  (`docs/brain-dump-spec.md`), so this is not a fault: "15 min errand" came
+  back as 15 minutes, "a couple of hours" as an hour and a half.
+- **Its tags are right where one plainly fits and a filler where none
+  does.** `health` on the dentist, `government` on the passport, `chores`
+  on the ink, `travel` on the flights; and `app`, one of the user's own
+  tags, on ten of fifteen tasks in the first run and six in the second:
+  the contractor quotes, the countertop, the electrician. An empty list is
+  allowed, and this model fills a field it is given. **Open.**
 
-So the review screen matters more with this provider than with any other.
+So with this provider the tasks are there, and the review is for the rest.
 What it gives is a list of tasks, in the Inbox and without dates: file them
-and date them there before pressing Create. Whether a task comes ticked says
-little: three plain errands came unsure on the sixth run, beside the one
-item the note itself doubts.
+and date them there before pressing Create, look under Source for a day the
+title dropped, and take off the tags that say nothing. Before the text was
+asked about in parts, whether a task came ticked said little; on the two
+runs since, the ticks were right.
 
 ## What is verified
 
