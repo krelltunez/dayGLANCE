@@ -37,6 +37,19 @@ const OLLAMA = Object.freeze({
 // of what is left the text gets two fifths and the answer the rest, since a
 // task comes back longer than the line it was read from. So about a page of
 // notes at 4,096 tokens (docs/apple-intelligence.md).
+//
+// It is also asked for less than the others, because of what it did with
+// more over six runs of one note on a Mac (docs/apple-intelligence.md, "What
+// the model is like"):
+// - `existingStructure: false`. Shown the user's projects, it filed tasks
+//   under them in the order they were listed, one after the other, whatever
+//   the task was. So it is shown none: a task lands in the Inbox, or in a
+//   project the same answer makes, and the user files it from there.
+// - `dates: false`. It gave every task a deadline and about one in ten was
+//   right, with the field optional, with a word for "none", and with the
+//   week's dates in front of it. A wrong date on every task is worse than no
+//   date, so it is asked for none and a day the text names stays in the
+//   title.
 const APPLE_PROMPT_TOKENS = 1600;
 export function appleLimits(contextSize) {
   const size = Number.isFinite(contextSize) && contextSize > 0 ? contextSize : APPLE_DEFAULT_CONTEXT;
@@ -47,6 +60,8 @@ export function appleLimits(contextSize) {
     numCtx: undefined,
     maxExistingProjects: roomy ? 40 : 15,
     maxExistingTags: roomy ? 50 : 20,
+    existingStructure: false,
+    dates: false,
   });
 }
 

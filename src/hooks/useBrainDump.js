@@ -117,7 +117,7 @@ export default function useBrainDump(deps) {
       maxOutputTokens: limits.maxOutputTokens,
       numCtx: limits.numCtx,
       json: true,
-      schema: brainDumpSchema(context.structure),
+      schema: brainDumpSchema(context.structure, context),
       signal,
       // The titles keep the language of the text (D12); the prompt says so
       // itself, and the app-language paragraph would contradict it.

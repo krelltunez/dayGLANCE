@@ -75,6 +75,16 @@ describe('the on-device model', () => {
     expect(appleLimits(8192).maxExistingProjects).toBeGreaterThan(appleLimits(4096).maxExistingProjects);
   });
 
+  // What it did with more is in docs/apple-intelligence.md.
+  it('is shown none of the user\'s structure and asked for no dates, alone among the providers', () => {
+    expect(appleLimits(4096)).toMatchObject({ existingStructure: false, dates: false });
+    expect(appleLimits(8192)).toMatchObject({ existingStructure: false, dates: false });
+    for (const provider of ['openai', 'anthropic', 'gemini', 'ollama', 'nano', 'custom']) {
+      expect(limitsFor(provider).existingStructure).not.toBe(false);
+      expect(limitsFor(provider).dates).not.toBe(false);
+    }
+  });
+
   it('states no output limit and no window: the system owns both', () => {
     expect(appleLimits(4096).maxOutputTokens).toBeUndefined();
     expect(appleLimits(4096).numCtx).toBeUndefined();

@@ -87,6 +87,57 @@ describe('brain dump prompts', () => {
     expect(prompt).not.toContain('The days after today');
   });
 
+  // Apple's on-device model (docs/apple-intelligence.md) dated every task at
+  // random and filed tasks under the user's projects in the order they were
+  // listed. It is told of no date and shown no project.
+  describe('for a provider that is asked for no dates and shown no structure', () => {
+    const plain = { ...context, dates: false, existing: false };
+
+    it('names none of the user\'s areas, goals or projects', () => {
+      const prompt = brainDumpSystemPrompt(plain);
+      for (const word of ['Venue', 'Standalone', 'Run the conference', 'EXISTING', 'alias', 'P1', 'G1', 'A1', '"area"']) expect(prompt).not.toContain(word);
+      expect(prompt).toContain('- "project": where the task belongs: the key of a NEW project from your own answer ("p1"), or null for the Inbox.');
+      expect(prompt).toContain('A task goes to the Inbox (null), unless it belongs to a new project from your own answer.');
+      // Its tags are still the user's.
+      expect(prompt).toContain('["work", "home"]');
+    });
+
+    it('asks for no date, gives it no calendar, and says where a day goes', () => {
+      for (const structure of [true, false]) {
+        const prompt = brainDumpSystemPrompt({ ...plain, structure });
+        for (const word of ['"deadline"', '"targetDate"', 'YYYY', 'Today is', 'The days after today', '2026-12-05']) expect(prompt).not.toContain(word);
+        expect(prompt).toContain('- Give no dates. A day or a time the text names for an item stays in its title\'s words.');
+      }
+    });
+
+    it('ends with the shape it is asked for', () => {
+      const prompt = brainDumpSystemPrompt(plain);
+      expect(prompt).toContain('"goals": [{ "key": "g1", "title": "", "quote": "" }]');
+      expect(prompt).toContain('"tasks": [{ "title": "", "project": null, "duration": null, "priority": 0, "tags": [], "notes": "", "quote": "", "sure": true }]');
+      expect(brainDumpSystemPrompt({ ...plain, structure: false }))
+        .toContain('"tasks": [{ "title": "", "duration": null, "priority": 0, "tags": [], "notes": "", "quote": "", "sure": true }]');
+    });
+
+    // Each switch is its own.
+    it('can be asked for dates without being shown the structure, and the other way round', () => {
+      const dated = brainDumpSystemPrompt({ ...context, existing: false });
+      expect(dated).toContain('"deadline"');
+      expect(dated).toContain('"goals": [{ "key": "g1", "title": "", "targetDate": null, "quote": "" }]');
+      expect(dated).not.toContain('Venue');
+      const shown = brainDumpSystemPrompt({ ...context, dates: false });
+      expect(shown).toContain('- P1: Venue (goal G1)');
+      expect(shown).not.toContain('"deadline"');
+      expect(shown).toContain('"goals": [{ "key": "g1", "title": "", "area": null, "quote": "" }]');
+    });
+  });
+
+  // A goal copied out of its sentence reads "have the kitchen renovation
+  // completely finished".
+  it('asks for a goal\'s title as a short name, not its sentence', () => {
+    expect(brainDumpSystemPrompt(context)).toContain('"title" (a short name for the outcome, not the sentence it came from)');
+    expect(brainDumpSystemPrompt({ ...context, existing: false })).toContain('"title" (a short name for the outcome, not the sentence it came from)');
+  });
+
   // D5.
   it('asks for tasks only, with no project field, when there is no structure', () => {
     const prompt = brainDumpSystemPrompt({ ...context, structure: false });

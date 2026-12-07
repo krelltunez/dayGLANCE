@@ -301,6 +301,15 @@ nothing.
 - The user's tag vocabulary.
 - With Goals & Projects off: none of the structure, and a schema with only
   `tasks`.
+- **A provider can be asked for less** (`existingStructure` and `dates` in
+  `limits.js`, carried by the context as `existing` and `dates`; the prompt,
+  the schema and the proposal all read them). Apple's on-device model is
+  shown none of the user's areas, goals and projects, and is asked for no
+  dates: it filed tasks under the listed projects one after the other
+  whatever the task was, and dated every task with about one date in ten
+  right (`docs/apple-intelligence.md`). Its tasks land in the Inbox or in a
+  project its own answer makes, undated, and a day the text names stays in
+  the title. Every other provider is asked for everything.
 
 Titles of existing tasks are **not** sent. The exact-match check in D7 is
 done locally.
@@ -393,8 +402,13 @@ shape is an error, a right shape that is empty is not).
   shown and returned it as new, with a quote from the note, so it arrived
   ticked.
 - Titles: trimmed, capped at 200 characters; an empty title drops the item.
+  A title that starts with a plain lowercase word gets a capital
+  (`capitalizeTitle`): a small model copies it out of the text as it stands.
+  A word spelled its own way ("iPhone", "example.com") is left alone, and so
+  is a script that does not start a sentence with a capital.
 - Dates: strict `YYYY-MM-DD` and a real date, else dropped. A goal's target
-  date before today is dropped.
+  date before today is dropped. From a provider that is asked for no dates,
+  every date is dropped.
 - `duration` outside the set becomes `null`; `priority` is clamped to 0–3.
 - Tags: lowercased, `#` stripped, at most two, `obsidian` removed (D14).
 - A new project with no tasks is dropped. A new project with one task is

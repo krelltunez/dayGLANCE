@@ -702,6 +702,37 @@ describe('on the on-device model', () => {
     expect(h.app.unscheduledTasks).toEqual(SEED.unscheduledTasks);
   });
 
+  // On a Mac this model filed nine tasks under five of the user's projects,
+  // in the order the projects were listed, and dated every one of them
+  // (docs/apple-intelligence.md). So the prompt names no project of the
+  // user's, the shape has no date, and a reply that brings either anyway
+  // (REPLY files under "P1" with a deadline) has it dropped: prompt →
+  // schema → reply → review → Create → state.
+  // MUTATION: build the context for this provider like any other, and the
+  // first task is back in "Venue" with a deadline.
+  it('is shown no project and asked for no date, and takes neither from the reply', async () => {
+    const h = mount({ aiConfig: APPLE_CONFIG });
+    const review = await h.app.brainDump.analyse(TEXT);
+    const [call] = sent.filter((m) => m.op === 'complete');
+    for (const word of ['Venue', 'Run the conference', 'P1', 'G1', 'A1', '"deadline"', 'Today is']) expect(call.prompt).not.toContain(word);
+    expect(call.schema).not.toMatch(/deadline|targetDate|alias/);
+    expect(JSON.parse(call.schema).properties.map((p) => p.name)).toEqual(['language', 'goals', 'projects', 'tasks']);
+
+    const venue = review.tasks.find((t) => t.title === 'Book the venue');
+    expect(venue.dest).toEqual({ kind: 'inbox' });
+    expect(venue.deadline).toBeNull();
+    // The project the answer itself makes is still made, without the goal
+    // the reply hung it on: "G1" names nothing this provider was shown.
+    expect(review.projects.map((p) => [p.title, p.goal])).toEqual([['Website', null]]);
+
+    expect(h.app.brainDump.create(review)).toMatchObject({ ok: true, counts: { goals: 0, projects: 1, tasks: 3 } });
+    const made = h.app.unscheduledTasks.find((t) => t.title.startsWith('Book the venue'));
+    expect(made).toBeDefined();
+    expect(made.projectId ?? null).toBeNull();
+    expect(made.deadline ?? null).toBeNull();
+    expect(h.app.gp.projects.find((p) => p.title === 'Website').goalId ?? null).toBeNull();
+  });
+
   it('says so when the text and its answer outgrow the model', async () => {
     answer = () => ({ error: { case: 'exceededContextWindowSize', type: '', message: '' } });
     const h = mount({ aiConfig: APPLE_CONFIG });

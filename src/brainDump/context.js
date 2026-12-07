@@ -43,6 +43,11 @@ export function buildBrainDumpContext({
     todayDate,
     timezone: timezone || '',
     structure: !!structure,
+    // What this provider is asked for (limits.js): whether it is shown the
+    // user's areas, goals and projects to file under, and whether it is asked
+    // for dates. The prompt, the schema and the proposal all read these two.
+    existing: limits.existingStructure !== false,
+    dates: limits.dates !== false,
     areas: [],
     goals: [],
     projects: [],
@@ -56,14 +61,6 @@ export function buildBrainDumpContext({
   };
   if (!structure) return context;
 
-  const goalAlias = new Map();
-  const areaAlias = new Map();
-  areas.filter((a) => a && clean(a.name)).forEach((a, i) => {
-    const alias = `A${i + 1}`;
-    areaAlias.set(a.id, alias);
-    context.ids.areas.set(alias, a.id);
-    context.areas.push({ alias, title: clean(a.name) });
-  });
   const openGoals = goals.filter((g) => isOpenGoal(g) && isVisible(g) && clean(g.title));
   const openProjects = projects.filter((p) => isActiveProject(p) && isVisible(p) && clean(p.title));
   for (const [list, byTitle] of [[openGoals, context.titles.goals], [openProjects, context.titles.projects]]) {
@@ -72,6 +69,19 @@ export function buildBrainDumpContext({
       if (title && !byTitle.has(title)) byTitle.set(title, item.id);
     }
   }
+  // A provider that is shown none of it gets no alias, so nothing in its
+  // reply can name one of the user's own. The titles above are still kept:
+  // a "new" project with the name of one the user has is that one.
+  if (!context.existing) return context;
+
+  const goalAlias = new Map();
+  const areaAlias = new Map();
+  areas.filter((a) => a && clean(a.name)).forEach((a, i) => {
+    const alias = `A${i + 1}`;
+    areaAlias.set(a.id, alias);
+    context.ids.areas.set(alias, a.id);
+    context.areas.push({ alias, title: clean(a.name) });
+  });
   openGoals.slice(0, limits.maxExistingProjects).forEach((g, i) => {
     const alias = `G${i + 1}`;
     goalAlias.set(g.id, alias);
