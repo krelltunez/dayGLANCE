@@ -20,8 +20,8 @@
  *     transport never carries encrypted envelopes).
  *   • GLANCEvault: the server's capabilities endpoint (glance-vault#46),
  *     always sealed with the vault intents key, as vault intents are; with the
- *     key not cached yet, nothing is written. Quiet while the vault client's
- *     rate-limit brake is on.
+ *     key not cached yet, nothing is written. Goes through the vault client,
+ *     so it is quiet while the client's rate-limit brake is on.
  *   • Direct Access: no capability store (one bookmarked file, which cannot
  *     list a folder). beginReceive runs with no store, so nothing is announced
  *     there, and a sender on it keeps today's payload.
@@ -38,11 +38,7 @@ import {
   deriveEnvelopeKey,
   parseVaultCapabilityList,
   SOURCE_APPS,
-  vaultCapabilityListPath,
-  vaultCapabilityPath,
-  vaultCapabilityPutBody,
 } from '@glance-apps/intents';
-import { isVaultRateLimited as defaultIsRateLimited } from '@glance-apps/sync';
 import { webdavFetch as defaultWebdavFetch } from '../utils/cloudSyncProviders.js';
 import { loadIntentsRootKey, loadVaultIntentsRootKey } from './intentsKeyStore.js';
 import * as defaultICloud from './icloudFileTransport.js';
@@ -129,33 +125,21 @@ export function icloudCapabilityStore({ iCloud = defaultICloud } = {}) {
 }
 
 /**
- * A CapabilityStore over GLANCEvault. `vaultFetch` is the positional platform
- * fetch the DB intents transport uses (method, url, headers, body) =>
- * { status, ok, body }. The vault client (@glance-apps/sync) has no
- * capabilities methods yet, so this calls the endpoint directly, and stays off
- * the wire while that client's rate-limit brake is on.
+ * A CapabilityStore over GLANCEvault, through the vault client
+ * (@glance-apps/sync 2.5+ capabilitiesPut / capabilitiesList). The client
+ * carries the device-wide brake and meter: a braked call throws RATE_LIMITED
+ * before the network, a limiter 429 arms the brake, and the per-app device cap
+ * arrives as QUOTA_EXCEEDED without arming it. The list response is still
+ * validated here (parseVaultCapabilityList), since the client passes it
+ * through as-is.
  */
-export function vaultCapabilityStore(connection, { vaultFetch, isRateLimited = defaultIsRateLimited } = {}) {
-  const base = connection.vaultUrl.replace(/\/+$/, '');
-  const headers = { Authorization: `Bearer ${connection.vaultToken}` };
-  const call = async (method, path, body) => {
-    if (isRateLimited()) throw new Error('vault rate limited');
-    const res = await vaultFetch(
-      method,
-      base + path,
-      body === undefined ? headers : { ...headers, 'Content-Type': 'application/json' },
-      body === undefined ? undefined : JSON.stringify(body),
-    );
-    if (!res?.ok) throw new Error(`capabilities ${method} ${res?.status}`);
-    return res;
-  };
+export function vaultCapabilityStore(client, accountId) {
   return {
     async readRecords(app) {
-      const res = await call('GET', vaultCapabilityListPath(app, connection.accountId));
-      return parseVaultCapabilityList(typeof res.body === 'string' ? JSON.parse(res.body) : res.body);
+      return parseVaultCapabilityList(await client.capabilitiesList(app, accountId));
     },
     async writeRecord(app, deviceId, record) {
-      await call('PUT', vaultCapabilityPath(app, deviceId), vaultCapabilityPutBody(connection.accountId, record));
+      await client.capabilitiesPut(app, deviceId, accountId, record);
     },
   };
 }
@@ -216,12 +200,12 @@ export function announceICloud(deps = {}) {
 /**
  * Before a GLANCEvault poll. Sealed with the vault intents key (vault intents
  * are always encrypted); with no key cached, nothing is written this time.
- * deps.connection and deps.vaultFetch are the poll's own.
+ * deps.client is the poll's own vault client; deps.accountId its account.
  */
 export async function announceVault(deps = {}) {
-  if (!deps.connection?.vaultUrl || !deps.connection?.vaultToken || !deps.connection?.accountId) return null;
+  if (!deps.client || !deps.accountId) return null;
   const rootKey = await (deps.loadKey ?? loadVaultIntentsRootKey)().catch(() => null);
-  const store = rootKey ? (deps.store ?? vaultCapabilityStore(deps.connection, deps)) : null;
+  const store = rootKey ? (deps.store ?? vaultCapabilityStore(deps.client, deps.accountId)) : null;
   const deriveKey = rootKey ? (salt) => deriveEnvelopeKey(rootKey, salt) : undefined;
   return announce('vault', store, deriveKey, deps);
 }

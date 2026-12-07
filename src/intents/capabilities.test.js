@@ -12,6 +12,9 @@ import {
   announceWebdav, announceICloud, announceVault, announceDirectAccess,
   webdavCapabilityStore, icloudCapabilityStore, vaultCapabilityStore, SELF_APP,
 } from './capabilities.js';
+import {
+  createVaultClient, getVaultStats, isVaultRateLimited, resetVaultDiagnostics,
+} from '@glance-apps/sync';
 import { intentRetentionMs, intentRetentionMsFromDays, INTENT_RETENTION_MS } from './retention.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -146,28 +149,36 @@ describe('announceICloud', () => {
 });
 
 describe('announceVault', () => {
-  const CONNECTION = { vaultUrl: 'https://vault.example/', vaultToken: 'tok', accountId: 'house 1' };
+  const ACCOUNT = 'house 1';
+  beforeEach(() => resetVaultDiagnostics());
 
-  /** The positional platform fetch, over an in-memory /capabilities endpoint. */
-  function fakeVault() {
+  /**
+   * A real vault client (@glance-apps/sync) over an in-memory /capabilities
+   * endpoint, so the wire shape, the brake and the meter are the client's own.
+   * `status` forces every response to that status with `body`.
+   */
+  function fakeVault({ status, body } = {}) {
     const records = new Map();
     const calls = [];
-    const vaultFetch = vi.fn(async (method, url, headers, body) => {
-      calls.push({ method, url, headers });
-      if (method === 'PUT') {
-        const { accountId, record } = JSON.parse(body);
+    const respond = (code, json) => ({ ok: code >= 200 && code < 300, status: code, json: async () => json });
+    const fetchImpl = vi.fn(async (url, init = {}) => {
+      calls.push({ method: init.method ?? 'GET', url, headers: init.headers });
+      if (status) return respond(status, body);
+      if (init.method === 'PUT') {
+        const { accountId, record } = JSON.parse(init.body);
         records.set(`${accountId}|${url}`, record);
-        return { status: 200, ok: true, body: '{"serverMtime":"2026-12-07T12:00:00.000Z"}' };
+        return respond(200, { serverMtime: '2026-12-07T12:00:00.000Z' });
       }
-      return { status: 200, ok: true, body: JSON.stringify({ records: [...records.values()] }) };
+      return respond(200, { records: [...records.values()] });
     });
-    return { vaultFetch, records, calls };
+    const client = createVaultClient({ vaultUrl: 'https://vault.example/', vaultToken: 'tok', fetchImpl });
+    return { client, records, calls };
   }
 
-  it('writes a record sealed with the vault intents key to the capabilities endpoint', async () => {
+  it('writes a record sealed with the vault intents key through the vault client', async () => {
     const rootKey = await deriveIntentsRootKey('vault passphrase', new Uint8Array(16));
     const vault = fakeVault();
-    const r = await announceVault({ connection: CONNECTION, vaultFetch: vault.vaultFetch, loadKey: async () => rootKey, storage, now: NOW });
+    const r = await announceVault({ client: vault.client, accountId: ACCOUNT, loadKey: async () => rootKey, storage, now: NOW });
     expect(r.announce).toEqual({ status: 'written' });
     expect(vault.calls[0]).toMatchObject({
       method: 'PUT',
@@ -179,44 +190,63 @@ describe('announceVault', () => {
     expect(await openCapabilityRecord(stored, (salt) => deriveEnvelopeKey(rootKey, salt))).toMatchObject({
       readable: true, features: [...ACCEPTED_FEATURES],
     });
+    expect(getVaultStats().requests.byMethod).toMatchObject({ capabilitiesPut: 1 });
 
     // A sender reading the same endpoint with the key sees every feature.
     const available = await featuresAvailableOn({
       app: SELF_APP,
-      stores: [vaultCapabilityStore(CONNECTION, { vaultFetch: vault.vaultFetch, isRateLimited: () => false })],
+      stores: [vaultCapabilityStore(vault.client, ACCOUNT)],
       features: [PROTOCOL_FEATURES.CREATE_DURATION_UNTIMED],
       deriveKey: (salt) => deriveEnvelopeKey(rootKey, salt),
       now: NOW,
     });
     expect(available).toBe(true);
-    expect(vault.calls.at(-1).url).toBe('https://vault.example/capabilities?app=app.dayglance&accountId=house%201');
+    expect(vault.calls.at(-1).url).toBe('https://vault.example/capabilities?app=app.dayglance&accountId=house+1');
   });
 
   it('writes nothing while the vault intents key is not cached', async () => {
     const vault = fakeVault();
-    const r = await announceVault({ connection: CONNECTION, vaultFetch: vault.vaultFetch, loadKey: async () => null, storage });
+    const r = await announceVault({ client: vault.client, accountId: ACCOUNT, loadKey: async () => null, storage });
     expect(r.announce).toEqual({ status: 'no-store' });
     expect(vault.calls).toEqual([]);
   });
 
-  it('stays off the wire while the vault client is rate limited, and reports it', async () => {
+  it('a limiter 429 arms the brake, and a braked announce stays off the wire', async () => {
     const rootKey = await deriveIntentsRootKey('vault passphrase', new Uint8Array(16));
-    const vault = fakeVault();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const store = vaultCapabilityStore(CONNECTION, { vaultFetch: vault.vaultFetch, isRateLimited: () => true });
-    const r = await announceVault({ connection: CONNECTION, store, loadKey: async () => rootKey, storage });
+    const limited = fakeVault({ status: 429, body: { error: 'too many requests' } });
+    const first = await announceVault({ client: limited.client, accountId: ACCOUNT, loadKey: async () => rootKey, storage });
+    expect(first.announce.status).toBe('failed');
+    expect(isVaultRateLimited()).toBe(true);
+
+    const vault = fakeVault();
+    const r = await announceVault({ client: vault.client, accountId: ACCOUNT, loadKey: async () => rootKey, storage: memStorage() });
     expect(r.announce.status).toBe('failed');
     expect(vault.calls).toEqual([]);
     warn.mockRestore();
   });
 
-  it('refuses a list response of any other shape', async () => {
-    const vaultFetch = async () => ({ status: 200, ok: true, body: '{"rows":[]}' });
-    await expect(vaultCapabilityStore(CONNECTION, { vaultFetch, isRateLimited: () => false }).readRecords(SELF_APP)).rejects.toThrow();
+  it('the per-app device cap fails the announce without arming the brake', async () => {
+    const rootKey = await deriveIntentsRootKey('vault passphrase', new Uint8Array(16));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const vault = fakeVault({
+      status: 429,
+      body: { error: 'quota exceeded', quota: 'capability-devices', limit: 64, used: 64, requested: 1 },
+    });
+    const r = await announceVault({ client: vault.client, accountId: ACCOUNT, loadKey: async () => rootKey, storage });
+    expect(r.announce.status).toBe('failed');
+    expect(isVaultRateLimited()).toBe(false);
+    warn.mockRestore();
   });
 
-  it('does nothing without a vault connection', async () => {
+  it('refuses a list response of any other shape', async () => {
+    const client = { capabilitiesList: async () => ({ rows: [] }) };
+    await expect(vaultCapabilityStore(client, ACCOUNT).readRecords(SELF_APP)).rejects.toThrow();
+  });
+
+  it('does nothing without a vault client and account', async () => {
     expect(await announceVault({ storage })).toBeNull();
+    expect(await announceVault({ client: fakeVault().client, storage })).toBeNull();
   });
 });
 
