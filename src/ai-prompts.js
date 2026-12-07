@@ -558,7 +558,7 @@ EVERY ITEM NEEDS A QUOTE
 FIELDS OF A TASK
 - "title": string.${deadlineRule}
 - "duration": estimated minutes, one of 15, 30, 45, 60, 90, 120, 180, 240, or null when you cannot tell.
-- "priority": 0, unless the text itself says how urgent or important THAT item is: then 1 low, 2 medium, 3 high. Never estimate one: most tasks are 0.
+- "priority": 0, unless the text itself rates THAT item: 3 when it calls it urgent or critical, 2 when it calls it important, 1 only when it says the item can wait. 0 is not "low": a task the text does not rate is 0. A deadline is not a priority, and an item beside an urgent one is still 0. Never estimate one: most tasks are 0.
 - "tags": zero to two lowercase tags without "#". Prefer the user's own: [${tags.map((t) => `"${t}"`).join(', ')}].
 - "notes": extra context from the text worth keeping with the task, or "".
 - "quote": as above.

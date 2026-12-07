@@ -130,10 +130,20 @@ describe('brain dump prompts', () => {
   // thing urgent. The rule was there ("only from urgency the text states"),
   // after the scale; a small model takes what a line opens with, so the line
   // opens with the answer for most tasks.
+  //
+  // That left four guesses, each with a reason the line now answers: Low on
+  // the three tasks beside the urgent one (the model's word for "not
+  // urgent", where the app's is 0), and Medium on the one task with "by
+  // Friday" (a deadline read as urgency).
   it('states a priority of 0 first, and a level only for urgency the text itself states', () => {
     for (const variant of [context, { ...context, structure: false }, { ...context, structure: false, dates: false }]) {
       const line = brainDumpSystemPrompt(variant).split('\n').find((l) => l.startsWith('- "priority"'));
-      expect(line).toBe('- "priority": 0, unless the text itself says how urgent or important THAT item is: then 1 low, 2 medium, 3 high. Never estimate one: most tasks are 0.');
+      expect(line).toBe('- "priority": 0, unless the text itself rates THAT item: 3 when it calls it urgent or critical, 2 when it calls it important, 1 only when it says the item can wait. 0 is not "low": a task the text does not rate is 0. A deadline is not a priority, and an item beside an urgent one is still 0. Never estimate one: most tasks are 0.');
+      // Each level is tied to what the text has to say for it.
+      expect(line).toContain('1 only when it says the item can wait');
+      expect(line).toContain('0 is not "low"');
+      expect(line).toContain('A deadline is not a priority');
+      expect(line).toContain('an item beside an urgent one is still 0');
     }
   });
 

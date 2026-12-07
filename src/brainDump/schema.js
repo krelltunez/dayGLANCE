@@ -71,7 +71,7 @@ function task(structure, { dates }) {
         value: text,
       }] : []),
       { name: 'duration', optional: true, description: 'Estimated minutes: 15, 30, 45, 60, 90, 120, 180 or 240', value: { kind: 'integer', min: 15, max: 240 } },
-      { name: 'priority', description: '0 unless the text itself says how urgent or important this item is: then 1 low, 2 medium, 3 high', value: { kind: 'integer', min: 0, max: 3 } },
+      { name: 'priority', description: '0 unless the text itself rates this item: 3 urgent, 2 important, 1 only when it says the item can wait', value: { kind: 'integer', min: 0, max: 3 } },
       { name: 'tags', value: { kind: 'array', max: 2, items: text } },
       { name: 'notes', value: text },
       { name: 'quote', description: 'Words copied verbatim from the text', value: text },
