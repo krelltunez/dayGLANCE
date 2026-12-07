@@ -220,10 +220,13 @@ run to run, so one run is not proof of what a change did:
   had a priority it should not have, the quotes, the countertop and the
   library books among them. On the Mac, Apple's model under the same check
   gave High to the abstract and to nothing else, twice.
-- **It gives the same answer to the same prompt.** Three runs on two
-  builds whose prompts were the same came back alike to the last tag. So,
-  unlike Apple's model, one run of this one does say what a change to the
-  prompt did.
+- **It gives the same answer to the same prompt, nearly always.** Three
+  runs on two builds whose prompts were the same came back alike to the
+  last tag, and so did two more a day later. So, unlike Apple's model, one
+  run of this one does say what a change to the prompt did. Once, between
+  such runs, the same note on the same day ended in "the reply was not in
+  the expected format" instead; what the model wrote that time is not
+  known. If it comes back, the message is the thing to keep.
 - **A rule can cost it a task.** After four runs with all thirteen, the
   next three returned eleven, the same eleven: the abstract (the note's one
   urgent, dated item) and "book flights and a hotel" were not there, and
@@ -234,7 +237,8 @@ run to run, so one run is not proof of what a change did:
   this model is sent the rule as it stood before, word for word
   (`priorityRule: 'brief'` in `nanoLimits`; a test holds the two prompts
   equal but for that line), and its guesses are dropped by the check above
-  instead. **Not yet run on the phone with that.** Since a run is the only
+  instead. Run on the phone with that: all thirteen were back, with High
+  and its date on the abstract and on nothing else. Since a run is the only
   thing that says what a wording does, everything this model is sent for a
   brain dump (the instructions, the text, the rule after it) is kept word
   for word in `src/brainDump/fixtures/nano-prompt.txt` and
@@ -243,15 +247,34 @@ run to run, so one run is not proof of what a change did:
   the note on a phone, record the run here, then accept the new prompt. The same runs left out
   the standing desk the note itself doubts, and nothing that is someone
   else's to do.
+- **It can leave the quote out.** That same run, twice over, gave fifteen
+  rows and ticked six. For nine tasks there was no quote: the text's words
+  were in the notes instead ("expires in January", "15 min errand", "Book
+  the electrician for the rewiring."), one list item ("buy printer ink")
+  had its words as the title and nothing else, and one had a quote stitched
+  from two ends of a sentence ("Then book flights and a hotel.") beside
+  notes that were the text's own. All nine were in the note, and all nine
+  arrived unticked as "Not found in your text". Nothing in the instructions
+  had changed since the runs that quoted for every task: the note had one
+  word changed ("dayGLANCE" where a placeholder had been left in) and the
+  day was the next one. So holding the instructions still does not hold the
+  answer still, and the app now reads what the model does give: a task
+  stands on its quote, or on notes that are the text's own words, or on a
+  title that is a whole line of the text (`taskEvidence` in
+  `src/brainDump/proposal.js`; `docs/brain-dump-spec.md`, "Validation").
+  Replayed against the note, that ticks the nine. **Not yet run on the
+  phone with that.**
 - **Its tags are guesses.** Contractor quotes for a kitchen were tagged
   `automotive` on the first run and again on the latest; the runs between
   were sensible.
 
 So with this provider the review is for the doubtful items and for where a
 task was filed, and it is worth a look back at the text for what is not
-there: one wording of one rule left two tasks out. With the weekdays named, the
-dentist's Tuesday came back as the right date twice; "by Friday" never got
-one and has to be added by hand.
+there: one wording of one rule left two tasks out. The summary meant for an
+existing project has been filed in the new kitchen project more than once,
+with the project named in the note and without. With the weekdays named, the
+dentist's Tuesday came back as the right date twice and as no date on the
+latest runs; "by Friday" never got one. Dates have to be checked by hand.
 
 ## What is verified
 

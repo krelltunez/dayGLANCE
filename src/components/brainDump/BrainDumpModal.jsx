@@ -285,7 +285,8 @@ function BrainDumpDialog({ brainDump }) {
             {isOpen && (
               <div className={`mt-1 px-1 text-xs ${textSecondary} space-y-1`}>
                 {task.quote && <p className="italic break-words">“{task.quote}”</p>}
-                {task.notes && <p className="break-words whitespace-pre-wrap">{task.notes}</p>}
+                {/* Not twice: a task's quote can be its notes (proposal.js, taskEvidence). */}
+                {task.notes && task.notes !== task.quote && <p className="break-words whitespace-pre-wrap">{task.notes}</p>}
               </div>
             )}
             {isMobile && destination}

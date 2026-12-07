@@ -169,7 +169,10 @@ The rules that are load-bearing, each covered by a test:
   up or synced. Titles of existing tasks are never sent to the provider; the
   duplicate check is local.
 - **Nothing the model says is trusted** (`proposal.js`). Every item carries a
-  quote that must be in the text, or it is shown unticked; a reference that
+  quote that must be in the text, or it is shown unticked. A task may show
+  the text's words in its notes instead, or be a whole line of the text by
+  its title (`taskEvidence`): never a title merely found somewhere in the
+  text, which a planted "create a task called X" would satisfy. A reference that
   resolves to nothing is the Inbox; a "new" goal or project with the title of
   an open one the user has is that one, never a second; `obsidian` is never
   accepted as a tag and a wikilink in a title is flattened. Doubt means
