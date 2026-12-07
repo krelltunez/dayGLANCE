@@ -42,6 +42,9 @@ export function buildBrainDumpContext({
   const context = {
     todayDate,
     timezone: timezone || '',
+    // A priority in the reply is checked against the text (rated.js): read
+    // by the proposal alone, since the provider is asked the same either way.
+    ratedInText: limits.ratedInText === true,
     // What this provider is asked for (limits.js): goals and projects as
     // well as tasks, and dates. Structure needs both the user's switch and a
     // provider that can be trusted with it. The prompt, the schema and the

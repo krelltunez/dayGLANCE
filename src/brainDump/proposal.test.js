@@ -455,6 +455,58 @@ describe('a provider that is asked for tasks alone and for no dates', () => {
 });
 
 // A small model copies a title out of the text as it stands.
+// The on-device models estimate a priority whatever the prompt says
+// (docs/gemini-nano.md), so theirs is checked against the text (rated.js).
+describe('a priority from a provider that estimates them', () => {
+  const NOTE = `Still need to get three quotes from contractors, ideally by Friday.
+I have to submit the abstract by Dec 18, this one is urgent!!
+
+- return the library books, 15 min errand
+- look into a standing desk at some point`;
+  const reply = {
+    language: 'en',
+    tasks: [
+      { title: 'Get three quotes', quote: 'get three quotes from contractors, ideally by Friday', priority: 3 },
+      { title: 'Submit the abstract', quote: 'submit the abstract by Dec 18', priority: 3 },
+      { title: 'Return the library books', quote: 'return the library books', priority: 1 },
+      { title: 'Look into a standing desk', quote: 'look into a standing desk at some point', priority: 1 },
+      { title: 'Order lanyards', quote: 'order lanyards, urgent', priority: 3 },
+    ],
+  };
+  const on = (provider) => normalizeBrainDumpReply(reply, {
+    text: NOTE, context: buildBrainDumpContext({ structure: true, provider, todayDate: '2026-12-05' }), todayDate: '2026-12-05',
+  }).tasks.map((t) => t.priority);
+
+  // MUTATION: take the reply's priority as it comes, and the quotes are
+  // High and the library books Low, as they were on the phone.
+  it('stands only where the text beside the item rates it', () => {
+    for (const provider of ['nano', 'apple']) expect(on(provider), provider).toEqual([0, 3, 0, 1, 0]);
+  });
+
+  it('is the model\'s own reading of the level: the check only says there is something to read', () => {
+    const p = normalizeBrainDumpReply({ tasks: [{ title: 'Submit the abstract', quote: 'submit the abstract by Dec 18', priority: 2 }] }, {
+      text: NOTE, context: buildBrainDumpContext({ provider: 'nano', todayDate: '2026-12-05' }),
+    });
+    expect(p.tasks[0].priority).toBe(2);
+    // And it gives none where the model gave none.
+    const none = normalizeBrainDumpReply({ tasks: [{ title: 'Submit the abstract', quote: 'submit the abstract by Dec 18' }] }, {
+      text: NOTE, context: buildBrainDumpContext({ provider: 'nano', todayDate: '2026-12-05' }),
+    });
+    expect(none.tasks[0].priority).toBe(0);
+  });
+
+  it('changes nothing else about the task: it is still ticked, with its quote', () => {
+    const p = normalizeBrainDumpReply(reply, { text: NOTE, context: buildBrainDumpContext({ provider: 'nano', todayDate: '2026-12-05' }) });
+    expect(p.tasks[0]).toMatchObject({ title: 'Get three quotes', priority: 0, verified: true, ticked: true });
+  });
+
+  // A hosted model follows the rule, in any language and any phrasing.
+  it('is not asked of a hosted provider', () => {
+    for (const provider of ['openai', 'anthropic', 'gemini', 'ollama', 'custom']) expect(on(provider), provider).toEqual([3, 3, 1, 1, 3]);
+    expect(normalizeBrainDumpReply(reply, { text: NOTE, context: { structure: false } }).tasks.map((t) => t.priority)).toEqual([3, 3, 1, 1, 3]);
+  });
+});
+
 describe('a title starts with a capital', () => {
   it('capitalises a plain lowercase first word', () => {
     expect(capitalizeTitle('get three quotes from contractors')).toBe('Get three quotes from contractors');

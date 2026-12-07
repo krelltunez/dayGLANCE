@@ -809,6 +809,43 @@ describe('on Gemini Nano', () => {
     expect(h.app.unscheduledTasks).toEqual(SEED.unscheduledTasks);
   });
 
+  // On the phone this model gave "get three quotes, ideally by Friday" High
+  // and "return the library books" Low, through three wordings of the rule
+  // (docs/gemini-nano.md). So its priority stands only where the text beside
+  // the item rates it: reply → review → Create → state.
+  // MUTATION: build the context for this provider without `ratedInText`,
+  // and the quotes are created High and the library books Low.
+  it('keeps the priority the text states and drops the ones the model guessed, down to the created tasks', async () => {
+    const NOTE = `Still need to get three quotes from contractors, ideally by Friday.
+I have to submit the abstract by Dec 18, this one is urgent!!
+
+- return the library books, 15 min errand`;
+    const guessed = {
+      language: 'en',
+      tasks: [
+        { title: 'Get three quotes from contractors', quote: 'get three quotes from contractors', priority: 3, sure: true },
+        { title: 'Submit the abstract', quote: 'submit the abstract by Dec 18', priority: 3, sure: true },
+        { title: 'Return the library books', quote: 'return the library books', priority: 1, sure: true },
+      ],
+    };
+    answer = () => ({ text: JSON.stringify(guessed) });
+    const h = mount({ aiConfig: NANO_CONFIG });
+    const review = await h.app.brainDump.analyse(NOTE);
+    expect(review.tasks.map((t) => [t.title, t.priority, t.ticked])).toEqual([
+      ['Get three quotes from contractors', 0, true], ['Submit the abstract', 3, true], ['Return the library books', 0, true],
+    ]);
+    expect(h.app.brainDump.create(review)).toMatchObject({ ok: true, counts: { tasks: 3 } });
+    const made = h.app.unscheduledTasks.filter((t) => !SEED.unscheduledTasks.some((s) => s.id === t.id));
+    expect(made.map((t) => [t.title, t.priority ?? 0]).sort()).toEqual([
+      ['Get three quotes from contractors', 0], ['Return the library books', 0], ['Submit the abstract', 3],
+    ]);
+
+    // The same answer from a hosted provider is taken as it comes.
+    reply = guessed;
+    const hosted = mount();
+    expect((await hosted.app.brainDump.analyse(NOTE)).tasks.map((t) => t.priority)).toEqual([3, 3, 1]);
+  });
+
   it('runs there as the feature\'s own provider, and the main key goes nowhere', async () => {
     const h = mount({ aiConfig: {
       ...AI_CONFIG,

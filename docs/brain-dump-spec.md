@@ -361,7 +361,9 @@ keys are new ones from this reply.
   to nearly every task. Opening with 0 left four guesses, and the line
   answers each: 0 is not "low" (it gave Low to the three tasks beside the
   one the note calls urgent, its word for "not urgent"), and a deadline is
-  not a priority (it gave Medium to the one task with "by Friday").
+  not a priority (it gave Medium to the one task with "by Friday"). It
+  guessed three on the run after that, so for the on-device models the rule
+  is also enforced (Validation).
 - `tags`: zero to two, from the vocabulary where one fits.
 - Prefer an existing project. Create a project only for several related tasks
   toward one deliverable. Create a goal only when the text states an outcome
@@ -421,6 +423,19 @@ shape is an error, a right shape that is empty is not).
   date before today is dropped. From a provider that is asked for no dates,
   every date is dropped.
 - `duration` outside the set becomes `null`; `priority` is clamped to 0–3.
+- **A priority from an on-device model stands only where the text rates the
+  item** (`ratedInText` in `limits.js`, on the context;
+  `src/brainDump/rated.js`). Both on-device models estimate priorities
+  whatever the prompt says. "Rates" means a word for urgent, important or
+  able to wait, in the app's twelve languages, beside the item's quote: in
+  the sentence or sentences the quote is in, in a short remark right after
+  them ("This one is urgent!!"), or in the line that heads the list the
+  item is in ("Urgent:"). A deadline is not such a word. It is a gate, not
+  a reading: the level is still the model's. A guessed priority is dropped
+  to none, not shown as doubt; the task itself is untouched. What it costs:
+  a rating in words the list does not know, or in another language, is
+  lost, and the user sets it in the review. A hosted model follows the
+  prompt's rule and is not checked.
 - Tags: lowercased, `#` stripped, at most two, `obsidian` removed (D14).
 - A new project with no tasks is dropped. A new project with one task is
   dropped and its task goes to the Inbox group.
@@ -577,6 +592,7 @@ only while there is nothing to lose.
 | File | What |
 |---|---|
 | `src/brainDump/limits.js` | Caps and `estimateTokens`. |
+| `src/brainDump/rated.js` | Whether the text itself rates an item: the check on an on-device model's priority. |
 | `src/brainDump/context.js` | Builds the prompt context and the alias maps from state. |
 | `src/brainDump/proposal.js` | `normalizeBrainDumpReply`, `BrainDumpShapeError`. |
 | `src/brainDump/reviewModel.js` | The review reducer and its cascade rules. |

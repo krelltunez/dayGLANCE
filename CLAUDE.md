@@ -174,6 +174,12 @@ The rules that are load-bearing, each covered by a test:
   an open one the user has is that one, never a second; `obsidian` is never
   accepted as a tag and a wikilink in a title is flattened. Doubt means
   unticked, never hidden.
+- **An on-device model's priority stands only where the text rates the
+  item** (`ratedInText` in `limits.js`, on the context; `rated.js`). Both
+  estimate priorities through every wording of the prompt's rule, so the
+  proposal checks for a rating word beside the item's quote. It is a gate:
+  the level stays the model's, and a hosted provider is not checked. A new
+  language in the app needs its words added there.
 - **A provider can be asked for less, in one place** (`structure` and
   `dates` in `limits.js`, on the context). Apple's model is asked for tasks
   alone and for no dates, because it filled projects and dates at random:

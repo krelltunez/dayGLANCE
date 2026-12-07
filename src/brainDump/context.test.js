@@ -53,6 +53,11 @@ describe('buildBrainDumpContext', () => {
     expect(c.goals.map((g) => g.title)).toEqual(['Ship the app']);
   });
 
+  it('says whose priorities are checked against the text: the on-device models\'', () => {
+    for (const provider of ['apple', 'nano']) expect(buildBrainDumpContext({ ...base, structure: true, provider }).ratedInText).toBe(true);
+    for (const provider of [undefined, 'openai', 'ollama']) expect(buildBrainDumpContext({ ...base, structure: true, provider }).ratedInText).toBe(false);
+  });
+
   // D5.
   it('sends no structure at all when Goals & Projects is off', () => {
     const c = buildBrainDumpContext({ ...base, structure: false });
