@@ -51,6 +51,10 @@ export function buildBrainDumpContext({
     // proposal all read these two from here.
     structure: !!structure && limits.structure !== false,
     dates: limits.dates !== false,
+    // Asked about the text in parts ({ tokens, max }), or null for one call.
+    // Only with tasks alone: two replies' goals and projects cannot be put
+    // together (parts.js).
+    parts: null,
     areas: [],
     goals: [],
     projects: [],
@@ -62,7 +66,10 @@ export function buildBrainDumpContext({
     // against (proposal.js). The first of a title wins.
     titles: { goals: new Map(), projects: new Map() },
   };
-  if (!context.structure) return context;
+  if (!context.structure) {
+    context.parts = limits.parts ?? null;
+    return context;
+  }
 
   const openGoals = goals.filter((g) => isOpenGoal(g) && isVisible(g) && clean(g.title));
   const openProjects = projects.filter((p) => isActiveProject(p) && isVisible(p) && clean(p.title));

@@ -3081,6 +3081,7 @@
     "include": "含める",
     "titleLabel": "タイトル",
     "noticeDropped": "多すぎたため除外された項目: {{n}}",
+    "noticeUnread": "モデルが読み取れなかったテキストの部分：{{n}}",
     "refused": "確認中に内容が変わりました。該当する項目は移動しました。確認してもう一度作成してください。",
     "countGoals": "目標: {{n}}",
     "countProjects": "プロジェクト: {{n}}",

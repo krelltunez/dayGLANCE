@@ -3081,6 +3081,7 @@
     "include": "Einschließen",
     "titleLabel": "Titel",
     "noticeDropped": "Weggelassene Einträge, weil es zu viele waren: {{n}}",
+    "noticeUnread": "Teile des Textes, die das Modell nicht lesen konnte: {{n}}",
     "refused": "Während der Prüfung hat sich etwas geändert. Die betroffenen Einträge wurden verschoben; prüfe sie und erstelle erneut.",
     "countGoals": "Ziele: {{n}}",
     "countProjects": "Projekte: {{n}}",

@@ -68,6 +68,21 @@ describe('buildBrainDumpContext', () => {
     expect(c.ids.projects.size).toBe(0);
   });
 
+  // Two replies' goals and projects cannot be put together (parts.js), so
+  // only a provider that is asked for tasks alone is asked in parts.
+  // MUTATION: set `parts` before the structure check, and a provider that
+  // makes projects would be asked for them a paragraph at a time.
+  it('says a provider is asked in parts only where it is asked for tasks alone', () => {
+    const apple = buildBrainDumpContext({ ...base, structure: true, provider: 'apple' });
+    expect(apple.structure).toBe(false);
+    expect(apple.parts).toEqual({ tokens: 250, max: 8 });
+    for (const provider of [undefined, 'openai', 'ollama', 'nano']) {
+      expect(buildBrainDumpContext({ ...base, structure: true, provider }).parts).toBe(null);
+      // Tasks alone because the user switched structure off: still one call.
+      expect(buildBrainDumpContext({ ...base, structure: false, provider }).parts).toBe(null);
+    }
+  });
+
   // D14.
   it('offers the tag vocabulary without duplicates and without obsidian', () => {
     const c = buildBrainDumpContext({ ...base, structure: false });

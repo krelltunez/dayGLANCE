@@ -3213,6 +3213,7 @@
     "include": "Uwzględnij",
     "titleLabel": "Tytuł",
     "noticeDropped": "Pominięte pozycje, bo było ich za dużo: {{n}}",
+    "noticeUnread": "Części tekstu, których model nie mógł odczytać: {{n}}",
     "refused": "Coś się zmieniło podczas przeglądu. Pozycje, których to dotyczy, zostały przeniesione; sprawdź je i utwórz ponownie.",
     "countGoals": "Cele: {{n}}",
     "countProjects": "Projekty: {{n}}",

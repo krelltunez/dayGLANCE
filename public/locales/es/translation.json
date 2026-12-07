@@ -3081,6 +3081,7 @@
     "include": "Incluir",
     "titleLabel": "Título",
     "noticeDropped": "Elementos omitidos porque había demasiados: {{n}}",
+    "noticeUnread": "Partes del texto que el modelo no pudo leer: {{n}}",
     "refused": "Algo cambió mientras revisabas. Los elementos afectados se movieron; revísalos y vuelve a crear.",
     "countGoals": "Objetivos: {{n}}",
     "countProjects": "Proyectos: {{n}}",

@@ -3083,6 +3083,7 @@
     "include": "Includi",
     "titleLabel": "Titolo",
     "noticeDropped": "Elementi esclusi perché erano troppi: {{n}}",
+    "noticeUnread": "Parti del testo che il modello non è riuscito a leggere: {{n}}",
     "refused": "Qualcosa è cambiato durante la revisione. Gli elementi interessati sono stati spostati; controllali e crea di nuovo.",
     "countGoals": "Obiettivi: {{n}}",
     "countProjects": "Progetti: {{n}}",

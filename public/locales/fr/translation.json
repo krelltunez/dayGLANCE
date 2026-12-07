@@ -3081,6 +3081,7 @@
     "include": "Inclure",
     "titleLabel": "Titre",
     "noticeDropped": "Éléments écartés car trop nombreux : {{n}}",
+    "noticeUnread": "Parties du texte que le modèle n’a pas pu lire : {{n}}",
     "refused": "Quelque chose a changé pendant la vérification. Les éléments concernés ont été déplacés ; vérifiez-les puis créez de nouveau.",
     "countGoals": "Objectifs : {{n}}",
     "countProjects": "Projets : {{n}}",

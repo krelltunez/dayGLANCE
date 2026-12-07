@@ -47,7 +47,7 @@ const ON_DEVICE = Object.freeze({ ratedInText: true });
 // notes at 4,096 tokens (docs/apple-intelligence.md).
 //
 // It is also asked for less than the others, because of what it did with
-// more over six runs of one note on a Mac (docs/apple-intelligence.md, "What
+// more over seven runs of one note on a Mac (docs/apple-intelligence.md, "What
 // the model is like"):
 // - `structure: false`. It is asked for tasks alone, as every provider is
 //   when the user has Goals & Projects switched off. Shown the user's
@@ -63,7 +63,14 @@ const ON_DEVICE = Object.freeze({ ratedInText: true });
 //   week's dates in front of it. A wrong date on every task is worse than no
 //   date, so it is asked for none and a day the text names stays in the
 //   title.
+// - `parts`. It is asked about the text a paragraph at a time (parts.js),
+//   never about the page at once. Asked about the page it found from four to
+//   twelve of thirteen things, and twice a line at the end of the note that
+//   told it to ignore the rest was all it answered. `tokens` is the size a
+//   paragraph is cut at; `max` is the most calls one text may cost, each a
+//   few seconds on the device.
 const APPLE_PROMPT_TOKENS = 1600;
+const APPLE_PARTS = Object.freeze({ tokens: 250, max: 8 });
 export function appleLimits(contextSize) {
   const size = Number.isFinite(contextSize) && contextSize > 0 ? contextSize : APPLE_DEFAULT_CONTEXT;
   const roomy = size >= 8000;
@@ -76,6 +83,7 @@ export function appleLimits(contextSize) {
     maxExistingTags: roomy ? 50 : 20,
     structure: false,
     dates: false,
+    parts: APPLE_PARTS,
   });
 }
 
