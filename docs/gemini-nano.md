@@ -216,7 +216,9 @@ run to run, so one run is not proof of what a change did:
   again: a priority from this model stands only where the text beside the
   item rates it (`ratedInText` in `nanoLimits`, `src/brainDump/rated.js`;
   `docs/brain-dump-spec.md`, "Validation"). On this note that leaves High
-  on the abstract and nothing on the rest. **Not yet run on the phone.**
+  on the abstract and nothing on the rest. Not yet run on the phone; on
+  the Mac, Apple's model under the same check gave High to the abstract and
+  to nothing else, twice.
 - **It does not always find everything.** After four runs with all
   thirteen, the next returned eleven: the abstract (the note's one urgent,
   dated item) and "book flights and a hotel" were not there, and nothing
