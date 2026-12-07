@@ -604,6 +604,7 @@
     "aiBrainDumpProviderSame": "Come sopra ({{provider}})",
     "aiBrainDumpProviderHint": "Svuota la mente invia il suo testo a {{provider}}, con la chiave qui sotto. Tutto il resto continua a usare il fornitore sopra.",
     "aiBrainDumpProviderNeedsKey": "Inserisci una chiave API per {{provider}}. Svuota la mente resta disattivato fino ad allora.",
+    "aiBrainDumpNotOffered": "Svuota la mente non funziona ancora con {{provider}}. Scegli qui un altro fornitore per questa funzione.",
     "aiBrainDumpModelDefault": "Predefinito ({{model}})",
     "aiWeeklySummary": "Riepilogo settimanale",
     "aiSmartScheduling": "Pianificazione intelligente",

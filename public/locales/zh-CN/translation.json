@@ -611,6 +611,7 @@
     "aiBrainDumpProviderSame": "与上面相同（{{provider}}）",
     "aiBrainDumpProviderHint": "清空大脑会使用下面的密钥把文本发送给 {{provider}}。其他功能仍使用上面的提供商。",
     "aiBrainDumpProviderNeedsKey": "请输入 {{provider}} 的 API 密钥。在此之前，清空大脑处于关闭状态。",
+    "aiBrainDumpNotOffered": "清空大脑暂不支持 {{provider}}。请在此为它选择其他提供商。",
     "aiBrainDumpModelDefault": "默认（{{model}}）",
     "aiWeeklySummary": "每周总结",
     "aiSmartScheduling": "智能排程",

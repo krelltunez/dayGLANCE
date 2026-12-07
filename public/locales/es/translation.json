@@ -604,6 +604,7 @@
     "aiBrainDumpProviderSame": "Igual que arriba ({{provider}})",
     "aiBrainDumpProviderHint": "Volcado mental envía su texto a {{provider}}, con la clave de abajo. Todo lo demás sigue con el proveedor de arriba.",
     "aiBrainDumpProviderNeedsKey": "Introduce una clave API para {{provider}}. Volcado mental estará desactivado hasta entonces.",
+    "aiBrainDumpNotOffered": "Volcado mental todavía no funciona con {{provider}}. Elige aquí otro proveedor para esta función.",
     "aiBrainDumpModelDefault": "Predeterminado ({{model}})",
     "aiWeeklySummary": "Resumen semanal",
     "aiSmartScheduling": "Programación inteligente",

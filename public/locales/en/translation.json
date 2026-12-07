@@ -607,6 +607,7 @@
     "aiBrainDumpProviderSame": "Same as above ({{provider}})",
     "aiBrainDumpProviderHint": "Brain Dump sends its text to {{provider}}, with the key below. Everything else stays on the provider above.",
     "aiBrainDumpProviderNeedsKey": "Enter an API key for {{provider}}. Brain Dump is off until then.",
+    "aiBrainDumpNotOffered": "Brain Dump does not work with {{provider}} yet. Choose another provider for it here.",
     "aiBrainDumpModelDefault": "Default ({{model}})",
     "aiWeeklySummary": "Weekly summary",
     "aiSmartScheduling": "Smart scheduling",

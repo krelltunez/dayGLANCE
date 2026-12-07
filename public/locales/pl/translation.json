@@ -629,6 +629,7 @@
     "aiBrainDumpProviderSame": "Taki sam jak wyżej ({{provider}})",
     "aiBrainDumpProviderHint": "Zrzut myśli wysyła swój tekst do {{provider}}, z kluczem podanym poniżej. Wszystko inne pozostaje przy dostawcy powyżej.",
     "aiBrainDumpProviderNeedsKey": "Wpisz klucz API dla {{provider}}. Do tego czasu Zrzut myśli jest wyłączony.",
+    "aiBrainDumpNotOffered": "Zrzut myśli nie działa jeszcze z {{provider}}. Wybierz tutaj innego dostawcę dla tej funkcji.",
     "aiBrainDumpModelDefault": "Domyślny ({{model}})",
     "aiWeeklySummary": "Podsumowanie tygodnia",
     "aiSmartScheduling": "Inteligentne planowanie",

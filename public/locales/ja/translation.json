@@ -607,6 +607,7 @@
     "aiBrainDumpProviderSame": "上と同じ（{{provider}}）",
     "aiBrainDumpProviderHint": "ブレインダンプのテキストは、下のキーを使って {{provider}} に送信されます。それ以外は上のプロバイダーのままです。",
     "aiBrainDumpProviderNeedsKey": "{{provider}} の API キーを入力してください。それまでブレインダンプはオフになります。",
+    "aiBrainDumpNotOffered": "ブレインダンプは {{provider}} ではまだ利用できません。ここで別のプロバイダーを選択してください。",
     "aiBrainDumpModelDefault": "既定（{{model}}）",
     "aiWeeklySummary": "週のサマリー",
     "aiSmartScheduling": "スマートスケジュール",

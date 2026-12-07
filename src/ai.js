@@ -51,6 +51,24 @@ export function aiActive(config) {
   return !!config?.enabled && aiHasCredentials(config);
 }
 
+// A feature a provider is not offered, by feature key. One entry:
+//
+// Brain Dump on Apple's on-device model. Over nine runs of one note on a Mac
+// it took removing projects, goals and dates, and asking a paragraph at a
+// time, to get the note's tasks back as a flat list, and it still dropped
+// "Tuesday at 3pm" from a title with no date field left to hold it
+// (docs/apple-intelligence.md, "What the model is like"). That is not the
+// feature, so it is not offered there. Everything it took is still in place
+// (brainDump/limits.js `appleLimits`, parts.js) and still tested: to try a
+// later model, take the entry out. The provider's other features are
+// offered as before.
+const NOT_OFFERED = Object.freeze({ brainDump: Object.freeze([APPLE_PROVIDER]) });
+
+/** Can `featureKey` run on `provider` at all. */
+export function providerOffersFeature(provider, featureKey) {
+  return !(NOT_OFFERED[featureKey] || []).includes(provider);
+}
+
 /**
  * Is one AI feature on. A saved feature flag counts only while AI is active:
  * configs saved before features defaulted off still carry `true` for every
@@ -58,6 +76,10 @@ export function aiActive(config) {
  */
 export function aiFeatureOn(config, key) {
   if (!aiActive(config) || !config.features?.[key]) return false;
+  // Not on a provider that is not offered the feature, as the main one or
+  // as the feature's own. No fallback here either: the feature is off until
+  // the user gives it another provider.
+  if (!providerOffersFeature(aiConfigForFeature(config, key).provider, key)) return false;
   // A feature with a provider of its own runs there or not at all: it never
   // falls back to the main one. The user chose where that feature's text
   // goes, and a missing key must not send it somewhere else.

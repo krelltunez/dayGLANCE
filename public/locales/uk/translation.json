@@ -633,6 +633,7 @@
     "aiBrainDumpProviderSame": "Як вище ({{provider}})",
     "aiBrainDumpProviderHint": "Вивантаження думок надсилає свій текст до {{provider}} із ключем, указаним нижче. Усе інше залишається в постачальника вище.",
     "aiBrainDumpProviderNeedsKey": "Введіть ключ API для {{provider}}. До того часу Вивантаження думок вимкнено.",
+    "aiBrainDumpNotOffered": "Вивантаження думок поки що не працює з {{provider}}. Виберіть тут іншого постачальника для цієї функції.",
     "aiBrainDumpModelDefault": "Типова ({{model}})",
     "aiWeeklySummary": "Тижневий підсумок",
     "aiSmartScheduling": "Розумне планування",
