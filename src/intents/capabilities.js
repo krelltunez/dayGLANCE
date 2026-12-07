@@ -162,8 +162,13 @@ export function vaultCapabilityStore(connection, { vaultFetch, isRateLimited = d
 
 // ─── announcing, one per transport ───────────────────────────────────────────
 
+// One warning per transport per session: a server without the endpoint yet,
+// or a store that is down, fails on every poll until it is back.
+const warned = new Set();
+
 function report(transport, result) {
-  if (result?.announce?.status === 'failed') {
+  if (result?.announce?.status === 'failed' && !warned.has(transport)) {
+    warned.add(transport);
     console.warn(`[intent/capabilities] ${transport}: announce failed, retrying next poll:`,
       result.announce.error?.message ?? result.announce.error);
   }

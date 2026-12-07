@@ -94,12 +94,13 @@ describe('announceWebdav', () => {
     expect(dav.calls).toEqual([]);
   });
 
-  it('reports a failed write and does not throw (the poll goes on)', async () => {
+  it('reports a failed write and does not throw (the poll goes on), warning once', async () => {
     const webdavFetch = vi.fn(async () => ({ status: 500, ok: false, text: async () => '' }));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const r = await announceWebdav(CONFIG, { webdavFetch, storage, now: NOW });
     expect(r.announce.status).toBe('failed');
-    expect(warn).toHaveBeenCalled();
+    expect((await announceWebdav(CONFIG, { webdavFetch, storage, now: NOW })).announce.status).toBe('failed');
+    expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
 
