@@ -36,7 +36,7 @@ the extraction only feeds it.
 | # | Decision |
 |---|---|
 | D1 | **Nothing is written before Create.** The pasted text and the proposal live in component memory only: not in localStorage, IndexedDB, backups, logs or the sync payload. |
-| D2 | **One call, capped input.** The cap is on estimated tokens, not characters, and is lower for Ollama (see Limits). Over the cap, Analyse is disabled and the counter says by how much. |
+| D2 | **One call, capped input.** The cap is on estimated tokens, not characters, and is lower for Ollama (see Limits). Over the cap, Analyse is disabled and the counter says by how much. One provider is asked in several calls, a paragraph each, and the replies are validated as one (see Limits). |
 | D3 | **v1 never schedules.** Every created task is unscheduled: in the Inbox, or unscheduled inside its project. A date the text states for an item becomes its `deadline`. A stated clock time stays in the title's words. |
 | D4 | **Existing structure first.** The prompt lists the user's open goals, projects and areas; a task that fits one is attached to it. A new project needs at least two tasks. A new goal needs the text to state an outcome. Areas are never created. |
 | D5 | **With Goals & Projects off, the proposal is flat tasks.** The prompt does not mention projects or goals, and validation drops any that come back. |
@@ -257,6 +257,16 @@ by the window the device reports: about 1,000 tokens of text at the
 documented 4,096, with 15 existing projects and 20 tags listed
 (`appleLimits`). Its window is shared by the prompt, the text and the answer,
 and overrunning it is an error rather than a shorter answer.
+
+It is also the one provider asked about the text **in parts**
+(`src/brainDump/parts.js`, `parts` on the context): a paragraph to a call,
+eight calls at most, one after the other. Asked about a page at once, an
+instruction planted in the note's last line was twice its whole answer; in
+parts such a line can spoil its own paragraph and no other. The replies'
+tasks are put together and go through Validation as a single reply, against
+the whole text, so every rule there holds unchanged. A part that fails
+fails the analysis. Only a provider asked for tasks alone can be asked this
+way: a reply's goals and projects carry keys that mean nothing outside it.
 
 Gemini Nano, Android's on-device model (`docs/gemini-nano.md`), has a fourth:
 about 1,400 tokens of text at its documented 4,000-token input limit, with
@@ -579,6 +589,7 @@ only while there is nothing to lose.
 | `src/brainDump/limits.js` | Caps and `estimateTokens`. |
 | `src/brainDump/context.js` | Builds the prompt context and the alias maps from state. |
 | `src/brainDump/proposal.js` | `normalizeBrainDumpReply`, `BrainDumpShapeError`. |
+| `src/brainDump/parts.js` | A text as the parts to ask about, and their replies as one. |
 | `src/brainDump/reviewModel.js` | The review reducer and its cascade rules. |
 | `src/brainDump/commit.js` | `planBrainDumpCommit`. |
 | `src/brainDump/eml.js`, `src/brainDump/files.js` | An added file as the text a person would read. |

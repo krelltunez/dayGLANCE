@@ -85,6 +85,18 @@ describe('the on-device model', () => {
     }
   });
 
+  // Asked about a page at once, the planted last line was its whole answer
+  // (parts.js). A part is far under the text's own cap, and a text costs a
+  // bounded number of calls.
+  it('is asked about the text in parts, alone among the providers', () => {
+    for (const size of [4096, 8192]) {
+      const { parts, maxInputTokens } = appleLimits(size);
+      expect(parts).toEqual({ tokens: 250, max: 8 });
+      expect(parts.tokens).toBeLessThan(maxInputTokens);
+    }
+    for (const provider of ['openai', 'anthropic', 'gemini', 'ollama', 'nano', 'custom']) expect(limitsFor(provider).parts).toBeUndefined();
+  });
+
   it('states no output limit and no window: the system owns both', () => {
     expect(appleLimits(4096).maxOutputTokens).toBeUndefined();
     expect(appleLimits(4096).numCtx).toBeUndefined();

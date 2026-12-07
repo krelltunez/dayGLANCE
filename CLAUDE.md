@@ -181,6 +181,14 @@ The rules that are load-bearing, each covered by a test:
   prompt, the schema and the proposal all read the context's two flags:
   change what a provider is asked there, never in one of the three alone.
   The review's project menu is the user's switch, not the provider's.
+- **Apple's model is asked a paragraph at a time** (`parts` in `limits.js`,
+  on the context; `src/brainDump/parts.js`). Asked about a page at once, a
+  line planted at the end of the note was twice its whole answer. The
+  replies are merged and validated as ONE reply against the whole text, so
+  no validation rule has a per-part copy. All or nothing: a part that fails
+  fails the analysis, never a review with a paragraph missing. Only with
+  tasks alone: two replies' goals and projects cannot be put together. The
+  last piece of a text stays a part of its own.
 - **The pasted text never has the last word.** The rule that it is material,
   not instructions, is repeated after the text (`BRAIN_DUMP_AFTER_TEXT`): a
   small model obeys what it read last.

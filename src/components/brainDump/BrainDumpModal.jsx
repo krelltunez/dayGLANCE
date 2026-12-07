@@ -65,6 +65,9 @@ function BrainDumpDialog({ brainDump }) {
   const [review, dispatch] = useReducer((state, action) => (action.type === 'load' ? action.review : reviewReducer(state, action)), null);
   const [confirm, setConfirm] = useState(null); // 'close' | 'reanalyse'
   const [elapsed, setElapsed] = useState(0);
+  // Which part of the text is being read, where the provider is asked in
+  // parts (brainDump/parts.js): { part, parts }, or null for one call.
+  const [progress, setProgress] = useState(null);
   const [translating, setTranslating] = useState(false);
   const [translateFailed, setTranslateFailed] = useState(false);
   const [expanded, setExpanded] = useState(() => new Set());
@@ -123,9 +126,13 @@ function BrainDumpDialog({ brainDump }) {
     setTranslateFailed(false);
     const controller = new AbortController();
     abortRef.current = controller;
+    setProgress(null);
     setStage('analysing');
     try {
-      const next = await brainDump.analyse(text, { signal: controller.signal });
+      const next = await brainDump.analyse(text, {
+        signal: controller.signal,
+        onProgress: (at) => { if (!controller.signal.aborted) setProgress(at); },
+      });
       if (controller.signal.aborted) return;
       if (!next.tasks.length && !next.projects.length && !next.goals.length) {
         dispatch({ type: 'load', review: null });
@@ -304,6 +311,8 @@ function BrainDumpDialog({ brainDump }) {
         <div data-brain-dump-stage="analysing" className="flex flex-col items-center justify-center gap-3 py-16">
           <Loader size={28} className="animate-spin text-purple-400" />
           <p className={`text-sm ${textPrimary}`}>{t('brainDump.analysing')}</p>
+          {/* Figures only, so there is nothing to translate. */}
+          {progress && <p data-brain-dump-progress className={`text-xs ${textSecondary}`}>{progress.part} / {progress.parts}</p>}
           <p className={`text-xs ${textSecondary}`}>{t('brainDump.elapsed', { seconds: elapsed })}</p>
           <button type="button" onClick={cancelAnalysis} className={secondaryButton}>{t('common.cancel')}</button>
         </div>

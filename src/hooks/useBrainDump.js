@@ -23,6 +23,7 @@ import { limitsFor } from '../brainDump/limits.js';
 import { buildBrainDumpContext } from '../brainDump/context.js';
 import { BRAIN_DUMP_TRANSLATE_SCHEMA, brainDumpSchema } from '../brainDump/schema.js';
 import { normalizeBrainDumpReply } from '../brainDump/proposal.js';
+import { mergeBrainDumpReplies, splitBrainDumpText } from '../brainDump/parts.js';
 import { createReview, readTranslationReply, selectForCommit } from '../brainDump/reviewModel.js';
 import { planBrainDumpCommit } from '../brainDump/commit.js';
 import { applyUndoOps } from '../utils/taskMutations.js';
@@ -102,7 +103,7 @@ export default function useBrainDump(deps) {
   const available = aiFeatureOn(aiConfig, BRAIN_DUMP_FEATURE);
   const config = useMemo(() => aiConfigForFeature(aiConfig, BRAIN_DUMP_FEATURE), [aiConfig]);
 
-  const analyse = useCallback(async (text, { signal } = {}) => {
+  const analyse = useCallback(async (text, { signal, onProgress } = {}) => {
     const d = live.current;
     const cfg = aiConfigForFeature(d.aiConfig, BRAIN_DUMP_FEATURE);
     const limits = limitsFor(cfg.provider);
@@ -113,16 +114,32 @@ export default function useBrainDump(deps) {
       provider: cfg.provider, todayDate,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
-    const raw = await aiJSON(brainDumpSystemPrompt(context), brainDumpUserPrompt(text), cfg, {
-      maxOutputTokens: limits.maxOutputTokens,
-      numCtx: limits.numCtx,
-      json: true,
-      schema: brainDumpSchema(context.structure, context),
-      signal,
-      // The titles keep the language of the text (D12); the prompt says so
-      // itself, and the app-language paragraph would contradict it.
-      language: null,
-    });
+    // One call for the text, or one for each of its parts where the provider
+    // is asked that way (brainDump/parts.js): one after the other, since an
+    // on-device model answers one question at a time. All or nothing: a part
+    // that fails fails the analysis, and the user is never shown a review
+    // with a paragraph missing from it. A cancel stops it at the next part
+    // (aiJSON refuses a call whose signal has already fired).
+    const system = brainDumpSystemPrompt(context);
+    const schema = brainDumpSchema(context.structure, context);
+    const parts = splitBrainDumpText(text, context.parts);
+    const replies = [];
+    for (const part of parts) {
+      if (parts.length > 1) onProgress?.({ part: replies.length + 1, parts: parts.length });
+      replies.push(await aiJSON(system, brainDumpUserPrompt(part), cfg, {
+        maxOutputTokens: limits.maxOutputTokens,
+        numCtx: limits.numCtx,
+        json: true,
+        schema,
+        signal,
+        // The titles keep the language of the text (D12); the prompt says so
+        // itself, and the app-language paragraph would contradict it.
+        language: null,
+      }));
+    }
+    // Validated as one reply, and against the whole text: a quote is looked
+    // for in what the user pasted, not in the part it was read from.
+    const raw = mergeBrainDumpReplies(replies);
     const openTasks = openTasksOf({ tasks: d.tasks, unscheduledTasks: d.unscheduledTasks, isVisible: d.isVisibleForUser });
     const proposal = normalizeBrainDumpReply(raw, { text, context, openTasks, todayDate });
     return createReview(proposal, { appLanguage: d.language, openTasks });
