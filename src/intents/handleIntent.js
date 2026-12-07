@@ -335,6 +335,10 @@ async function handleCreate(payload, context) {
     recurring,
     source_app: raw.source_app,
     source_entity_id: raw.source_entity_id,
+    // What source_entity_id names in the source app (protocol feature
+    // create.source_entity_kind): lastGLANCE's chore, person or date. Sent
+    // only once every receiver accepts it, so older tasks have none.
+    source_entity_kind: raw.source_entity_kind,
   };
 
   let intentKey = null;
@@ -369,6 +373,7 @@ async function handleCreate(payload, context) {
           notes: normalized.notes ?? existing.notes,
           priority: priority ?? existing.priority,
           ...(projectId !== undefined ? { projectId } : {}),
+          ...(normalized.source_entity_kind ? { source_entity_kind: normalized.source_entity_kind } : {}),
         };
 
         if (tasks.find(t => t.id === existing.id)) {
@@ -456,6 +461,7 @@ async function handleCreate(payload, context) {
     ...(projectId !== undefined ? { projectId } : {}),
     ...(normalized.source_app ? { source_app: normalized.source_app } : {}),
     ...(normalized.source_entity_id ? { source_entity_id: normalized.source_entity_id } : {}),
+    ...(normalized.source_entity_kind ? { source_entity_kind: normalized.source_entity_kind } : {}),
     ...(intentKey ? { _intentKey: intentKey } : {}),
     ...(raw.assigned_user_ids?.length ? { assignedUserSyncIds: raw.assigned_user_ids } : {}),
     // When the intent was emitted, so every device's copy carries one stamp

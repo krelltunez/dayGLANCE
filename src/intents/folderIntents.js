@@ -48,11 +48,11 @@ import { keyForSalt } from './directAccessIntentsKey.js';
 import { handleIntent as defaultHandleIntent } from './handleIntent.js';
 import { logActivity as defaultLogActivity } from './intentLog.js';
 import { INTENT_CONFIG_KEY, MULTI_USER_CONFIG_KEY } from './useIntentPoller.js';
+import { INTENT_RETENTION_MS, MIN_RETENTION_DAYS, intentRetentionMsFromDays } from './retention.js';
 
 export const EVENTS_FILENAME = 'glance-events.json';
 export const DEFAULT_EVENTS_PATH = '/GLANCE/events/';
-export const DEFAULT_RETENTION_DAYS = 30;
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+export const DEFAULT_RETENTION_DAYS = MIN_RETENTION_DAYS;
 /** This app, as envelopes name it: its own events are never handled. */
 export const SELF = 'app.dayglance';
 /** Per-transport cursor (the WebDAV and iCloud loops share theirs). */
@@ -66,14 +66,13 @@ const defaultStorage = () => (typeof localStorage !== 'undefined' ? localStorage
 export const relativeEventsPath = (eventsPath) =>
   `${(eventsPath ?? DEFAULT_EVENTS_PATH).replace(/^\/+/, '').replace(/\/+$/, '')}/${EVENTS_FILENAME}`;
 
-/** Retention from the shared intents config (gcRetentionDays), default 30 days. */
+/** Retention from the shared intents config (gcRetentionDays), never under INTENT_RETENTION_MS (30 days). */
 export function retentionMsFrom(storage = defaultStorage()) {
   try {
     const raw = storage?.getItem(INTENT_CONFIG_KEY);
-    const days = raw ? JSON.parse(raw)?.gcRetentionDays : null;
-    return (Number.isFinite(days) && days > 0 ? days : DEFAULT_RETENTION_DAYS) * ONE_DAY_MS;
+    return intentRetentionMsFromDays(raw ? JSON.parse(raw)?.gcRetentionDays : null);
   } catch {
-    return DEFAULT_RETENTION_DAYS * ONE_DAY_MS;
+    return INTENT_RETENTION_MS;
   }
 }
 
@@ -304,7 +303,7 @@ export async function runEventSetCycle({ transport, io = {}, state }) {
   const now = io.now ?? Date.now;
   const log = io.log ?? console;
   const storage = io.storage ?? defaultStorage();
-  const retentionMs = io.retentionMs ?? DEFAULT_RETENTION_DAYS * ONE_DAY_MS;
+  const retentionMs = io.retentionMs ?? INTENT_RETENTION_MS;
   const next = { lastWriteAt: state?.lastWriteAt ?? 0, pendingWrite: state?.pendingWrite ?? null };
   if (!transport?.eventsSupported?.()) return { state: next, outcome: { kind: 'skipped', reason: 'unsupported' } };
 

@@ -992,7 +992,7 @@ export default function useIntegrationsTopic({ intentForm, setIntentForm }) {
                   <label className={`block text-sm ${textSecondary} mb-1`}>{t('settings.glanceEventRetention')}</label>
                   <input
                     type="number"
-                    min={1}
+                    min={30}
                     max={365}
                     value={intentForm.gcRetentionDays}
                     onChange={e => setIntentForm(p => ({ ...p, gcRetentionDays: e.target.value }))}

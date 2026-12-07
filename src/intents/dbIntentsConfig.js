@@ -19,12 +19,13 @@
 // intents path is inert.
 
 import { getVaultConfig } from '../sync/vaultConfig.js';
+import { INTENT_RETENTION_MS } from './retention.js';
 
 export const DB_INTENTS_CONFIG_KEY = 'dayglance-db-intents-config';
 
 // 30 days, matching the WebDAV intents GC retention default. Rows older than this
 // are server-expired (TTL) and never returned by /intents/list.
-export const DEFAULT_DB_INTENTS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const DEFAULT_DB_INTENTS_TTL_MS = INTENT_RETENTION_MS;
 // Foreground cadence, matching the WebDAV intents poller's 2-minute default.
 export const DEFAULT_DB_INTENTS_POLL_MINUTES = 2;
 

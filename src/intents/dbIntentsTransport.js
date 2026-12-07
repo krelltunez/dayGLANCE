@@ -95,6 +95,8 @@ import { createVaultClient } from '@glance-apps/sync';
 import { nativeHttpRequest } from '../native.js';
 import { throwIfBridgeFailure } from '../sync/bridgeFailure.js';
 import { timeAsync } from '../utils/perfTrace.js';
+import { intentRetentionMs } from './retention.js';
+import { announceVault } from './capabilities.js';
 
 // Module-level lock: prevents React StrictMode's double-mount from running two
 // concurrent polls, which would both read the same cursor and double-process.
@@ -232,7 +234,8 @@ export async function sendIntentsDb(envelopes, opts = {}) {
   if (!connection) return undefined;
 
   const cfg = opts.config ?? getDbIntentsConfig() ?? {};
-  const ttlMs = cfg.ttlMs ?? DEFAULT_DB_INTENTS_TTL_MS;
+  // Never under INTENT_RETENTION_MS: negotiation relies on it (retention.js).
+  const ttlMs = intentRetentionMs(cfg.ttlMs ?? DEFAULT_DB_INTENTS_TTL_MS);
 
   const list = Array.isArray(envelopes) ? envelopes : [envelopes];
   const events = list.map((envelope) => {
@@ -428,6 +431,10 @@ export async function pollDbIntents(context, opts = {}) {
   // Not before the first sync pull of the session (intents/intentDrainGate.js).
   // Covers every entry: the poller, focus, and the SSE-triggered drain.
   if (!(opts.skipDrainGate || intentDrainAllowed())) return;
+
+  // Announce before reading (capabilities.js). No vault store yet, so this
+  // announces nothing until GLANCEvault has its capabilities endpoint.
+  await announceVault();
 
   const client = intentsClientFor(connection, opts.vaultFetch);
   // Test seam: lets tests drive the three-way model deterministically. Defaults

@@ -6,6 +6,8 @@ import { handleIntent } from './handleIntent.js';
 import { logActivity } from './intentLog.js';
 import * as iCloudTransport from './icloudFileTransport.js';
 import { isIcloudIntentsEnabled } from './icloudIntentsConfig.js';
+import { announceWebdav, announceICloud } from './capabilities.js';
+import { intentRetentionMsFromDays } from './retention.js';
 
 export const INTENT_CONFIG_KEY = 'dayglance-intent-config';
 export const MULTI_USER_CONFIG_KEY = 'dayglance-multi-user-config';
@@ -14,7 +16,6 @@ const GC_LAST_RUN_KEY = 'dayglance-intent-gc-last-run';
 const DEFAULT_EVENTS_PATH = '/GLANCE/events/';
 const DEFAULT_FG_MS = 2 * 60 * 1000;    // 2 minutes
 const DEFAULT_BG_MS = 15 * 60 * 1000;   // 15 minutes
-const DEFAULT_RETENTION_DAYS = 30;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 // The tray popup holds a read-only state snapshot; it must never poll for
@@ -94,7 +95,8 @@ export async function writeEventFile(config, envelope) {
 // ─── public: garbage-collect old event files ────────────────────────────────
 
 /**
- * Delete event files older than config.gcRetentionDays (default 30).
+ * Delete event files older than config.gcRetentionDays, never sooner than
+ * INTENT_RETENTION_MS (30 days; retention.js).
  * Best-effort: 404 responses (already deleted by another app) are treated as
  * success. Silently no-ops if config is absent.
  */
@@ -103,7 +105,7 @@ export async function runIntentGC(config) {
 
   const dir = eventsDir(config);
   const headers = authHeaders(config);
-  const retentionMs = (config.gcRetentionDays ?? DEFAULT_RETENTION_DAYS) * ONE_DAY_MS;
+  const retentionMs = intentRetentionMsFromDays(config.gcRetentionDays);
   const cutoff = Date.now() - retentionMs;
 
   let res;
@@ -180,13 +182,14 @@ export async function writeEventFileICloud(config, envelope) {
 // ─── iCloud: garbage-collect old event files ─────────────────────────────────
 
 /**
- * Delete iCloud event files older than config.gcRetentionDays.
+ * Delete iCloud event files older than config.gcRetentionDays, never sooner
+ * than INTENT_RETENTION_MS.
  * Best-effort; no-ops if iCloud is unavailable.
  */
 export async function runIntentGCICloud(config) {
   if (!iCloudTransport.isAvailable()) return;
   const eventsRelPath = ((config?.eventsPath ?? DEFAULT_EVENTS_PATH).replace(/^\//, '').replace(/\/*$/, '')) + '/';
-  const retentionMs = (config?.gcRetentionDays ?? DEFAULT_RETENTION_DAYS) * ONE_DAY_MS;
+  const retentionMs = intentRetentionMsFromDays(config?.gcRetentionDays);
   const cutoff = Date.now() - retentionMs;
 
   let names;
@@ -232,6 +235,9 @@ async function pollICloud(config, context) {
 }
 
 async function _pollICloud(config, context) {
+  // Announce what this device accepts before reading anything (capabilities.js).
+  await announceICloud();
+
   const eventsRelPath = ((config?.eventsPath ?? DEFAULT_EVENTS_PATH).replace(/^\//, '').replace(/\/*$/, '')) + '/';
 
   let names;
@@ -401,6 +407,9 @@ async function _poll(config, context) {
   // would swallow it as a recurring "[intent] poll error" while also skipping
   // the iCloud poll that follows.
   if (!config?.webdavUrl || !config?.username || !config?.appPassword) return;
+
+  // Announce what this device accepts before reading anything (capabilities.js).
+  await announceWebdav(config);
 
   const dir = eventsDir(config);
   const headers = authHeaders(config);

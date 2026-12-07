@@ -43,6 +43,7 @@ import { isDirectAccessIntentsEnabled } from './directAccessIntentsConfig.js';
 import { resolveDirectAccessIntentsKey } from './directAccessIntentsKey.js';
 import { fetchRootSaltB64 } from './intentsEncryptionSetup.js';
 import { publishOwnEvent, retentionMsFrom } from './folderIntents.js';
+import { intentRetentionMs } from './retention.js';
 
 export const DELIVERED = 'delivered';
 export const TRANSIENT = 'transient';
@@ -153,7 +154,8 @@ export async function vaultDeliverer(intent, opts = {}) {
 
   // ── encode the row and POST /intents/batch (insert-only, idempotent) ──
   const cfg = opts.config ?? getDbIntentsConfig() ?? {};
-  const ttlMs = cfg.ttlMs ?? DEFAULT_DB_INTENTS_TTL_MS;
+  // Never under INTENT_RETENTION_MS: negotiation relies on it (retention.js).
+  const ttlMs = intentRetentionMs(cfg.ttlMs ?? DEFAULT_DB_INTENTS_TTL_MS);
   const row = buildIntentRow(envelope, { ttlMs });
 
   try {
