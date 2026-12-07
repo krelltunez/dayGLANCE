@@ -46,6 +46,14 @@ describe('link: a task another GLANCE app created', () => {
     expect(toBlock(T({ source_app: 'app.lifeglance', source_entity_id: 'm-1:2026' })).link).toEqual({ app: 'lifeglance', id: 'm-1:2026' });
   });
 
+  it('says the kind the create carried, for chores and people too', () => {
+    expect(toBlock(T({ ...chore, source_entity_kind: 'chore' })).link).toEqual({ app: 'lastglance', id: 'chore-sync-1', kind: 'chore' });
+    expect(inboxItem({ id: 'u3', title: 'Call Sam', source_app: 'app.lastglance', source_entity_id: 'p-1', source_entity_kind: 'person' }).link.kind).toBe('person');
+    // The stored kind wins over the id's shape; an unknown kind is not reported.
+    expect(toBlock(T({ source_app: 'app.lastglance', source_entity_id: 'p-2:2026', source_entity_kind: 'person' })).link.kind).toBe('person');
+    expect(toBlock(T({ ...chore, source_entity_kind: 'pet' })).link).not.toHaveProperty('kind');
+  });
+
   it('is absent unless both halves are there, exactly when completions are reported back', () => {
     expect(toBlock(T())).not.toHaveProperty('link');
     expect(toBlock(T({ source_app: 'app.lastglance' }))).not.toHaveProperty('link');

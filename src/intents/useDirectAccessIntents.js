@@ -10,6 +10,7 @@ import { directAccessEncryptsWrites } from '../sync/directAccessTransport.js';
 import { resolveDirectAccessIntentsKey } from './directAccessIntentsKey.js';
 import { getSyncPassphrase } from '../utils/crypto.js';
 import { timeAsync } from '../utils/perfTrace.js';
+import { announceDirectAccess } from './capabilities.js';
 
 /**
  * Polls the Direct Access event set (intents/folderIntents.js) on the
@@ -50,6 +51,9 @@ export function useDirectAccessIntents(context, { transport = directAccessTransp
       if (!transport.isAvailable()) return;
       running = true;
       try {
+        // Announce before reading (capabilities.js). Direct Access has no
+        // capability store (one bookmarked file), so this announces nothing.
+        await announceDirectAccess();
         const r = await withEventsLock(() => runEventSetCycle({
           transport,
           io: {

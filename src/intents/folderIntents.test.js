@@ -95,10 +95,13 @@ describe('the event set', () => {
     expect(relativeEventsPath('/Shared/ev/')).toBe('Shared/ev/glance-events.json');
   });
 
-  it('retention comes from the shared intents config, default 30 days', () => {
+  it('retention comes from the shared intents config, default and minimum 30 days', () => {
     expect(retentionMsFrom(localStorage)).toBe(30 * DAY);
+    localStorage.setItem('dayglance-intent-config', JSON.stringify({ gcRetentionDays: 45 }));
+    expect(retentionMsFrom(localStorage)).toBe(45 * DAY);
+    // Shorter would drop intents a sender was told every receiver can still read.
     localStorage.setItem('dayglance-intent-config', JSON.stringify({ gcRetentionDays: 7 }));
-    expect(retentionMsFrom(localStorage)).toBe(7 * DAY);
+    expect(retentionMsFrom(localStorage)).toBe(30 * DAY);
     localStorage.setItem('dayglance-intent-config', '{bad');
     expect(retentionMsFrom(localStorage)).toBe(30 * DAY);
   });

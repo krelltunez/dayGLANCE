@@ -711,6 +711,52 @@ describe('handleIntent create execution', () => {
     expect(ctx._tasks[0].title).toBe('New title');
   });
 
+  it('stores source_entity_kind on the task (feature create.source_entity_kind)', async () => {
+    const ctx = makeCapture();
+    await handleIntent('create', {
+      title: 'Call Sam',
+      source_app: 'app.lastglance',
+      source_entity_id: 'person_7',
+      source_entity_kind: 'person',
+    }, ctx);
+    expect(ctx._inbox[0].source_entity_kind).toBe('person');
+  });
+
+  it('omits source_entity_kind when the create has none', async () => {
+    const ctx = makeCapture();
+    await handleIntent('create', { title: 'Chore', source_app: 'app.lastglance', source_entity_id: 'chore_1' }, ctx);
+    expect('source_entity_kind' in ctx._inbox[0]).toBe(false);
+  });
+
+  it('fills in source_entity_kind on an existing task a newer create names', async () => {
+    const key = await createKey('app.lastglance', 'chore_42', '2026-06-01');
+    const existing = { id: 'tsk_1', title: 'Chore', notes: '', priority: 0, _intentKey: key, completed: false };
+    const ctx = makeCapture({ tasks: [existing] });
+    await handleIntent('create', {
+      title: 'Chore',
+      source_app: 'app.lastglance',
+      source_entity_id: 'chore_42',
+      source_entity_kind: 'chore',
+      due: '2026-06-01',
+    }, ctx);
+    expect(ctx._tasks[0].source_entity_kind).toBe('chore');
+  });
+
+  it('keeps a chore\'s duration on an all-day create (feature create.duration_untimed)', async () => {
+    const ctx = makeCapture();
+    const r = await handleIntent('create', { title: 'Mow lawn', due: '2026-06-10', duration: 90 }, ctx);
+    expect(r.success).toBe(true);
+    expect(ctx._tasks[0].isAllDay).toBe(true);
+    expect(ctx._tasks[0].duration).toBe(90);
+  });
+
+  it('keeps a chore\'s duration on an inbox create (feature create.duration_untimed)', async () => {
+    const ctx = makeCapture();
+    const r = await handleIntent('create', { title: 'Clean gutters', duration: 120 }, ctx);
+    expect(r.success).toBe(true);
+    expect(ctx._inbox[0].duration).toBe(120);
+  });
+
   it('uses default color and 30-min duration when not specified', async () => {
     const ctx = makeCapture();
     await handleIntent('create', { title: 'Quick task' }, ctx);

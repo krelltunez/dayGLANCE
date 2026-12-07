@@ -122,12 +122,13 @@ reopening, rescheduling or deleting a linked task is reported back to that app t
 integration, as when the user does it in dayGLANCE: completing a chore's task here completes the
 chore there, so do not complete it in both apps. Absent on everything else.
 
-Which kind of lastGLANCE item it is: `lastglance_resolve_link` with `link.id` answers `kind`
-(`chore`, `person` or `date`) and the item; then `lastglance_get_chore` for a chore and
-`lastglance_get_person` for a person or a date's person. `link.kind` is `"date"` when the id's
-`<id>:<year>` shape shows it, and absent otherwise: a chore and a person both have a plain id, and
-dayGLANCE stores nothing that tells them apart. (A create cannot carry the kind: the intents
-schema is strict, so a new field would make every released dayGLANCE refuse the create.)
+Which kind of lastGLANCE item it is: `link.kind` (`chore`, `person` or `date`) when dayGLANCE
+knows it, that is when the create carried it (lastGLANCE sends it once every dayGLANCE receiving
+its intents accepts it: protocol feature `create.source_entity_kind`, @glance-apps/intents 1.6.0),
+or `"date"` when the id's `<id>:<year>` shape shows it. A task created before then from a chore or
+a person has no `link.kind`: `lastglance_resolve_link` with `link.id` answers `kind` and the item.
+Then `lastglance_get_chore` for a chore and `lastglance_get_person` for a person or a date's
+person.
 
 **`created_at` and `completed_at`** ride every inbox item and every `task` and `recurring_task`
 block (not events or routines). Each is `{ date, time }` on the machine's local clock (`date`

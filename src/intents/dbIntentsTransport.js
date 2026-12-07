@@ -95,6 +95,8 @@ import { createVaultClient } from '@glance-apps/sync';
 import { nativeHttpRequest } from '../native.js';
 import { throwIfBridgeFailure } from '../sync/bridgeFailure.js';
 import { timeAsync } from '../utils/perfTrace.js';
+import { intentRetentionMs } from './retention.js';
+import { announceVault } from './capabilities.js';
 
 // Module-level lock: prevents React StrictMode's double-mount from running two
 // concurrent polls, which would both read the same cursor and double-process.
@@ -232,7 +234,8 @@ export async function sendIntentsDb(envelopes, opts = {}) {
   if (!connection) return undefined;
 
   const cfg = opts.config ?? getDbIntentsConfig() ?? {};
-  const ttlMs = cfg.ttlMs ?? DEFAULT_DB_INTENTS_TTL_MS;
+  // Never under INTENT_RETENTION_MS: negotiation relies on it (retention.js).
+  const ttlMs = intentRetentionMs(cfg.ttlMs ?? DEFAULT_DB_INTENTS_TTL_MS);
 
   const list = Array.isArray(envelopes) ? envelopes : [envelopes];
   const events = list.map((envelope) => {
@@ -430,6 +433,10 @@ export async function pollDbIntents(context, opts = {}) {
   if (!(opts.skipDrainGate || intentDrainAllowed())) return;
 
   const client = intentsClientFor(connection, opts.vaultFetch);
+  // Announce what this device accepts before reading anything (capabilities.js).
+  // Never throws; a failed write is retried on the next poll.
+  await announceVault({ client, accountId: connection.accountId });
+
   // Test seam: lets tests drive the three-way model deterministically. Defaults
   // to the real router in production.
   const route = opts.routeIncoming ?? routeIncoming;

@@ -68,20 +68,25 @@ function wireNote(entity) {
  * shouldEmit: source_app and source_entity_id), so a reader can see that
  * completing it here is completing it there too. Undefined otherwise.
  *
- * `kind` is added only where the id itself says it: a lastGLANCE birthday or
- * date is `<date id>:<year>`, so it is "date". A chore and a person both have
- * a plain id, and dayGLANCE keeps nothing that tells them apart (the create
- * carries no kind, and the intents schema cannot take one without every
- * released dayGLANCE refusing the create): lastglance_resolve_link answers
- * for any id.
+ * `kind` says what the item is, where dayGLANCE knows it: the kind the create
+ * carried (`source_entity_kind`: "chore", "person" or "date"; lastGLANCE sends
+ * it once every dayGLANCE that receives its intents accepts it, protocol
+ * feature create.source_entity_kind), else "date" where the id itself shows
+ * it (a lastGLANCE birthday or date is `<date id>:<year>`). A task created
+ * before the kind was sent, from a chore or a person, has none:
+ * lastglance_resolve_link answers for any id.
  */
 const LASTGLANCE_DATE_ID = /^[^:]+:\d{4}$/;
+const LINK_KINDS = new Set(['chore', 'person', 'date']);
 
 export function wireLink(t) {
   if (!t?.source_app || !t?.source_entity_id) return undefined;
   const app = String(t.source_app).replace(/^app\./, '');
   const id = String(t.source_entity_id);
-  return app === 'lastglance' && LASTGLANCE_DATE_ID.test(id) ? { app, id, kind: 'date' } : { app, id };
+  const kind = LINK_KINDS.has(t.source_entity_kind)
+    ? t.source_entity_kind
+    : app === 'lastglance' && LASTGLANCE_DATE_ID.test(id) ? 'date' : undefined;
+  return kind ? { app, id, kind } : { app, id };
 }
 
 /**
