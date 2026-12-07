@@ -9,6 +9,8 @@
 //    it goes to the existing record;
 //  - every item carries a QUOTE from the pasted text, and one whose quote is
 //    not in the text is shown unticked: the guard against invented tasks (D6);
+//  - a priority from a provider that estimates them stands only where the
+//    text beside the item rates it (rated.js);
 //  - doubt means unticked, never hidden (D7): an unverified quote, the model's
 //    own `sure: false`, or a title an open task already has;
 //  - `obsidian` is never accepted as a tag, in the tag list or written into a
@@ -20,6 +22,7 @@
 
 import { stripTags, stripWikilinksAndTags, TAG_NAME } from '../utils/taskUtils.js';
 import { foldTitle } from './context.js';
+import { textRates } from './rated.js';
 import {
   DURATIONS, MAX_NEW_GOALS, MAX_NEW_PROJECTS, MAX_NOTES_CHARS, MAX_QUOTE_CHARS, MAX_TASKS, MAX_TITLE_CHARS,
 } from './limits.js';
@@ -165,6 +168,7 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
   // the schema leaves the fields out, but an answer read without the schema
   // can carry them all the same.
   const dates = context?.dates !== false;
+  const ratedInText = context?.ratedInText === true;
   const language = cleanLanguage(reply.language);
   const titleOf = (raw) => capitalizeTitle(cleanTitle(raw), language);
   const ids = context?.ids ?? { areas: new Map(), goals: new Map(), projects: new Map() };
@@ -251,8 +255,13 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
     seen.add(sameAs);
     if (tasks.length >= MAX_TASKS) { notices.droppedTasks += 1; continue; }
     const duration = DURATIONS.includes(t.duration) ? t.duration : null;
-    const priority = Number.isInteger(t.priority) ? Math.min(3, Math.max(0, t.priority)) : 0;
     const quote = str(t.quote).slice(0, MAX_QUOTE_CHARS * 2);
+    const stated = Number.isInteger(t.priority) ? Math.min(3, Math.max(0, t.priority)) : 0;
+    // A provider that estimates priorities keeps one only where the text
+    // beside the item rates it: a guess is dropped, not shown as doubt,
+    // because a priority the user did not ask for is not theirs to review
+    // on every row.
+    const priority = stated && ratedInText && !textRates(quote, text) ? 0 : stated;
     tasks.push({
       key: `t${tasks.length + 1}`,
       title,

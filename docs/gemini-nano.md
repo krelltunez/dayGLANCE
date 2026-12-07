@@ -164,10 +164,12 @@ input uses the platform's own speech recognition.
 
 ## What the model is like
 
-From two real runs, Brain Dump on a Samsung phone (December 2026), on the
+From real runs of Brain Dump on a Samsung phone (December 2026), on the
 same planning note of about 300 words that Apple's on-device model was given
 (`docs/apple-intelligence.md`, "What the model is like"). The second run was
-on a build whose prompt names the weekdays:
+on a build whose prompt names the weekdays; the later ones followed changes
+to the priority rule. Each build was run once, and the answers differ from
+run to run, so one run is not proof of what a change did:
 
 - **It found all thirteen things to do, both times**, and left out the
   opinions and the decision already made. Apple's model has never returned
@@ -207,15 +209,28 @@ on a build whose prompt names the weekdays:
   guessed four where it had guessed nearly all: Low on the three tasks
   beside the one the note calls urgent, and Medium on the task with "by
   Friday". Both have a reason: Low is its word for "not urgent", where the
-  app's is 0, and a deadline reads to it as urgency. The rule now says
-  both. Not yet run with that wording.
+  app's is 0, and a deadline reads to it as urgency. The rule then said
+  both, and the next run guessed three: High on "get three quotes, ideally
+  by Friday", Medium on the countertop, Low on the library books. Three
+  wordings, and each run guessed. So the app now checks instead of asking
+  again: a priority from this model stands only where the text beside the
+  item rates it (`ratedInText` in `nanoLimits`, `src/brainDump/rated.js`;
+  `docs/brain-dump-spec.md`, "Validation"). On this note that leaves High
+  on the abstract and nothing on the rest. **Not yet run on the phone.**
+- **It does not always find everything.** After four runs with all
+  thirteen, the next returned eleven: the abstract (the note's one urgent,
+  dated item) and "book flights and a hotel" were not there, and nothing
+  said so. The same run left out the standing desk the note itself doubts,
+  and nothing that is someone else's to do.
 - **Its tags are guesses.** Contractor quotes for a kitchen were tagged
-  `automotive` on the first run; the second run's were sensible.
+  `automotive` on the first run and again on the latest; the runs between
+  were sensible.
 
 So with this provider the review is for the doubtful items and for where a
-task was filed, not for whether the tasks are there. With the weekdays
-named, the one deadline it gave was right; a day the text gives as a weekday
-has to be added by hand.
+task was filed, and it is worth a look back at the text for what is not
+there: one run in five left two tasks out. With the weekdays named, the
+dentist's Tuesday came back as the right date twice; "by Friday" never got
+one and has to be added by hand.
 
 ## What is verified
 

@@ -75,6 +75,15 @@ describe('the on-device model', () => {
     expect(appleLimits(8192).maxExistingProjects).toBeGreaterThan(appleLimits(4096).maxExistingProjects);
   });
 
+  // Both on-device models estimate priorities whatever the prompt says, so
+  // theirs are checked against the text (rated.js). A hosted model is not
+  // held to a word list.
+  it('has its priorities checked against the text, as Gemini Nano has, and no hosted provider', () => {
+    expect(appleLimits(4096).ratedInText).toBe(true);
+    expect(limitsFor('nano').ratedInText).toBe(true);
+    for (const provider of ['openai', 'anthropic', 'gemini', 'ollama', 'custom']) expect(limitsFor(provider).ratedInText).toBeUndefined();
+  });
+
   // What it did with more is in docs/apple-intelligence.md.
   it('is asked for tasks alone and for no dates, alone among the providers', () => {
     expect(appleLimits(4096)).toMatchObject({ structure: false, dates: false });

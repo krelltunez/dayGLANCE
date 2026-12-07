@@ -278,7 +278,9 @@ later changes were tried.
   Renovation" for the goal, and cut task titles down to two words.
 - **It still guesses priorities.** With the rule opening on 0, the Inbox
   tasks had none and the nine in its project had Low or Medium; only High
-  on the abstract is in the note.
+  on the abstract is in the note. Its priorities are now checked against
+  the text, as Gemini Nano's are: one stands only where the words beside
+  the item rate it (`ratedInText`, `src/brainDump/rated.js`).
 - **It copied one of the user's goals out of the prompt and returned it as a
   new one.** The app now takes such a goal for the one the user has
   (`docs/brain-dump-spec.md`, "Validation"), and the third run showed no

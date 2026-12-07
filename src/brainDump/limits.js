@@ -31,6 +31,14 @@ const OLLAMA = Object.freeze({
   maxExistingProjects: 60,
 });
 
+// What both on-device models share. `ratedInText`: a priority from one of
+// them stands only where the text beside the item rates it (rated.js). Both
+// estimate priorities whatever the prompt says, and three wordings of the
+// rule did not stop it (docs/gemini-nano.md, docs/apple-intelligence.md).
+// A hosted model follows the rule and reads any language and any phrasing,
+// so it is not held to a word list.
+const ON_DEVICE = Object.freeze({ ratedInText: true });
+
 // Apple's on-device model: one window, a few thousand tokens, shared by the
 // prompt, the text and the answer, and overrunning it is an error rather
 // than a shorter answer. The prompt and its lists take about 1,600 of it;
@@ -63,6 +71,7 @@ export function appleLimits(contextSize) {
     maxInputTokens: Math.max(500, Math.round(((size - APPLE_PROMPT_TOKENS) * 0.4) / 100) * 100),
     maxOutputTokens: undefined,
     numCtx: undefined,
+    ...ON_DEVICE,
     maxExistingProjects: roomy ? 40 : 15,
     maxExistingTags: roomy ? 50 : 20,
     structure: false,
@@ -84,6 +93,7 @@ export function nanoLimits(tokenLimit) {
     maxInputTokens: Math.max(500, Math.round(((size - NANO_PROMPT_TOKENS) * 0.6) / 100) * 100),
     maxOutputTokens: NANO_MAX_OUTPUT_TOKENS,
     numCtx: undefined,
+    ...ON_DEVICE,
     maxExistingProjects: roomy ? 40 : 15,
     maxExistingTags: roomy ? 50 : 20,
   });
