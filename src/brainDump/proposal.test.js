@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildBrainDumpContext } from './context.js';
 import {
-  BrainDumpShapeError, cleanDate, cleanTags, cleanTitle, findDuplicate, normalizeBrainDumpReply, quoteVerified,
+  BrainDumpShapeError, capitalizeTitle, cleanDate, cleanTags, cleanTitle, findDuplicate, normalizeBrainDumpReply, quoteVerified,
 } from './proposal.js';
 
 const TEXT = `Kickoff notes, Tuesday.
@@ -134,12 +134,12 @@ describe('references', () => {
   });
 
   it('knows every open goal and project by title, listed in the prompt or not', () => {
-    // The on-device model is shown fifteen of each at most.
+    // Android's on-device model is shown fifteen of each at most.
     const many = (n, make) => Array.from({ length: n }, (_, i) => make(i + 1));
     const ctx = buildBrainDumpContext({
       goals: many(20, (i) => ({ id: `goal-${i}`, title: `Goal ${i}`, status: 'active' })),
       projects: many(20, (i) => ({ id: `proj-${i}`, title: `Project ${i}`, status: 'active' })),
-      structure: true, provider: 'apple', todayDate: '2026-12-05',
+      structure: true, provider: 'nano', todayDate: '2026-12-05',
     });
     expect(ctx.goals).toHaveLength(15);
     const p = normalizeBrainDumpReply({
@@ -369,3 +369,127 @@ describe('findDuplicate', () => {
     expect(findDuplicate('', null, open)).toBe(false);
   });
 });
+
+// Apple's on-device model filed tasks under the user's projects in the order
+// they were listed, whatever the task, and dated every task with about one
+// date in ten right (docs/apple-intelligence.md). It is shown no project and
+// asked for no date, and nothing it says about either is taken.
+describe('a provider that is shown none of the user\'s structure and asked for no dates', () => {
+  const apple = () => buildBrainDumpContext({
+    areas: [{ id: 'area-1', name: 'Work' }],
+    goals: [{ id: 'goal-1', title: 'Run the conference', status: 'active', areaId: 'area-1' }],
+    projects: [{ id: 'proj-1', title: 'Venue', status: 'active', goalId: 'goal-1' }],
+    tags: ['work'],
+    structure: true,
+    provider: 'apple',
+    todayDate: '2026-12-05',
+  });
+  const readApple = (reply) => normalizeBrainDumpReply(reply, { text: TEXT, context: apple(), todayDate: '2026-12-05' });
+
+  it('lists nothing and hands out no alias, and still has the tags', () => {
+    const ctx = apple();
+    expect(ctx).toMatchObject({ structure: true, existing: false, dates: false, areas: [], goals: [], projects: [], tags: ['work'] });
+    expect([ctx.ids.areas.size, ctx.ids.goals.size, ctx.ids.projects.size]).toEqual([0, 0, 0]);
+    // The others are shown it and asked.
+    expect(context()).toMatchObject({ existing: true, dates: true });
+    expect(context().projects).toHaveLength(1);
+  });
+
+  // MUTATION: keep the alias maps for this provider, and a task the model
+  // files under "P1" lands in whichever project was listed first.
+  it('files nothing under one of the user\'s projects, whatever the reply names', () => {
+    const p = readApple({
+      goals: [{ key: 'g1', title: 'Launch the website', area: 'A1', quote: 'Website' }],
+      projects: [{ key: 'p1', title: 'Website', goal: 'G1', quote: 'write the landing page copy' }],
+      tasks: [
+        task({ project: 'P1' }),
+        task({ title: 'Send the invitations', quote: 'send the invitations', project: 'P2' }),
+        task({ title: 'Write the landing page copy', quote: 'write the landing page copy', project: 'p1' }),
+        task({ title: 'Pick a template', quote: 'pick a template', project: 'p1' }),
+      ],
+    });
+    expect(p.tasks.map((t) => t.dest.kind)).toEqual(['inbox', 'inbox', 'new', 'new']);
+    expect(p.projects).toHaveLength(1);
+    expect(p.projects[0].goal).toBeNull(); // "G1" names nothing here
+    expect(p.goals[0].areaId).toBeNull();
+  });
+
+  // MUTATION: read the date when it is there, and an answer made without the
+  // schema (the fallback) dates every task again.
+  it('takes no date from it, on a task or on a goal', () => {
+    const p = readApple({
+      goals: [{ key: 'g1', title: 'Launch the website', targetDate: '2027-03-31', quote: 'Website' }],
+      projects: [],
+      tasks: [task({ deadline: '2026-12-20' })],
+    });
+    expect(p.tasks[0].deadline).toBeNull();
+    expect(p.goals[0].targetDate).toBeNull();
+    // Another provider's are kept.
+    const hosted = read({ goals: [{ key: 'g1', title: 'Launch the website', targetDate: '2027-03-31', quote: 'Website' }], tasks: [task({ deadline: '2026-12-20' })] });
+    expect(hosted.tasks[0].deadline).toBe('2026-12-20');
+    expect(hosted.goals[0].targetDate).toBe('2027-03-31');
+  });
+
+  // The rule that a "new" one with the title of one the user has is that one
+  // does not depend on the list having been shown.
+  it('still takes a "new" project the user already has for that project', () => {
+    const p = readApple({
+      goals: [{ key: 'g1', title: 'run the conference', quote: 'Kickoff notes' }],
+      projects: [{ key: 'p1', title: 'venue', quote: 'book the venue', goal: 'g1' }],
+      tasks: [task({ project: 'p1' }), task({ title: 'Send the invitations', quote: 'send the invitations', project: 'p1' })],
+    });
+    expect(p.goals).toEqual([]);
+    expect(p.projects).toEqual([]);
+    expect(p.tasks.map((t) => t.dest)).toEqual([{ kind: 'project', id: 'proj-1' }, { kind: 'project', id: 'proj-1' }]);
+  });
+});
+
+// A small model copies a title out of the text as it stands.
+describe('a title starts with a capital', () => {
+  it('capitalises a plain lowercase first word', () => {
+    expect(capitalizeTitle('get three quotes from contractors')).toBe('Get three quotes from contractors');
+    expect(capitalizeTitle('Book the venue')).toBe('Book the venue');
+    expect(capitalizeTitle('écrire le résumé')).toBe('Écrire le résumé');
+    expect(capitalizeTitle('позвонить стоматологу')).toBe('Позвонить стоматологу');
+    expect(capitalizeTitle('überweisung machen')).toBe('Überweisung machen');
+  });
+
+  it('leaves a word that is spelled its own way, or is no word', () => {
+    for (const title of ['iPhone screen repair', 'eBay listing', 'example.com renewal', 'npm/cli upgrade', 'v2 rollout', 'user@example.org reply',
+      '3 quotes from contractors', '"quoted" title', '歯医者に電話する', 'დარეკვა', '']) {
+      expect(capitalizeTitle(title)).toBe(title);
+    }
+  });
+
+  it('uses the capital of the text\'s language, and survives a tag that is not one', () => {
+    expect(capitalizeTitle('ilan ver', 'tr')).toBe('İlan ver');
+    expect(capitalizeTitle('ilan ver', 'en')).toBe('Ilan ver');
+    expect(capitalizeTitle('ilan ver', 'not a language')).toBe('Ilan ver');
+    expect(capitalizeTitle('ilan ver', null)).toBe('Ilan ver');
+  });
+
+  // MUTATION: capitalise the tasks alone, and a goal the model copied out of
+  // a sentence still reads "have the kitchen ...".
+  it('is applied to every title a reply brings: task, project and goal', () => {
+    const p = read({
+      language: 'en',
+      goals: [{ key: 'g1', title: 'launch the website', quote: 'Website' }],
+      projects: [{ key: 'p1', title: 'website', goal: 'g1', quote: 'write the landing page copy' }],
+      tasks: [
+        task({ title: 'write the landing page copy', quote: 'write the landing page copy', project: 'p1' }),
+        task({ title: 'pick a template', quote: 'pick a template', project: 'p1' }),
+      ],
+    });
+    expect(p.goals[0].title).toBe('Launch the website');
+    expect(p.projects[0].title).toBe('Website');
+    expect(p.tasks.map((t) => t.title)).toEqual(['Write the landing page copy', 'Pick a template']);
+  });
+
+  // The capital changes nothing about which task it is.
+  it('does not hide a duplicate', () => {
+    const p = read({ tasks: [task({ title: 'send the invitations', quote: 'send the invitations' })] },
+      { openTasks: [{ title: 'Send the invitations', scheduled: false }] });
+    expect(p.tasks[0]).toMatchObject({ title: 'Send the invitations', duplicate: true, ticked: false });
+  });
+});
+

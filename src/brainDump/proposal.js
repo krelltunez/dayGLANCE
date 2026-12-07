@@ -67,6 +67,34 @@ export function cleanTitle(raw) {
   return flat.length > MAX_TITLE_CHARS ? flat.slice(0, MAX_TITLE_CHARS).trimEnd() : flat;
 }
 
+// The scripts that write a sentence's first letter as a capital. Georgian
+// has capitals in Unicode and does not start a sentence with one.
+const CASED_START = /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Armenian}]/u;
+const FIRST_WORD = /^[\p{L}\p{M}]+/u;
+
+/**
+ * A title with a capital first letter. A small model copies a title out of
+ * the text as it stands ("get three quotes from contractors"), and a title
+ * in the app starts with a capital.
+ *
+ * Only a plain lowercase word is touched. One spelled with a capital inside
+ * it is spelled that way on purpose ("iPhone", "eBay"), and one that runs
+ * into a dot, a slash, a colon, an @ or a digit is a name of another kind
+ * ("example.com", "npm/cli", "v2"). `language` is the text's, for the
+ * letters whose capital depends on it (Turkish i).
+ */
+export function capitalizeTitle(title, language) {
+  const s = str(title);
+  if (!CASED_START.test(s)) return s;
+  const word = FIRST_WORD.exec(s)?.[0] ?? '';
+  if (!word || word !== word.toLowerCase()) return s;
+  if (/^[./:@_\d]/.test(s.slice(word.length))) return s;
+  const first = String.fromCodePoint(s.codePointAt(0));
+  let upper;
+  try { upper = language ? first.toLocaleUpperCase(language) : first.toUpperCase(); } catch { upper = first.toUpperCase(); }
+  return upper + s.slice(first.length);
+}
+
 /** A model's tags: lowercase, no `#`, well-formed, at most two, never `obsidian`. */
 export function cleanTags(raw) {
   const out = [];
@@ -133,6 +161,12 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
   }
 
   const structure = !!context?.structure;
+  // A provider that is asked for no dates gets none taken from it either:
+  // the schema leaves the fields out, but an answer read without the schema
+  // can carry them all the same.
+  const dates = context?.dates !== false;
+  const language = cleanLanguage(reply.language);
+  const titleOf = (raw) => capitalizeTitle(cleanTitle(raw), language);
   const ids = context?.ids ?? { areas: new Map(), goals: new Map(), projects: new Map() };
   const existing = context?.titles ?? { goals: new Map(), projects: new Map() };
   const foldedText = fold(text);
@@ -147,7 +181,7 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
   const goalRepeats = new Map();
   if (structure) {
     for (const g of (reply.goals ?? []).filter(isRecord)) {
-      const title = cleanTitle(g.title);
+      const title = titleOf(g.title);
       if (!title) continue;
       const already = existing.goals.get(foldTitle(title));
       if (already != null) {
@@ -157,7 +191,7 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
       if (goals.length >= MAX_NEW_GOALS) { notices.droppedGoals += 1; continue; }
       const key = `g${goals.length + 1}`;
       if (str(g.key)) goalKey.set(str(g.key), key);
-      const targetDate = cleanDate(g.targetDate);
+      const targetDate = dates ? cleanDate(g.targetDate) : null;
       const quote = str(g.quote).slice(0, MAX_QUOTE_CHARS * 2);
       const verified = quoteVerified(quote, foldedText);
       goals.push({
@@ -178,7 +212,7 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
   const projectRepeats = new Map(); // as goalRepeats
   if (structure) {
     for (const p of (reply.projects ?? []).filter(isRecord)) {
-      const title = cleanTitle(p.title);
+      const title = titleOf(p.title);
       if (!title) continue;
       const already = existing.projects.get(foldTitle(title));
       if (already != null) {
@@ -203,7 +237,7 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
   let tasks = [];
   const seen = new Set();
   for (const t of (reply.tasks ?? []).filter(isRecord)) {
-    const title = cleanTitle(t.title);
+    const title = titleOf(t.title);
     if (!title) continue;
     const ref = str(t.project);
     const dest = !structure ? INBOX
@@ -223,7 +257,7 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
       key: `t${tasks.length + 1}`,
       title,
       dest,
-      deadline: cleanDate(t.deadline),
+      deadline: dates ? cleanDate(t.deadline) : null,
       duration,
       priority,
       tags: cleanTags(t.tags),
@@ -254,5 +288,5 @@ export function normalizeBrainDumpReply(raw, { text, context, openTasks = [], to
     return { ...task, ticked: defaultTick(task) && !held };
   });
 
-  return { language: cleanLanguage(reply.language), goals, projects, tasks, notices };
+  return { language, goals, projects, tasks, notices };
 }

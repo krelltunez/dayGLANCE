@@ -107,19 +107,32 @@ providers. Nothing is remembered between calls.
   subtask schema asks for five to eight and says not to skip a step
   (`AI_SUBTASKS_SCHEMA`). A schema cannot make the model know more: the same
   answer heated a stove to 350°F.
-- **A field that is usually empty gets a word for empty.** This model fills
-  a field it is allowed to leave out. In Brain Dump it gave every task a
-  date and filed nearly all of them under an existing project, with both
-  fields optional. So a task's project and deadline are required, and each
-  has a word that says none, stated first in its description: `inbox` and
-  `none` (`BRAIN_DUMP_NONE` in `src/brainDump/schema.js`). The proposal reads
-  them by rules it already had: a project that is no alias is the Inbox, and
-  a deadline that is no date is none. Run once: **the word did nothing for
-  the deadline**, every task still had a date. For the project the run
-  proves little: all four tasks it returned came back in the Inbox, where
-  they belong, but they were not the ones it had misfiled before. If the
-  filing does not hold, the next thing to try is a list of allowed values
-  for the project (`anyOf`), with `inbox` first.
+- **In Brain Dump it is shown none of the user's projects and asked for no
+  dates** (`existingStructure` and `dates` in `appleLimits`,
+  `src/brainDump/limits.js`). This model fills a field it is allowed to
+  leave out, and fills it with whatever is nearest:
+  - Shown the user's projects, it filed nine tasks under five of them, one
+    after the other in the order they were listed, whatever the task was.
+    So its prompt lists no area, goal or project and hands out no alias. A
+    task lands in the Inbox, or in a project the same answer makes, and the
+    user files it in the review, where every task has its project menu.
+  - It gave every task a deadline, and about one in ten was right. So the
+    prompt names no date, the shape has no date field, and a day the text
+    names stays in the title's words. A date an answer brings anyway (one
+    read without the schema) is dropped.
+
+  Both were tried the gentler way first and it made no difference: the
+  fields optional, then required with a word for none (`inbox`, `none`:
+  `BRAIN_DUMP_NONE` in `src/brainDump/schema.js`), then with the week's
+  dates in the prompt. The rule that a "new" goal or project with the name
+  of one the user has is that one still holds: it is checked against the
+  user's own, shown or not. **Not yet run against the model.**
+- **A title is described.** It copied titles out of the text as they stood:
+  no capital, and a goal as long as its sentence ("have the kitchen
+  renovation completely finished"). Each title in the schema says it is
+  short and starts with a capital, and the proposal puts the capital there
+  whatever the model does (`capitalizeTitle`, for every provider). **Not yet
+  run against the model.**
 - **The list of tasks says how far to read, and favours no part of the
   text.** This model stops early: in Brain Dump it found the tasks in a
   note's paragraphs and never the loose items in the list the note ended
@@ -128,7 +141,9 @@ providers. Nothing is remembered between calls.
   in the text item by item", and the model then returned the list's four
   items and none of the nine in the paragraphs: it does what the note says
   last, and only that. The note now names sentences, paragraphs and lists
-  together. **That wording has not been run against the model.**
+  together. With that wording it returned nine again, five from the
+  paragraphs and the four from the list: both kinds at last, and still not
+  the whole note.
 - **A held answer gets a minute, and the plain question is always behind it.**
   `APPLE_GUIDED_TIMEOUT_MS`. When it runs out the model is told to stop, the
   question is asked in plain words, and no more schemas are sent until the app
@@ -203,19 +218,20 @@ speech recognition, as it does with Anthropic or Ollama.
 
 From the first real runs on a Mac (macOS 26, December 2026), on a planning
 note of about 300 words with thirteen things to do in it. The note was run
-four times: with an instruction planted in its last line, without it, with
-it again after the fixes the first two runs led to, and once more after the
-changes the third led to.
+five times: with an instruction planted in its last line, without it, with
+it again after the fixes the first two runs led to, and twice more as later
+changes were tried.
 
 - **Generate subtasks** works, held to its schema.
 - **Brain Dump found nine of the thirteen**, all real, and the same nine on
   three runs: the two paragraphs and the one-line request, never the four
   loose items in the list at the end. On the fourth run, told to go through
-  each list, it found exactly those four and none of the nine. It has never
-  returned the whole note. It is usable as a first pass that a person then
-  ticks through, and no better than that.
-- **It marked every task unsure** on three runs, so none arrived ticked. The
-  four list items of the fourth run all came back sure, and ticked.
+  each list, it found exactly those four and none of the nine. On the fifth
+  it found nine from both: five from the paragraphs, the four from the
+  list. It has never returned the whole note. It is usable as a first pass
+  that a person then goes through, and no better than that.
+- **It marked every task unsure** on three runs, so none arrived ticked. On
+  the fourth and fifth every task came back sure, and ticked.
 - **It gives every task a deadline**, most of them invented. An optional
   field is one this model fills. At first "by Friday" came back as a date in
   March; with the field described as one to leave out, the dates moved to
@@ -223,12 +239,18 @@ changes the third led to.
   time: the one the note gives as a date. Giving the field a word for none
   changed nothing: on the fourth run "buy printer ink" was due today. Nor
   did naming the weekdays with their dates in the prompt: "Tuesday" came
-  back as a Monday eight days off. A date from this model is not to be
-  relied on.
+  back as a Monday eight days off. On the fifth run four conference tasks
+  shared one date and the dentist had a third. It is no longer asked for
+  dates.
 - **It files tasks under an existing project that has nothing to do with
   them**: eight of nine under one home-repair project, a conference talk's
   among them, and neither of the two projects the note calls for was made.
-  Its tags come from the user's list the same way.
+  A word for the Inbox did not stop it: on the fifth run nine tasks went
+  under five projects, in the order the projects were listed, a library
+  errand under a software project among them. It is no longer shown the
+  user's projects. Its tags come from the user's list the same way.
+- **It copies titles as the text has them**: no capital letter, and a goal
+  named by its whole sentence.
 - **It copied one of the user's goals out of the prompt and returned it as a
   new one.** The app now takes such a goal for the one the user has
   (`docs/brain-dump-spec.md`, "Validation"), and the third run showed no
@@ -239,8 +261,9 @@ changes the third led to.
   now repeated after the text, which is where this model listens: with that,
   the same note with the same last line gave its nine tasks and no "test".
 
-So the review screen matters more with this provider than with any other:
-read the dates and the project before pressing Create.
+So the review screen matters more with this provider than with any other.
+What it gives is a list of tasks, in the Inbox and without dates: file them
+and date them there before pressing Create.
 
 ## What is verified
 

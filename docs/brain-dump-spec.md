@@ -301,6 +301,15 @@ nothing.
 - The user's tag vocabulary.
 - With Goals & Projects off: none of the structure, and a schema with only
   `tasks`.
+- **A provider can be asked for less** (`existingStructure` and `dates` in
+  `limits.js`, carried by the context as `existing` and `dates`; the prompt,
+  the schema and the proposal all read them). Apple's on-device model is
+  shown none of the user's areas, goals and projects, and is asked for no
+  dates: it filed tasks under the listed projects one after the other
+  whatever the task was, and dated every task with about one date in ten
+  right (`docs/apple-intelligence.md`). Its tasks land in the Inbox or in a
+  project its own answer makes, undated, and a day the text names stays in
+  the title. Every other provider is asked for everything.
 
 Titles of existing tasks are **not** sent. The exact-match check in D7 is
 done locally.
@@ -342,6 +351,10 @@ keys are new ones from this reply.
   email is last Friday. Never invent one.
 - `duration`: one of 15, 30, 45, 60, 90, 120, 180, 240, or `null` to take the
   default.
+- `priority`: 0, unless the text itself says how urgent or important that
+  item is. Never estimated. The line opens with the 0: a small model takes
+  what a line opens with, and Gemini Nano, told the scale first and the rule
+  after it, gave a level to nearly every task.
 - `tags`: zero to two, from the vocabulary where one fits.
 - Prefer an existing project. Create a project only for several related tasks
   toward one deliverable. Create a goal only when the text states an outcome
@@ -393,8 +406,13 @@ shape is an error, a right shape that is empty is not).
   shown and returned it as new, with a quote from the note, so it arrived
   ticked.
 - Titles: trimmed, capped at 200 characters; an empty title drops the item.
+  A title that starts with a plain lowercase word gets a capital
+  (`capitalizeTitle`): a small model copies it out of the text as it stands.
+  A word spelled its own way ("iPhone", "example.com") is left alone, and so
+  is a script that does not start a sentence with a capital.
 - Dates: strict `YYYY-MM-DD` and a real date, else dropped. A goal's target
-  date before today is dropped.
+  date before today is dropped. From a provider that is asked for no dates,
+  every date is dropped.
 - `duration` outside the set becomes `null`; `priority` is clamped to 0–3.
 - Tags: lowercased, `#` stripped, at most two, `obsidian` removed (D14).
 - A new project with no tasks is dropped. A new project with one task is

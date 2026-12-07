@@ -197,8 +197,11 @@ on a build whose prompt names the weekdays:
   date either. So nothing wrong, and nothing worked out: only a date the
   text writes out becomes a deadline.
 - **It leaves durations out and guesses priorities.** "15 min errand" and
-  "a couple of hours" gave no duration on the second run, and three tasks
-  the note does not call urgent came back High.
+  "a couple of hours" gave no duration, and tasks the note does not call
+  urgent came back High, Medium and Low. A missing duration is allowed (the
+  task takes the default on Create) and was left as it is. A guessed
+  priority is not: the prompt's rule now opens with 0 and says never to
+  estimate one. Not yet run with that wording.
 - **Its tags are guesses.** Contractor quotes for a kitchen were tagged
   `automotive` on the first run; the second run's were sensible.
 
