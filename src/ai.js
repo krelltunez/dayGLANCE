@@ -51,18 +51,28 @@ export function aiActive(config) {
   return !!config?.enabled && aiHasCredentials(config);
 }
 
-// A feature a provider is not offered, by feature key. One entry:
+// A feature a provider is not offered, by feature key. Brain Dump on the two
+// on-device models:
 //
-// Brain Dump on Apple's on-device model. Over nine runs of one note on a Mac
-// it took removing projects, goals and dates, and asking a paragraph at a
-// time, to get the note's tasks back as a flat list, and it still dropped
-// "Tuesday at 3pm" from a title with no date field left to hold it
-// (docs/apple-intelligence.md, "What the model is like"). That is not the
-// feature, so it is not offered there. Everything it took is still in place
-// (brainDump/limits.js `appleLimits`, parts.js) and still tested: to try a
-// later model, take the entry out. The provider's other features are
-// offered as before.
-const NOT_OFFERED = Object.freeze({ brainDump: Object.freeze([APPLE_PROVIDER]) });
+// Apple's. Over nine runs of one note on a Mac it took removing projects,
+// goals and dates, and asking a paragraph at a time, to get the note's tasks
+// back as a flat list, and it still dropped "Tuesday at 3pm" from a title
+// with no date field left to hold it (docs/apple-intelligence.md, "What the
+// model is like").
+//
+// Gemini Nano. It reads the note far better, and what it gets wrong cannot
+// be seen in the review: over the runs of one note on a phone it
+// twice left tasks out with nothing to say so, gave a task a deadline on the
+// wrong day, dropped a deadline it had given the day before, and made a
+// project one day and not the next. The answer changes with one word of the
+// note or with the date (docs/gemini-nano.md, "What the model is like").
+//
+// Neither is the feature, so it is not offered there. Everything built for
+// them is still in place (brainDump/limits.js `appleLimits` and
+// `nanoLimits`, parts.js, rated.js, the prompt held in brainDump/fixtures)
+// and still tested: to try a later model, take its entry out. The
+// providers' other features are offered as before.
+const NOT_OFFERED = Object.freeze({ brainDump: Object.freeze([APPLE_PROVIDER, NANO_PROVIDER]) });
 
 /** Can `featureKey` run on `provider` at all. */
 export function providerOffersFeature(provider, featureKey) {

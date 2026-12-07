@@ -113,9 +113,10 @@ dump: "OpenAI for everything, Anthropic for Brain Dump".
   feature off; it never sends the text to the main provider instead.
 - **A provider can be one the feature is not offered on**
   (`providerOffersFeature`, `NOT_OFFERED` in `src/ai.js`). Today that is
-  Apple's on-device model (`docs/apple-intelligence.md`, "Brain Dump is not
-  offered"). `aiFeatureOn` asks it of the provider the feature would run
-  on, the main one or its own, so with Apple Intelligence there the feature
+  both on-device models: Apple's (`docs/apple-intelligence.md`, "Brain Dump
+  is not offered") and Gemini Nano (`docs/gemini-nano.md`, the same
+  section). `aiFeatureOn` asks it of the provider the feature would run
+  on, the main one or its own, so with an on-device model there the feature
   is off; given a provider of its own it is on, on the same device.
   Settings names the reason under the switch and does not list such a
   provider in the feature's menu. What was built for that provider stays,
@@ -281,7 +282,8 @@ failure fails the analysis, and so does a text in which nothing was read or
 found. Only a provider asked for tasks alone can be asked this
 way: a reply's goals and projects carry keys that mean nothing outside it.
 
-Gemini Nano, Android's on-device model (`docs/gemini-nano.md`), has a fourth:
+Gemini Nano, Android's on-device model (`docs/gemini-nano.md`), has a fourth,
+kept the same way for when the feature is offered there again:
 about 1,400 tokens of text at its documented 4,000-token input limit, with
 the same 15 projects and 20 tags (`nanoLimits`). Its answer has a ceiling of
 its own, stated with the call, and it cannot be held to a schema: the answer

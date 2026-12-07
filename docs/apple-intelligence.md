@@ -64,8 +64,10 @@ Why, from nine runs on a Mac ("What the model is like"):
   costs a call per paragraph. Before that, seven runs found 1, 9, 9, 4, 9,
   12 and 1 of thirteen.
 
-The other providers, Android's on-device model among them, do not do these
-things, so nothing in the app was changed to make up for them.
+The hosted providers do not do these things, so nothing in the app was
+changed to make up for them. Android's on-device model reads a page better
+and is not offered the feature either, for its own reasons
+(`docs/gemini-nano.md`, "Brain Dump is not offered").
 
 It is one entry, `NOT_OFFERED` in `src/ai.js`, read by
 `providerOffersFeature` and so by `aiFeatureOn`, which every entry point

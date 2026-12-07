@@ -154,26 +154,51 @@ describe('whether the feature is on', () => {
     expect(aiFeatureOn({ ...OWN, apiKey: '' }, 'brainDump')).toBe(false);
   });
 
+  // Brain Dump is offered on neither on-device model today (below), so the
+  // rule is held with a feature that is: the code is the same for any key.
   it('follows the device when the feature\'s provider is the on-device model', async () => {
-    const nano = { ...MAIN, featureProviders: { brainDump: { provider: 'nano', apiKey: '', baseUrl: '' } } };
+    const nano = { ...MAIN, features: { aiSubtasks: true }, featureProviders: { aiSubtasks: { provider: 'nano', apiKey: '', baseUrl: '' } } };
     resetGeminiNanoForTests();
-    expect(aiFeatureOn(nano, 'brainDump')).toBe(false); // no device has answered
+    expect(aiFeatureOn(nano, 'aiSubtasks')).toBe(false); // no device has answered
     await nanoDevice();
-    expect(aiFeatureOn(nano, 'brainDump')).toBe(true);
-    expect(aiConfigForFeature(nano, 'brainDump')).toMatchObject({ provider: 'nano', model: 'gemini-nano-on-device' });
+    expect(aiFeatureOn(nano, 'aiSubtasks')).toBe(true);
+    expect(aiConfigForFeature(nano, 'aiSubtasks')).toMatchObject({ provider: 'nano', model: 'gemini-nano-on-device' });
   });
 });
 
-// Brain Dump is not offered on Apple's on-device model
-// (docs/apple-intelligence.md): what it could be made to return there is a
-// flat list of titles, which is not the feature.
+// Brain Dump is not offered on the on-device models. Apple's
+// (docs/apple-intelligence.md): what it could be made to return is a flat
+// list of titles, which is not the feature. Gemini Nano
+// (docs/gemini-nano.md): it reads the note well, and what it gets wrong (a
+// task left out, a deadline on the wrong day) cannot be seen in the review.
 describe('a feature a provider is not offered', () => {
   const APPLE_MAIN = { enabled: true, provider: 'apple', apiKey: '', model: 'apple-on-device', baseUrl: '', features: { brainDump: true, aiSubtasks: true } };
+  const NANO_MAIN = { enabled: true, provider: 'nano', apiKey: '', model: 'gemini-nano-on-device', baseUrl: '', features: { brainDump: true, aiSubtasks: true } };
 
-  it('is Brain Dump on Apple Intelligence, and nothing else', () => {
+  it('is Brain Dump on the two on-device models, and nothing else', () => {
     expect(providerOffersFeature('apple', 'brainDump')).toBe(false);
-    for (const provider of ['openai', 'anthropic', 'gemini', 'openrouter', 'ollama', 'nano', 'custom']) expect(providerOffersFeature(provider, 'brainDump'), provider).toBe(true);
-    for (const feature of ['aiSubtasks', 'voiceTaskInput', 'durationEstimate', 'frameNudge', 'morningSummary', 'weeklySummary']) expect(providerOffersFeature('apple', feature), feature).toBe(true);
+    expect(providerOffersFeature('nano', 'brainDump')).toBe(false);
+    for (const provider of ['openai', 'anthropic', 'gemini', 'openrouter', 'ollama', 'custom']) expect(providerOffersFeature(provider, 'brainDump'), provider).toBe(true);
+    for (const provider of ['apple', 'nano']) {
+      for (const feature of ['aiSubtasks', 'voiceTaskInput', 'durationEstimate', 'frameNudge', 'morningSummary', 'weeklySummary']) expect(providerOffersFeature(provider, feature), `${provider} ${feature}`).toBe(true);
+    }
+  });
+
+  // MUTATION: take Gemini Nano out of the list, and the button is back on a
+  // phone whose only provider is the on-device model.
+  it('is off on a phone with Gemini Nano as the main provider, as the feature\'s own, and on again elsewhere', async () => {
+    await nanoDevice();
+    expect(aiFeatureOn(NANO_MAIN, 'brainDump')).toBe(false);
+    expect(aiFeatureOn(NANO_MAIN, 'aiSubtasks')).toBe(true);
+    // As the feature's own provider: off, and no fallback to the main one.
+    const own = { ...MAIN, featureProviders: { brainDump: { provider: 'nano', apiKey: '', baseUrl: '' } } };
+    expect(aiFeatureOn(own, 'brainDump')).toBe(false);
+    expect(aiConfigForFeature(own, 'brainDump').provider).toBe('nano');
+    // Given a provider that is offered it, with a key: on, on the same phone.
+    const elsewhere = withFeatureProvider(NANO_MAIN, 'brainDump', 'anthropic');
+    const keyed = { ...elsewhere, featureProviders: { brainDump: { ...elsewhere.featureProviders.brainDump, apiKey: 'sk-ant-own' } } };
+    expect(aiFeatureOn(keyed, 'brainDump')).toBe(true);
+    expect(aiFeatureOn(keyed, 'aiSubtasks')).toBe(true);
   });
 
   // MUTATION: leave the check out of aiFeatureOn, and the button is back on

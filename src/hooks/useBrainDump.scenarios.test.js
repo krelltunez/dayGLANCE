@@ -951,12 +951,26 @@ describe('on Gemini Nano', () => {
   });
   afterEach(() => { delete globalThis.window; resetGeminiNanoForTests(); });
 
-  it('is offered once the device has the model, with a name to read', () => {
+  // Brain Dump is not offered on this model (ai.js, `providerOffersFeature`;
+  // docs/gemini-nano.md): what it gets wrong cannot be seen in the review.
+  // The scenarios below call the analysis directly: they hold the path that
+  // is there for when a later model is tried.
+  // MUTATION: take the provider out of the list in ai.js, and the button is
+  // back on a phone whose provider is the on-device model.
+  it('is not offered there, with the model ready and the switch on, and the dialog does not open', () => {
     const h = mount({ aiConfig: NANO_CONFIG });
-    expect(h.app.brainDump.available).toBe(true);
+    expect(h.app.brainDump.available).toBe(false);
     expect(h.app.brainDump.provider).toBe('nano');
     expect(h.app.brainDump.model).toBe('Gemini Nano');
     expect(h.app.brainDump.light).toBe(true);
+    h.app.brainDump.openDialog(TEXT);
+    expect(h.app.brainDump.open).toBe(false);
+  });
+
+  it('is offered on such a phone once the feature has a provider of its own', () => {
+    const h = mount({ aiConfig: { ...NANO_CONFIG, featureProviders: { brainDump: { provider: 'anthropic', apiKey: 'sk-ant-own' } } } });
+    expect(h.app.brainDump.available).toBe(true);
+    expect(h.app.brainDump.provider).toBe('anthropic');
   });
 
   it('is not offered while the model is still to be downloaded', async () => {
