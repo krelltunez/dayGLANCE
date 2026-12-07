@@ -111,6 +111,15 @@ dump: "OpenAI for everything, Anthropic for Brain Dump".
   at all (`aiFeatureOn`). The user chose where a pasted text goes, so a
   missing key or an on-device model that is not available switches the
   feature off; it never sends the text to the main provider instead.
+- **A provider can be one the feature is not offered on**
+  (`providerOffersFeature`, `NOT_OFFERED` in `src/ai.js`). Today that is
+  Apple's on-device model (`docs/apple-intelligence.md`, "Brain Dump is not
+  offered"). `aiFeatureOn` asks it of the provider the feature would run
+  on, the main one or its own, so with Apple Intelligence there the feature
+  is off; given a provider of its own it is on, on the same device.
+  Settings names the reason under the switch and does not list such a
+  provider in the feature's menu. What was built for that provider stays,
+  switched off by the one entry.
 - AI as a whole is still switched on by the main provider: with no usable
   main provider there are no AI features, this one included.
 - Settings › AI, beneath the Brain Dump toggle: "Provider for Brain Dump"
@@ -252,8 +261,9 @@ against real dumps, not measured ones.
 | Existing projects listed in the prompt | 150, open only | 60 |
 | Existing tags listed | 50 | 50 |
 
-Apple's on-device model (`docs/apple-intelligence.md`) has a third set, sized
-by the window the device reports: about 1,000 tokens of text at the
+Apple's on-device model (`docs/apple-intelligence.md`) has a third set, kept
+for when the feature is offered there again ("Its own provider": today it
+is not), sized by the window the device reports: about 1,000 tokens of text at the
 documented 4,096, with 15 existing projects and 20 tags listed
 (`appleLimits`). Its window is shared by the prompt, the text and the answer,
 and overrunning it is an error rather than a shorter answer.

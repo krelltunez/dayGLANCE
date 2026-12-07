@@ -604,6 +604,7 @@
     "aiBrainDumpProviderSame": "Comme ci-dessus ({{provider}})",
     "aiBrainDumpProviderHint": "Le Vidage mental envoie son texte à {{provider}}, avec la clé ci-dessous. Tout le reste continue d’utiliser le fournisseur ci-dessus.",
     "aiBrainDumpProviderNeedsKey": "Saisissez une clé API pour {{provider}}. Le Vidage mental reste désactivé d’ici là.",
+    "aiBrainDumpNotOffered": "Le Vidage mental ne fonctionne pas encore avec {{provider}}. Choisissez ici un autre fournisseur pour cette fonction.",
     "aiBrainDumpModelDefault": "Par défaut ({{model}})",
     "aiWeeklySummary": "Résumé hebdomadaire",
     "aiSmartScheduling": "Planification intelligente",

@@ -604,6 +604,7 @@
     "aiBrainDumpProviderSame": "Igual ao de cima ({{provider}})",
     "aiBrainDumpProviderHint": "A Descarga mental envia o texto para {{provider}}, com a chave abaixo. Todo o resto continua no provedor acima.",
     "aiBrainDumpProviderNeedsKey": "Insira uma chave de API para {{provider}}. A Descarga mental fica desativada até lá.",
+    "aiBrainDumpNotOffered": "A Descarga mental ainda não funciona com {{provider}}. Escolha aqui outro provedor para ela.",
     "aiBrainDumpModelDefault": "Padrão ({{model}})",
     "aiWeeklySummary": "Resumo semanal",
     "aiSmartScheduling": "Agendamento inteligente",

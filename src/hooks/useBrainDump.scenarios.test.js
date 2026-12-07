@@ -673,12 +673,23 @@ describe('on the on-device model', () => {
   });
   afterEach(() => { delete globalThis.window; resetAppleIntelligenceForTests(); });
 
-  it('is offered once the device has the model, with a name to read', () => {
+  // Brain Dump is not offered on this model (ai.js, `providerOffersFeature`;
+  // docs/apple-intelligence.md): a flat list of titles is the most it could
+  // be made to give. The scenarios below still walk the whole path on it by
+  // calling the hook's `analyse`, so that what it took to get that far is
+  // held for the day a later model is tried: take the entry out of ai.js.
+  // MUTATION: take that entry out, and the dialog opens on a Mac.
+  it('is not offered there, with the device ready and the switch on, and the dialog does not open', () => {
     const h = mount({ aiConfig: APPLE_CONFIG });
+    expect(h.app.brainDump.available).toBe(false);
+    h.app.brainDump.openDialog('a long text shared from another app');
+    expect(h.app.brainDump.open).toBe(false);
+  });
+
+  it('is offered on such a device once the feature has a provider of its own', () => {
+    const h = mount({ aiConfig: { ...APPLE_CONFIG, featureProviders: { brainDump: { provider: 'anthropic', apiKey: 'sk-ant-own', baseUrl: '' } } } });
     expect(h.app.brainDump.available).toBe(true);
-    expect(h.app.brainDump.provider).toBe('apple');
-    expect(h.app.brainDump.model).toBe('Apple Intelligence');
-    expect(h.app.brainDump.light).toBe(true);
+    expect(h.app.brainDump.provider).toBe('anthropic');
   });
 
   it('is not offered while the device has no model to ask', async () => {

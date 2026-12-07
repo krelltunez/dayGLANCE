@@ -11,7 +11,7 @@ import { Key, Loader, Server, Wifi } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   aiConfigForFeature, aiHasCredentials, defaultModelFor, featureModel, featureProvider, isLightModel,
-  PROVIDER_LABELS, PROVIDER_MODELS, testConnection, withFeatureModel, withFeatureProvider,
+  PROVIDER_LABELS, PROVIDER_MODELS, providerOffersFeature, testConnection, withFeatureModel, withFeatureProvider,
 } from '../../ai.js';
 import { APPLE_PROVIDER } from '../../appleIntelligence.js';
 import { NANO_PROVIDER } from '../../geminiNano.js';
@@ -30,6 +30,9 @@ export default function BrainDumpProviderSettings({ aiConfig, setAiConfig, darkM
   const provider = config.provider;
   const onDevice = isOnDeviceProvider(provider);
   const ready = aiHasCredentials(config);
+  // The provider the feature would run on is not offered it (ai.js): the
+  // feature is off until another one is chosen here.
+  const offered = providerOffersFeature(provider, FEATURE);
   const input = `w-full px-3 py-1.5 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 ${darkMode ? 'bg-gray-700 text-white' : 'bg-white text-stone-900'} text-xs`;
 
   const label = (key) => (
@@ -72,11 +75,19 @@ export default function BrainDumpProviderSettings({ aiConfig, setAiConfig, darkM
             .filter((key) => key !== aiConfig.provider)
             // Listed only where the device could run it, as in the main list.
             .filter((key) => !isOnDeviceProvider(key) || key === provider || onDeviceOffered(key))
+            // And only where the feature runs. One saved before stays listed, with the notice below.
+            .filter((key) => key === provider || providerOffersFeature(key, FEATURE))
             .map((key) => <option key={key} value={key}>{label(key)}</option>)}
         </select>
       </div>
 
-      {own && (
+      {!offered && (
+        <p className="text-xs text-amber-500" data-ai-brain-dump-not-offered>
+          {t('settings.aiBrainDumpNotOffered', { provider: label(provider) })}
+        </p>
+      )}
+
+      {own && offered && (
         <>
           {onDevice
             ? <OnDeviceModelNotice provider={provider} textSecondary={textSecondary} />
@@ -161,7 +172,7 @@ export default function BrainDumpProviderSettings({ aiConfig, setAiConfig, darkM
 
       {/* The main Test Connection tests the main provider. A provider of the
           feature's own gets its own, with the feature's key and model. */}
-      {own && (
+      {own && offered && (
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"

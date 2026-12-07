@@ -186,6 +186,14 @@ The rules that are load-bearing, each covered by a test:
   the same answer to the same prompt, so its prompt is changed only on
   evidence from a run, and a change to a shared line is a change to its
   prompt too: check what it does to `nano` before rewording one.
+- **Brain Dump is not offered on Apple Intelligence** (`NOT_OFFERED` and
+  `providerOffersFeature` in `src/ai.js`, asked by `aiFeatureOn` of the
+  provider the feature would run on). At its best that model gave a flat
+  list and dropped the day from a title (`docs/apple-intelligence.md`). On
+  such a device the feature runs on a provider of its own or not at all,
+  and Settings says so. Everything built for `apple` below stays, tested
+  and switched off by that one entry: to try a later model, take the entry
+  out. Do not remove the Apple paths as dead code.
 - **A provider can be asked for less, in one place** (`structure` and
   `dates` in `limits.js`, on the context). Apple's model is asked for tasks
   alone and for no dates, because it filled projects and dates at random:

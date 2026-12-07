@@ -9,9 +9,10 @@ vi.mock('i18next', () => ({ default: { resolvedLanguage: 'en', language: 'en' } 
 
 import {
   aiComplete, aiConfigForFeature, aiConfigUsesProvider, aiFeatureOn, defaultModelFor, featureModel, featureProvider,
-  withFeatureModel, withFeatureProvider,
+  providerOffersFeature, withFeatureModel, withFeatureProvider,
 } from './ai.js';
 import { refreshAppleStatus, resetAppleIntelligenceForTests } from './appleIntelligence.js';
+import { refreshNanoStatus, resetGeminiNanoForTests } from './geminiNano.js';
 
 const MAIN = {
   enabled: true, provider: 'openai', apiKey: 'sk-main', model: 'gpt-4o-mini', baseUrl: '',
@@ -19,7 +20,23 @@ const MAIN = {
 };
 const OWN = { ...MAIN, featureProviders: { brainDump: { provider: 'anthropic', apiKey: 'sk-ant-own', baseUrl: '' } } };
 
-afterEach(() => { delete global.fetch; delete globalThis.window; resetAppleIntelligenceForTests(); });
+afterEach(() => { delete global.fetch; delete globalThis.window; resetAppleIntelligenceForTests(); resetGeminiNanoForTests(); });
+
+// A device that has Apple's model, and one that has Gemini Nano.
+const appleDevice = async () => {
+  globalThis.window = { webkit: { messageHandlers: { dgAppleIntelligence: {
+    postMessage: async () => JSON.stringify({ availability: 'available', contextSize: 4096 }),
+  } } } };
+  await refreshAppleStatus();
+};
+const nanoDevice = async () => {
+  const win = {};
+  win.DayGlanceGeminiNano = {
+    send: (callbackId) => Promise.resolve().then(() => win.__dgGeminiNanoDispatch(callbackId, JSON.stringify({ status: 'AVAILABLE', tokenLimit: 4000, sdk: 36 }))),
+  };
+  globalThis.window = win;
+  await refreshNanoStatus();
+};
 
 describe('reading the choice', () => {
   it('is the main provider until one is chosen', () => {
@@ -138,15 +155,50 @@ describe('whether the feature is on', () => {
   });
 
   it('follows the device when the feature\'s provider is the on-device model', async () => {
-    const apple = { ...MAIN, featureProviders: { brainDump: { provider: 'apple', apiKey: '', baseUrl: '' } } };
-    resetAppleIntelligenceForTests();
-    expect(aiFeatureOn(apple, 'brainDump')).toBe(false); // no device has answered
-    globalThis.window = { webkit: { messageHandlers: { dgAppleIntelligence: {
-      postMessage: async () => JSON.stringify({ availability: 'available', contextSize: 4096 }),
-    } } } };
-    await refreshAppleStatus();
-    expect(aiFeatureOn(apple, 'brainDump')).toBe(true);
-    expect(aiConfigForFeature(apple, 'brainDump')).toMatchObject({ provider: 'apple', model: 'apple-on-device' });
+    const nano = { ...MAIN, featureProviders: { brainDump: { provider: 'nano', apiKey: '', baseUrl: '' } } };
+    resetGeminiNanoForTests();
+    expect(aiFeatureOn(nano, 'brainDump')).toBe(false); // no device has answered
+    await nanoDevice();
+    expect(aiFeatureOn(nano, 'brainDump')).toBe(true);
+    expect(aiConfigForFeature(nano, 'brainDump')).toMatchObject({ provider: 'nano', model: 'gemini-nano-on-device' });
+  });
+});
+
+// Brain Dump is not offered on Apple's on-device model
+// (docs/apple-intelligence.md): what it could be made to return there is a
+// flat list of titles, which is not the feature.
+describe('a feature a provider is not offered', () => {
+  const APPLE_MAIN = { enabled: true, provider: 'apple', apiKey: '', model: 'apple-on-device', baseUrl: '', features: { brainDump: true, aiSubtasks: true } };
+
+  it('is Brain Dump on Apple Intelligence, and nothing else', () => {
+    expect(providerOffersFeature('apple', 'brainDump')).toBe(false);
+    for (const provider of ['openai', 'anthropic', 'gemini', 'openrouter', 'ollama', 'nano', 'custom']) expect(providerOffersFeature(provider, 'brainDump'), provider).toBe(true);
+    for (const feature of ['aiSubtasks', 'voiceTaskInput', 'durationEstimate', 'frameNudge', 'morningSummary', 'weeklySummary']) expect(providerOffersFeature('apple', feature), feature).toBe(true);
+  });
+
+  // MUTATION: leave the check out of aiFeatureOn, and the button is back on
+  // a Mac whose only provider is Apple Intelligence.
+  it('is off with that provider as the main one, with the device ready and the switch on', async () => {
+    await appleDevice();
+    expect(aiFeatureOn(APPLE_MAIN, 'brainDump')).toBe(false);
+    // The provider's other features are untouched.
+    expect(aiFeatureOn(APPLE_MAIN, 'aiSubtasks')).toBe(true);
+  });
+
+  it('is off with that provider as the feature\'s own, and never falls back to the main one', async () => {
+    await appleDevice();
+    const own = { ...MAIN, featureProviders: { brainDump: { provider: 'apple', apiKey: '', baseUrl: '' } } };
+    expect(aiFeatureOn(own, 'brainDump')).toBe(false);
+    expect(aiConfigForFeature(own, 'brainDump').provider).toBe('apple');
+  });
+
+  it('is on again once the feature is given a provider that is offered it', async () => {
+    await appleDevice();
+    const elsewhere = withFeatureProvider(APPLE_MAIN, 'brainDump', 'anthropic');
+    expect(aiFeatureOn(elsewhere, 'brainDump')).toBe(false); // no key yet
+    const keyed = { ...elsewhere, featureProviders: { brainDump: { ...elsewhere.featureProviders.brainDump, apiKey: 'sk-ant-own' } } };
+    expect(aiFeatureOn(keyed, 'brainDump')).toBe(true);
+    expect(aiConfigForFeature(keyed, 'brainDump')).toMatchObject({ provider: 'anthropic', apiKey: 'sk-ant-own' });
   });
 });
 

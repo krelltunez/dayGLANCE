@@ -604,6 +604,7 @@
     "aiBrainDumpProviderSame": "Wie oben ({{provider}})",
     "aiBrainDumpProviderHint": "Brain-Dump sendet seinen Text an {{provider}}, mit dem Schlüssel unten. Alles andere bleibt beim Anbieter oben.",
     "aiBrainDumpProviderNeedsKey": "Geben Sie einen API-Schlüssel für {{provider}} ein. Brain-Dump ist bis dahin aus.",
+    "aiBrainDumpNotOffered": "Brain-Dump funktioniert mit {{provider}} noch nicht. Wählen Sie hier einen anderen Anbieter dafür.",
     "aiBrainDumpModelDefault": "Standard ({{model}})",
     "aiWeeklySummary": "Wochenzusammenfassung",
     "aiSmartScheduling": "Intelligente Planung",

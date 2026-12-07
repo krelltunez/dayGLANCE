@@ -1,8 +1,9 @@
 # Apple Intelligence as an AI provider
 
 Status: built, compiled by CI, and **run on a Mac with the model** (December
-2026): Generate subtasks and Brain Dump both answer. Not yet run on an
-iPhone. See "What is verified" and "What the model is like".
+2026). Generate subtasks works. Brain Dump ran on it nine times and is
+**not offered on this provider**: see "Brain Dump is not offered". Not yet
+run on an iPhone. See "What is verified" and "What the model is like".
 
 ## Summary
 
@@ -13,9 +14,10 @@ own language model, the one behind the system's writing tools, called through
 the Foundation Models framework. No key, no account, no cost, and the text
 never leaves the device.
 
-It is a small model with a small window, so it suits the short features and
-takes about a page in Brain Dump. It is a provider like the others: every
-feature that calls `aiComplete` or `aiJSON` works with it unchanged.
+It is a small model with a small window, so it suits the short features. It
+is a provider like the others: a feature that calls `aiComplete` or `aiJSON`
+works with it unchanged. The one exception is Brain Dump, which is not
+offered on it (next section but one).
 
 ## Where it is offered
 
@@ -35,6 +37,45 @@ The AI settings are per device (`day-planner-ai-config` is a device setting),
 so choosing it on the phone changes nothing on Android or the web. A config
 restored from a backup onto a device without the model keeps the choice
 visible, with the reason, and every feature locked.
+
+## Brain Dump is not offered
+
+Brain Dump does not run on this provider. With Apple Intelligence as the
+provider the feature is off, whatever its switch says: no button in the
+GLANCE panel, and a long text shared to the app opens the Add-task form as
+it does with the feature off. Settings says so under the Brain Dump switch
+("Brain Dump does not work with Apple Intelligence yet. Choose another
+provider for it here."), and the menu beside that line is the way to use
+it on such a device: Brain Dump takes a provider of its own
+(`docs/brain-dump-spec.md`, "Its own provider"), and every other feature
+stays on Apple's model. Apple Intelligence is not listed in that menu.
+
+Why, from nine runs on a Mac ("What the model is like"):
+
+- What it gives, at its best, is a flat list of tasks. It cannot be asked
+  for goals, projects or dates: it filled each of them at random, so each
+  was taken away. Sorting a page into projects under a goal, with the
+  dates the page names, is what Brain Dump is for.
+- It rewrites a title and drops what the user wrote in it: "call the
+  dentist Tuesday at 3pm" came back as "Call the dentist", and with no
+  date field the day was then nowhere in what Create makes.
+- The one result that was good (all thirteen tasks, twice) rests on two
+  runs of one build on one Mac, and on asking a paragraph at a time, which
+  costs a call per paragraph. Before that, seven runs found 1, 9, 9, 4, 9,
+  12 and 1 of thirteen.
+
+The other providers, Android's on-device model among them, do not do these
+things, so nothing in the app was changed to make up for them.
+
+It is one entry, `NOT_OFFERED` in `src/ai.js`, read by
+`providerOffersFeature` and so by `aiFeatureOn`, which every entry point
+asks. Nothing built for this provider was removed: the limits
+(`appleLimits`), tasks alone and no dates (`structure`, `dates`), the parts
+(`src/brainDump/parts.js`), the schema and the priority check are in place
+and tested, and the scenarios in `useBrainDump.scenarios.test.js` still run
+the analysis on this provider directly. To try a later model, take the
+entry out and run the same note: the rules below marked "In Brain Dump"
+describe what then happens.
 
 ## How it is reached
 
@@ -109,6 +150,8 @@ providers. Nothing is remembered between calls.
   answer heated a stove to 350°F.
 - **In Brain Dump it is asked for tasks alone, and for no dates**
   (`structure` and `dates` in `appleLimits`, `src/brainDump/limits.js`).
+  Brain Dump is not offered on this provider today ("Brain Dump is not
+  offered"); this rule and the next are what is in place for when it is.
   This model fills a field it is given with whatever is nearest:
   - Shown the user's projects, it filed nine tasks under five of them, one
     after the other in the order they were listed, whatever the task was.
@@ -243,8 +286,9 @@ Apple documents 4,096 tokens; `SystemLanguageModel.contextSize` reports the
 device's own (read where the SDK has it, 26.4 and later), and the app sizes by
 that when it is given.
 
-Brain Dump (`appleLimits` in `src/brainDump/limits.js`): the prompt and its
-lists are budgeted 1,600 tokens; of the rest the text gets two fifths and the
+Brain Dump, not offered on this provider today (`appleLimits` in
+`src/brainDump/limits.js`): the prompt and its lists are budgeted 1,600
+tokens; of the rest the text gets two fifths and the
 answer three fifths.
 
 | Window | Text | Existing projects listed | Existing tags listed |
@@ -364,18 +408,20 @@ runs were on one build.
   the contractor quotes, the countertop, the electrician. An empty list is
   allowed, and this model fills a field it is given. **Open.**
 
-So with this provider the tasks are there, and the review is for the rest.
-What it gives is a list of tasks, in the Inbox and without dates: file them
-and date them there before pressing Create, look under Source for a day the
-title dropped, and take off the tags that say nothing. Before the text was
-asked about in parts, whether a task came ticked said little; on the two
-runs since, the ticks were right.
+So at its best this provider gives a list of tasks, in the Inbox and
+without dates, some of them without the day the user wrote (the rule on
+titles, above), for the user to file and date by hand. That is a first
+pass, not what Brain Dump is for, and it rests on two runs. Brain Dump is
+not offered on this provider ("Brain Dump is not offered"). The record
+above is what a later model is to be held against.
 
 ## What is verified
 
 - The web layer, by tests: status, error classification, cancellation, the
   gate, Brain Dump end to end over a scripted shell
-  (`src/appleIntelligence.test.js`, `useBrainDump.scenarios.test.js`).
+  (`src/appleIntelligence.test.js`, `useBrainDump.scenarios.test.js`), and
+  that Brain Dump is not offered on this provider and is on one of its own
+  (`src/ai.featureProvider.test.js`, `BrainDumpProviderSettings.test.jsx`).
 - The Mac plumbing, by tests: the wire protocol and the packaging
   (`electron/intelligenceProtocol.test.ts`, `intelligencePackaging.test.ts`).
 - The Swift, by CI (`ios.yml`, Xcode 26.3): the app compiles with the bridge;
@@ -423,5 +469,9 @@ On a Mac with Apple Intelligence the second prints the model's answer.
   protocol (iOS 27) lets an app run a model it ships or downloads itself
   (MLX, Core AI). That is a multi-gigabyte download the app would have to
   manage; Ollama already covers it.
+- **Brain Dump on a later model.** Take `apple` out of `NOT_OFFERED` in
+  `src/ai.js` and run the note again. What would make it worth offering:
+  projects and dates it can be trusted with, and titles that keep what the
+  user wrote.
 - **Siri.** A "Brain Dump this" App Intent would feed the same queue sharing
   does (`useSharedText`).
