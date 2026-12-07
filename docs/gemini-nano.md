@@ -1,8 +1,10 @@
 # Gemini Nano as an AI provider
 
 Status: built, compiled and unit-tested by CI, and **run on a Samsung phone
-with the model** (December 2026): Brain Dump answers, and well. See "What the
-model is like" and "What is verified".
+with the model** (December 2026). Brain Dump ran on it about a dozen times
+and is **not offered on this provider**: see "Brain Dump is not offered" and
+"What the model is like". The short features are offered and have not been
+run on a phone yet ("What is verified").
 
 ## Summary
 
@@ -14,12 +16,11 @@ account, no cost, and the text never leaves the device.
 
 It is the Android counterpart of Apple Intelligence
 (`docs/apple-intelligence.md`) and follows the same design: a provider like
-the others, so every feature that calls `aiComplete` or `aiJSON` works with it
-unchanged, and it can be Brain Dump's own provider while a hosted one does the
-rest (`docs/brain-dump-spec.md`, "Its own provider").
+the others, so a feature that calls `aiComplete` or `aiJSON` works with it
+unchanged. The one exception is Brain Dump, which is not offered on it (next
+section but one).
 
-It is a small model with a small input limit, so it suits the short features
-and takes about a page in Brain Dump.
+It is a small model with a small input limit, so it suits the short features.
 
 ## Where it is offered
 
@@ -49,6 +50,53 @@ model**. It carries on if the app is closed, and Settings follows it.
 The AI settings are per device, so choosing it on the phone changes nothing
 elsewhere. A config restored from a backup onto a device without the model
 keeps the choice visible, with the reason, and every feature locked.
+
+## Brain Dump is not offered
+
+Brain Dump does not run on this provider. With Gemini Nano as the provider
+the feature is off, whatever its switch says: no button in the GLANCE panel,
+and a long text shared to the app opens the Add-task form. Settings says so
+under the Brain Dump switch ("Brain Dump does not work with Gemini Nano yet.
+Choose another provider for it here."), and the menu beside that line is the
+way to use it on such a phone: Brain Dump takes a provider of its own
+(`docs/brain-dump-spec.md`, "Its own provider"), and every other feature
+stays on the device. Gemini Nano is not listed in that menu.
+
+Why, from the runs on a phone ("What the model is like"). This model reads a
+page far better than Apple's: it finds the tasks, makes the goal and the
+projects, and ignores an instruction planted in the note. It is not offered
+because of what a person cannot see in the review:
+
+- **A task left out, with nothing to say so.** Twice: two of thirteen with
+  one wording of the prompt, the note's one urgent item among them, and on
+  the last run the one line addressed to a project.
+- **A deadline on the wrong day.** "Tuesday at 3pm", read on a Monday, came
+  back due on the Wednesday. An earlier run had it due on the day the note
+  was read. A wrong date looks exactly like a right one.
+- **A deadline it had found the day before, gone.** "By Dec 18" was on the
+  abstract on every run until the last, which gave it none.
+- **Structure that comes and goes.** The conference project was made on one
+  day and not on the next; the kitchen project was hung on the wrong goal;
+  the line meant for an existing project was filed in a new one.
+- **None of it holds still.** The answer is the same for the same prompt and
+  different for one changed word in the note, or for the next day's date,
+  which the prompt carries. So a fix proved on one run of one note says
+  little about the next note.
+
+What could be checked in the app was: priorities it guessed
+(`ratedInText`), quotes it left out (`taskEvidence`), a rule's wording that
+cost it tasks (`priorityRule`, and the prompt held in
+`src/brainDump/fixtures`). What is left cannot be checked without a second
+reading of the text by something that reads better.
+
+It is one entry, `NOT_OFFERED` in `src/ai.js`, read by
+`providerOffersFeature` and so by `aiFeatureOn`, which every entry point
+asks. Nothing built for this provider was removed: the limits
+(`nanoLimits`), the brief priority rule, the priority check, the pinned
+prompt and the scenarios in `useBrainDump.scenarios.test.js`, which still
+run the analysis on this provider directly. To try a later model, take the
+entry out and run the same note: the record below is what to hold it
+against.
 
 ## How it is reached
 
@@ -140,7 +188,8 @@ The input has a limit of its own, about 4,000 tokens, and the answer a
 ceiling of its own, 4,096. The device reports its input limit
 (`getTokenLimit`), and the app sizes by that when it is given.
 
-Brain Dump (`nanoLimits` in `src/brainDump/limits.js`): the prompt and its
+Brain Dump, not offered on this provider today (`nanoLimits` in
+`src/brainDump/limits.js`): the prompt and its
 lists are budgeted 1,600 tokens, and the text gets three fifths of the rest.
 Not all of it, because the token estimate is rough and the answer to a full
 page has to fit its ceiling.
@@ -262,19 +311,25 @@ run to run, so one run is not proof of what a change did:
   stands on its quote, or on notes that are the text's own words, or on a
   title that is a whole line of the text (`taskEvidence` in
   `src/brainDump/proposal.js`; `docs/brain-dump-spec.md`, "Validation").
-  Replayed against the note, that ticks the nine. **Not yet run on the
-  phone with that.**
+  Replayed against the note, that ticks the nine, and on the phone the
+  next morning every row came ticked but one the user already had.
+- **The next day's run was a different answer.** Same note, same
+  instructions, the date one day on. Fourteen rows: the summary for
+  dayGLANCE was not there; no conference project was made, and its four
+  tasks were in the Inbox; the abstract was High and had lost "Due Dec
+  18"; and "call the dentist Tuesday at 3pm", read on Monday the 7th, was
+  due on the 9th, a Wednesday. Nothing in the review marks any of the
+  four.
 - **Its tags are guesses.** Contractor quotes for a kitchen were tagged
   `automotive` on the first run and again on the latest; the runs between
   were sensible.
 
-So with this provider the review is for the doubtful items and for where a
-task was filed, and it is worth a look back at the text for what is not
-there: one wording of one rule left two tasks out. The summary meant for an
-existing project has been filed in the new kitchen project more than once,
-with the project named in the note and without. With the weekdays named, the
-dentist's Tuesday came back as the right date twice and as no date on the
-latest runs; "by Friday" never got one. Dates have to be checked by hand.
+So this provider gives a good first reading and an unreliable one: most of
+a page, most days, with a task missing or a date wrong on some of them and
+no mark on the row. A review cannot show what is not in it, and a wrong
+deadline reads like a right one. Brain Dump is not offered on this provider
+("Brain Dump is not offered"). The record above is what a later model is to
+be held against.
 
 ## What is verified
 
