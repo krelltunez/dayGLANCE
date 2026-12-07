@@ -102,6 +102,12 @@ export function nanoLimits(tokenLimit) {
     maxOutputTokens: NANO_MAX_OUTPUT_TOKENS,
     numCtx: undefined,
     ...ON_DEVICE,
+    // The prompt's priority rule in its earlier, shorter wording
+    // (ai-prompts.js). With the longer one this model left two tasks out,
+    // the note's one urgent item among them, the same two on three runs;
+    // with the shorter one it found all thirteen, and guessed priorities,
+    // which `ratedInText` now drops.
+    priorityRule: 'brief',
     maxExistingProjects: roomy ? 40 : 15,
     maxExistingTags: roomy ? 50 : 20,
   });

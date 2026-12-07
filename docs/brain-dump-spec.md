@@ -376,7 +376,11 @@ keys are new ones from this reply.
   one the note calls urgent, its word for "not urgent"), and a deadline is
   not a priority (it gave Medium to the one task with "by Friday"). It
   guessed three on the run after that, so for the on-device models the rule
-  is also enforced (Validation).
+  is also enforced (Validation). That longer line also cost Gemini Nano two
+  tasks, the urgent one among them (`docs/gemini-nano.md`), so that
+  provider is sent the line as it stood before it: "0, unless the text
+  itself says how urgent or important THAT item is: then 1 low, 2 medium, 3
+  high" (`priorityRule` in `limits.js`, on the context).
 - `tags`: zero to two, from the vocabulary where one fits.
 - Prefer an existing project. Create a project only for several related tasks
   toward one deliverable. Create a goal only when the text states an outcome

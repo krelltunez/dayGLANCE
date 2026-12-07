@@ -147,6 +147,25 @@ describe('brain dump prompts', () => {
     }
   });
 
+  // That rule cost Gemini Nano two tasks: the note's one urgent, dated item
+  // and one beside it were left out on three runs running, and had been
+  // found on every run with the wording before it (docs/gemini-nano.md).
+  // So a provider can be given the earlier wording, and it is that wording
+  // to the letter: this model gives the same answer to the same prompt, and
+  // this is the prompt it found all thirteen with.
+  // MUTATION: give every provider the full rule, and the phone is back to
+  // eleven.
+  it('gives a provider the brief priority rule where the full one cost it tasks', () => {
+    for (const variant of [context, { ...context, structure: false }]) {
+      const line = brainDumpSystemPrompt({ ...variant, priorityRule: 'brief' }).split('\n').find((l) => l.startsWith('- "priority"'));
+      expect(line).toBe('- "priority": 0, unless the text itself says how urgent or important THAT item is: then 1 low, 2 medium, 3 high. Never estimate one: most tasks are 0.');
+      // Nothing else in the prompt differs.
+      const full = brainDumpSystemPrompt({ ...variant, priorityRule: 'full' });
+      expect(brainDumpSystemPrompt({ ...variant, priorityRule: 'brief' }).split('\n').filter((l, i) => l !== full.split('\n')[i])).toEqual([line]);
+      expect(brainDumpSystemPrompt(variant)).toBe(full);
+    }
+  });
+
   // A goal copied out of its sentence reads "have the kitchen renovation
   // completely finished".
   it('asks for a goal\'s title as a short name, not its sentence', () => {

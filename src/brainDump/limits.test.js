@@ -75,6 +75,14 @@ describe('the on-device model', () => {
     expect(appleLimits(8192).maxExistingProjects).toBeGreaterThan(appleLimits(4096).maxExistingProjects);
   });
 
+  // The full priority rule cost Gemini Nano two tasks (docs/gemini-nano.md).
+  // Apple's model found all thirteen with it, twice, so its prompt is left
+  // as it was.
+  it('leaves the brief priority rule to Gemini Nano alone', () => {
+    expect(limitsFor('nano').priorityRule).toBe('brief');
+    for (const provider of ['apple', 'openai', 'anthropic', 'gemini', 'ollama', 'custom']) expect(limitsFor(provider).priorityRule).toBeUndefined();
+  });
+
   // Both on-device models estimate priorities whatever the prompt says, so
   // theirs are checked against the text (rated.js). A hosted model is not
   // held to a word list.

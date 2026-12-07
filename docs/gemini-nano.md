@@ -216,21 +216,34 @@ run to run, so one run is not proof of what a change did:
   again: a priority from this model stands only where the text beside the
   item rates it (`ratedInText` in `nanoLimits`, `src/brainDump/rated.js`;
   `docs/brain-dump-spec.md`, "Validation"). On this note that leaves High
-  on the abstract and nothing on the rest. Not yet run on the phone; on
-  the Mac, Apple's model under the same check gave High to the abstract and
-  to nothing else, twice.
-- **It does not always find everything.** After four runs with all
-  thirteen, the next returned eleven: the abstract (the note's one urgent,
-  dated item) and "book flights and a hotel" were not there, and nothing
-  said so. The same run left out the standing desk the note itself doubts,
-  and nothing that is someone else's to do.
+  on the abstract and nothing on the rest. Run twice on the phone: no task
+  had a priority it should not have, the quotes, the countertop and the
+  library books among them. On the Mac, Apple's model under the same check
+  gave High to the abstract and to nothing else, twice.
+- **It gives the same answer to the same prompt.** Three runs on two
+  builds whose prompts were the same came back alike to the last tag. So,
+  unlike Apple's model, one run of this one does say what a change to the
+  prompt did.
+- **A rule can cost it a task.** After four runs with all thirteen, the
+  next three returned eleven, the same eleven: the abstract (the note's one
+  urgent, dated item) and "book flights and a hotel" were not there, and
+  nothing said so. Between the two the prompt differs in one line: the
+  priority rule had been lengthened to answer each of its guesses ("a
+  deadline is not a priority, and an item beside an urgent one is still
+  0"). Told what not to rate, it left out the item it would have rated. So
+  this model is sent the rule as it stood before, word for word
+  (`priorityRule: 'brief'` in `nanoLimits`; a test holds the two prompts
+  equal but for that line), and its guesses are dropped by the check above
+  instead. **Not yet run on the phone with that.** The same runs left out
+  the standing desk the note itself doubts, and nothing that is someone
+  else's to do.
 - **Its tags are guesses.** Contractor quotes for a kitchen were tagged
   `automotive` on the first run and again on the latest; the runs between
   were sensible.
 
 So with this provider the review is for the doubtful items and for where a
 task was filed, and it is worth a look back at the text for what is not
-there: one run in five left two tasks out. With the weekdays named, the
+there: one wording of one rule left two tasks out. With the weekdays named, the
 dentist's Tuesday came back as the right date twice; "by Friday" never got
 one and has to be added by hand.
 
