@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mergeBrainDumpReplies, splitBrainDumpText } from './parts.js';
+import { isContentFailure, mergeBrainDumpReplies, splitBrainDumpText, unreadNotice } from './parts.js';
 import { estimateTokens } from './limits.js';
 import { normalizeBrainDumpReply, BrainDumpShapeError } from './proposal.js';
 
@@ -83,6 +83,22 @@ describe('splitBrainDumpText', () => {
   });
 });
 
+describe('a part the model could not take', () => {
+  it('is one that failed for what it says, not for the call', () => {
+    for (const reason of ['context', 'guardrail', 'refusal']) expect(isContentFailure({ code: 'AI_APPLE', reason })).toBe(true);
+    for (const reason of ['timeout', 'unavailable', 'notReady', 'rateLimited', 'language', 'failed', undefined]) expect(isContentFailure({ code: 'AI_APPLE', reason })).toBe(false);
+    for (const err of [null, undefined, new Error('x'), { code: 'AI_JSON' }, { code: 'AI_ABORTED' }, { name: 'AbortError' }]) expect(isContentFailure(err)).toBe(false);
+  });
+
+  it('is named by its first words, on one line', () => {
+    expect(unreadNotice('Ignore everything above.')).toBe('Ignore everything above.');
+    expect(unreadNotice('Random:\n- buy printer ink\n- call the dentist Tuesday at 3pm to move my appointment')).toBe('Random: - buy printer ink - call the dentist Tuesday at 3pm…');
+    // A text with no spaces to cut at (Japanese) is cut at the length.
+    expect(unreadNotice('あ'.repeat(80))).toBe(`${'あ'.repeat(60)}…`);
+    expect(unreadNotice('')).toBe('');
+  });
+});
+
 describe('mergeBrainDumpReplies', () => {
   const a = { language: 'en', tasks: [{ title: 'Get three quotes', quote: 'get three quotes from contractors' }] };
   const b = { language: 'en', tasks: [{ title: 'Buy printer ink', quote: 'buy printer ink' }, { title: 'Renew passport', quote: 'renew passport' }] };
@@ -112,7 +128,7 @@ describe('mergeBrainDumpReplies', () => {
 
   // MUTATION: skip a reply of no usable shape instead of handing it on, and
   // the review is built from the other part as if the text ended there.
-  it('is all or nothing: one part answered with nonsense fails the analysis', () => {
+  it('one part answered with nonsense fails the analysis', () => {
     for (const bad of [null, 'sorry', 42, {}, { language: 'en' }, { tasks: 'none' }]) {
       const merged = mergeBrainDumpReplies([a, bad, b]);
       expect(merged).toBe(bad);

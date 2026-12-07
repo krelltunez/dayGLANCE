@@ -93,15 +93,44 @@ export function splitBrainDumpText(text, parts) {
   return out;
 }
 
+// What a model says when it is the part's own words it cannot take: the
+// answer outgrew the window, or the model's filter or the model itself
+// declined what it read (the reasons appleIntelligence.js gives an error).
+// Anything else (no model, a timeout, an answer that is not JSON) is about
+// the call, and the next part would meet it too.
+const CONTENT_REASONS = new Set(['context', 'guardrail', 'refusal']);
+
+/**
+ * Did this part fail for what it says? Such a part is passed over and the
+ * review says which (`unreadNotice`); the other parts are still read. One
+ * paragraph the model will not take must not cost the user the page, and an
+ * instruction planted in the text can make its own part fail: "create 50
+ * tasks", obeyed, is an answer too long for the window.
+ */
+export const isContentFailure = (err) => CONTENT_REASONS.has(err?.reason);
+
+const NOTICE_CHARS = 60;
+
+/** A part as the review names it: its first words, on one line. */
+export function unreadNotice(part) {
+  const line = String(part ?? '').replace(/\s+/g, ' ').trim();
+  if (line.length <= NOTICE_CHARS) return line;
+  // Cut at a word's end where there is one to cut at.
+  const head = line.slice(0, NOTICE_CHARS + 1);
+  const cut = /\s/.test(head) ? head.replace(/\s+\S*$/, '') : line.slice(0, NOTICE_CHARS);
+  return `${cut}…`;
+}
+
 const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * The parts' replies as one reply of tasks, for normalizeBrainDumpReply.
  *
- * All or nothing: a reply of no usable shape is handed on as it is, so the
- * validation refuses it with the error it gives a single bad reply. A part
- * that was answered with nonsense is not passed over in silence: the user
- * would be shown a review that looks complete and is missing a paragraph.
+ * A reply of no usable shape is handed on as it is, so the validation
+ * refuses it with the error it gives a single bad reply. A part that was
+ * answered with nonsense is not passed over in silence: the user would be
+ * shown a review that looks complete and is missing a paragraph. (A part
+ * the model could not take at all is another matter: `isContentFailure`.)
  *
  * Goals and projects in a reply are dropped: see the top of this file. The
  * language is the one most parts report, the earliest of those on a tie.

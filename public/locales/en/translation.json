@@ -3081,6 +3081,7 @@
     "include": "Include",
     "titleLabel": "Title",
     "noticeDropped": "Items left out because there were too many: {{n}}",
+    "noticeUnread": "Parts of the text the model could not read: {{n}}",
     "refused": "Something changed while you were reviewing. The items affected were moved; check them and create again.",
     "countGoals": "Goals: {{n}}",
     "countProjects": "Projects: {{n}}",

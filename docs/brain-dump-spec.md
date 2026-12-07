@@ -264,8 +264,11 @@ eight calls at most, one after the other. Asked about a page at once, an
 instruction planted in the note's last line was twice its whole answer; in
 parts such a line can spoil its own paragraph and no other. The replies'
 tasks are put together and go through Validation as a single reply, against
-the whole text, so every rule there holds unchanged. A part that fails
-fails the analysis. Only a provider asked for tasks alone can be asked this
+the whole text, so every rule there holds unchanged. A part the model
+cannot take for what it says (too long an answer, a refusal) is passed over
+and the review names it by its first words (`notices.unread`); any other
+failure fails the analysis, and so does a text in which nothing was read or
+found. Only a provider asked for tasks alone can be asked this
 way: a reply's goals and projects carry keys that mean nothing outside it.
 
 Gemini Nano, Android's on-device model (`docs/gemini-nano.md`), has a fourth:

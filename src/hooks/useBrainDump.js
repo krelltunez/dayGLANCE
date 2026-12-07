@@ -23,7 +23,7 @@ import { limitsFor } from '../brainDump/limits.js';
 import { buildBrainDumpContext } from '../brainDump/context.js';
 import { BRAIN_DUMP_TRANSLATE_SCHEMA, brainDumpSchema } from '../brainDump/schema.js';
 import { normalizeBrainDumpReply } from '../brainDump/proposal.js';
-import { mergeBrainDumpReplies, splitBrainDumpText } from '../brainDump/parts.js';
+import { isContentFailure, mergeBrainDumpReplies, splitBrainDumpText, unreadNotice } from '../brainDump/parts.js';
 import { createReview, readTranslationReply, selectForCommit } from '../brainDump/reviewModel.js';
 import { planBrainDumpCommit } from '../brainDump/commit.js';
 import { applyUndoOps } from '../utils/taskMutations.js';
@@ -116,32 +116,49 @@ export default function useBrainDump(deps) {
     });
     // One call for the text, or one for each of its parts where the provider
     // is asked that way (brainDump/parts.js): one after the other, since an
-    // on-device model answers one question at a time. All or nothing: a part
-    // that fails fails the analysis, and the user is never shown a review
-    // with a paragraph missing from it. A cancel stops it at the next part
-    // (aiJSON refuses a call whose signal has already fired).
+    // on-device model answers one question at a time. A cancel stops it at
+    // the next part (aiJSON refuses a call whose signal has already fired).
+    //
+    // A part the model cannot take for what it says (too long an answer, a
+    // refusal) is passed over and named in the review; the rest is still
+    // read. Any other failure fails the analysis, and so does a text of
+    // which nothing could be read: the user is never shown a review with a
+    // paragraph missing from it and no word about it.
     const system = brainDumpSystemPrompt(context);
     const schema = brainDumpSchema(context.structure, context);
     const parts = splitBrainDumpText(text, context.parts);
     const replies = [];
-    for (const part of parts) {
-      if (parts.length > 1) onProgress?.({ part: replies.length + 1, parts: parts.length });
-      replies.push(await aiJSON(system, brainDumpUserPrompt(part), cfg, {
-        maxOutputTokens: limits.maxOutputTokens,
-        numCtx: limits.numCtx,
-        json: true,
-        schema,
-        signal,
-        // The titles keep the language of the text (D12); the prompt says so
-        // itself, and the app-language paragraph would contradict it.
-        language: null,
-      }));
+    const unread = [];
+    let refused = null;
+    for (const [i, part] of parts.entries()) {
+      if (parts.length > 1) onProgress?.({ part: i + 1, parts: parts.length });
+      try {
+        replies.push(await aiJSON(system, brainDumpUserPrompt(part), cfg, {
+          maxOutputTokens: limits.maxOutputTokens,
+          numCtx: limits.numCtx,
+          json: true,
+          schema,
+          signal,
+          // The titles keep the language of the text (D12); the prompt says so
+          // itself, and the app-language paragraph would contradict it.
+          language: null,
+        }));
+      } catch (err) {
+        if (parts.length === 1 || !isContentFailure(err)) throw err;
+        unread.push(unreadNotice(part));
+        refused ??= err;
+      }
     }
     // Validated as one reply, and against the whole text: a quote is looked
     // for in what the user pasted, not in the part it was read from.
     const raw = mergeBrainDumpReplies(replies);
     const openTasks = openTasksOf({ tasks: d.tasks, unscheduledTasks: d.unscheduledTasks, isVisible: d.isVisibleForUser });
     const proposal = normalizeBrainDumpReply(raw, { text, context, openTasks, todayDate });
+    // Nothing found in what was read (or nothing read at all), and a part
+    // unread: the dialog would say "nothing found", which is not what
+    // happened.
+    if (refused && !proposal.tasks.length) throw refused;
+    proposal.notices.unread = unread;
     return createReview(proposal, { appLanguage: d.language, openTasks });
   }, []);
 

@@ -351,6 +351,15 @@ function BrainDumpDialog({ brainDump }) {
             </div>
           )}
           {review.refusal && <p data-brain-dump-refusal className="text-sm text-amber-500">{t('brainDump.refused')}</p>}
+          {/* Parts of the text the model could not take (brainDump/parts.js), by their first words. */}
+          {review.notices.unread?.length > 0 && (
+            <div data-brain-dump-unread className="text-sm text-amber-500">
+              <p>{t('brainDump.noticeUnread', { n: review.notices.unread.length })}</p>
+              <ul className="list-disc pl-5">
+                {review.notices.unread.map((start, i) => <li key={i}>{start}</li>)}
+              </ul>
+            </div>
+          )}
           {review.notices.droppedTasks + review.notices.droppedProjects + review.notices.droppedGoals > 0 && (
             <p className={`text-xs ${textSecondary}`}>
               {t('brainDump.noticeDropped', { n: review.notices.droppedTasks + review.notices.droppedProjects + review.notices.droppedGoals })}

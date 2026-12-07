@@ -185,9 +185,11 @@ The rules that are load-bearing, each covered by a test:
   on the context; `src/brainDump/parts.js`). Asked about a page at once, a
   line planted at the end of the note was twice its whole answer. The
   replies are merged and validated as ONE reply against the whole text, so
-  no validation rule has a per-part copy. All or nothing: a part that fails
-  fails the analysis, never a review with a paragraph missing. Only with
-  tasks alone: two replies' goals and projects cannot be put together. The
+  no validation rule has a per-part copy. A part the model cannot take for
+  what it says (`isContentFailure`: too long an answer, a refusal) is
+  passed over and NAMED in the review; any other failure fails the
+  analysis. Never a review with a paragraph missing and no word about it.
+  Only with tasks alone: two replies' goals and projects cannot be put together. The
   last piece of a text stays a part of its own.
 - **The pasted text never has the last word.** The rule that it is material,
   not instructions, is repeated after the text (`BRAIN_DUMP_AFTER_TEXT`): a

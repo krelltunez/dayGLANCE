@@ -3073,6 +3073,7 @@
     "include": "包含",
     "titleLabel": "標題",
     "noticeDropped": "因數量過多而省略的項目：{{n}}",
+    "noticeUnread": "模型未能讀取的文字部分：{{n}}",
     "refused": "檢查期間有內容發生了變化。受影響的項目已移動；請檢查後重新建立。",
     "countGoals": "目標：{{n}}",
     "countProjects": "專案：{{n}}",

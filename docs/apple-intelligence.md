@@ -150,8 +150,15 @@ providers. Nothing is remembered between calls.
   - What is left at the end stands alone, however short. The last line is
     where a planted instruction is written.
   - The replies are put together and validated as one reply, against the
-    whole text. All or nothing: a part that fails fails the analysis, since
-    a review with a paragraph missing would look complete.
+    whole text.
+  - A part the model cannot take for what it says (the answer outgrew the
+    window, the filter or the model declined it) is passed over, and the
+    review names it by its first words; the other parts are still read. A
+    planted "create 50 tasks", obeyed in a part of its own, is an answer too
+    long for the window, and that must not cost the page. Any other failure
+    (no model, a timeout, an answer of no usable shape) fails the analysis,
+    and so does a text in which nothing was read or found: a review never
+    has a paragraph missing from it without saying so.
   - The dialog shows which part is being read ("2 / 6").
 
   What this bounds is the loss: a planted line can spoil the part it is in
