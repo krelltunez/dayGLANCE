@@ -351,6 +351,10 @@ keys are new ones from this reply.
   email is last Friday. Never invent one.
 - `duration`: one of 15, 30, 45, 60, 90, 120, 180, 240, or `null` to take the
   default.
+- `priority`: 0, unless the text itself says how urgent or important that
+  item is. Never estimated. The line opens with the 0: a small model takes
+  what a line opens with, and Gemini Nano, told the scale first and the rule
+  after it, gave a level to nearly every task.
 - `tags`: zero to two, from the vocabulary where one fits.
 - Prefer an existing project. Create a project only for several related tasks
   toward one deliverable. Create a goal only when the text states an outcome

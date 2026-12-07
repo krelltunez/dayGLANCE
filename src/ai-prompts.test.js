@@ -131,6 +131,17 @@ describe('brain dump prompts', () => {
     });
   });
 
+  // Gemini Nano gave High, Medium and Low to tasks of a note that calls one
+  // thing urgent. The rule was there ("only from urgency the text states"),
+  // after the scale; a small model takes what a line opens with, so the line
+  // opens with the answer for most tasks.
+  it('states a priority of 0 first, and a level only for urgency the text itself states', () => {
+    for (const variant of [context, { ...context, structure: false }, { ...context, dates: false, existing: false }]) {
+      const line = brainDumpSystemPrompt(variant).split('\n').find((l) => l.startsWith('- "priority"'));
+      expect(line).toBe('- "priority": 0, unless the text itself says how urgent or important THAT item is: then 1 low, 2 medium, 3 high. Never estimate one: most tasks are 0.');
+    }
+  });
+
   // A goal copied out of its sentence reads "have the kitchen renovation
   // completely finished".
   it('asks for a goal\'s title as a short name, not its sentence', () => {

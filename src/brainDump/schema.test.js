@@ -76,6 +76,12 @@ describe('the shape the on-device model is held to', () => {
     expect(brainDumpSchema(true, contextFor(true, 'openai'))).toEqual(brainDumpSchema(true));
   });
 
+  it('states a priority of 0 before the scale', () => {
+    const priority = brainDumpSchema(false).properties.find((p) => p.name === 'tasks').value.items.properties.find((p) => p.name === 'priority');
+    expect(priority.description.startsWith('0 unless the text itself says')).toBe(true);
+    expect(priority.value).toEqual({ kind: 'integer', min: 0, max: 3 });
+  });
+
   // The model copied titles out of the text as they stood: no capital, and
   // a goal as long as the sentence it came from.
   it('says what a title is: short, and starting with a capital', () => {
