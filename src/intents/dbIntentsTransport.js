@@ -432,9 +432,9 @@ export async function pollDbIntents(context, opts = {}) {
   // Covers every entry: the poller, focus, and the SSE-triggered drain.
   if (!(opts.skipDrainGate || intentDrainAllowed())) return;
 
-  // Announce before reading (capabilities.js). No vault store yet, so this
-  // announces nothing until GLANCEvault has its capabilities endpoint.
-  await announceVault();
+  // Announce what this device accepts before reading anything (capabilities.js).
+  // Never throws; a failed write is retried on the next poll.
+  await announceVault({ connection, vaultFetch: opts.vaultFetch ?? defaultVaultFetch() });
 
   const client = intentsClientFor(connection, opts.vaultFetch);
   // Test seam: lets tests drive the three-way model deterministically. Defaults

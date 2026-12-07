@@ -18,10 +18,13 @@
  *     one, the same rule the file-tier deliverer follows for envelopes.
  *   • iCloud: the same path in the iCloud container, plain (the iCloud
  *     transport never carries encrypted envelopes).
- *   • GLANCEvault and Direct Access: no capability store yet (the vault needs
- *     its capabilities endpoint; Direct Access is one bookmarked file and
- *     cannot list a folder). beginReceive runs with no store, so nothing is
- *     announced there, and a sender on those transports keeps today's payload.
+ *   • GLANCEvault: the server's capabilities endpoint (glance-vault#46),
+ *     always sealed with the vault intents key, as vault intents are; with the
+ *     key not cached yet, nothing is written. Quiet while the vault client's
+ *     rate-limit brake is on.
+ *   • Direct Access: no capability store (one bookmarked file, which cannot
+ *     list a folder). beginReceive runs with no store, so nothing is announced
+ *     there, and a sender on it keeps today's payload.
  *
  * Announcing runs at the start of each poll, before any envelope is read, and
  * never stops the poll: a failed write is retried on the next one, and until
@@ -33,10 +36,15 @@ import {
   capabilitiesDir,
   capabilitiesPath,
   deriveEnvelopeKey,
+  parseVaultCapabilityList,
   SOURCE_APPS,
+  vaultCapabilityListPath,
+  vaultCapabilityPath,
+  vaultCapabilityPutBody,
 } from '@glance-apps/intents';
+import { isVaultRateLimited as defaultIsRateLimited } from '@glance-apps/sync';
 import { webdavFetch as defaultWebdavFetch } from '../utils/cloudSyncProviders.js';
-import { loadIntentsRootKey } from './intentsKeyStore.js';
+import { loadIntentsRootKey, loadVaultIntentsRootKey } from './intentsKeyStore.js';
 import * as defaultICloud from './icloudFileTransport.js';
 
 export const SELF_APP = SOURCE_APPS.DAYGLANCE;
@@ -120,6 +128,38 @@ export function icloudCapabilityStore({ iCloud = defaultICloud } = {}) {
   };
 }
 
+/**
+ * A CapabilityStore over GLANCEvault. `vaultFetch` is the positional platform
+ * fetch the DB intents transport uses (method, url, headers, body) =>
+ * { status, ok, body }. The vault client (@glance-apps/sync) has no
+ * capabilities methods yet, so this calls the endpoint directly, and stays off
+ * the wire while that client's rate-limit brake is on.
+ */
+export function vaultCapabilityStore(connection, { vaultFetch, isRateLimited = defaultIsRateLimited } = {}) {
+  const base = connection.vaultUrl.replace(/\/+$/, '');
+  const headers = { Authorization: `Bearer ${connection.vaultToken}` };
+  const call = async (method, path, body) => {
+    if (isRateLimited()) throw new Error('vault rate limited');
+    const res = await vaultFetch(
+      method,
+      base + path,
+      body === undefined ? headers : { ...headers, 'Content-Type': 'application/json' },
+      body === undefined ? undefined : JSON.stringify(body),
+    );
+    if (!res?.ok) throw new Error(`capabilities ${method} ${res?.status}`);
+    return res;
+  };
+  return {
+    async readRecords(app) {
+      const res = await call('GET', vaultCapabilityListPath(app, connection.accountId));
+      return parseVaultCapabilityList(typeof res.body === 'string' ? JSON.parse(res.body) : res.body);
+    },
+    async writeRecord(app, deviceId, record) {
+      await call('PUT', vaultCapabilityPath(app, deviceId), vaultCapabilityPutBody(connection.accountId, record));
+    },
+  };
+}
+
 // ─── announcing, one per transport ───────────────────────────────────────────
 
 function report(transport, result) {
@@ -168,9 +208,17 @@ export function announceICloud(deps = {}) {
   return announce('icloud', deps.store ?? icloudCapabilityStore(deps), undefined, deps);
 }
 
-/** Before a GLANCEvault poll: no store until the vault has a capabilities endpoint. */
-export function announceVault(deps = {}) {
-  return announce('vault', null, undefined, deps);
+/**
+ * Before a GLANCEvault poll. Sealed with the vault intents key (vault intents
+ * are always encrypted); with no key cached, nothing is written this time.
+ * deps.connection and deps.vaultFetch are the poll's own.
+ */
+export async function announceVault(deps = {}) {
+  if (!deps.connection?.vaultUrl || !deps.connection?.vaultToken || !deps.connection?.accountId) return null;
+  const rootKey = await (deps.loadKey ?? loadVaultIntentsRootKey)().catch(() => null);
+  const store = rootKey ? (deps.store ?? vaultCapabilityStore(deps.connection, deps)) : null;
+  const deriveKey = rootKey ? (salt) => deriveEnvelopeKey(rootKey, salt) : undefined;
+  return announce('vault', store, deriveKey, deps);
 }
 
 /** Before a Direct Access cycle: no store (one bookmarked file, no folder to list). */
