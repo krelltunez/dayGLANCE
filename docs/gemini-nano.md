@@ -195,13 +195,20 @@ on a build whose prompt names the weekdays:
   (`docs/brain-dump-spec.md`, "Context sent"), the second run gave the task
   no date and kept "Tuesday at 3pm" in its title, and gave "by Friday" no
   date either. So nothing wrong, and nothing worked out: only a date the
-  text writes out becomes a deadline.
+  text writes out becomes a deadline. On the third run the dentist was due
+  Tuesday, Dec 8, the right day, with the time still in the title: the
+  list of days can be read by this model, if not every time. "By Friday"
+  got no date again.
 - **It leaves durations out and guesses priorities.** "15 min errand" and
   "a couple of hours" gave no duration, and tasks the note does not call
   urgent came back High, Medium and Low. A missing duration is allowed (the
   task takes the default on Create) and was left as it is. A guessed
-  priority is not: the prompt's rule now opens with 0 and says never to
-  estimate one. Not yet run with that wording.
+  priority is not. With the prompt's rule opening on 0, the third run
+  guessed four where it had guessed nearly all: Low on the three tasks
+  beside the one the note calls urgent, and Medium on the task with "by
+  Friday". Both have a reason: Low is its word for "not urgent", where the
+  app's is 0, and a deadline reads to it as urgency. The rule now says
+  both. Not yet run with that wording.
 - **Its tags are guesses.** Contractor quotes for a kitchen were tagged
   `automotive` on the first run; the second run's were sensible.
 

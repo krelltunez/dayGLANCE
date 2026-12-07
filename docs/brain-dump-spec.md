@@ -301,15 +301,18 @@ nothing.
 - The user's tag vocabulary.
 - With Goals & Projects off: none of the structure, and a schema with only
   `tasks`.
-- **A provider can be asked for less** (`existingStructure` and `dates` in
-  `limits.js`, carried by the context as `existing` and `dates`; the prompt,
-  the schema and the proposal all read them). Apple's on-device model is
-  shown none of the user's areas, goals and projects, and is asked for no
-  dates: it filed tasks under the listed projects one after the other
-  whatever the task was, and dated every task with about one date in ten
-  right (`docs/apple-intelligence.md`). Its tasks land in the Inbox or in a
-  project its own answer makes, undated, and a day the text names stays in
-  the title. Every other provider is asked for everything.
+- **A provider can be asked for less** (`structure` and `dates` in
+  `limits.js`, carried by the context; the prompt, the schema and the
+  proposal all read them there). The context's `structure` is the user's
+  switch AND a provider that can be trusted with it. Apple's on-device
+  model is asked for tasks alone and for no dates: it filed tasks under the
+  listed projects one after the other whatever the task was, made one
+  project up to hold nine unrelated tasks when it was shown none, and dated
+  every task with about one date in ten right
+  (`docs/apple-intelligence.md`). Its tasks land in the Inbox, undated, a
+  day the text names stays in the title, and the user files them in the
+  review, which keeps its project menu. Every other provider is asked for
+  everything.
 
 Titles of existing tasks are **not** sent. The exact-match check in D7 is
 done locally.
@@ -351,10 +354,14 @@ keys are new ones from this reply.
   email is last Friday. Never invent one.
 - `duration`: one of 15, 30, 45, 60, 90, 120, 180, 240, or `null` to take the
   default.
-- `priority`: 0, unless the text itself says how urgent or important that
-  item is. Never estimated. The line opens with the 0: a small model takes
-  what a line opens with, and Gemini Nano, told the scale first and the rule
-  after it, gave a level to nearly every task.
+- `priority`: 0, unless the text itself rates that item: 3 for urgent, 2
+  for important, 1 only when it says the item can wait. Never estimated.
+  The line opens with the 0: a small model takes what a line opens with,
+  and Gemini Nano, told the scale first and the rule after it, gave a level
+  to nearly every task. Opening with 0 left four guesses, and the line
+  answers each: 0 is not "low" (it gave Low to the three tasks beside the
+  one the note calls urgent, its word for "not urgent"), and a deadline is
+  not a priority (it gave Medium to the one task with "by Friday").
 - `tags`: zero to two, from the vocabulary where one fits.
 - Prefer an existing project. Create a project only for several related tasks
   toward one deliverable. Create a goal only when the text states an outcome

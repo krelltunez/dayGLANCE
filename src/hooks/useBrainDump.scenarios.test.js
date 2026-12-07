@@ -703,34 +703,37 @@ describe('on the on-device model', () => {
   });
 
   // On a Mac this model filed nine tasks under five of the user's projects,
-  // in the order the projects were listed, and dated every one of them
-  // (docs/apple-intelligence.md). So the prompt names no project of the
-  // user's, the shape has no date, and a reply that brings either anyway
-  // (REPLY files under "P1" with a deadline) has it dropped: prompt →
-  // schema → reply → review → Create → state.
+  // in the order the projects were listed, and dated every one of them;
+  // shown no project, it made one up and put nine unrelated tasks in it
+  // (docs/apple-intelligence.md). So it is asked for tasks alone and no
+  // dates, and a reply that brings a project or a date anyway (REPLY files
+  // under "P1" with a deadline, and makes a project "Website") has them
+  // dropped: prompt → schema → reply → review → Create → state.
   // MUTATION: build the context for this provider like any other, and the
   // first task is back in "Venue" with a deadline.
-  it('is shown no project and asked for no date, and takes neither from the reply', async () => {
+  it('is asked for tasks alone and no dates, and takes no project and no date from the reply', async () => {
     const h = mount({ aiConfig: APPLE_CONFIG });
     const review = await h.app.brainDump.analyse(TEXT);
     const [call] = sent.filter((m) => m.op === 'complete');
-    for (const word of ['Venue', 'Run the conference', 'P1', 'G1', 'A1', '"deadline"', 'Today is']) expect(call.prompt).not.toContain(word);
-    expect(call.schema).not.toMatch(/deadline|targetDate|alias/);
-    expect(JSON.parse(call.schema).properties.map((p) => p.name)).toEqual(['language', 'goals', 'projects', 'tasks']);
+    for (const word of ['Venue', 'Run the conference', 'P1', 'G1', 'A1', '"deadline"', '"project"', 'Today is']) expect(call.prompt).not.toContain(word);
+    expect(call.schema).not.toMatch(/deadline|targetDate|alias|project|goal/);
+    expect(JSON.parse(call.schema).properties.map((p) => p.name)).toEqual(['language', 'tasks']);
 
-    const venue = review.tasks.find((t) => t.title === 'Book the venue');
-    expect(venue.dest).toEqual({ kind: 'inbox' });
-    expect(venue.deadline).toBeNull();
-    // The project the answer itself makes is still made, without the goal
-    // the reply hung it on: "G1" names nothing this provider was shown.
-    expect(review.projects.map((p) => [p.title, p.goal])).toEqual([['Website', null]]);
+    expect(review.goals).toEqual([]);
+    expect(review.projects).toEqual([]);
+    expect(review.tasks.every((t) => t.dest.kind === 'inbox' && t.deadline === null)).toBe(true);
+    // The user still files by hand: the review's project menu is the
+    // user's own switch, not the provider's.
+    expect(h.app.brainDump.structure).toBe(true);
 
-    expect(h.app.brainDump.create(review)).toMatchObject({ ok: true, counts: { goals: 0, projects: 1, tasks: 3 } });
-    const made = h.app.unscheduledTasks.find((t) => t.title.startsWith('Book the venue'));
-    expect(made).toBeDefined();
-    expect(made.projectId ?? null).toBeNull();
-    expect(made.deadline ?? null).toBeNull();
-    expect(h.app.gp.projects.find((p) => p.title === 'Website').goalId ?? null).toBeNull();
+    const projectsBefore = h.app.gp.projects;
+    expect(h.app.brainDump.create(review)).toMatchObject({ ok: true, counts: { goals: 0, projects: 0 } });
+    expect(h.app.gp.projects).toEqual(projectsBefore);
+    const made = h.app.unscheduledTasks.filter((t) => !SEED.unscheduledTasks.some((s) => s.id === t.id));
+    expect(made.length).toBeGreaterThan(0);
+    expect(made.every((t) => (t.projectId ?? null) === null && (t.deadline ?? null) === null)).toBe(true);
+    expect(made.some((t) => t.title.startsWith('Book the venue'))).toBe(true);
+    expect(made.some((t) => t.title.startsWith('Write the landing page copy'))).toBe(true);
   });
 
   it('says so when the text and its answer outgrow the model', async () => {

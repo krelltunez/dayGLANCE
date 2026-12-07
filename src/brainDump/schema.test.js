@@ -5,15 +5,24 @@ import { brainDumpSystemPrompt, brainDumpTranslateSystemPrompt } from '../ai-pro
 import { buildBrainDumpContext } from './context.js';
 import { normalizeBrainDumpReply } from './proposal.js';
 
-// The example answer the prompt ends with, which is the shape every provider
-// is asked for in words. `provider` decides what is asked (limits.js): the
-// hosted ones everything, Apple's model no dates and none of the user's
-// structure.
-const contextFor = (structure, provider) => buildBrainDumpContext({ structure, provider, todayDate: '2026-12-06' });
-const VARIANTS = [[false, 'openai'], [true, 'openai'], [false, 'apple'], [true, 'apple']];
+// What a provider is asked is its context's `structure` and `dates`
+// (context.js, from limits.js): the hosted ones everything; Apple's model
+// tasks alone and no dates, whatever the user's own switch says. The last
+// two are no provider's today, and hold the switch for dates on its own.
+const contextFor = (structure, provider = 'openai') => buildBrainDumpContext({ structure, provider, todayDate: '2026-12-06' });
+const VARIANTS = [
+  ['tasks alone', contextFor(false)],
+  ['goals and projects', contextFor(true)],
+  ['Apple\'s model', contextFor(true, 'apple')],
+  ['no dates', { ...contextFor(false), dates: false }],
+  ['goals and projects, no dates', { ...contextFor(true), dates: false }],
+];
+const schemaFor = (context) => brainDumpSchema(context.structure, context);
 
-function promptExample(structure, provider) {
-  const prompt = brainDumpSystemPrompt(contextFor(structure, provider));
+// The example answer the prompt ends with, which is the shape every provider
+// is asked for in words.
+function promptExample(context) {
+  const prompt = brainDumpSystemPrompt(context);
   const block = prompt.match(/\{\n {2}"language"[\s\S]*?\n\}/);
   expect(block, 'the prompt ends with an example answer').not.toBeNull();
   return JSON.parse(block[0]);
@@ -47,49 +56,67 @@ describe('the shape the on-device model is held to', () => {
 
   // A key in one and not the other is a field the on-device model can never
   // return, or one no other provider is asked for.
-  it.each(VARIANTS)('names the keys the prompt names, in its order (structure %s, %s)', (structure, provider) => {
-    const example = promptExample(structure, provider);
-    const schema = brainDumpSchema(structure, contextFor(structure, provider));
+  it.each(VARIANTS)('names the keys the prompt names, in its order (%s)', (_name, context) => {
+    const example = promptExample(context);
+    const schema = schemaFor(context);
     expect(keysOf(schema)).toEqual(keysOfExample(example));
     expect(Object.keys(keysOf(schema))).toEqual(Object.keys(example));
     expect(Object.keys(keysOf(schema).tasks)).toEqual(Object.keys(example.tasks[0]));
-    if (structure) {
+    if (context.structure) {
       expect(Object.keys(keysOf(schema).goals)).toEqual(Object.keys(example.goals[0]));
       expect(Object.keys(keysOf(schema).projects)).toEqual(Object.keys(example.projects[0]));
     }
   });
 
-  // Apple's model dated every task at random and filed tasks under the
-  // user's projects in the order they were listed. A field that is not in
-  // the shape is one it cannot fill.
+  // Apple's model dated every task at random, filed tasks under the user's
+  // projects in the order they were listed, and made a project up to hold
+  // nine unrelated tasks. A field that is not in the shape is one it cannot
+  // fill.
   // MUTATION: leave "deadline" in for it, and every task has a date again.
-  it('has no date field and no alias to write for a provider that is asked for neither', () => {
-    const schema = brainDumpSchema(true, contextFor(true, 'apple'));
-    expect(keysOf(schema).tasks).not.toHaveProperty('deadline');
-    expect(keysOf(schema).goals).toEqual({ key: null, title: null, quote: null });
+  it('has tasks alone, with no date and no project to fill, for Apple\'s model', () => {
+    const schema = schemaFor(contextFor(true, 'apple'));
+    expect(schema.properties.map((p) => p.name)).toEqual(['language', 'tasks']);
+    expect(Object.keys(keysOf(schema).tasks)).toEqual(['title', 'duration', 'priority', 'tags', 'notes', 'quote', 'sure']);
     const described = JSON.stringify(schema);
-    expect(described).not.toMatch(/alias|existing/i);
+    expect(described).not.toMatch(/alias|existing|project|goal/i);
     expect(described).not.toContain('YYYY');
     // Everyone else's is the whole shape, and it is the default.
     expect(keysOf(brainDumpSchema(true)).tasks).toHaveProperty('deadline');
+    expect(keysOf(brainDumpSchema(true)).tasks).toHaveProperty('project');
     expect(keysOf(brainDumpSchema(true)).goals).toEqual({ key: null, title: null, area: null, targetDate: null, quote: null });
-    expect(brainDumpSchema(true, contextFor(true, 'openai'))).toEqual(brainDumpSchema(true));
+    expect(schemaFor(contextFor(true))).toEqual(brainDumpSchema(true));
+    // And the switch for dates alone takes the dates alone.
+    expect(keysOf(brainDumpSchema(true, { dates: false })).goals).toEqual({ key: null, title: null, area: null, quote: null });
+    expect(keysOf(brainDumpSchema(true, { dates: false })).tasks).toHaveProperty('project');
   });
 
   it('states a priority of 0 before the scale', () => {
     const priority = brainDumpSchema(false).properties.find((p) => p.name === 'tasks').value.items.properties.find((p) => p.name === 'priority');
-    expect(priority.description.startsWith('0 unless the text itself says')).toBe(true);
+    expect(priority.description.startsWith('0 unless the text itself rates this item')).toBe(true);
     expect(priority.value).toEqual({ kind: 'integer', min: 0, max: 3 });
   });
 
   // The model copied titles out of the text as they stood: no capital, and
   // a goal as long as the sentence it came from.
   it('says what a title is: short, and starting with a capital', () => {
-    const schema = brainDumpSchema(true, contextFor(true, 'apple'));
+    const schema = brainDumpSchema(true);
     const title = (list) => schema.properties.find((p) => p.name === list).value.items.properties.find((p) => p.name === 'title').description;
-    for (const list of ['goals', 'projects', 'tasks']) expect(title(list)).toContain('starting with a capital letter');
+    for (const list of ['goals', 'projects']) expect(title(list)).toContain('starting with a capital letter');
+    expect(title('tasks')).toContain('starts with a capital letter');
     expect(title('goals')).toContain('six words at most');
     expect(title('goals')).toContain('Not the sentence it came from');
+  });
+
+  // Asked for "a few words", the model wrote "Call dentist" for "call the
+  // dentist Tuesday at 3pm". With no date field, the title is the only place
+  // the day can be.
+  // MUTATION: one description for both, and a provider that is asked for no
+  // dates loses the day the text gave.
+  it('tells a provider that is asked for no dates to keep the day in the title', () => {
+    const title = (schema) => schema.properties.find((p) => p.name === 'tasks').value.items.properties.find((p) => p.name === 'title').description;
+    expect(title(schemaFor(contextFor(true, 'apple')))).toContain('Keep a number, a day or a time the text gives for it');
+    expect(title(schemaFor(contextFor(true, 'apple')))).not.toMatch(/a few words/i);
+    expect(title(brainDumpSchema(true))).not.toContain('Keep a number');
   });
 
   it('asks for goals and projects only when the user has them', () => {
@@ -102,12 +129,15 @@ describe('the shape the on-device model is held to', () => {
   // and nothing else: a title or a quote left out is an item that cannot be
   // shown. The way is to leave the field out, or, for a task's project and
   // deadline, a word: this model fills a field it may leave out.
-  it.each([['openai', ['project', 'deadline']], ['apple', ['project']]])('gives the model a way to say none for exactly what the prompt writes as null (%s)', (provider, words) => {
+  it.each([
+    ['asked for dates', contextFor(true), ['project', 'deadline']],
+    ['asked for none', { ...contextFor(true), dates: false }, ['project']],
+  ])('gives the model a way to say none for exactly what the prompt writes as null (%s)', (_name, context, words) => {
     const optional = (node) => node.properties.filter((p) => p.optional).map((p) => p.name);
     const worded = (node) => node.properties.filter((p) => !p.optional && Object.hasOwn(BRAIN_DUMP_NONE, p.name)).map((p) => p.name);
     const nulls = (entry) => Object.entries(entry).filter(([, v]) => v === null).map(([k]) => k);
-    const example = promptExample(true, provider);
-    const schema = brainDumpSchema(true, contextFor(true, provider));
+    const example = promptExample(context);
+    const schema = schemaFor(context);
     const list = (name) => schema.properties.find((p) => p.name === name).value.items;
     expect([...worded(list('tasks')), ...optional(list('tasks'))]).toEqual(nulls(example.tasks[0]));
     expect(worded(list('tasks'))).toEqual(words);

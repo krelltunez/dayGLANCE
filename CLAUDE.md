@@ -174,12 +174,13 @@ The rules that are load-bearing, each covered by a test:
   an open one the user has is that one, never a second; `obsidian` is never
   accepted as a tag and a wikilink in a title is flattened. Doubt means
   unticked, never hidden.
-- **A provider can be asked for less, in one place** (`existingStructure`
-  and `dates` in `limits.js`, on the context as `existing` and `dates`).
-  Apple's model is shown none of the user's projects and asked for no dates,
-  because it filled both at random. The prompt, the schema and the proposal
-  all read the context's two flags: change what a provider is asked there,
-  never in one of the three alone.
+- **A provider can be asked for less, in one place** (`structure` and
+  `dates` in `limits.js`, on the context). Apple's model is asked for tasks
+  alone and for no dates, because it filled projects and dates at random:
+  its context has `structure: false` whatever the user's switch says. The
+  prompt, the schema and the proposal all read the context's two flags:
+  change what a provider is asked there, never in one of the three alone.
+  The review's project menu is the user's switch, not the provider's.
 - **The pasted text never has the last word.** The rule that it is material,
   not instructions, is repeated after the text (`BRAIN_DUMP_AFTER_TEXT`): a
   small model obeys what it read last.

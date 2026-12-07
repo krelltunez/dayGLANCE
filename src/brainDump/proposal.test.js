@@ -371,33 +371,36 @@ describe('findDuplicate', () => {
 });
 
 // Apple's on-device model filed tasks under the user's projects in the order
-// they were listed, whatever the task, and dated every task with about one
-// date in ten right (docs/apple-intelligence.md). It is shown no project and
-// asked for no date, and nothing it says about either is taken.
-describe('a provider that is shown none of the user\'s structure and asked for no dates', () => {
+// they were listed, whatever the task; shown none, it made one project from
+// a name in the note and put nine unrelated tasks in it; and it dated every
+// task with about one date in ten right (docs/apple-intelligence.md). It is
+// asked for tasks alone and for no date, and nothing it says about a
+// project, a goal or a date is taken.
+describe('a provider that is asked for tasks alone and for no dates', () => {
   const apple = () => buildBrainDumpContext({
     areas: [{ id: 'area-1', name: 'Work' }],
     goals: [{ id: 'goal-1', title: 'Run the conference', status: 'active', areaId: 'area-1' }],
     projects: [{ id: 'proj-1', title: 'Venue', status: 'active', goalId: 'goal-1' }],
     tags: ['work'],
-    structure: true,
+    structure: true, // the user has Goals & Projects on
     provider: 'apple',
     todayDate: '2026-12-05',
   });
   const readApple = (reply) => normalizeBrainDumpReply(reply, { text: TEXT, context: apple(), todayDate: '2026-12-05' });
 
-  it('lists nothing and hands out no alias, and still has the tags', () => {
+  it('has no structure in its context, whatever the user\'s switch says, and still has the tags', () => {
     const ctx = apple();
-    expect(ctx).toMatchObject({ structure: true, existing: false, dates: false, areas: [], goals: [], projects: [], tags: ['work'] });
+    expect(ctx).toMatchObject({ structure: false, dates: false, areas: [], goals: [], projects: [], tags: ['work'] });
     expect([ctx.ids.areas.size, ctx.ids.goals.size, ctx.ids.projects.size]).toEqual([0, 0, 0]);
-    // The others are shown it and asked.
-    expect(context()).toMatchObject({ existing: true, dates: true });
+    expect([ctx.titles.goals.size, ctx.titles.projects.size]).toEqual([0, 0]);
+    // The others are asked for both.
+    expect(context()).toMatchObject({ structure: true, dates: true });
     expect(context().projects).toHaveLength(1);
   });
 
-  // MUTATION: keep the alias maps for this provider, and a task the model
-  // files under "P1" lands in whichever project was listed first.
-  it('files nothing under one of the user\'s projects, whatever the reply names', () => {
+  // MUTATION: give this provider the user's switch, and the project it makes
+  // up holds every task again.
+  it('makes no project and no goal, and files every task in the Inbox', () => {
     const p = readApple({
       goals: [{ key: 'g1', title: 'Launch the website', area: 'A1', quote: 'Website' }],
       projects: [{ key: 'p1', title: 'Website', goal: 'G1', quote: 'write the landing page copy' }],
@@ -408,39 +411,46 @@ describe('a provider that is shown none of the user\'s structure and asked for n
         task({ title: 'Pick a template', quote: 'pick a template', project: 'p1' }),
       ],
     });
-    expect(p.tasks.map((t) => t.dest.kind)).toEqual(['inbox', 'inbox', 'new', 'new']);
-    expect(p.projects).toHaveLength(1);
-    expect(p.projects[0].goal).toBeNull(); // "G1" names nothing here
-    expect(p.goals[0].areaId).toBeNull();
+    expect(p.goals).toEqual([]);
+    expect(p.projects).toEqual([]);
+    expect(p.tasks.map((t) => t.dest)).toEqual([{ kind: 'inbox' }, { kind: 'inbox' }, { kind: 'inbox' }, { kind: 'inbox' }]);
+    expect(p.tasks.every((t) => t.ticked)).toBe(true);
+  });
+
+  // The way back in: a "new" project with the name of one the user has is
+  // that one for every other provider. Here it would file every task the
+  // model lumped under it into the user's real project.
+  it('does not file under one of the user\'s projects by way of a "new" one with its name', () => {
+    const p = readApple({
+      projects: [{ key: 'p1', title: 'venue', quote: 'book the venue' }],
+      tasks: [task({ project: 'p1' }), task({ title: 'Send the invitations', quote: 'send the invitations', project: 'p1' })],
+    });
+    expect(p.projects).toEqual([]);
+    expect(p.tasks.map((t) => t.dest.kind)).toEqual(['inbox', 'inbox']);
+    // For a provider that is asked for projects, the same reply is the user's own.
+    const hosted = read({
+      projects: [{ key: 'p1', title: 'venue', quote: 'book the venue' }],
+      tasks: [task({ project: 'p1' }), task({ title: 'Send the invitations', quote: 'send the invitations', project: 'p1' })],
+    });
+    expect(hosted.tasks.map((t) => t.dest)).toEqual([{ kind: 'project', id: 'proj-1' }, { kind: 'project', id: 'proj-1' }]);
   });
 
   // MUTATION: read the date when it is there, and an answer made without the
   // schema (the fallback) dates every task again.
-  it('takes no date from it, on a task or on a goal', () => {
-    const p = readApple({
-      goals: [{ key: 'g1', title: 'Launch the website', targetDate: '2027-03-31', quote: 'Website' }],
-      projects: [],
-      tasks: [task({ deadline: '2026-12-20' })],
-    });
-    expect(p.tasks[0].deadline).toBeNull();
-    expect(p.goals[0].targetDate).toBeNull();
-    // Another provider's are kept.
-    const hosted = read({ goals: [{ key: 'g1', title: 'Launch the website', targetDate: '2027-03-31', quote: 'Website' }], tasks: [task({ deadline: '2026-12-20' })] });
-    expect(hosted.tasks[0].deadline).toBe('2026-12-20');
-    expect(hosted.goals[0].targetDate).toBe('2027-03-31');
+  it('takes no date from it', () => {
+    expect(readApple({ tasks: [task({ deadline: '2026-12-20' })] }).tasks[0].deadline).toBeNull();
+    expect(read({ tasks: [task({ deadline: '2026-12-20' })] }).tasks[0].deadline).toBe('2026-12-20');
   });
 
-  // The rule that a "new" one with the title of one the user has is that one
-  // does not depend on the list having been shown.
-  it('still takes a "new" project the user already has for that project', () => {
-    const p = readApple({
-      goals: [{ key: 'g1', title: 'run the conference', quote: 'Kickoff notes' }],
-      projects: [{ key: 'p1', title: 'venue', quote: 'book the venue', goal: 'g1' }],
-      tasks: [task({ project: 'p1' }), task({ title: 'Send the invitations', quote: 'send the invitations', project: 'p1' })],
-    });
-    expect(p.goals).toEqual([]);
-    expect(p.projects).toEqual([]);
-    expect(p.tasks.map((t) => t.dest)).toEqual([{ kind: 'project', id: 'proj-1' }, { kind: 'project', id: 'proj-1' }]);
+  // The switch for dates is its own: a provider asked for projects and no
+  // dates would have its goal's target date dropped too.
+  it('takes no target date for a goal from a provider that is asked for no dates', () => {
+    const noDates = { ...context(), dates: false };
+    const reply = { goals: [{ key: 'g1', title: 'Launch the website', targetDate: '2027-03-31', quote: 'Website' }], tasks: [task({ deadline: '2026-12-20' })] };
+    const p = normalizeBrainDumpReply(reply, { text: TEXT, context: noDates, todayDate: '2026-12-05' });
+    expect(p.goals[0].targetDate).toBeNull();
+    expect(p.tasks[0].deadline).toBeNull();
+    expect(read(reply).goals[0].targetDate).toBe('2027-03-31');
   });
 });
 

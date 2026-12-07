@@ -41,10 +41,15 @@ const OLLAMA = Object.freeze({
 // It is also asked for less than the others, because of what it did with
 // more over six runs of one note on a Mac (docs/apple-intelligence.md, "What
 // the model is like"):
-// - `existingStructure: false`. Shown the user's projects, it filed tasks
-//   under them in the order they were listed, one after the other, whatever
-//   the task was. So it is shown none: a task lands in the Inbox, or in a
-//   project the same answer makes, and the user files it from there.
+// - `structure: false`. It is asked for tasks alone, as every provider is
+//   when the user has Goals & Projects switched off. Shown the user's
+//   projects, it filed tasks under them in the order they were listed, one
+//   after the other, whatever the task was. Shown none, it made one project
+//   out of a name it found in the note and put nine unrelated tasks in it;
+//   and a "new" project with the name of one the user has is that one
+//   (proposal.js), so a note that names a project would have filed all nine
+//   there. Its tasks land in the Inbox and the user files them in the
+//   review, which keeps its project menu.
 // - `dates: false`. It gave every task a deadline and about one in ten was
 //   right, with the field optional, with a word for "none", and with the
 //   week's dates in front of it. A wrong date on every task is worse than no
@@ -60,7 +65,7 @@ export function appleLimits(contextSize) {
     numCtx: undefined,
     maxExistingProjects: roomy ? 40 : 15,
     maxExistingTags: roomy ? 50 : 20,
-    existingStructure: false,
+    structure: false,
     dates: false,
   });
 }
