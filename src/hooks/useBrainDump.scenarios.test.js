@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 // Brain dump, end to end below the dialog (docs/brain-dump-spec.md): paste →
 // the call → the review's edits → Create → React state → what the vault
@@ -1033,6 +1034,40 @@ I have to submit the abstract by Dec 18, this one is urgent!!
     await mount().app.brainDump.analyse(TEXT);
     expect(JSON.stringify(fetchCalls[0].body)).toContain('A deadline is not a priority');
   });
+
+  // This model gives the same answer to the same prompt, and one reworded
+  // line of the prompt cost it two of a note's thirteen tasks, with nothing
+  // in the review to say so (docs/gemini-nano.md, "A rule can cost it a
+  // task"). No test can say what a new wording does to it: only a run on a
+  // phone can. So what the phone is sent is held here word for word, with
+  // and without Goals & Projects, and a change to it has to be a decision.
+  // The lines every provider shares are in it too: rewording one of those
+  // is a change to this model's prompt.
+  // MUTATION: reword any line of the Brain Dump prompt this provider is
+  // sent, or what goes around the text, and this fails.
+  for (const [name, structure] of [['nano-prompt.txt', true], ['nano-prompt-tasks-only.txt', false]]) {
+    it(`sends the phone the prompt on record (${name})`, async () => {
+      const h = mount({ aiConfig: NANO_CONFIG, structure });
+      await h.app.brainDump.analyse(TEXT);
+      const [call] = sent.filter((m) => m.op === 'complete');
+      // The zone is the machine's; everything else is the harness's.
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const text = call.text.replace(`The user's timezone is ${zone}.`, 'The user\'s timezone is <zone>.');
+
+      const file = new URL(`../brainDump/fixtures/${name}`, import.meta.url);
+      if (process.env.UPDATE_NANO_PROMPT === '1') writeFileSync(file, text);
+      expect(existsSync(file), `${name} is missing`).toBe(true);
+      expect(text, [
+        'What Gemini Nano is sent for a brain dump has changed.',
+        'This model answers a prompt the same way every time, and one reworded line once made it',
+        'leave two tasks out of thirteen (docs/gemini-nano.md). Tests cannot tell what this change does.',
+        'If the change is meant for this provider: run the planning note on a phone with Gemini Nano,',
+        'record the run in docs/gemini-nano.md, then accept the new prompt with',
+        '  UPDATE_NANO_PROMPT=1 npx vitest run src/hooks/useBrainDump.scenarios.test.js',
+        'If it is not: keep this provider\'s wording as it was (see `priorityRule` in src/brainDump/limits.js).',
+      ].join('\n')).toBe(readFileSync(file, 'utf8'));
+    });
+  }
 
   it('runs there as the feature\'s own provider, and the main key goes nowhere', async () => {
     const h = mount({ aiConfig: {

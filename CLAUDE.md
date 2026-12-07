@@ -182,7 +182,9 @@ The rules that are load-bearing, each covered by a test:
   language in the app needs its words added there.
 - **Gemini Nano gets the priority rule in its earlier, brief wording**
   (`priorityRule` in `limits.js`, on the context). The full rule made it
-  leave out the urgent task itself, on three runs running. This model gives
+  leave out the urgent task itself, on three runs running. What it is sent
+  is held word for word (`src/brainDump/fixtures/nano-prompt*.txt`, by the
+  scenarios): accept a new one only after a run on a phone. This model gives
   the same answer to the same prompt, so its prompt is changed only on
   evidence from a run, and a change to a shared line is a change to its
   prompt too: check what it does to `nano` before rewording one.
