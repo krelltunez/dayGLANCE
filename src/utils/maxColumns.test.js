@@ -57,7 +57,7 @@ describe('wouldExceedMaxColumns', () => {
     expect(drop(tasks, { ...mover, duration: 120 }, '22:00', TUE)).toBe(false);
   });
 
-  it('leaves imported events out, as the timelines lay them out full width', () => {
+  it('leaves imported events out: the timelines never split them against tasks', () => {
     const tasks = [
       task('event', TUE, '23:00', 120, { imported: true }),
       task('a', WED, '00:00', 60), task('b', WED, '00:00', 60),

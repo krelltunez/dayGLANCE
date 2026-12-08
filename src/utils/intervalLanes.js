@@ -1,9 +1,12 @@
 // Interval lane packing — the one place dayGLANCE decides how overlapping
 // blocks stack side by side. Pure. Used by the Day Dial ring, the day/mobile
-// time grids (via useTaskDerived), and the month view's day cells; each
+// time grids (via conflictPosition.js), and the month view's day cells; each
 // surface maps lanes to its own geometry (radial depth, CSS columns, pixel
 // lanes) but they must agree on which blocks share a lane, or the same day
-// would pack differently from view to view.
+// would pack differently from view to view. The one exception is deliberate:
+// the time grids pack calendar events and tasks as two layers that never
+// split against each other (conflictPosition.js), where the dial and the
+// month cells pack them together.
 //
 // Intervals are half-open [startMin, endMin): back-to-back blocks touch but
 // do not overlap, so they share a lane. An interval with no positive span
