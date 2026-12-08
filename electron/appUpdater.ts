@@ -76,6 +76,26 @@ async function loadUpdater(mode: UpdateMode, feed: string | null, log: (message:
  * `supported: false`, and the page keeps its release notice.
  */
 export async function registerAppUpdater(deps: AppUpdaterDeps): Promise<AppUpdaterHandle> {
+  // The channels are registered before anything below is awaited (on Linux a
+  // dpkg query, then loading the library). The page asks for the snapshot as
+  // soon as it loads; a channel with no handler yet refuses it, and the page
+  // would show the release notice until the first state change. A handler
+  // that is there answers as soon as the controller exists.
+  let controllerReady!: (controller: UpdateController) => void;
+  const ready = new Promise<UpdateController>((resolve) => { controllerReady = resolve; });
+  // Main window only, like the other desktop settings: the tray popup shows no
+  // update controls, and a restart must not be reachable from anywhere else.
+  const fromMain = (event: Electron.IpcMainInvokeEvent): boolean => event.sender === deps.mainWebContents();
+  ipcMain.handle('updater:get', async (event) => (fromMain(event) ? (await ready).snapshot() : null));
+  ipcMain.handle('updater:check', async (event) => (fromMain(event) ? (await ready).check() : null));
+  ipcMain.handle('updater:download', async (event) => (fromMain(event) ? (await ready).download() : null));
+  ipcMain.handle('updater:install', async (event) => (fromMain(event) ? (await ready).install() : false));
+  ipcMain.handle('updater:set-auto-download', async (event, value: unknown) => {
+    if (!fromMain(event)) return null;
+    const controller = await ready;
+    return typeof value === 'boolean' ? controller.setAutoDownload(value) : controller.snapshot();
+  });
+
   const feed = devFeedUrl(app.isPackaged, process.env);
   const isAppImage = Boolean(process.env.APPIMAGE);
   const mode = updateMode({
@@ -128,17 +148,7 @@ export async function registerAppUpdater(deps: AppUpdaterDeps): Promise<AppUpdat
     now: () => Date.now(),
   });
 
-  // Main window only, like the other desktop settings: the tray popup shows no
-  // update controls, and a restart must not be reachable from anywhere else.
-  const fromMain = (event: Electron.IpcMainInvokeEvent): boolean => event.sender === deps.mainWebContents();
-  ipcMain.handle('updater:get', (event) => (fromMain(event) ? controller.snapshot() : null));
-  ipcMain.handle('updater:check', (event) => (fromMain(event) ? controller.check() : null));
-  ipcMain.handle('updater:download', (event) => (fromMain(event) ? controller.download() : null));
-  ipcMain.handle('updater:install', (event) => (fromMain(event) ? controller.install() : false));
-  ipcMain.handle('updater:set-auto-download', (event, value: unknown) => {
-    if (!fromMain(event)) return null;
-    return typeof value === 'boolean' ? controller.setAutoDownload(value) : controller.snapshot();
-  });
+  controllerReady(controller);
 
   if (updater) {
     // Emitted when a quit for an update really starts: by Electron on macOS,
