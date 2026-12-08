@@ -149,7 +149,10 @@ feeds. Either failing stops the workflow.
   fetches it from a loopback server, checks its code signature against the
   running app's and stages it. Only then can `quitAndInstall` restart; before
   that the library's call just waits, and after a Squirrel error it waits for
-  ever, so the Restart button did nothing (5.19.0). The controller listens to
+  ever, so the Restart button did nothing. That is what a locally built app
+  (`npm run build:electron` without `CSC_LINK`, so signed ad hoc) does with
+  every release: an ad hoc signature can be satisfied by no other build, so
+  Squirrel refuses them all. A release build updates from a release. The controller listens to
   Squirrel too (`stager`): a press before it is done shows "Installing…" and
   restarts when it is; a press after it failed asks it again; a failure while
   the user waits, or no restart within `STAGE_WAIT_MS`, goes back to ready
@@ -264,7 +267,7 @@ user account, or back that folder up first.
 4. Open 9.0.0, **Settings › About & Help › Check for updates**, wait for
    **Restart to update**, and press it. It should say "Installing v9.0.1…",
    quit, and reopen as 9.0.1. Repeat with quitting instead of pressing.
-5. The failure, which is what 5.19.0 hit: rebuild 9.0.1 with `CSC_NAME`
+5. The failure, which is what a locally built app meets: rebuild 9.0.1 with `CSC_NAME`
    unset (ad-hoc signed, which Squirrel rejects) and press Restart again. It
    should come back to the button with the reason and the release link, not
    do nothing.
