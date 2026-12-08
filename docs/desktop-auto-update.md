@@ -143,6 +143,21 @@ feeds. Either failing stops the workflow.
   fails returns to where it was. A background download that fails falls back
   to offering the update, so the next step is the user's and its failure is
   then shown.
+- **On macOS a restart waits for Squirrel.Mac, and its failure is shown.**
+  electron-updater reports the update downloaded as soon as the zip is on
+  disk, then hands it to Squirrel.Mac (Electron's own autoUpdater), which
+  fetches it from a loopback server, checks its code signature against the
+  running app's and stages it. Only then can `quitAndInstall` restart; before
+  that the library's call just waits, and after a Squirrel error it waits for
+  ever, so the Restart button did nothing. That is what a locally built app
+  (`npm run build:electron` without `CSC_LINK`, so signed ad hoc) does with
+  every release: an ad hoc signature can be satisfied by no other build, so
+  Squirrel refuses them all. A release build updates from a release. The controller listens to
+  Squirrel too (`stager`): a press before it is done shows "Installing…" and
+  restarts when it is; a press after it failed asks it again; a failure while
+  the user waits, or no restart within `STAGE_WAIT_MS`, goes back to ready
+  with the reason and the release link. Squirrel's own log is
+  `~/Library/Caches/com.dayglance.app.ShipIt/ShipIt_stderr.log`.
 - **A feed that does not answer falls back to the release notice.** While the
   last check got no answer (`checkFailed`), the page runs the old notice as
   well. A broken feed then costs the in-app install, not the news that a

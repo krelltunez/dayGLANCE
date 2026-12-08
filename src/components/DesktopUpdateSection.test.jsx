@@ -133,6 +133,22 @@ describe('DesktopUpdateSection', () => {
     expect(out).not.toContain('settings.updateAutoDownloadHintPackage');
   });
 
+  it('installing, where restarting installs it for itself (macOS): that it restarts when ready, no word of a password', () => {
+    const out = html(snapshot({ phase: 'installing', version: '5.19.0', installsOnQuit: true }));
+    expect(out).toContain('settings.updateInstalling(5.19.0)');
+    expect(out).toContain('settings.updateInstallingHintRestart');
+    expect(out).not.toMatch(/settings\.updateInstallingHint</);
+    expect(out).not.toContain('data-desktop-update-restart');
+  });
+
+  it('a failed restart (macOS): the reason and the release page, no word of a .deb', () => {
+    const out = html(snapshot({ phase: 'ready', version: '5.19.0', installsOnQuit: true, error: 'Code signature did not pass validation' }));
+    expect(out).toContain('settings.updateInstallFailedRestart');
+    expect(out).not.toMatch(/settings\.updateInstallFailed</);
+    expect(out).toMatch(/data-desktop-update-error="true">Code signature did not pass validation</);
+    expect(out).toContain('data-desktop-update-restart');
+  });
+
   describe('a .deb, which the system installs behind its password prompt', () => {
     const deb = (over) => snapshot({ version: '5.19.0', installsOnQuit: false, ...over });
 

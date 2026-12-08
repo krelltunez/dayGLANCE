@@ -467,6 +467,8 @@
     "updateInstalling": "v{{version}}をインストール中…",
     "updateInstallingHint": "システムから求められたらパスワードを入力してください。完了するとdayGLANCEが再起動します。",
     "updateInstallFailed": "インストールできませんでした。もう一度お試しいただくか、リリースページから.debをインストールしてください。",
+    "updateInstallingHintRestart": "アップデートのインストール準備ができ次第、dayGLANCEが再起動します。",
+    "updateInstallFailedRestart": "インストールできませんでした。もう一度お試しいただくか、リリースページからダウンロードしてください。",
     "updateAutoDownloadHintPackage": "新しいバージョンはバックグラウンドでダウンロードされ、再起動してアップデートするときにインストールされます（パスワードの入力が必要です）。オフにしても、dayGLANCEは新しいバージョンをお知らせし、ダウンロードの操作を待ちます。",
     "timezoneMismatch": "タイムゾーンの不一致",
     "timezoneDevice": "デバイス",

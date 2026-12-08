@@ -82,7 +82,11 @@ export type UpdatePhase =
   | 'downloading'
   /** Downloaded and verified: installs on restart, and (except a .deb) on the next quit. */
   | 'ready'
-  /** A .deb only: the package manager is installing it, behind the system's password prompt. */
+  /**
+   * The user asked to restart and the install is under way: a .deb's package
+   * manager behind the system's password prompt, or, on macOS, the wait for
+   * Squirrel.Mac to finish preparing the update before the app quits.
+   */
   | 'installing'
   /** The last check found nothing newer. */
   | 'current'
@@ -198,6 +202,24 @@ export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateStat
   }
 }
 
+/**
+ * macOS only: Electron's own autoUpdater (Squirrel.Mac), which electron-updater
+ * hands the download to. The library reports 'update-downloaded' as soon as
+ * the zip is on disk, BEFORE Squirrel has fetched it from the library's
+ * loopback server, checked its code signature and staged it. Until Squirrel
+ * says 'update-downloaded' itself, the library's quitAndInstall only waits;
+ * after a Squirrel 'error' it waits forever, and the Restart button appears
+ * to do nothing. So the controller listens to Squirrel too.
+ */
+export interface StagingUpdaterLike {
+  on(event: 'update-downloaded' | 'error', listener: (...args: any[]) => void): unknown;
+  /** Asks Squirrel to fetch and stage the download again (after it failed). */
+  checkForUpdates(): void;
+}
+
+/** How long a restart waits for the platform to prepare the update before saying it could not. */
+export const STAGE_WAIT_MS = 3 * 60 * 1000;
+
 /** The part of electron-updater's autoUpdater this drives. A fake stands in for it under test. */
 export interface UpdaterLike {
   autoDownload: boolean;
@@ -278,6 +300,10 @@ export interface UpdateControllerDeps {
   installer?: PackageInstaller | null;
   /** Quit and reopen, after the package manager has installed the update. */
   relaunch?(): void;
+  /** macOS: Squirrel.Mac, which must have staged the update before a restart can install it. */
+  stager?: StagingUpdaterLike | null;
+  /** A one-shot timer; setTimeout (unref'd) when absent. */
+  setTimer?(fn: () => void, ms: number): () => void;
   currentVersion: string;
   getAutoDownload(): boolean;
   setAutoDownload(value: boolean): void;
@@ -323,6 +349,17 @@ export function createUpdateController(deps: UpdateControllerDeps): UpdateContro
   const installer = updater ? deps.installer ?? null : null;
   let state: UpdateState = { ...INITIAL_UPDATE_STATE };
   let downloaded: DownloadedUpdate | null = null;
+  const stager = updater ? deps.stager ?? null : null;
+  /** Where Squirrel.Mac is with the current download (macOS only). */
+  let stage: { status: 'pending' } | { status: 'staged' } | { status: 'failed'; message: string } = { status: 'pending' };
+  let cancelWait: (() => void) | null = null;
+  /** The version the library last handed to Squirrel. */
+  let stagedVersion: string | null = null;
+  const setTimer = deps.setTimer ?? ((fn: () => void, ms: number) => {
+    const t = setTimeout(fn, ms);
+    (t as { unref?: () => void }).unref?.();
+    return () => clearTimeout(t);
+  });
 
   const snapshot = (): UpdateSnapshot => {
     const { manual: _manual, ...shown } = state;
@@ -369,12 +406,66 @@ export function createUpdateController(deps: UpdateControllerDeps): UpdateContro
         ? info.files.filter((f): f is { url: string; sha512: string } => typeof f?.url === 'string' && typeof f?.sha512 === 'string')
         : [];
       downloaded = typeof info?.downloadedFile === 'string' ? { version, file: info.downloadedFile, files } : null;
+      // electron-updater now hands the file to Squirrel.Mac, which still has
+      // to fetch, verify and stage it.
+      // A background check that finds the same version again re-feeds the same
+      // file; what Squirrel already staged for it stays staged.
+      if (stager && !(stage.status === 'staged' && stagedVersion === version)) stage = { status: 'pending' };
+      stagedVersion = version;
       deps.log(`update: ${version} downloaded, ${installer ? 'installs when the user restarts to update' : 'installs on restart or quit'}`);
       apply({ type: 'downloaded', version });
     });
     updater.on('error', (err: unknown) => {
       deps.log(`update: ${errorLine(err)}`);
       apply({ type: 'error', message: errorLine(err) });
+    });
+  }
+
+  const endWait = (): void => {
+    cancelWait?.();
+    cancelWait = null;
+  };
+
+  /** A restart that cannot happen: back to ready, with the reason beside the button. */
+  const installFailed = (message: string): void => {
+    endWait();
+    deps.log(`update: could not install: ${message}`);
+    apply({ type: 'install-failed', message });
+  };
+
+  const quitAndInstall = (): boolean => {
+    try {
+      // Not silent: on Windows the installer shows its short progress
+      // window, which is the only sign that anything is happening between
+      // the app closing and reopening. It reopens the app either way.
+      //
+      // The windows are told a quit is coming by appUpdater.ts, from the
+      // event Electron emits when the quit really starts, not from here:
+      // this call can decline (no installer on disk) without throwing.
+      updater!.quitAndInstall(false, true);
+      return true;
+    } catch (err) {
+      deps.log(`update: could not start the install: ${errorLine(err)}`);
+      endWait();
+      apply({ type: 'install-failed', message: errorLine(err) });
+      return false;
+    }
+  };
+
+  if (stager) {
+    stager.on('update-downloaded', () => {
+      stage = { status: 'staged' };
+      deps.log('update: macOS has the update ready to install');
+      // The user already asked: restart now.
+      if (state.phase === 'installing') quitAndInstall();
+    });
+    stager.on('error', (err: unknown) => {
+      const message = errorLine(err) || 'macOS could not prepare the update';
+      stage = { status: 'failed', message };
+      deps.log(`update: macOS could not prepare the update: ${message}`);
+      // Shown only if the user is waiting on it; otherwise the next press of
+      // Restart asks Squirrel again and shows the outcome.
+      if (state.phase === 'installing') installFailed(message);
     });
   }
 
@@ -455,21 +546,30 @@ export function createUpdateController(deps: UpdateControllerDeps): UpdateContro
         return true;
       }
       deps.log(`update: restarting to install ${state.version ?? ''}`);
-      try {
-        // Not silent: on Windows the installer shows its short progress
-        // window, which is the only sign that anything is happening between
-        // the app closing and reopening. It reopens the app either way.
-        //
-        // The windows are told a quit is coming by appUpdater.ts, from the
-        // event Electron emits when the quit really starts, not from here:
-        // this call can decline (no installer on disk) without throwing.
-        updater.quitAndInstall(false, true);
-        return true;
-      } catch (err) {
-        deps.log(`update: could not start the install: ${errorLine(err)}`);
-        apply({ type: 'install-failed', message: errorLine(err) });
-        return false;
+      if (!stager) return quitAndInstall();
+      // macOS. The button says the restart has started, and a restart that
+      // does not come back is reported rather than left as a dead button.
+      apply({ type: 'install-started' });
+      cancelWait = setTimer(() => {
+        cancelWait = null;
+        if (state.phase === 'installing') installFailed('macOS did not finish preparing the update');
+      }, STAGE_WAIT_MS);
+      if (stage.status === 'staged') return quitAndInstall();
+      if (stage.status === 'failed') {
+        // Squirrel is asked again: what failed may have been passing (a full
+        // disk, a slow volume), and if not, the reason is now shown.
+        deps.log('update: asking macOS to prepare the update again');
+        stage = { status: 'pending' };
+        try {
+          stager.checkForUpdates();
+        } catch (err) {
+          installFailed(errorLine(err));
+          return false;
+        }
       }
+      // Pending: the restart happens when Squirrel says the update is staged.
+      deps.log('update: waiting for macOS to finish preparing the update');
+      return true;
     },
     setAutoDownload(value: boolean) {
       deps.setAutoDownload(value);

@@ -150,7 +150,7 @@ export default function DesktopUpdateSection() {
                   <div className={noticeHint}>{t(viaPackageManager ? 'settings.updateReadyHintPackage' : 'settings.updateReadyHint')}</div>
                   {snapshot.error && (
                     <>
-                      <div className={noticeHint} data-desktop-update-install-failed>{t('settings.updateInstallFailed')}</div>
+                      <div className={noticeHint} data-desktop-update-install-failed>{t(viaPackageManager ? 'settings.updateInstallFailed' : 'settings.updateInstallFailedRestart')}</div>
                       <div className={`text-[11px] mt-1 font-mono break-words ${darkMode ? 'text-blue-400/60' : 'text-blue-700/60'}`} data-desktop-update-error>
                         {snapshot.error}
                       </div>
@@ -168,7 +168,7 @@ export default function DesktopUpdateSection() {
               {view.notice === 'installing' && (
                 <>
                   <div className={noticeTitle} aria-live="polite">{t('settings.updateInstalling', { version })}</div>
-                  <div className={noticeHint}>{t('settings.updateInstallingHint')}</div>
+                  <div className={noticeHint}>{t(viaPackageManager ? 'settings.updateInstallingHint' : 'settings.updateInstallingHintRestart')}</div>
                 </>
               )}
               {view.notice === 'error' && (

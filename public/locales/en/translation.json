@@ -467,6 +467,8 @@
     "updateInstalling": "Installing v{{version}}…",
     "updateInstallingHint": "Enter your password when your system asks. dayGLANCE restarts when it is done.",
     "updateInstallFailed": "It could not be installed. Try again, or install the .deb from the release page.",
+    "updateInstallingHintRestart": "dayGLANCE restarts as soon as the update is ready to install.",
+    "updateInstallFailedRestart": "It could not be installed. Try again, or download it from the release page.",
     "updateAutoDownloadHintPackage": "New versions are downloaded in the background and installed when you restart to update, which asks for your password. When this is off, dayGLANCE still tells you about a new version and waits for you to download it.",
     "timezoneMismatch": "Timezone mismatch",
     "timezoneDevice": "Device",
