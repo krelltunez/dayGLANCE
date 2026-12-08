@@ -34,9 +34,10 @@ const byStartThenLonger = (a, b) => {
 };
 
 /**
- * The rows a date's columns are packed from: its timed tasks (imported events
- * aside, as the timelines lay them out full width) and its recurring
- * occurrences with each date's exception, less `excludeId`.
+ * The rows a date's columns are packed from: its timed tasks and its recurring
+ * occurrences with each date's exception, less `excludeId`. Imported events
+ * are left out: the timelines split them among themselves, never against
+ * tasks (conflictPosition.js).
  */
 function columnRowsForDate({ tasks, recurringTasks, dateStr, excludeId }) {
   const regular = tasks.filter(t => t.date === dateStr && t.id !== excludeId && !t.isAllDay && (!t.imported || t.isTaskCalendar));

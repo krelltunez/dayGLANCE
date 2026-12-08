@@ -198,7 +198,10 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popov
     <>
       <div className="px-2 py-1 flex-1 min-w-0 h-full flex flex-col">
         {isImported && !isCalendarEvent ? null : isCalendarEvent ? (
-          /* IMPORTED EVENT LAYOUT: Always show time on right with truncated title */
+          /* IMPORTED EVENT LAYOUT: the time on the right of the title. On a
+             narrow card (overlapping events side by side, #2522) the title
+             keeps the row and the time goes under it, or is left out on a
+             card too short for a second line, as on the phone. */
           <div className="flex flex-col h-full justify-start gap-0.5">
             <div className="flex items-center justify-between gap-2">
               <div
@@ -222,12 +225,20 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popov
                     <FileText size={12} />
                   </button>
                 )}
-                <div className="text-xs opacity-90 whitespace-nowrap flex items-center gap-1">
-                  <Clock size={10} />
-                  {formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}
-                </div>
+                {!isNarrowWidth && (
+                  <div className="text-xs opacity-90 whitespace-nowrap flex items-center gap-1">
+                    <Clock size={10} />
+                    {formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}
+                  </div>
+                )}
               </div>
             </div>
+            {isNarrowWidth && !isMicroHeight && (
+              <div className="text-xs opacity-90 truncate flex items-center gap-1">
+                <Clock size={10} className="flex-shrink-0" />
+                <span className="truncate">{formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}</span>
+              </div>
+            )}
             {!isMicroHeight && (task.calendarName || task.location) && (
               <div className="text-xs opacity-75 truncate flex items-center gap-1">
                 {task.calendarName && <span className="truncate max-w-[50%]">{task.calendarName}</span>}
