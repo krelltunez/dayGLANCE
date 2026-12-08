@@ -56,6 +56,7 @@ import { addSelectionAsTask, addTaskSource, TASK_CREATE_CAPABILITY } from './add
 import { NoteBlockWriter } from './noteBlocks';
 import { applyEditorHidingSettings, clearEditorHidingSettings, editorHidingExtension, markCompletedInReadingView, refreshEditorHiding, type EditorHidingHost } from './editorHiding';
 import { normalizeEditorHidingSettings, type EditorHidingSettings } from './editorHidingRules';
+import { windowDocuments } from './windowDocuments';
 
 const HEARTBEAT_DIR = '.dayglance';
 const HEARTBEAT_PATH = `${HEARTBEAT_DIR}/heartbeat`;
@@ -476,7 +477,7 @@ export default class DayGlanceBridgePlugin extends Plugin {
     this.transport.shutdown();
     this.noteBlocks.dispose();
     this.agenda.dispose();
-    for (const doc of this.windowDocuments()) clearEditorHidingSettings(doc);
+    for (const doc of windowDocuments(this.app.workspace)) clearEditorHidingSettings(doc);
     // Best-effort: a graceful quit (or a plugin disable — equally "no
     // bridge here") removes the file so readers see the truth immediately
     // instead of waiting out the staleness window. Crashes skip this, which
@@ -553,20 +554,9 @@ export default class DayGlanceBridgePlugin extends Plugin {
     return normalizeEditorHidingSettings(this.data.editorHiding);
   }
 
-  /**
-   * The document of every open window: the main one and each popout (every
-   * popout holds at least one leaf). The editor-hiding classes go on each
-   * one's body; the stylesheet keys on them.
-   */
-  private windowDocuments(): Set<Document> {
-    const docs = new Set<Document>([this.app.workspace.containerEl.doc]);
-    this.app.workspace.iterateAllLeaves((leaf) => { docs.add(leaf.view.containerEl.doc); });
-    return docs;
-  }
-
   private applyEditorHiding(): void {
     const settings = this.editorHiding();
-    for (const doc of this.windowDocuments()) applyEditorHidingSettings(doc, settings);
+    for (const doc of windowDocuments(this.app.workspace)) applyEditorHidingSettings(doc, settings);
   }
 
   // The active vault task scope, or null when none is configured.
