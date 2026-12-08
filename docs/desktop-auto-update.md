@@ -154,7 +154,7 @@ feeds. Either failing stops the workflow.
   restarts when it is; a press after it failed asks it again; a failure while
   the user waits, or no restart within `STAGE_WAIT_MS`, goes back to ready
   with the reason and the release link. Squirrel's own log is
-  `~/Library/Caches/<bundle id>.ShipIt/ShipIt_stderr.log`.
+  `~/Library/Caches/com.dayglance.app.ShipIt/ShipIt_stderr.log`.
 - **A feed that does not answer falls back to the release notice.** While the
   last check got no answer (`checkFailed`), the page runs the old notice as
   well. A broken feed then costs the in-app install, not the news that a
@@ -233,6 +233,44 @@ loopback addresses only.
 The updater's milestones and errors go to `dayglance-startup.log` in the
 app's data folder, on every platform and in release builds too. That file is
 the first thing to ask for when a user reports an update that did not happen.
+
+### Rehearsing a macOS update, without a release
+
+The development run above cannot install on a Mac: Squirrel.Mac only installs
+an update signed like the app that is running, and a development run is
+Electron's own unsigned bundle. Two signed local builds can, with their feed
+baked in as a folder on the same Mac (`DAYGLANCE_UPDATE_TEST_FEED`, loopback
+only, refused under CI; a release build with such a feed also fails
+`verify-update-metadata`).
+
+Needs a Mac with Xcode and the Developer ID Application certificate in its
+keychain (`security find-identity -v -p codesigning` lists it). Notarization is
+skipped: nothing built here is downloaded, so nothing is quarantined. The
+rehearsal app uses the real app's data folder, so do it in a separate macOS
+user account, or back that folder up first.
+
+1. Build the version to update FROM (it must contain the code under test):
+
+   ```
+   export CSC_NAME="Developer ID Application: <name> (<team id>)"
+   export DAYGLANCE_UPDATE_TEST_FEED=http://127.0.0.1:8765/
+   npm run build:electron:release -- -c.extraMetadata.version=9.0.0
+   ```
+
+   Install the 9.0.0 `.dmg` from `dist-app` (your Mac's architecture) into /Applications,
+   then move `dist-app` aside.
+2. Build the version to update TO, the same way with `9.0.1`.
+3. Serve it: `cd dist-app && python3 -m http.server 8765 --bind 127.0.0.1`.
+4. Open 9.0.0, **Settings › About & Help › Check for updates**, wait for
+   **Restart to update**, and press it. It should say "Installing v9.0.1…",
+   quit, and reopen as 9.0.1. Repeat with quitting instead of pressing.
+5. The failure, which is what 5.19.0 hit: rebuild 9.0.1 with `CSC_NAME`
+   unset (ad-hoc signed, which Squirrel rejects) and press Restart again. It
+   should come back to the button with the reason and the release link, not
+   do nothing.
+
+`dayglance-startup.log` has the updater's lines (`update:` and `updater:`);
+Squirrel's own are in `~/Library/Caches/com.dayglance.app.ShipIt/`.
 
 ### The real thing
 

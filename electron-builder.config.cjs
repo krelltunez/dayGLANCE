@@ -41,11 +41,30 @@ const SHIPPED_LANGUAGES = readdirSync(path.join(__dirname, 'public', 'locales'),
 // against Electron's own .lproj names, which use zh_CN.
 const APPLE_LANGUAGE_IDS = { 'zh-CN': 'zh-Hans', 'zh-TW': 'zh-Hant' };
 
-const hasCert = Boolean(process.env.CSC_LINK);
+// CSC_LINK is CI's (a .p12); CSC_NAME names a Developer ID certificate already
+// in the local keychain, for a signed build on a developer's Mac.
+const hasCert = Boolean(process.env.CSC_LINK || process.env.CSC_NAME);
 // MAS builds sign from the keychain (no CSC_LINK), so they must never inherit the
 // dev ad-hoc `identity: null` below — that would skip signing entirely. The mas
 // script is the only thing that sets DAYGLANCE_APP_ID, so it's a reliable signal.
 const isMasBuild = process.env.DAYGLANCE_APP_ID === 'com.dayglance';
+
+// A rehearsal build for the in-app updater (docs/desktop-auto-update.md,
+// "Rehearsing a macOS update"): its feed is a folder served on this machine
+// instead of the GitHub releases. Baked in at build time and signed with the
+// app, so an installed copy still cannot be pointed elsewhere at run time.
+// Loopback only, and refused under CI; verify-update-metadata also fails any
+// release build whose feed is not GitHub.
+const updateTestFeed = (() => {
+  const raw = process.env.DAYGLANCE_UPDATE_TEST_FEED;
+  if (!raw) return null;
+  if (process.env.CI) throw new Error('DAYGLANCE_UPDATE_TEST_FEED is for a local rehearsal build, never a CI build');
+  const url = new URL(raw);
+  if (!/^https?:$/.test(url.protocol) || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
+    throw new Error(`DAYGLANCE_UPDATE_TEST_FEED must be a loopback http(s) URL, got ${raw}`);
+  }
+  return url.toString();
+})();
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
@@ -117,7 +136,9 @@ module.exports = {
   // (RELEASING.md).
   //
   // null for the Mac App Store build: no feed is written into that bundle.
-  publish: isMasBuild ? null : { provider: 'github', owner: 'krelltunez', repo: 'dayGLANCE' },
+  publish: isMasBuild ? null
+    : updateTestFeed ? { provider: 'generic', url: updateTestFeed }
+    : { provider: 'github', owner: 'krelltunez', repo: 'dayGLANCE' },
   mac: {
     // null → ad-hoc (dev); undefined → electron-builder auto-selects the signing
     // cert from the Keychain (Developer ID when CSC_LINK is set; the Apple

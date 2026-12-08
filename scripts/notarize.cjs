@@ -19,6 +19,8 @@ exports.default = async function notarizeApp({ appOutDir, packager, electronPlat
   // electronPlatformName is 'mas' for App Store targets and 'darwin' otherwise.
   if (electronPlatformName === 'mas') return;
   if (!process.env.CSC_LINK) return; // skip ad-hoc / dev builds
+  // A local update rehearsal is never distributed and never quarantined.
+  if (process.env.DAYGLANCE_UPDATE_TEST_FEED) return;
 
   const appPath = path.join(appOutDir, `${packager.appInfo.productName}.app`);
   console.log(`[notarize] Submitting ${appPath} to Apple notary service…`);

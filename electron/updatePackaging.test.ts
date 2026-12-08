@@ -18,7 +18,11 @@ const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf-8');
 
 function loadConfig(env: Record<string, string | undefined>) {
   const saved = { ...process.env };
-  Object.assign(process.env, env);
+  // undefined unsets: assigned, it would become the string "undefined".
+  for (const [k, v] of Object.entries(env)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
   try {
     delete require.cache[require.resolve('../electron-builder.config.cjs')];
     return require('../electron-builder.config.cjs');
@@ -38,6 +42,17 @@ const expand = (pattern: string, vars: Record<string, string>) =>
 describe('the feed the direct builds are built with', () => {
   it('is this repository’s GitHub releases', () => {
     expect(direct().publish).toEqual({ provider: 'github', owner: 'krelltunez', repo: 'dayGLANCE' });
+  });
+
+  it('is a folder on this machine only in a local rehearsal build, and never under CI', () => {
+    expect(loadConfig({ DAYGLANCE_APP_ID: undefined, CI: undefined, DAYGLANCE_UPDATE_TEST_FEED: 'http://127.0.0.1:8765/' }).publish)
+      .toEqual({ provider: 'generic', url: 'http://127.0.0.1:8765/' });
+    expect(() => loadConfig({ DAYGLANCE_APP_ID: undefined, CI: 'true', DAYGLANCE_UPDATE_TEST_FEED: 'http://127.0.0.1:8765/' }))
+      .toThrow(/never a CI build/);
+    expect(() => loadConfig({ DAYGLANCE_APP_ID: undefined, CI: undefined, DAYGLANCE_UPDATE_TEST_FEED: 'https://example.com/feed/' }))
+      .toThrow(/loopback/);
+    // The store build has no feed whatever is set.
+    expect(loadConfig({ DAYGLANCE_APP_ID: 'com.dayglance', CI: undefined, DAYGLANCE_UPDATE_TEST_FEED: 'http://127.0.0.1:8765/' }).publish).toBeNull();
   });
 
   it('ships the library that reads it: a dependency, not a dev dependency, at a fixed version', () => {
