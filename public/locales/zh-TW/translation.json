@@ -471,6 +471,8 @@
     "updateInstalling": "正在安裝 v{{version}}…",
     "updateInstallingHint": "系統提示時請輸入密碼。安裝完成後 dayGLANCE 會重新啟動。",
     "updateInstallFailed": "無法安裝。請再試一次，或從發布頁面安裝 .deb。",
+    "updateInstallingHintRestart": "更新準備好安裝後，dayGLANCE 會立即重新啟動。",
+    "updateInstallFailedRestart": "無法安裝。請再試一次，或從發布頁面下載。",
     "updateAutoDownloadHintPackage": "新版本會在背景下載，並在你重新啟動以更新時安裝，屆時需要輸入密碼。關閉後，dayGLANCE 仍會提示有新版本，並等待你下載。",
     "timezoneMismatch": "時區不一致",
     "timezoneDevice": "裝置",

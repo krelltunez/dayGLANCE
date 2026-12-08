@@ -113,6 +113,10 @@ export async function registerAppUpdater(deps: AppUpdaterDeps): Promise<AppUpdat
       app.relaunch();
       app.quit();
     },
+    // On macOS electron-updater hands the download to Squirrel.Mac (Electron's
+    // own autoUpdater), which has to stage it before a restart can install
+    // it. The controller waits for it, and shows its failure.
+    stager: process.platform === 'darwin' && updater ? nativeAutoUpdater : null,
     currentVersion: app.getVersion(),
     getAutoDownload: deps.getAutoDownload,
     setAutoDownload: deps.setAutoDownload,

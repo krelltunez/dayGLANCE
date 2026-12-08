@@ -467,6 +467,8 @@
     "updateInstalling": "v{{version}} wird installiert…",
     "updateInstallingHint": "Geben Sie Ihr Passwort ein, wenn Ihr System danach fragt. dayGLANCE startet anschließend neu.",
     "updateInstallFailed": "Die Installation ist fehlgeschlagen. Versuchen Sie es erneut, oder installieren Sie die .deb-Datei von der Release-Seite.",
+    "updateInstallingHintRestart": "dayGLANCE startet neu, sobald das Update zur Installation bereit ist.",
+    "updateInstallFailedRestart": "Die Installation ist fehlgeschlagen. Versuchen Sie es erneut, oder laden Sie es von der Release-Seite herunter.",
     "updateAutoDownloadHintPackage": "Neue Versionen werden im Hintergrund heruntergeladen und installiert, wenn Sie zum Aktualisieren neu starten; dabei wird Ihr Passwort abgefragt. Ist dies ausgeschaltet, weist dayGLANCE weiterhin auf eine neue Version hin und wartet, bis Sie sie herunterladen.",
     "timezoneMismatch": "Zeitzonen-Abweichung",
     "timezoneDevice": "Gerät",

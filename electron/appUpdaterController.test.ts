@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { EventEmitter } from 'node:events';
 import {
-  CHECK_INTERVAL_MS, INITIAL_UPDATE_STATE, RELEASES_URL, RETRY_INTERVAL_MS, createUpdateController, devFeedUrl, errorLine,
+  CHECK_INTERVAL_MS, INITIAL_UPDATE_STATE, RELEASES_URL, RETRY_INTERVAL_MS, STAGE_WAIT_MS, createUpdateController, devFeedUrl, errorLine,
   nextCheckDelay, reduceUpdate, releaseUrlFor, updateMode,
-  type DownloadedUpdate, type InstallResult, type PackageInstaller,
+  type DownloadedUpdate, type InstallResult, type PackageInstaller, type StagingUpdaterLike,
   type UpdateEvent, type UpdateSnapshot, type UpdateState, type UpdaterLike,
 } from './appUpdaterController';
 
@@ -298,7 +298,27 @@ class FakeInstaller implements PackageInstaller {
 }
 const flush = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); };
 
-function harness(opts: { updater?: FakeUpdater | null; autoDownload?: boolean; installer?: FakeInstaller } = {}) {
+/** Squirrel.Mac (Electron's autoUpdater), which stages what electron-updater downloaded. */
+class FakeStager extends EventEmitter implements StagingUpdaterLike {
+  checks = 0;
+  checkForUpdates() { this.checks += 1; }
+  staged() { this.emit('update-downloaded'); }
+  fails(message: string) { this.emit('error', new Error(message)); }
+}
+
+/** A timer the test fires by hand. */
+class FakeTimers {
+  pending: Array<{ fn: () => void; ms: number; live: boolean }> = [];
+  set = (fn: () => void, ms: number) => {
+    const t = { fn, ms, live: true };
+    this.pending.push(t);
+    return () => { t.live = false; };
+  };
+  fireAll() { for (const t of this.pending.splice(0)) if (t.live) t.fn(); }
+  get live() { return this.pending.filter((t) => t.live); }
+}
+
+function harness(opts: { updater?: FakeUpdater | null; autoDownload?: boolean; installer?: FakeInstaller; stager?: FakeStager; timers?: FakeTimers } = {}) {
   const updater = opts.updater === undefined ? new FakeUpdater() : opts.updater;
   const settings = { autoDownload: opts.autoDownload ?? true };
   const pushed: UpdateSnapshot[] = [];
@@ -308,6 +328,8 @@ function harness(opts: { updater?: FakeUpdater | null; autoDownload?: boolean; i
   const controller = createUpdateController({
     updater,
     installer: opts.installer,
+    stager: opts.stager,
+    setTimer: opts.timers?.set,
     relaunch: () => { relaunches.push(clock); },
     currentVersion: '5.18.1',
     getAutoDownload: () => settings.autoDownload,
@@ -542,6 +564,100 @@ describe('the update controller', () => {
       const h = harness({ updater: null, installer: new FakeInstaller() });
       expect(h.controller.snapshot()).toMatchObject({ supported: false, installsOnQuit: false });
       expect(h.controller.install()).toBe(false);
+    });
+  });
+
+  describe('on macOS, where Squirrel.Mac has to stage the download first', () => {
+    const macHarness = async () => {
+      const stager = new FakeStager();
+      const timers = new FakeTimers();
+      const h = harness({ stager, timers });
+      h.updater!.finds('5.19.0');
+      await h.controller.backgroundCheck();
+      expect(h.controller.snapshot().phase).toBe('ready');
+      return { ...h, stager, timers };
+    };
+
+    it('still installs on quit, and restarts at once when Squirrel has staged it', async () => {
+      const h = await macHarness();
+      expect(h.updater!.autoInstallOnAppQuit).toBe(true);
+      h.stager.staged();
+      expect(h.controller.install()).toBe(true);
+      expect(h.updater!.installs).toEqual([[false, true]]);
+    });
+
+    it('a restart pressed before Squirrel is done says so, and happens when it is', async () => {
+      const h = await macHarness();
+      expect(h.controller.install()).toBe(true);
+      expect(h.updater!.installs).toEqual([]);
+      expect(h.controller.snapshot()).toMatchObject({ phase: 'installing', version: '5.19.0' });
+      expect(h.pushed.at(-1)!.phase).toBe('installing');
+      h.stager.staged();
+      expect(h.updater!.installs).toEqual([[false, true]]);
+    });
+
+    it('a Squirrel failure while the user waits is shown, not a dead button', async () => {
+      const h = await macHarness();
+      h.controller.install();
+      h.stager.fails('Code signature at URL file:///… did not pass validation');
+      expect(h.controller.snapshot()).toMatchObject({ phase: 'ready', error: 'Code signature at URL file:///… did not pass validation' });
+      expect(h.updater!.installs).toEqual([]);
+      expect(h.timers.live).toEqual([]);
+      expect(h.logs.join('\n')).toContain('did not pass validation');
+    });
+
+    it('a Squirrel failure before the press is not shown then; the press asks Squirrel again', async () => {
+      const h = await macHarness();
+      h.stager.fails('No space left on device');
+      expect(h.controller.snapshot()).toMatchObject({ phase: 'ready', error: null });
+      expect(h.controller.install()).toBe(true);
+      expect(h.stager.checks).toBe(1);
+      expect(h.controller.snapshot().phase).toBe('installing');
+      h.stager.staged();
+      expect(h.updater!.installs).toEqual([[false, true]]);
+    });
+
+    it('… and a second failure is shown', async () => {
+      const h = await macHarness();
+      h.stager.fails('No space left on device');
+      h.controller.install();
+      h.stager.fails('No space left on device');
+      expect(h.controller.snapshot()).toMatchObject({ phase: 'ready', error: 'No space left on device' });
+    });
+
+    it('a restart that never comes is reported after a while, and can be tried again', async () => {
+      const h = await macHarness();
+      h.controller.install();
+      expect(h.timers.live.map((t) => t.ms)).toEqual([STAGE_WAIT_MS]);
+      h.timers.fireAll();
+      expect(h.controller.snapshot()).toMatchObject({ phase: 'ready', error: 'macOS did not finish preparing the update' });
+      expect(h.controller.readyVersion()).toBe('5.19.0');
+      expect(h.controller.install()).toBe(true);
+      h.stager.staged();
+      expect(h.updater!.installs).toEqual([[false, true]]);
+    });
+
+    it('the same version found again keeps what Squirrel staged; a newer one waits for it again', async () => {
+      const h = await macHarness();
+      h.stager.staged();
+      await h.controller.backgroundCheck();
+      expect(h.controller.install()).toBe(true);
+      expect(h.updater!.installs).toHaveLength(1);
+
+      const n = await macHarness();
+      n.stager.staged();
+      n.updater!.finds('5.20.0');
+      await n.controller.backgroundCheck();
+      n.controller.install();
+      expect(n.updater!.installs).toEqual([]);
+      n.stager.staged();
+      expect(n.updater!.installs).toHaveLength(1);
+    });
+
+    it('Squirrel events with no update and no press change nothing', async () => {
+      const h = harness({ stager: new FakeStager(), timers: new FakeTimers() });
+      expect(h.controller.install()).toBe(false);
+      expect(h.pushed).toEqual([]);
     });
   });
 

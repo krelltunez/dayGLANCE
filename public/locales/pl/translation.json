@@ -483,6 +483,8 @@
     "updateInstalling": "Instalowanie wersji v{{version}}…",
     "updateInstallingHint": "Wpisz hasło, gdy system o nie poprosi. Po zakończeniu dayGLANCE uruchomi się ponownie.",
     "updateInstallFailed": "Nie udało się jej zainstalować. Spróbuj ponownie lub zainstaluj plik .deb ze strony wydania.",
+    "updateInstallingHintRestart": "dayGLANCE uruchomi się ponownie, gdy tylko aktualizacja będzie gotowa do instalacji.",
+    "updateInstallFailedRestart": "Nie udało się jej zainstalować. Spróbuj ponownie lub pobierz ją ze strony wydania.",
     "updateAutoDownloadHintPackage": "Nowe wersje są pobierane w tle i instalowane, gdy uruchomisz aplikację ponownie, aby ją zaktualizować; wymaga to podania hasła. Gdy ta opcja jest wyłączona, dayGLANCE nadal informuje o nowej wersji i czeka, aż ją pobierzesz.",
     "timezoneMismatch": "Niezgodność strefy czasowej",
     "timezoneDevice": "Urządzenie",

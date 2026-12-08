@@ -467,6 +467,8 @@
     "updateInstalling": "Installazione di v{{version}}…",
     "updateInstallingHint": "Inserisci la password quando il sistema la richiede. dayGLANCE si riavvia al termine.",
     "updateInstallFailed": "Impossibile installarla. Riprova, oppure installa il .deb dalla pagina della versione.",
+    "updateInstallingHintRestart": "dayGLANCE si riavvia non appena l'aggiornamento è pronto per l'installazione.",
+    "updateInstallFailedRestart": "Impossibile installarla. Riprova, oppure scaricala dalla pagina della versione.",
     "updateAutoDownloadHintPackage": "Le nuove versioni vengono scaricate in background e installate quando riavvii per aggiornare, con richiesta della password. Se disattivato, dayGLANCE continua a segnalare una nuova versione e attende che tu la scarichi.",
     "timezoneMismatch": "Fuso orario diverso",
     "timezoneDevice": "Dispositivo",
