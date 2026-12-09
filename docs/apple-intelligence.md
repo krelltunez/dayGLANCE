@@ -427,7 +427,11 @@ above is what a later model is to be held against.
 - The Mac plumbing, by tests: the wire protocol and the packaging
   (`electron/intelligenceProtocol.test.ts`, `intelligencePackaging.test.ts`).
 - The Swift, by CI (`ios.yml`, Xcode 26.3): the app compiles with the bridge;
-  the framework is linked, weakly; the Mac helper compiles, starts on a macOS
+  the framework is linked, weakly, in the Debug simulator build and in the
+  Release device build (what an archive ships), and `project.yml` weak-links
+  it explicitly (`-weak_framework`) rather than leaving it to the linker's
+  reading of which symbols the build references
+  (`scripts/verify-ios-weak-link.sh`); the Mac helper compiles, starts on a macOS
   older than the framework and answers `unsupported`
   (`scripts/smoke-intelligence-helper.mjs`).
 

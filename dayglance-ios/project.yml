@@ -74,6 +74,15 @@ targets:
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.dayglance
         com.apple.security.application-groups:
           - group.com.dayglance.app
+    preBuildScripts:
+      # DayGlance.xcodeproj is generated and not in git, so a pull can bring
+      # Swift files the project does not list yet; Xcode then reports only a
+      # "Cannot find 'X' in scope" in the file that uses one. This names the
+      # missing files and says to run `npm run ios:generate`.
+      - name: Check Project Is Current
+        basedOnDependencyAnalysis: false
+        script: |
+          bash "${SRCROOT}/../scripts/check-ios-project-sources.sh" "${SRCROOT}" "${PROJECT_FILE_PATH}/project.pbxproj"
     postBuildScripts:
       - name: Copy Web Assets
         script: |
@@ -98,6 +107,17 @@ targets:
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: "CTZ7352A3G"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # FoundationModels (iOS 26) is used behind availability checks by an
+        # app that deploys to iOS 16, so it must be a WEAK dylib, or dyld
+        # will not start the app on iOS 16 to 25. `import` only auto-links
+        # it, and the linker makes that weak only if every symbol the
+        # optimised build references happens to be weak. -weak_framework
+        # makes it weak whatever the build references. Only where the
+        # source imports it (AppleIntelligenceCore.swift: arm64, an SDK
+        # that has it); the SDKs went from 18 to 26, so "2*" is 26 and
+        # later. scripts/verify-ios-weak-link.sh checks the built binary.
+        "OTHER_LDFLAGS[sdk=iphoneos2*]": "$(inherited) -weak_framework FoundationModels"
+        "OTHER_LDFLAGS[sdk=iphonesimulator2*][arch=arm64]": "$(inherited) -weak_framework FoundationModels"
     info:
       path: DayGlance/Info.plist
       properties:

@@ -270,8 +270,10 @@ Models framework) one more AI provider, `apple`, on iPhone and Mac
 - **The framework is weak-linked, and CI checks it.** The app deploys to
   iOS 16 and the helper to macOS 11. A required link stops both from
   launching on anything older than 26, and no device in testing would show
-  it: `ios.yml` asserts it on the built app and runs the helper on a macOS
-  older than the framework. Every use sits behind
+  it. `project.yml` weak-links it explicitly (`-weak_framework`), `ios.yml`
+  asserts it on the Debug simulator app AND the Release device app (the one
+  an archive ships; `scripts/verify-ios-weak-link.sh`), and runs the helper
+  on a macOS older than the framework. Every use sits behind
   `#if canImport(FoundationModels) && !arch(x86_64)` and an availability
   check.
 - **The gate is the device's answer, not a key.** `aiHasCredentials` asks
