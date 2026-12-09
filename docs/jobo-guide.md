@@ -17,8 +17,8 @@ across devices.
 JOBO is **experimental and off by default**. With it off, nothing in the app
 changes.
 
-- **Desktop:** Settings → **Experimental** → **JOBO view**.
-- **Phone:** Settings → **App Settings** → **JOBO view**.
+Turn it on under Settings → **Features** → **Experimental** → **JOBO view**,
+on phones and on desktop alike.
 
 The switch is per device, so turn it on wherever you want to use it. See
 [Devices and sync](#devices-and-sync) for what that means for your records.

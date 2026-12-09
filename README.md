@@ -319,7 +319,7 @@ Views you do not use on a given device can be turned off under Settings, "Views 
 
 JOBO puts what you planned beside what you actually did. The Plan is your timeline as scheduled; the Do is the work as it happened, recorded when you check a task off, when you add it yourself, or by Focus sessions. JOBO compares the two (started late, ran long, split across sessions), and its end-of-day **Check** offers a next step for anything left unfinished: continue it tomorrow with the time that is left, add a follow-up, move it to the Inbox, or delete it. Statistics cover the day, week, month and all time, and past days in the other views show the work that was done.
 
-**Setup:** Off by default, per device. Desktop: Settings → Experimental → **JOBO view**, then key `6`. Phone: Settings → App Settings → **JOBO view**, then the timeline's view switcher. Full guide in [docs/jobo-guide.md](docs/jobo-guide.md).
+**Setup:** Off by default, per device. Settings → Features → Experimental → **JOBO view**, on phones and desktop alike. Then press key `6` on desktop, or pick it in the timeline's view switcher on a phone. Full guide in [docs/jobo-guide.md](docs/jobo-guide.md).
 
 ### Smart Inbox
 
