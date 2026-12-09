@@ -224,6 +224,54 @@ picks up the new `MARKETING_VERSION` from `package.json` (a bare `xcodegen`
 would leave it empty). Then open `dayglance-ios/DayGlance.xcodeproj` in Xcode,
 archive, and upload to App Store Connect.
 
+The project is generated and not in git, so after any pull it can be older than
+the sources. The app's first build phase (`scripts/check-ios-project-sources.sh`)
+then fails with the files it lacks; run `npm run ios:generate` again. Without
+it, the symptom was a bare "Cannot find 'AppleIntelligenceMessageHandler' in
+scope" in `WebView.swift`.
+
+**Before submitting for review.** App Review installs fresh, often on an iPad,
+on the latest system, frequently without Apple Intelligence, and our own
+phones are none of those. Run these on the build you will archive:
+
+1. Check the archived binary: FoundationModels must be linked *weak*, or
+   dyld will not start the app on iOS 16 to 25 (no app crash log is written).
+   In Organizer, right-click the archive → Show in Finder → Show Package
+   Contents, then:
+
+   ```bash
+   bash scripts/verify-ios-weak-link.sh "<archive>.xcarchive/Products/Applications/DayGlance.app"
+   ```
+
+   CI (`ios.yml`) asserts the same on a Debug simulator and a Release device
+   build.
+2. A fresh iPhone simulator on the latest iOS, in Release. Pick a runtime and
+   device type from `xcrun simctl list runtimes` and
+   `xcrun simctl list devicetypes`, then:
+
+   ```bash
+   xcrun simctl create "Review iPhone" "<iPhone device type>" "<latest iOS runtime id>"
+   ```
+
+   In Xcode: Product → Scheme → Edit Scheme → Run → Info → Build
+   Configuration: **Release**, choose "Review iPhone", Run. Launch, quit
+   from the app switcher, launch again; answer *Don't Allow* to every
+   permission prompt; open Settings → AI. Before each new run, start from a
+   clean device with `xcrun simctl erase "Review iPhone"`.
+3. The same on a fresh iPad simulator (`"Review iPad"`, an iPad device type,
+   the same runtime), in portrait and in landscape.
+4. Apple Intelligence unavailable: Edit Scheme → Run → Options → Simulated
+   Foundation Models Availability, and run once each with *Device Not
+   Eligible*, *Apple Intelligence Not Enabled* and *Model Not Ready*. The app
+   must start normally and the AI settings must not offer a provider it
+   cannot use. Set it back to *Off* afterwards: the setting is saved in the
+   scheme.
+5. If an iOS 18 simulator runtime is installed, repeat step 2 on it: this is
+   the run-time proof of the weak link.
+
+A crash in any of these leaves a report in `~/Library/Logs/DiagnosticReports`
+(`DayGlance-*.ips`); a dyld failure names the library it could not load.
+
 **TestFlight builds of unreleased work.** App Store Connect refuses any upload
 whose marketing version is already published, so once a version is live, a test
 build has to carry the next one. Override it for a single build without editing

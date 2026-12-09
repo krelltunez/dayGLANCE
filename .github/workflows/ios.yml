@@ -30,6 +30,8 @@ on:
       - 'package-lock.json'
       - 'vite.config.ios.js'
       - 'scripts/gen-ios-project.sh'
+      - 'scripts/check-ios-project-sources.sh'
+      - 'scripts/verify-ios-weak-link.sh'
       # The Mac app's Apple Intelligence helper shares a Swift file with the
       # iPhone app and is compiled below.
       - 'electron/native/intelligence-helper/**'
@@ -45,6 +47,8 @@ on:
       - 'package-lock.json'
       - 'vite.config.ios.js'
       - 'scripts/gen-ios-project.sh'
+      - 'scripts/check-ios-project-sources.sh'
+      - 'scripts/verify-ios-weak-link.sh'
       # The Mac app's Apple Intelligence helper shares a Swift file with the
       # iPhone app and is compiled below.
       - 'electron/native/intelligence-helper/**'
@@ -138,18 +142,26 @@ jobs:
       - name: Verify FoundationModels is weak-linked in the app
         run: |
           APP=$(find "$HOME/Library/Developer/Xcode/DerivedData" -type d -path '*/Build/Products/Debug-iphonesimulator/DayGlance.app' | head -1)
-          if [ -z "$APP" ]; then echo "::error::built DayGlance.app not found"; exit 1; fi
-          LINKS=$(for bin in "$APP/DayGlance" "$APP"/*.dylib; do [ -f "$bin" ] && otool -L "$bin"; done | grep FoundationModels || true)
-          echo "$LINKS"
-          if [ -z "$LINKS" ]; then
-            echo "::error::FoundationModels is not linked: AppleIntelligenceCore.swift compiled to its stand-in."
-            exit 1
-          fi
-          if echo "$LINKS" | grep -v weak | grep -q .; then
-            echo "::error::FoundationModels is linked as a required library: the app would not launch before iOS 26."
-            exit 1
-          fi
-          echo "FoundationModels is linked, and only weakly."
+          bash scripts/verify-ios-weak-link.sh "$APP"
+
+      # The same assertion on what an archive ships: Release, for a device.
+      # The optimised build references a different set of symbols from the
+      # Debug one above, and the linker's choice of weak or required follows
+      # them, so the simulator build passing says nothing about the archive.
+      # Release also makes Copy Web Assets fail on missing web content.
+      - name: Build iOS app for a device in Release (no signing)
+        run: |
+          xcodebuild build \
+            -project dayglance-ios/DayGlance.xcodeproj \
+            -scheme DayGlance \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+      - name: Verify FoundationModels is weak-linked in the Release device app
+        run: |
+          APP=$(find "$HOME/Library/Developer/Xcode/DerivedData" -type d -path '*/Build/Products/Release-iphoneos/DayGlance.app' | head -1)
+          bash scripts/verify-ios-weak-link.sh "$APP"
 
       # The Mac app's helper for the same provider compiles the same core
       # file (dayglance-ios/DayGlance/Bridges/AppleIntelligenceCore.swift),
