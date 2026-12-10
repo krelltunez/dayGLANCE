@@ -2792,9 +2792,69 @@
       "invalid": "Some JOBO records in this range are invalid. Metrics that require complete evidence are unavailable.",
       "unavailable": "Could not load JOBO statistics.",
       "empty": "No statistics are available for this range.",
-      "taskScope": "Task counts and priorities use current task state, not a historical snapshot. No Do recorded counts current timed plans whose planned end has passed and which have no associated Do, independently of task completion or work recorded for another plan.",
-      "timingScope": "Recorded time covers the selected dates. Plan comparisons, inside/outside-plan time and longest span use full executions, which can extend beyond these dates.",
-      "allTimeScope": "All time uses dates represented in the current task and JOBO history. Recurring occurrences with no saved completion, exception or Do are not reconstructed as historical facts."
+      "markedCompleted": "Marked completed"
+    },
+    "statisticsHelp": {
+      "show": "About {{section}}",
+      "separator": ", ",
+      "term": {
+        "planned": "Planned",
+        "untimed": "Without times",
+        "estimated": "Estimated",
+        "skipped": "Skipped occurrences",
+        "startBreakdown": "Early, On time",
+        "durationBreakdown": "Shorter, As planned"
+      },
+      "overview": {
+        "note": "These figures use your tasks as they are now, not as they were on the day: a task completed, moved or re-prioritised since counts as it is today. On past days, a recurring occurrence counts only if something was saved for it: a check-off, an edit, a skip or a Do.",
+        "native": "Timed tasks planned for these days that are checked off now, out of all of them. Recurring occurrences count, and a skipped one counts as not done. All-day tasks, the Inbox and calendar events aren't included.",
+        "recorded": "The time your timed Do covers. Where two Do overlap, that time counts once. Estimates you haven't confirmed, and Do without times, aren't included.",
+        "noDo": "Scheduled tasks whose planned time is over, with nothing recorded against them. A check-off counts as recorded only if JOBO was on when it was made.",
+        "compared": "Scheduled tasks whose work can be measured against the plan, out of all scheduled tasks with any Do. Work can be measured only when every Do for it has a start and an end. A task worked over several sessions or days counts once, on its planned day.",
+        "planned": "The total planned time of the scheduled tasks.",
+        "untimed": "Do with no start and end, such as a check-off.",
+        "estimated": "Do whose times JOBO estimated and you haven't confirmed.",
+        "skipped": "Occurrences skipped in the Check. They count in Scheduled tasks as not done."
+      },
+      "comparison": {
+        "note": "Each figure is out of the Compared tasks. There's no margin: one minute after the plan counts as late, and on time means the exact planned minute.",
+        "lateStart": "The first session began after the planned start.",
+        "lateFinish": "The last session ended after the planned end.",
+        "longer": "The recorded time is longer than the planned duration. Breaks between sessions don't count.",
+        "withinPlan": "None of the three: not started late, not finished late, and not longer than planned.",
+        "startBreakdown": "How the other starts went: before the planned start, or at its exact minute.",
+        "durationBreakdown": "How the other durations went: less than planned, or exactly as planned."
+      },
+      "execution": {
+        "doRecords": "Every Do on these days: each session and each check-off.",
+        "single": "Tasks, and pieces of unplanned work, done in one session. A check-off as a session ends doesn't count as a second session.",
+        "split": "Those done in more than one session.",
+        "markedCompleted": "Do records marked Completed. This is the Do's own progress, not the task's checkbox.",
+        "progress": "Do records with that progress.",
+        "noPlan": "Work recorded without a plan, such as Do not linked to a task."
+      },
+      "planChanges": {
+        "note": "For each scheduled task with Do, the plan its work was measured against, compared with the plan it was first given.",
+        "changed": "Tasks whose plan changed in any way.",
+        "parts": "Tasks whose planned start, end or length changed. One move can change both the start and the end.",
+        "unchanged": "Tasks still on their first plan.",
+        "unknown": "Tasks with no record of their first plan."
+      },
+      "priority": {
+        "note": "Each row uses the task's priority as it is now.",
+        "completed": "Scheduled tasks checked off, out of all of them.",
+        "recorded": "Their recorded time. Time can be shared between rows, so the rows can add up to more than the total.",
+        "compared": "Their tasks that could be compared.",
+        "unknown": "Work whose task can no longer be found."
+      },
+      "timing": {
+        "note": "Recorded time covers only these dates. The figures below look at whole tasks, including their sessions on other dates.",
+        "overlap": "Time counted twice because two Do overlap. It's left out of Recorded time.",
+        "insideOutside": "For compared tasks, recorded time within the planned window, and outside it.",
+        "maxSpan": "The longest stretch from a task's first session to its last, breaks included.",
+        "maxima": "The largest of each among compared tasks. Starting early, or finishing early or short, counts as zero.",
+        "gap": "Time between a task's sessions. Shown for a single day only."
+      }
     },
     "mobile": {
       "showDo": "Widen Do",

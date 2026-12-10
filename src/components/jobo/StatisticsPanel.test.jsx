@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import StatisticsPanel from './StatisticsPanel.jsx';
+import StatisticsPanel, { SectionHelp, statisticsHelp } from './StatisticsPanel.jsx';
 import { createDoRecord } from '../../jobo/core.js';
 import { buildStatisticsDayReport, buildStatisticsReports } from '../../jobo/checkStatistics.js';
 
@@ -27,24 +27,32 @@ async function render(lng = 'en', overrides = {}) {
 }
 
 describe('Statistics panel with real reports', () => {
-  it.each(locales)('renders translated statistics with scope details available on hover in %s', async lng => {
+  it.each(locales)('renders translated statistics with an explanation for each section in %s', async lng => {
     const { html, t, buildReports } = await render(lng);
     expect(buildReports).toHaveBeenCalledWith([date], 'day');
     expect(html.match(/data-jobo-statistics-scope=/g)).toHaveLength(4);
     expect(html).toContain('role="dialog" aria-modal="true"');
-    expect(html.match(/aria-controls=/g)).toHaveLength(4);
+    expect(html.match(/role="tab"[^>]*aria-controls=/g)).toHaveLength(4);
     expect(html.match(/tabindex="-1"/g)).toHaveLength(3);
     expect(html).toContain('role="tabpanel" aria-labelledby=');
-    expect(html).toContain(t('jobo.statistics.taskScope'));
     expect(html).toContain(t('jobo.statistics.noDo'));
     expect(html).not.toContain(t('jobo.check.notStarted'));
-    expect(html).toContain(t('jobo.statistics.timingScope'));
-    const visibleText = html.replace(/<[^>]+>/g, '');
-    for (const key of ['taskScope', 'timingScope', 'allTimeScope']) {
-      expect(html).toContain(t(`jobo.statistics.${key}`));
-      expect(visibleText).not.toContain(t(`jobo.statistics.${key}`));
+    // One closed explanation per section, each a button that controls it:
+    // no figure is explained by hover text alone (it never shows on touch,
+    // and not reliably in the Mac app).
+    const toggles = [...html.matchAll(/<button[^>]*data-statistics-help-toggle[^>]*>/g)].map(match => match[0]);
+    expect(toggles).toHaveLength(6);
+    for (const toggle of toggles) {
+      expect(toggle).toContain('aria-expanded="false"');
+      const id = toggle.match(/aria-controls="([^"]+)"/)[1];
+      expect(html).toMatch(new RegExp(`<div id="${id}" hidden="" data-statistics-help`));
     }
-    expect(html).not.toMatch(/jobo\.(statistics|stats)\.|\{\{|NaN|undefined|Infinity/);
+    expect(html).toContain(t('jobo.statisticsHelp.overview.note'));
+    expect(html).toContain(t('jobo.statisticsHelp.timing.note'));
+    expect(html).not.toMatch(/ title="/);
+    // Execution counts Do records marked completed, not checked-off tasks.
+    expect(html).toContain(`${t('jobo.statistics.markedCompleted')}</dt>`);
+    expect(html).not.toMatch(/jobo\.(statistics|stats|statisticsHelp)\.|\{\{|NaN|undefined|Infinity/);
     const copy = bundle(lng).jobo.statistics;
     expect(copy.noDo).toBe(bundle(lng).jobo.view.summary.notStarted);
     expect(copy).not.toHaveProperty('notStarted');
@@ -123,5 +131,56 @@ describe('Statistics panel as a sheet', () => {
     // One dialog: the sheet's, not the desktop frame inside it.
     expect(html.match(/role="dialog"/g)).toHaveLength(1);
     expect(html).not.toContain('max-w-4xl');
+  });
+});
+
+describe('Statistics explanations', () => {
+  const instance = async lng => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng, fallbackLng: false, resources: { [lng]: { translation: bundle(lng) } }, interpolation: { escapeValue: false } });
+    return i18n.t.bind(i18n);
+  };
+  const shape = value => (value && typeof value === 'object'
+    ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, shape(inner)])) : typeof value);
+  const leaves = (value, path = []) => (value && typeof value === 'object'
+    ? Object.entries(value).flatMap(([key, inner]) => leaves(inner, [...path, key])) : [[path.join('.'), value]]);
+
+  it.each(locales)('explains every figure with a real, translated term and definition in %s', async lng => {
+    const t = await instance(lng);
+    const help = statisticsHelp(t);
+    expect(Object.keys(help)).toEqual(['overview', 'comparison', 'execution', 'planChanges', 'priority', 'timing']);
+    for (const { note, items } of Object.values(help)) {
+      for (const text of [note, ...items.flat()].filter(value => value !== undefined)) {
+        expect(text).toBeTypeOf('string');
+        expect(text.trim()).not.toBe('');
+        expect(text).not.toMatch(/jobo\.|\{\{|undefined/);
+      }
+    }
+    // A term is the label the panel shows beside the figure it explains.
+    expect(help.overview.items[0][0]).toBe(t('jobo.stats.native'));
+    expect(help.execution.items[3][0]).toBe(t('jobo.statistics.markedCompleted'));
+    const copy = bundle(lng).jobo.statisticsHelp;
+    expect(shape(copy)).toEqual(shape(bundle('en').jobo.statisticsHelp));
+    if (lng !== 'en') {
+      const english = Object.fromEntries(leaves(bundle('en').jobo.statisticsHelp));
+      for (const [key, value] of leaves(copy)) {
+        if (key === 'separator') continue;
+        expect(value, `${lng} ${key}`).not.toBe(english[key]);
+      }
+    }
+  });
+
+  it('shows a note and each term with its definition once opened', () => {
+    const html = renderToStaticMarkup(<SectionHelp id="h" note="Counted out of compared tasks."
+      items={[['Late starts', 'The first session began after the planned start.']]} />);
+    expect(html).not.toContain('hidden');
+    expect(html).toContain('<p class="">Counted out of compared tasks.</p>');
+    expect(html).toContain('<dt class="font-semibold">Late starts</dt><dd class="">The first session began after the planned start.</dd>');
+  });
+
+  it('uses the language\'s own list separator in a combined term', async () => {
+    const t = await instance('zh-CN');
+    const [term] = statisticsHelp(t).timing.items[1];
+    expect(term).toBe(`${t('jobo.statistics.insidePlan')}、${t('jobo.statistics.outsidePlan')}`);
   });
 });

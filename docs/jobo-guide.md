@@ -234,9 +234,14 @@ statistics**, with **Day**, **Week**, **Month** and **All time** tabs:
 |---|---|
 | **Overview** | Scheduled tasks completed, recorded time, tasks with no Do recorded, and how many could be compared with their plan. |
 | **Plan vs actual** | Late starts, late finishes, ran long and within plan, out of the tasks that could be compared. |
-| **Execution** | Do records, and how many tasks were done in a single session or split across several. |
+| **Execution** | Do records, how many tasks were done in a single session or split across several, and the Do records' own progress (Marked completed, Mostly, Partial, Started). |
 | **Plan changes** | How often a task's plan changed between when it was first planned and when the work was done: its start, finish or duration. |
 | **Priority** | Completion, recorded time and comparisons by priority. |
+| **Timing detail** | Overlapping time, time inside and outside the plan, the longest span, and the largest late start, late finish and overrun. |
+
+The **?** beside a section's heading explains its figures: what each one
+counts, and what it is counted out of. It opens under the heading and closes
+with a second press, on a phone as on a desktop.
 
 How the numbers are counted:
 
@@ -246,6 +251,8 @@ How the numbers are counted:
   task with the same planned date, start and duration, however many sessions
   or days the work took. Work against a different plan, for example after the
   task was moved to another day, is compared separately.
+- **There is no margin** in the comparisons: a start one minute after the
+  plan is a late start, and on time means the planned minute exactly.
 - **Missed recurring occurrences** on past days are not counted: only
   occurrences that were completed, changed, skipped, or have work recorded.
 - **A skipped occurrence counts as planned and not done,** so skipping never

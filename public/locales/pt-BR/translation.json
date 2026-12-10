@@ -2792,9 +2792,69 @@
       "invalid": "Alguns registros JOBO neste período são inválidos. Métricas que exigem evidência completa não estão disponíveis.",
       "unavailable": "Não foi possível carregar as estatísticas JOBO.",
       "empty": "Não há estatísticas disponíveis para este período.",
-      "taskScope": "As contagens e prioridades das tarefas usam o estado atual, não um retrato histórico. “Nenhuma execução registrada” conta os planos atuais com horários cujo término previsto já passou e que não têm Do associado, independentemente da conclusão da tarefa ou do trabalho registrado para outro plano.",
-      "timingScope": "O tempo registrado abrange as datas selecionadas. As comparações com o plano, o tempo dentro e fora do plano e o maior intervalo usam execuções completas, que podem ir além dessas datas.",
-      "allTimeScope": "Tudo usa somente datas com evidência salva no histórico atual de tarefas e do JOBO. Ocorrências recorrentes históricas sem conclusão, exceção ou Do não são reconstruídas."
+      "markedCompleted": "Marcados como concluídos"
+    },
+    "statisticsHelp": {
+      "show": "Sobre {{section}}",
+      "separator": ", ",
+      "term": {
+        "planned": "Planejado",
+        "untimed": "Sem horários",
+        "estimated": "Estimado",
+        "skipped": "Ocorrências puladas",
+        "startBreakdown": "Antes, No horário",
+        "durationBreakdown": "Mais curto, Conforme o plano"
+      },
+      "overview": {
+        "note": "Estes números usam suas tarefas como estão agora, não como estavam naquele dia: uma tarefa concluída, movida ou com outra prioridade desde então conta como está hoje. Em dias passados, uma ocorrência recorrente só conta se algo foi salvo para ela: uma marcação, uma edição, um pulo ou um Do.",
+        "native": "Tarefas com horário planejadas para estes dias e marcadas agora, de todas elas. Ocorrências recorrentes contam, e uma pulada conta como não feita. Tarefas de dia inteiro, a caixa de entrada e eventos do calendário não entram.",
+        "recorded": "O tempo coberto pelos seus Do com horário. Quando dois Do se sobrepõem, esse tempo conta uma vez. Estimativas não confirmadas e Do sem horários não entram.",
+        "noDo": "Tarefas planejadas cujo horário já passou sem nada registrado. Uma marcação só conta como registro se o JOBO estava ativado quando foi feita.",
+        "compared": "Tarefas planejadas cujo trabalho pode ser medido contra o plano, de todas as tarefas planejadas com algum Do. Só dá para medir quando cada Do tem início e fim. Uma tarefa feita em várias sessões ou dias conta uma vez, no seu dia planejado.",
+        "planned": "O tempo total planejado das tarefas planejadas.",
+        "untimed": "Do sem início nem fim, como uma marcação.",
+        "estimated": "Do cujos horários o JOBO estimou e que você não confirmou.",
+        "skipped": "Ocorrências puladas no Check. Contam como não feitas nas tarefas planejadas."
+      },
+      "comparison": {
+        "note": "Cada número é sobre as tarefas comparadas. Não há margem: um minuto depois do plano conta como atraso, e no horário significa o minuto exato planejado.",
+        "lateStart": "A primeira sessão começou depois do início planejado.",
+        "lateFinish": "A última sessão terminou depois do fim planejado.",
+        "longer": "O tempo registrado passa da duração planejada. Pausas entre sessões não contam.",
+        "withinPlan": "Nenhum dos três: não começou atrasado, não terminou atrasado e não durou mais que o planejado.",
+        "startBreakdown": "Como foram os outros inícios: antes do início planejado, ou no minuto exato.",
+        "durationBreakdown": "Como foram as outras durações: menos que o planejado, ou exatamente o planejado."
+      },
+      "execution": {
+        "doRecords": "Cada Do destes dias: cada sessão e cada marcação.",
+        "single": "Tarefas, e trabalho não planejado, feitos em uma única sessão. Uma marcação no fim de uma sessão não conta como segunda sessão.",
+        "split": "Os feitos em mais de uma sessão.",
+        "markedCompleted": "Registros Do marcados como concluídos. É o progresso do próprio Do, não a caixa de seleção da tarefa.",
+        "progress": "Registros Do com esse progresso.",
+        "noPlan": "Trabalho registrado sem plano, como um Do não vinculado a uma tarefa."
+      },
+      "planChanges": {
+        "note": "Para cada tarefa planejada com Do: o plano com que seu trabalho foi medido, comparado com o primeiro plano que ela teve.",
+        "changed": "Tarefas cujo plano mudou de alguma forma.",
+        "parts": "Tarefas cujo início, fim ou duração planejados mudaram. Uma só mudança pode alterar o início e o fim.",
+        "unchanged": "Tarefas ainda no primeiro plano.",
+        "unknown": "Tarefas sem registro do primeiro plano."
+      },
+      "priority": {
+        "note": "Cada linha usa a prioridade atual da tarefa.",
+        "completed": "Tarefas planejadas marcadas, de todas elas.",
+        "recorded": "O tempo registrado delas. O mesmo tempo pode entrar em mais de uma linha, então a soma das linhas pode passar do total.",
+        "compared": "As tarefas delas que puderam ser comparadas.",
+        "unknown": "Trabalho cuja tarefa não é mais encontrada."
+      },
+      "timing": {
+        "note": "O tempo registrado cobre só estas datas. Os números daqui olham tarefas inteiras, incluindo sessões em outras datas.",
+        "overlap": "Tempo contado duas vezes porque dois Do se sobrepõem. Fica fora do tempo registrado.",
+        "insideOutside": "Nas tarefas comparadas: o tempo registrado dentro do horário planejado, e fora dele.",
+        "maxSpan": "O maior intervalo entre a primeira e a última sessão de uma tarefa, pausas incluídas.",
+        "maxima": "O maior valor de cada um entre as tarefas comparadas. Começar antes, ou terminar antes ou mais curto, conta como zero.",
+        "gap": "Tempo entre as sessões de uma tarefa. Mostrado só para um dia."
+      }
     },
     "mobile": {
       "showDo": "Ampliar Execução",

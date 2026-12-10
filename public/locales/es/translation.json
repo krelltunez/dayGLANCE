@@ -2792,9 +2792,69 @@
       "invalid": "Hay registros JOBO no válidos en este periodo. Las métricas que requieren evidencia completa no están disponibles.",
       "unavailable": "No se pudieron cargar las estadísticas JOBO.",
       "empty": "No hay estadísticas disponibles para este periodo.",
-      "taskScope": "Los recuentos y las prioridades usan el estado actual de las tareas, no una instantánea histórica. «Sin ejecución registrada» cuenta los planes actuales con horario cuyo fin previsto ya pasó y que no tienen un Do asociado, independientemente de la finalización de la tarea o del trabajo registrado para otro plan.",
-      "timingScope": "El tiempo registrado abarca las fechas seleccionadas. Las comparaciones con el plan, el tiempo dentro y fuera del plan y el intervalo más largo usan ejecuciones completas, que pueden extenderse fuera de esas fechas.",
-      "allTimeScope": "Todo usa solo fechas con evidencia guardada en el historial actual de tareas y JOBO. Las repeticiones históricas sin finalización, excepción ni Do no se reconstruyen."
+      "markedCompleted": "Marcado como completado"
+    },
+    "statisticsHelp": {
+      "show": "Acerca de {{section}}",
+      "separator": ", ",
+      "term": {
+        "planned": "Planificado",
+        "untimed": "Sin horas",
+        "estimated": "Estimado",
+        "skipped": "Repeticiones omitidas",
+        "startBreakdown": "Antes, A tiempo",
+        "durationBreakdown": "Más corto, Según el plan"
+      },
+      "overview": {
+        "note": "Estas cifras usan tus tareas tal como están ahora, no como estaban ese día: una tarea completada, movida o con otra prioridad desde entonces cuenta como está hoy. En días pasados, una repetición cuenta solo si se guardó algo para ella: una marca, un cambio, una omisión o un Do.",
+        "native": "Tareas con hora planificadas para estos días que ahora están marcadas, de todas ellas. Las repeticiones cuentan, y una omitida cuenta como no hecha. No se incluyen las tareas de todo el día, la bandeja de entrada ni los eventos del calendario.",
+        "recorded": "El tiempo que cubren tus Do con horas. Si dos Do se solapan, ese tiempo cuenta una vez. No se incluyen las estimaciones sin confirmar ni los Do sin horas.",
+        "noDo": "Tareas planificadas cuyo tiempo previsto ya pasó sin nada registrado. Una marca cuenta como registro solo si JOBO estaba activado al hacerla.",
+        "compared": "Tareas planificadas cuyo trabajo se puede medir contra el plan, de todas las tareas planificadas con algún Do. Solo se puede medir si cada Do tiene inicio y fin. Una tarea hecha en varias sesiones o días cuenta una vez, en su día planificado.",
+        "planned": "El tiempo total planificado de las tareas planificadas.",
+        "untimed": "Do sin inicio ni fin, como una marca.",
+        "estimated": "Do cuyas horas estimó JOBO y que aún no has confirmado.",
+        "skipped": "Repeticiones omitidas en el Check. Cuentan como no hechas en las tareas planificadas."
+      },
+      "comparison": {
+        "note": "Cada cifra es sobre las tareas comparadas. No hay margen: un minuto después del plan cuenta como tarde, y a tiempo significa el minuto exacto previsto.",
+        "lateStart": "La primera sesión empezó después del inicio previsto.",
+        "lateFinish": "La última sesión terminó después del fin previsto.",
+        "longer": "El tiempo registrado supera la duración prevista. Las pausas entre sesiones no cuentan.",
+        "withinPlan": "Ninguna de las tres: no empezó tarde, no terminó tarde y no duró más de lo previsto.",
+        "startBreakdown": "Cómo fueron los demás inicios: antes del inicio previsto o en su minuto exacto.",
+        "durationBreakdown": "Cómo fueron las demás duraciones: menos de lo previsto o exactamente lo previsto."
+      },
+      "execution": {
+        "doRecords": "Cada Do de estos días: cada sesión y cada marca.",
+        "single": "Tareas, y trabajo no planificado, hechos en una sola sesión. Una marca al terminar una sesión no cuenta como segunda sesión.",
+        "split": "Los hechos en más de una sesión.",
+        "markedCompleted": "Registros Do marcados como completados. Es el progreso del propio Do, no la casilla de la tarea.",
+        "progress": "Registros Do con ese progreso.",
+        "noPlan": "Trabajo registrado sin plan, como un Do no vinculado a una tarea."
+      },
+      "planChanges": {
+        "note": "Para cada tarea planificada con Do: el plan con el que se midió su trabajo, comparado con el primer plan que tuvo.",
+        "changed": "Tareas cuyo plan cambió de cualquier forma.",
+        "parts": "Tareas cuyo inicio, fin o duración previstos cambiaron. Un solo movimiento puede cambiar el inicio y el fin.",
+        "unchanged": "Tareas que siguen en su primer plan.",
+        "unknown": "Tareas sin registro de su primer plan."
+      },
+      "priority": {
+        "note": "Cada fila usa la prioridad actual de la tarea.",
+        "completed": "Tareas planificadas marcadas, de todas ellas.",
+        "recorded": "Su tiempo registrado. El tiempo puede repartirse entre filas, así que la suma de las filas puede superar el total.",
+        "compared": "Sus tareas que se pudieron comparar.",
+        "unknown": "Trabajo cuya tarea ya no se encuentra."
+      },
+      "timing": {
+        "note": "El tiempo registrado abarca solo estas fechas. Las cifras de aquí miran tareas completas, incluidas sus sesiones en otras fechas.",
+        "overlap": "Tiempo contado dos veces porque dos Do se solapan. No se incluye en el tiempo registrado.",
+        "insideOutside": "En las tareas comparadas: tiempo registrado dentro del horario previsto y fuera de él.",
+        "maxSpan": "El tramo más largo desde la primera sesión de una tarea hasta la última, pausas incluidas.",
+        "maxima": "El mayor valor de cada uno entre las tareas comparadas. Empezar antes, o terminar antes o en menos tiempo, cuenta como cero.",
+        "gap": "Tiempo entre las sesiones de una tarea. Solo se muestra para un día."
+      }
     },
     "mobile": {
       "showDo": "Ampliar Ejecución",
