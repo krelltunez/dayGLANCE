@@ -486,7 +486,9 @@ Archived goals and projects collapse into a disclosure section at the bottom and
 
 ### Nextcloud & WebDAV Sync
 
-Sync your entire planner across devices via WebDAV. Compatible with **Nextcloud**, Hetzner Storage Box, Synology, Seafile, Radicale, and any generic WebDAV server.
+Sync your entire planner across devices via WebDAV. Compatible with **Nextcloud**, Hetzner Storage Box, Synology, Seafile, and any generic WebDAV server that stores ordinary files.
+
+Calendar-only servers such as Radicale and Baïkal are not WebDAV file servers: they accept only calendar and contact data, so they refuse the sync file (usually with a 403). Use them for [calendar import](#caldav--ical-calendar-import) instead. For self-hosted sync, we recommend [GLANCEvault](https://github.com/glance-apps/glance-vault), the database sync server we designed for the GLANCE apps, which syncs devices in real time with end-to-end encryption.
 
 The sync engine resolves conflicts at the task level using timestamps, not last-write-wins, so simultaneous edits from two devices merge cleanly.
 
