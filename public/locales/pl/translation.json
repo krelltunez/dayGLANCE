@@ -2908,9 +2908,69 @@
       "invalid": "Niektóre wpisy JOBO w tym zakresie są nieprawidłowe. Metryki wymagające pełnych danych są niedostępne.",
       "unavailable": "Nie udało się wczytać statystyk JOBO.",
       "empty": "Brak statystyk dla tego zakresu.",
-      "taskScope": "Liczby zadań i priorytety odzwierciedlają bieżący stan zadań, a nie stan historyczny. „Brak zapisu wykonania” zlicza bieżące plany z godzinami, których planowany koniec już minął i które nie mają przypisanego Do, niezależnie od ukończenia zadania lub pracy zapisanej dla innego planu.",
-      "timingScope": "Zarejestrowany czas obejmuje wybrane daty. Porównania z planem, czas w planie i poza nim oraz najdłuższy zakres uwzględniają całe wykonania, które mogą wykraczać poza te daty.",
-      "allTimeScope": "Całość używa tylko dat z zapisanymi danymi w bieżącej historii zadań i JOBO. Historyczne wystąpienia cykliczne bez ukończenia, wyjątku ani Do nie są odtwarzane."
+      "markedCompleted": "Oznaczone jako ukończone"
+    },
+    "statisticsHelp": {
+      "show": "Wyjaśnienie: {{section}}",
+      "separator": ", ",
+      "term": {
+        "planned": "Plan",
+        "untimed": "Bez godzin",
+        "estimated": "Szacowane",
+        "skipped": "Pominięte wystąpienia",
+        "startBreakdown": "Wcześniej, Na czas",
+        "durationBreakdown": "Krócej, Zgodnie z planem"
+      },
+      "overview": {
+        "note": "Te liczby opierają się na zadaniach w obecnym stanie, nie takim, jaki miały tego dnia: zadanie ukończone, przeniesione lub z innym priorytetem od tamtej pory liczy się tak, jak jest dziś. W minionych dniach powtórzenie liczy się tylko wtedy, gdy coś dla niego zapisano: odhaczenie, zmianę, pominięcie lub Do.",
+        "native": "Zadania z godziną zaplanowane na te dni i teraz odhaczone, spośród wszystkich takich zadań. Powtórzenia się liczą, a pominięte liczy się jako niewykonane. Zadania całodniowe, skrzynka odbiorcza i wydarzenia z kalendarza nie są wliczane.",
+        "recorded": "Czas, który obejmują twoje Do z godzinami. Gdy dwa Do się nakładają, ten czas liczy się raz. Niepotwierdzone szacunki i Do bez godzin nie są wliczane.",
+        "noDo": "Zaplanowane zadania, których czas minął, a nic dla nich nie zapisano. Odhaczenie liczy się jako zapis tylko wtedy, gdy JOBO był wtedy włączony.",
+        "compared": "Zaplanowane zadania, których pracę da się porównać z planem, spośród wszystkich zaplanowanych zadań z jakimkolwiek Do. Porównać się da tylko wtedy, gdy każde Do ma początek i koniec. Zadanie wykonane w kilku sesjach lub dniach liczy się raz, w dniu, na który je zaplanowano.",
+        "planned": "Łączny zaplanowany czas zaplanowanych zadań.",
+        "untimed": "Do bez początku i końca, na przykład odhaczenie.",
+        "estimated": "Do, których godziny oszacował JOBO, a których nie potwierdzono.",
+        "skipped": "Powtórzenia pominięte w Check. W zaplanowanych zadaniach liczą się jako niewykonane."
+      },
+      "comparison": {
+        "note": "Każda liczba dotyczy porównanych zadań. Nie ma marginesu: minuta po planie to spóźnienie, a na czas oznacza dokładnie zaplanowaną minutę.",
+        "lateStart": "Pierwsza sesja zaczęła się po zaplanowanym początku.",
+        "lateFinish": "Ostatnia sesja skończyła się po zaplanowanym końcu.",
+        "longer": "Zapisany czas jest dłuższy niż zaplanowany. Przerwy między sesjami się nie liczą.",
+        "withinPlan": "Żadne z trzech: ani późny początek, ani późny koniec, ani dłużej niż w planie.",
+        "startBreakdown": "Jak wypadły pozostałe początki: przed zaplanowanym początkiem albo dokładnie w jego minucie.",
+        "durationBreakdown": "Jak wypadły pozostałe czasy trwania: krócej niż w planie albo dokładnie zgodnie z planem."
+      },
+      "execution": {
+        "doRecords": "Każde Do w tych dniach: każda sesja i każde odhaczenie.",
+        "single": "Zadania oraz nieplanowana praca wykonane w jednej sesji. Odhaczenie na końcu sesji nie liczy się jako druga sesja.",
+        "split": "Te wykonane w więcej niż jednej sesji.",
+        "markedCompleted": "Wpisy Do oznaczone jako ukończone. To postęp samego Do, a nie pole wyboru zadania.",
+        "progress": "Wpisy Do z takim postępem.",
+        "noPlan": "Praca zapisana bez planu, na przykład Do niepowiązane z zadaniem."
+      },
+      "planChanges": {
+        "note": "Dla każdego zaplanowanego zadania z Do: plan, z którym porównano jego pracę, zestawiony z pierwszym planem zadania.",
+        "changed": "Zadania, których plan się w jakikolwiek sposób zmienił.",
+        "parts": "Zadania, którym zmienił się zaplanowany początek, koniec lub czas trwania. Jedno przesunięcie może zmienić i początek, i koniec.",
+        "unchanged": "Zadania nadal na pierwszym planie.",
+        "unknown": "Zadania bez zapisu pierwszego planu."
+      },
+      "priority": {
+        "note": "Każdy wiersz używa obecnego priorytetu zadania.",
+        "completed": "Odhaczone zaplanowane zadania, spośród wszystkich.",
+        "recorded": "Ich zapisany czas. Ten sam czas może należeć do kilku wierszy, więc suma wierszy może przekroczyć całość.",
+        "compared": "Ich zadania, które dało się porównać.",
+        "unknown": "Praca, której zadania nie da się już znaleźć."
+      },
+      "timing": {
+        "note": "Zapisany czas obejmuje tylko te daty. Liczby poniżej dotyczą całych zadań, łącznie z ich sesjami w inne dni.",
+        "overlap": "Czas policzony dwa razy, bo dwa Do się nakładają. Nie wchodzi do zapisanego czasu.",
+        "insideOutside": "Dla porównanych zadań: zapisany czas w zaplanowanym przedziale i poza nim.",
+        "maxSpan": "Najdłuższy odcinek od pierwszej do ostatniej sesji zadania, z przerwami.",
+        "maxima": "Największa wartość każdej z nich wśród porównanych zadań. Wcześniejszy początek, wcześniejszy lub krótszy koniec liczy się jako zero.",
+        "gap": "Czas między sesjami zadania. Pokazywany tylko dla jednego dnia."
+      }
     },
     "mobile": {
       "showDo": "Poszerz Wykonanie",

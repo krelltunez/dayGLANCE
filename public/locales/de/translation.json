@@ -2792,9 +2792,69 @@
       "invalid": "Einige JOBO-Einträge in diesem Zeitraum sind ungültig. Kennzahlen mit vollständiger Evidenz sind nicht verfügbar.",
       "unavailable": "JOBO-Statistik konnte nicht geladen werden.",
       "empty": "Für diesen Zeitraum sind keine Statistiken verfügbar.",
-      "taskScope": "Aufgabenzahlen und Prioritäten beruhen auf dem aktuellen Aufgabenstand, nicht auf einem historischen Abbild. „Kein Do erfasst“ zählt aktuelle Pläne mit Zeitangaben, deren geplantes Ende verstrichen ist und denen kein Do zugeordnet ist, unabhängig vom Aufgabenabschluss oder für einen anderen Plan erfasster Arbeit.",
-      "timingScope": "Die erfasste Zeit umfasst die ausgewählten Tage. Planvergleiche, Zeit innerhalb und außerhalb des Plans sowie die längste Spanne berücksichtigen vollständige Ausführungen, auch über diese Tage hinaus.",
-      "allTimeScope": "Gesamt verwendet nur Daten mit gespeichertem Nachweis in der aktuellen Aufgaben- und JOBO-Historie. Wiederholungen ohne Abschluss, Ausnahme oder Do werden nicht rückwirkend rekonstruiert."
+      "markedCompleted": "Als abgeschlossen markiert"
+    },
+    "statisticsHelp": {
+      "show": "Erklärung: {{section}}",
+      "separator": ", ",
+      "term": {
+        "planned": "Geplant",
+        "untimed": "Ohne Zeiten",
+        "estimated": "Geschätzt",
+        "skipped": "Übersprungene Vorkommen",
+        "startBreakdown": "Früher, Pünktlich",
+        "durationBreakdown": "Kürzer, Wie geplant"
+      },
+      "overview": {
+        "note": "Diese Zahlen beruhen auf den Aufgaben, wie sie jetzt sind, nicht wie sie an dem Tag waren: Eine seitdem erledigte, verschobene oder neu priorisierte Aufgabe zählt so, wie sie heute ist. An vergangenen Tagen zählt ein wiederkehrendes Vorkommen nur, wenn dafür etwas gespeichert wurde: ein Abhaken, eine Änderung, ein Überspringen oder ein Do.",
+        "native": "Aufgaben mit Uhrzeit, die für diese Tage geplant und jetzt abgehakt sind, von allen diesen Aufgaben. Wiederkehrende Vorkommen zählen mit, ein übersprungenes als nicht erledigt. Ganztägige Aufgaben, der Eingang und Kalendertermine sind nicht enthalten.",
+        "recorded": "Die Zeit, die Do-Einträge mit Uhrzeit abdecken. Überschneiden sich zwei Do, zählt diese Zeit einmal. Nicht bestätigte Schätzungen und Do ohne Zeiten sind nicht enthalten.",
+        "noDo": "Geplante Aufgaben, deren geplante Zeit vorbei ist und für die nichts erfasst wurde. Ein Abhaken zählt nur dann als erfasst, wenn JOBO dabei eingeschaltet war.",
+        "compared": "Geplante Aufgaben, deren Arbeit sich mit dem Plan vergleichen lässt, von allen geplanten Aufgaben mit einem Do. Vergleichen lässt sie sich nur, wenn jedes Do dazu einen Beginn und ein Ende hat. Eine Aufgabe über mehrere Sitzungen oder Tage zählt einmal, an ihrem geplanten Tag.",
+        "planned": "Die gesamte geplante Zeit der geplanten Aufgaben.",
+        "untimed": "Do ohne Beginn und Ende, etwa ein Abhaken.",
+        "estimated": "Do, deren Zeiten JOBO geschätzt hat und die noch nicht bestätigt sind.",
+        "skipped": "Im Check übersprungene Vorkommen. Sie zählen bei den geplanten Aufgaben als nicht erledigt."
+      },
+      "comparison": {
+        "note": "Jede Zahl bezieht sich auf die verglichenen Aufgaben. Es gibt keinen Spielraum: Eine Minute nach dem Plan gilt als spät, und pünktlich heißt genau die geplante Minute.",
+        "lateStart": "Die erste Sitzung begann nach dem geplanten Beginn.",
+        "lateFinish": "Die letzte Sitzung endete nach dem geplanten Ende.",
+        "longer": "Die erfasste Zeit ist länger als die geplante Dauer. Pausen zwischen Sitzungen zählen nicht.",
+        "withinPlan": "Keins der drei: nicht spät begonnen, nicht spät beendet und nicht länger als geplant.",
+        "startBreakdown": "Wie die übrigen Beginne lagen: vor dem geplanten Beginn oder genau in seiner Minute.",
+        "durationBreakdown": "Wie die übrigen Dauern lagen: kürzer als geplant oder genau wie geplant."
+      },
+      "execution": {
+        "doRecords": "Jedes Do an diesen Tagen: jede Sitzung und jedes Abhaken.",
+        "single": "Aufgaben und ungeplante Arbeit, die in einer Sitzung erledigt wurden. Ein Abhaken am Ende einer Sitzung zählt nicht als zweite Sitzung.",
+        "split": "Die in mehr als einer Sitzung erledigten.",
+        "markedCompleted": "Do-Einträge, die als abgeschlossen markiert sind. Das ist der Fortschritt des Do selbst, nicht das Häkchen der Aufgabe.",
+        "progress": "Do-Einträge mit diesem Fortschritt.",
+        "noPlan": "Ohne Plan erfasste Arbeit, etwa ein Do ohne verknüpfte Aufgabe."
+      },
+      "planChanges": {
+        "note": "Für jede geplante Aufgabe mit Do: der Plan, an dem ihre Arbeit gemessen wurde, verglichen mit ihrem ersten Plan.",
+        "changed": "Aufgaben, deren Plan sich irgendwie geändert hat.",
+        "parts": "Aufgaben, deren geplanter Beginn, geplantes Ende oder geplante Dauer sich geändert hat. Ein Verschieben kann Beginn und Ende zugleich ändern.",
+        "unchanged": "Aufgaben, die noch auf ihrem ersten Plan stehen.",
+        "unknown": "Aufgaben, deren erster Plan nicht festgehalten ist."
+      },
+      "priority": {
+        "note": "Jede Zeile nutzt die Priorität der Aufgabe, wie sie jetzt ist.",
+        "completed": "Abgehakte geplante Aufgaben, von allen.",
+        "recorded": "Ihre erfasste Zeit. Zeit kann mehreren Zeilen gehören, daher kann die Summe der Zeilen über dem Gesamtwert liegen.",
+        "compared": "Ihre Aufgaben, die sich vergleichen ließen.",
+        "unknown": "Arbeit, deren Aufgabe nicht mehr zu finden ist."
+      },
+      "timing": {
+        "note": "Die erfasste Zeit umfasst nur diese Tage. Die Zahlen hier betrachten ganze Aufgaben, auch ihre Sitzungen an anderen Tagen.",
+        "overlap": "Doppelt gezählte Zeit, weil sich zwei Do überschneiden. Sie ist in der erfassten Zeit nicht enthalten.",
+        "insideOutside": "Bei verglichenen Aufgaben: erfasste Zeit innerhalb des geplanten Zeitraums und außerhalb davon.",
+        "maxSpan": "Die längste Strecke von der ersten bis zur letzten Sitzung einer Aufgabe, Pausen eingeschlossen.",
+        "maxima": "Der jeweils größte Wert unter den verglichenen Aufgaben. Früher begonnen, früher oder kürzer beendet zählt als null.",
+        "gap": "Zeit zwischen den Sitzungen einer Aufgabe. Nur für einen einzelnen Tag angezeigt."
+      }
     },
     "mobile": {
       "showDo": "Ausführung breit zeigen",

@@ -2794,9 +2794,69 @@
       "invalid": "Alcuni record JOBO in questo intervallo non sono validi. Le metriche che richiedono evidenze complete non sono disponibili.",
       "unavailable": "Impossibile caricare le statistiche JOBO.",
       "empty": "Nessuna statistica disponibile per questo intervallo.",
-      "taskScope": "I conteggi e le priorità delle attività si basano sul loro stato attuale, non su uno storico. «Nessuna esecuzione registrata» conta i piani attuali con orari la cui fine prevista è trascorsa e che non hanno un Do associato, indipendentemente dal completamento dell’attività o dal lavoro registrato per un altro piano.",
-      "timingScope": "Il tempo registrato copre le date selezionate. I confronti con il piano, il tempo dentro e fuori dal piano e la durata massima considerano le esecuzioni complete, che possono estendersi oltre queste date.",
-      "allTimeScope": "Tutto usa solo date con evidenze salvate nella cronologia corrente delle attività e di JOBO. Le ricorrenze storiche senza completamento, eccezione o Do non vengono ricostruite."
+      "markedCompleted": "Segnati come completati"
+    },
+    "statisticsHelp": {
+      "show": "Informazioni: {{section}}",
+      "separator": ", ",
+      "term": {
+        "planned": "Pianificato",
+        "untimed": "Senza orari",
+        "estimated": "Stimato",
+        "skipped": "Occorrenze saltate",
+        "startBreakdown": "In anticipo, In orario",
+        "durationBreakdown": "Più breve, Come previsto"
+      },
+      "overview": {
+        "note": "Questi numeri usano i tuoi compiti come sono ora, non come erano quel giorno: un compito completato, spostato o con priorità cambiata da allora conta com’è oggi. Nei giorni passati, un’occorrenza ricorrente conta solo se per essa è stato salvato qualcosa: una spunta, una modifica, un salto o un Do.",
+        "native": "Compiti con orario pianificati per questi giorni e ora spuntati, su tutti questi compiti. Le occorrenze ricorrenti contano, e una saltata conta come non fatta. Non sono inclusi i compiti di tutto il giorno, la posta in arrivo e gli eventi del calendario.",
+        "recorded": "Il tempo coperto dai tuoi Do con orario. Se due Do si sovrappongono, quel tempo conta una volta. Non sono incluse le stime non confermate né i Do senza orari.",
+        "noDo": "Compiti pianificati il cui orario è passato senza nulla di registrato. Una spunta conta come registrazione solo se JOBO era attivo quando l’hai messa.",
+        "compared": "Compiti pianificati il cui lavoro si può misurare rispetto al piano, su tutti i compiti pianificati con almeno un Do. Si può misurare solo se ogni Do ha un inizio e una fine. Un compito svolto in più sessioni o giorni conta una volta, nel suo giorno pianificato.",
+        "planned": "Il tempo totale pianificato dei compiti pianificati.",
+        "untimed": "Do senza inizio né fine, come una spunta.",
+        "estimated": "Do i cui orari sono stati stimati da JOBO e che non hai confermato.",
+        "skipped": "Occorrenze saltate nel Check. Contano come non fatte nei compiti pianificati."
+      },
+      "comparison": {
+        "note": "Ogni numero è sui compiti confrontati. Non c’è margine: un minuto dopo il piano conta come in ritardo, e in orario vuol dire esattamente il minuto pianificato.",
+        "lateStart": "La prima sessione è iniziata dopo l’inizio pianificato.",
+        "lateFinish": "L’ultima sessione è finita dopo la fine pianificata.",
+        "longer": "Il tempo registrato supera la durata pianificata. Le pause tra le sessioni non contano.",
+        "withinPlan": "Nessuno dei tre: non iniziato in ritardo, non finito in ritardo e non più lungo del previsto.",
+        "startBreakdown": "Com’erano gli altri inizi: prima dell’inizio pianificato, o esattamente nel suo minuto.",
+        "durationBreakdown": "Com’erano le altre durate: meno del previsto, o esattamente come previsto."
+      },
+      "execution": {
+        "doRecords": "Ogni Do in questi giorni: ogni sessione e ogni spunta.",
+        "single": "Compiti, e lavoro non pianificato, svolti in una sola sessione. Una spunta alla fine di una sessione non conta come seconda sessione.",
+        "split": "Quelli svolti in più di una sessione.",
+        "markedCompleted": "Do segnati come completati. È l’avanzamento del Do stesso, non la casella del compito.",
+        "progress": "Do con quell’avanzamento.",
+        "noPlan": "Lavoro registrato senza un piano, come un Do non collegato a un compito."
+      },
+      "planChanges": {
+        "note": "Per ogni compito pianificato con un Do: il piano con cui è stato misurato il suo lavoro, confrontato con il suo primo piano.",
+        "changed": "Compiti il cui piano è cambiato in qualche modo.",
+        "parts": "Compiti il cui inizio, fine o durata pianificati sono cambiati. Un solo spostamento può cambiare sia l’inizio sia la fine.",
+        "unchanged": "Compiti ancora sul loro primo piano.",
+        "unknown": "Compiti senza traccia del loro primo piano."
+      },
+      "priority": {
+        "note": "Ogni riga usa la priorità attuale del compito.",
+        "completed": "Compiti pianificati spuntati, su tutti.",
+        "recorded": "Il loro tempo registrato. Lo stesso tempo può rientrare in più righe, quindi la somma delle righe può superare il totale.",
+        "compared": "I loro compiti che è stato possibile confrontare.",
+        "unknown": "Lavoro il cui compito non si trova più."
+      },
+      "timing": {
+        "note": "Il tempo registrato copre solo queste date. I numeri qui sotto guardano compiti interi, comprese le loro sessioni in altre date.",
+        "overlap": "Tempo contato due volte perché due Do si sovrappongono. È escluso dal tempo registrato.",
+        "insideOutside": "Per i compiti confrontati: il tempo registrato dentro la fascia pianificata, e fuori.",
+        "maxSpan": "Il tratto più lungo dalla prima all’ultima sessione di un compito, pause comprese.",
+        "maxima": "Il valore più alto di ciascuno tra i compiti confrontati. Iniziare in anticipo, o finire in anticipo o prima, conta zero.",
+        "gap": "Tempo tra le sessioni di un compito. Mostrato solo per un singolo giorno."
+      }
     },
     "mobile": {
       "showDo": "Allarga Esecuzione",

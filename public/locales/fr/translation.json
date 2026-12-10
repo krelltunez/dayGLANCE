@@ -2792,9 +2792,69 @@
       "invalid": "Certains enregistrements JOBO de cette période sont invalides. Les mesures exigeant des preuves complètes sont indisponibles.",
       "unavailable": "Impossible de charger les statistiques JOBO.",
       "empty": "Aucune statistique disponible pour cette période.",
-      "taskScope": "Les nombres de tâches et les priorités reflètent leur état actuel, pas un instantané historique. « Aucune exécution enregistrée » compte les plans horaires actuels dont la fin prévue est passée et qui n’ont aucun Do associé, indépendamment de l’achèvement de la tâche ou du travail enregistré pour un autre plan.",
-      "timingScope": "Le temps enregistré couvre les dates sélectionnées. Les comparaisons au plan, le temps dans et hors du plan et la plus longue plage utilisent les exécutions complètes, qui peuvent dépasser ces dates.",
-      "allTimeScope": "Tout utilise uniquement les dates appuyées par des données enregistrées dans l’historique actuel des tâches et de JOBO. Les occurrences récurrentes sans achèvement, exception ni Do ne sont pas reconstruites."
+      "markedCompleted": "Marqués comme terminés"
+    },
+    "statisticsHelp": {
+      "show": "À propos de : {{section}}",
+      "separator": ", ",
+      "term": {
+        "planned": "Prévu",
+        "untimed": "Sans horaires",
+        "estimated": "Estimé",
+        "skipped": "Occurrences passées",
+        "startBreakdown": "En avance, À l’heure",
+        "durationBreakdown": "Plus court, Comme prévu"
+      },
+      "overview": {
+        "note": "Ces chiffres reposent sur vos tâches telles qu’elles sont maintenant, pas telles qu’elles étaient ce jour-là : une tâche terminée, déplacée ou dont la priorité a changé depuis compte telle qu’elle est aujourd’hui. Pour les jours passés, une occurrence récurrente ne compte que si quelque chose a été enregistré pour elle : une coche, une modification, un saut ou un Do.",
+        "native": "Tâches horodatées prévues pour ces jours et cochées maintenant, sur toutes ces tâches. Les occurrences récurrentes comptent, et une occurrence sautée compte comme non faite. Les tâches sur toute la journée, la boîte de réception et les événements du calendrier ne sont pas inclus.",
+        "recorded": "Le temps couvert par vos Do horodatés. Quand deux Do se chevauchent, ce temps compte une fois. Les estimations non confirmées et les Do sans horaires ne sont pas inclus.",
+        "noDo": "Tâches prévues dont l’horaire est passé sans rien d’enregistré. Une coche ne compte comme enregistrement que si JOBO était activé à ce moment-là.",
+        "compared": "Tâches prévues dont le travail peut être mesuré par rapport au plan, sur toutes les tâches prévues ayant un Do. Le travail n’est mesurable que si chaque Do a un début et une fin. Une tâche faite en plusieurs sessions ou jours compte une fois, le jour prévu.",
+        "planned": "Le temps total prévu des tâches prévues.",
+        "untimed": "Do sans début ni fin, comme une coche.",
+        "estimated": "Do dont JOBO a estimé les horaires et que vous n’avez pas confirmés.",
+        "skipped": "Occurrences sautées dans le Check. Elles comptent comme non faites dans les tâches prévues."
+      },
+      "comparison": {
+        "note": "Chaque chiffre porte sur les tâches comparées. Il n’y a pas de marge : une minute après le plan compte comme en retard, et à l’heure signifie la minute prévue exacte.",
+        "lateStart": "La première session a commencé après le début prévu.",
+        "lateFinish": "La dernière session s’est terminée après la fin prévue.",
+        "longer": "Le temps enregistré dépasse la durée prévue. Les pauses entre les sessions ne comptent pas.",
+        "withinPlan": "Aucun des trois : pas commencé en retard, pas terminé en retard et pas plus long que prévu.",
+        "startBreakdown": "Comment se sont passés les autres débuts : avant le début prévu, ou à sa minute exacte.",
+        "durationBreakdown": "Comment se sont passées les autres durées : moins que prévu, ou exactement comme prévu."
+      },
+      "execution": {
+        "doRecords": "Chaque Do de ces jours : chaque session et chaque coche.",
+        "single": "Tâches, et travail non prévu, faits en une seule session. Une coche à la fin d’une session ne compte pas comme une deuxième session.",
+        "split": "Ceux faits en plus d’une session.",
+        "markedCompleted": "Do marqués comme terminés. C’est l’avancement du Do lui-même, pas la case de la tâche.",
+        "progress": "Do ayant cet avancement.",
+        "noPlan": "Travail enregistré sans plan, comme un Do non lié à une tâche."
+      },
+      "planChanges": {
+        "note": "Pour chaque tâche prévue ayant un Do : le plan auquel son travail a été comparé, mis en regard de son premier plan.",
+        "changed": "Tâches dont le plan a changé d’une façon ou d’une autre.",
+        "parts": "Tâches dont le début, la fin ou la durée prévus ont changé. Un seul déplacement peut changer à la fois le début et la fin.",
+        "unchanged": "Tâches toujours sur leur premier plan.",
+        "unknown": "Tâches sans trace de leur premier plan."
+      },
+      "priority": {
+        "note": "Chaque ligne utilise la priorité actuelle de la tâche.",
+        "completed": "Tâches prévues cochées, sur toutes.",
+        "recorded": "Leur temps enregistré. Un même temps peut relever de plusieurs lignes, donc la somme des lignes peut dépasser le total.",
+        "compared": "Leurs tâches qui ont pu être comparées.",
+        "unknown": "Travail dont la tâche est introuvable."
+      },
+      "timing": {
+        "note": "Le temps enregistré ne couvre que ces dates. Les chiffres ci-dessous portent sur des tâches entières, y compris leurs sessions à d’autres dates.",
+        "overlap": "Temps compté deux fois parce que deux Do se chevauchent. Il est exclu du temps enregistré.",
+        "insideOutside": "Pour les tâches comparées : le temps enregistré dans le créneau prévu, et en dehors.",
+        "maxSpan": "La plus longue durée entre la première et la dernière session d’une tâche, pauses comprises.",
+        "maxima": "La plus grande valeur de chacun parmi les tâches comparées. Commencer en avance, ou finir en avance ou plus court, compte pour zéro.",
+        "gap": "Temps entre les sessions d’une tâche. Affiché pour un seul jour."
+      }
     },
     "mobile": {
       "showDo": "Élargir Exécution",
