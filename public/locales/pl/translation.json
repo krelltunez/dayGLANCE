@@ -98,7 +98,7 @@
       "storePassphraseTitle": "Ważne: bezpiecznie przechowaj swoje hasło",
       "storePassphraseBody": "Tego hasła nie można odzyskać. Będziesz go potrzebować do skonfigurowania synchronizacji na nowych urządzeniach. Przechowuj je w menedżerze haseł.",
       "vaultTitle": "GLANCEvault (Beta)",
-      "vaultExperimentalWarning": "Funkcja eksperymentalna. Wymaga własnego serwera GLANCEvault. Nie zalecana dla większości użytkowników.",
+      "vaultExperimentalWarning": "Wymaga własnego serwera GLANCEvault.",
       "vaultToggle": "Synchronizuj przez GLANCEvault",
       "vaultToggleHint": "Synchronizacja bazy danych na poziomie wierszy. Działa równolegle z istniejącą synchronizacją WebDAV i używa tego samego hasła szyfrowania co powyżej. Dane w WebDAV nigdy nie są modyfikowane.",
       "vaultUrlLabel": "Adres URL magazynu",

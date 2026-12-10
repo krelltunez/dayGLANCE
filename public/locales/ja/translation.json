@@ -88,7 +88,7 @@
       "storePassphraseTitle": "重要：パスフレーズは安全に保管してください",
       "storePassphraseBody": "このパスフレーズは復元できません。新しいデバイスで同期を設定するときに必要です。パスワードマネージャーに保管してください。",
       "vaultTitle": "GLANCEvault（ベータ）",
-      "vaultExperimentalWarning": "試験的な機能です。セルフホストのGLANCEvaultサーバーが必要です。ほとんどのユーザーにはおすすめしません。",
+      "vaultExperimentalWarning": "セルフホストのGLANCEvaultサーバーが必要です。",
       "vaultToggle": "GLANCEvaultで同期",
       "vaultToggleHint": "行単位のデータベース同期です。既存のWebDAV同期と並行して動作し、WebDAVのデータが変更されることはありません。上と同じ暗号化パスフレーズを使います。",
       "vaultUrlLabel": "VaultのURL",
