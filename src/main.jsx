@@ -6,6 +6,7 @@ import i18n, { ready as i18nReady } from './i18n.js'
 import { buildApplicationMenuLabels } from './utils/applicationMenuLabels.js'
 import { installSubtleDigestShim } from './utils/sha256.js'
 import { markMilestone, startLongTaskObserver } from './utils/perfTrace.js'
+import { installTitleTooltips, shouldDrawTitleTooltips } from './utils/macTitleTooltips.js'
 
 // The responsiveness trace (utils/perfTrace.js): watch for long tasks from
 // here, the buffered ones from before included, and note when the bundle ran.
@@ -40,6 +41,10 @@ if (typeof crypto.randomUUID !== 'function') {
 // WebCrypto's, so the ids it derives match a secure-context device's; nothing
 // else (encryption, key derivation) is pretended. No-op when WebCrypto exists.
 installSubtleDigestShim();
+
+// The macOS desktop app draws `title` hover text itself: Electron 38 and later
+// lose native tooltips there (electron/electron#49843; utils/macTitleTooltips.js).
+if (shouldDrawTitleTooltips(window)) installTitleTooltips({ doc: document, win: window });
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
