@@ -41,7 +41,7 @@ describe('CloudSyncSettingsForm GLANCEvault Pro', () => {
     expect(html).not.toContain(f.vaultUrlLabel);
     expect(html).not.toContain(f.deviceTokenLabel);
     expect(html).not.toContain(f.accountIdLabel);
-    expect(html).not.toContain(f.vaultExperimentalWarning);
+    expect(html).not.toContain(f.vaultSelfHostedHint);
     expect(html).not.toContain('gvc_x');
   });
 

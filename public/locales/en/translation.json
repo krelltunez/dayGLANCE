@@ -88,7 +88,7 @@
       "storePassphraseTitle": "Important: store your passphrase safely",
       "storePassphraseBody": "This passphrase cannot be recovered. You will need it to set up sync on new devices. Store it in a password manager.",
       "vaultTitle": "GLANCEvault (Beta)",
-      "vaultExperimentalWarning": "Requires a self-hosted GLANCEvault server.",
+      "vaultSelfHostedHint": "Requires a self-hosted GLANCEvault server.",
       "vaultToggle": "Sync via GLANCEvault",
       "vaultToggleHint": "Row-grained database sync. Runs alongside your existing WebDAV sync. Your WebDAV data is never modified. Uses the same encryption passphrase as above.",
       "vaultUrlLabel": "Vault URL",

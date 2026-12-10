@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Cloud, Database, Eye, EyeOff, Lock, Network } from 'lucide-react';
+import { Cloud, Database, Eye, EyeOff, Lock, Network } from 'lucide-react';
 import { cloudSyncProviders } from '../utils/cloudSyncProviders.js';
 import { setupEncryptionKey, setSyncPassphrase, clearEncryptionKey, getSyncPassphrase } from '../utils/crypto.js';
 import { directAccessEncryptsWrites } from '../sync/directAccessTransport.js';
@@ -806,10 +806,7 @@ const CloudSyncSettingsForm = ({ darkMode, textPrimary, textSecondary, borderCla
         onToggle={setVaultEnabled}
         summary={!vaultEnabled ? (
           <div className="space-y-2">
-            <p className="text-amber-500 flex items-start gap-1.5">
-              <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" />
-              <span>{t('sync.form.vaultExperimentalWarning')}</span>
-            </p>
+            <p>{t('sync.form.vaultSelfHostedHint')}</p>
             {vaultPaused && (
               <div className="flex items-center justify-between gap-3" data-vault-paused>
                 <span>{t('sync.form.pausedKept')}</span>
@@ -824,10 +821,7 @@ const CloudSyncSettingsForm = ({ darkMode, textPrimary, textSecondary, borderCla
         darkMode={darkMode} textPrimary={textPrimary} textSecondary={textSecondary} borderClass={borderClass}
       >
         {!(vaultEnabled && vaultPro) && (
-          <p className="text-xs text-amber-500 flex items-start gap-1.5">
-            <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" />
-            <span>{t('sync.form.vaultExperimentalWarning')}</span>
-          </p>
+          <p className={`text-xs ${textSecondary}`}>{t('sync.form.vaultSelfHostedHint')}</p>
         )}
         {vaultEnabled && (
           <div className="space-y-3">
