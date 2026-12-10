@@ -88,7 +88,7 @@
       "storePassphraseTitle": "重要：请妥善保存同步口令",
       "storePassphraseBody": "此口令无法找回；在新设备上配置同步时仍会用到。请将它保存在密码管理器中。",
       "vaultTitle": "GLANCEvault（测试版）",
-      "vaultExperimentalWarning": "实验功能。需要自托管 GLANCEvault 服务器，不建议大多数用户启用。",
+      "vaultSelfHostedHint": "需要自托管 GLANCEvault 服务器。",
       "vaultToggle": "通过 GLANCEvault 同步",
       "vaultToggleHint": "按行同步数据库，可与现有 WebDAV 同步同时运行，不会修改 WebDAV 数据，并使用上方相同的加密口令。",
       "vaultUrlLabel": "GLANCEvault URL",

@@ -486,7 +486,9 @@ Archived goals and projects collapse into a disclosure section at the bottom and
 
 ### Nextcloud & WebDAV Sync
 
-Sync your entire planner across devices via WebDAV. Compatible with **Nextcloud**, Hetzner Storage Box, Synology, Seafile, Radicale, and any generic WebDAV server.
+Sync your entire planner across devices via WebDAV. Compatible with **Nextcloud**, Hetzner Storage Box, Synology, Seafile, and any generic WebDAV server that stores ordinary files.
+
+Calendar-only servers such as Radicale and Baïkal are not WebDAV file servers: they accept only calendar and contact data, so they refuse the sync file (usually with a 403). Use them for [calendar import](#caldav--ical-calendar-import) instead, and see [GLANCEvault Sync](#glancevault-sync-beta) for self-hosted sync.
 
 The sync engine resolves conflicts at the task level using timestamps, not last-write-wins, so simultaneous edits from two devices merge cleanly.
 
@@ -499,6 +501,12 @@ The sync file travels whole, so a proxy between the app and your server sets its
 One address policy backs all of this, and it is implemented separately in the desktop app, the four server-side proxies, and the sibling GLANCE apps. `api/ssrf-vectors.json` is the canonical table those implementations are checked against; regenerate it with `npm run ssrf:vectors` after any policy change and copy it to the siblings, the same way `dayDial.vectors.json` keeps the dial geometry in agreement across platforms.
 
 **Reaching a server on your own network (desktop app).** The desktop app routes sync through the Electron main process, which refuses private network addresses by default so that a hostile URL cannot be used to probe your LAN. A self-hosted GLANCEvault or WebDAV/Nextcloud server usually *is* on a private address, though, whether that is a LAN box on `192.168.x.x`, a Docker host on `10.x.x.x`, or a Tailscale node (Tailscale hands out addresses in `100.64.0.0/10` and `fd7a:115c:a1e0::/48`, both of which count as private even when you point a public domain name at them). Run **Settings → Cloud Sync → Test Connection** (the WebDAV one or the vault one): if the address is blocked, the app offers **Allow this address…** and asks you to confirm in a native dialog. The permission covers that one scheme, host and port, never a whole range, and it never applies to a redirect. Granted addresses are listed at the bottom of Cloud Sync settings and can be removed there at any time. A server on the same machine as the app (`localhost`, `127.0.0.1`) works the same way, and is permitted only for the exact port you confirm, so allowing it on one port grants nothing to anything else listening locally. Link-local addresses, which include the cloud metadata endpoint, cannot be permitted at all. The browser and mobile apps connect directly and are unaffected.
+
+### GLANCEvault Sync (Beta)
+
+[GLANCEvault](https://github.com/glance-apps/glance-vault) is a database sync server we designed for the GLANCE apps, and the sync we recommend if you self-host. Instead of passing one file back and forth, it stores each task, project and goal as its own record, so devices send only what changed and pick up each other's edits in real time. Everything is end-to-end encrypted with your sync passphrase before it leaves the device. It runs alongside WebDAV and never modifies your WebDAV data, so you can try it without giving WebDAV up.
+
+**Setup:** install the server by following the [GLANCEvault repository](https://github.com/glance-apps/glance-vault). Then, in dayGLANCE, open **Settings → Cloud Sync**, turn on end-to-end encryption and set your sync passphrase, switch on **Sync via GLANCEvault**, and enter the vault URL, device token and account ID. Saving reloads the app.
 
 ### Direct Access Sync
 

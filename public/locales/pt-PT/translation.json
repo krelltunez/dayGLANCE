@@ -88,7 +88,7 @@
       "storePassphraseTitle": "Importante: guarde a sua frase-passe em segurança",
       "storePassphraseBody": "Esta frase-passe não pode ser recuperada. Vai precisar dela para configurar a sincronização em novos dispositivos. Guarde-a num gestor de palavras-passe.",
       "vaultTitle": "GLANCEvault (Beta)",
-      "vaultExperimentalWarning": "Experimental. Requer um servidor GLANCEvault autoalojado. Não recomendado para a maioria dos utilizadores.",
+      "vaultSelfHostedHint": "Requer um servidor GLANCEvault autoalojado.",
       "vaultToggle": "Sincronizar através de GLANCEvault",
       "vaultToggleHint": "Sincronização de base de dados ao nível da linha. Funciona em paralelo com a sua sincronização WebDAV existente. Os seus dados WebDAV nunca são modificados. Utiliza a mesma frase-passe de cifra indicada acima.",
       "vaultUrlLabel": "URL do vault",

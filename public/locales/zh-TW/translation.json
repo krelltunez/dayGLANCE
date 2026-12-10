@@ -88,7 +88,7 @@
       "storePassphraseTitle": "重要：請妥善保管您的通關密語",
       "storePassphraseBody": "此通關密語無法復原。在新裝置上設定同步時需要用到它。請將它存放在密碼管理員中。",
       "vaultTitle": "GLANCEvault（測試版）",
-      "vaultExperimentalWarning": "實驗性功能。需要自行架設 GLANCEvault 伺服器，不建議大多數使用者使用。",
+      "vaultSelfHostedHint": "需要自行架設 GLANCEvault 伺服器。",
       "vaultToggle": "透過 GLANCEvault 同步",
       "vaultToggleHint": "以資料列為單位的資料庫同步。與您現有的 WebDAV 同步並行運作，不會修改您的 WebDAV 資料，並使用與上方相同的加密通關密語。",
       "vaultUrlLabel": "保險庫網址",
