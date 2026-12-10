@@ -48,11 +48,20 @@ why, which no status could. It needs no new task field.
 | **Overdue** (desktop sidebar, phone Glance, SCHED's dashboard) | Every task listed: past days' one-off tasks, Inbox tasks whose deadline has passed, and past all-day recurring occurrences (see decision 5). |
 | **Today's agenda**, once a task's end has passed | One-off tasks and recurring occurrences. A recurring row shows a greyed-out icon there today and gains the action. |
 | **JOBO's Check, Not started** | One-off tasks, beside Continue, Move and Delete. For recurring occurrences, see decision 4. |
+| **The task's menu** (right-click), from any view | A task that is not completed and whose planned end has passed: one-off tasks, recurring occurrences, and Inbox tasks past their deadline. Not imported calendar events. |
 
-Today's timed recurring occurrences need the agenda row: the Overdue section
-lists only earlier days (`GlanceSidebar.jsx`, `MobileGlanceSection.jsx`), and
-a timed occurrence leaves the overdue list at midnight
-(`getOverdueTasks.js`), so after today there is nowhere to log it from.
+The menu is where Youli first looked for it (#2261), and it reaches a missed
+task from the timeline itself, on any past day, without going through
+Overdue. Every view opens the same menu (`taskContextMenu` in `App.jsx`),
+beside Move to tomorrow and Delete, so it is one entry point to build. Skip
+was kept out of that menu, with other entry points left to "follow if asked
+for" (`docs/jobo-skip-occurrence.md`); this one has been asked for.
+
+Timed recurring occurrences never reach the Overdue section: it lists only
+earlier days (`GlanceSidebar.jsx`, `MobileGlanceSection.jsx`), and a timed
+occurrence leaves the overdue list at midnight (`getOverdueTasks.js`). Today
+they have the agenda row and the menu; after today, only the menu on that
+day's timeline, which is decision 5's question.
 
 In the tray window the action opens the main window on it, as Reschedule
 does (`openMainAt`), so the reason field and the note write have one home.
@@ -215,11 +224,13 @@ Open, for the maintainer, Youli and (for 4 and 5) Lcub3d.
    reason and write the note line, becoming this action under JOBO's name?
    Proposed: yes, so a recurring miss has one record wherever it was logged.
    Skip was agreed with Lcub3d on #2057, so this is theirs to weigh in on.
-5. **Past all-day occurrences.** Overdue lists them for 7 days. Skip is
+5. **Past occurrences.** Overdue lists past all-day occurrences for 7 days,
+   and the menu reaches any occurrence on a past day's timeline. Skip is
    offered only on today's Check, because on a past day the series' rule is
    not evidence of what was planned (#2057, decision 1). Logging a miss is the
-   user's own statement that it was planned and missed, which may be enough.
-   Proposed: offer it; again Lcub3d's call too.
+   user's own statement that it was planned and missed, which may be enough,
+   and the plan written is the one the occurrence shows at the click.
+   Proposed: offer it on past occurrences too; again Lcub3d's call too.
 6. **Undo through an older plugin.** Until the plugin can remove a line,
    Undo through the Bridge can (a) restore the task and say the line has to
    be removed in Obsidian by hand, or (b) send the removal anyway, to land
