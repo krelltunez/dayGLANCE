@@ -43,6 +43,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   proxyFetch: (method: string, url: string, headers: Record<string, string>, body: string | null) =>
     ipcRenderer.invoke('proxy-fetch', method, url, headers, body),
 
+  // A custom AI endpoint that refuses the app's origin, asked again from the
+  // main process (#2536; src/utils/aiTransport.js). Same SSRF guard as
+  // proxyFetch and no dialog; `id` lets the caller cancel with aiFetchAbort.
+  aiFetch: (id: string, method: string, url: string, headers: Record<string, string>, body: string | null) =>
+    ipcRenderer.invoke('ai-fetch', id, method, url, headers, body),
+  aiFetchAbort: (id: string) => ipcRenderer.invoke('ai-fetch:abort', id),
+
   // Per-origin permission for private network addresses, so a self-hosted
   // GLANCEvault on a LAN, a Docker host or Tailscale is reachable from the
   // desktop app (issue #1642). The renderer cannot grant anything itself:
