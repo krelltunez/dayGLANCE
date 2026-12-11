@@ -88,6 +88,7 @@
 import { updateTaskLines, sortTaskLinesInSection, buildObsidianTaskLine, splitNoteLines } from './taskLines.js';
 import { noteTextHash, extractNoteDescription, replaceNoteDescription, mergeNoteDescription, appendDescriptionConflict } from './noteDescription.js';
 import { splitBlockId } from './identity.js';
+import { findLogHeadingIndex } from './logHeading.js';
 import { withCreationFrontmatter } from './frontmatter.js';
 import { renderNoteTemplateSubset } from './projectNotes.js';
 
@@ -534,7 +535,9 @@ export function applyBridgeIntent(currentText, intent) {
       const { lines: logLines, eol: logEol } = splitNoteLines(logBase);
       const logHeading = (intent.heading || '').trim();
       if (!logHeading) return { text: currentText, changed: false }; // the log always has a home
-      const logHeadingIdx = logLines.findIndex((l) => l === logHeading);
+      // Its heading in any case or spacing (logHeading.js): the user's
+      // `## Missed Tasks` is this section, not a reason to start another.
+      const logHeadingIdx = findLogHeadingIndex(logLines, logHeading);
       if (logHeadingIdx === -1) {
         if (logLines[logLines.length - 1] !== '') logLines.push('');
         logLines.push(logHeading, entry, '');

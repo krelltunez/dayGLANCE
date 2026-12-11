@@ -108,8 +108,11 @@ task stays where it was and the user is told.
 - **The heading** is the user's language's "Missed tasks", as a level-two
   heading, written on first use and then kept on that device. It can be
   changed in Settings → General (decision 3).
-  Lines are added at the end of the section; the section is created at the
-  end of the note when the note has none, and the note from the user's
+  Lines are added at the end of the section; a heading of the same level in
+  any letter case or spacing is the section (`## Missed Tasks` in the user's
+  template), and the app sends the heading as its copy of the note writes
+  it, for plugin builds that matched it exactly. The section is created at
+  the end of the note when the note has none, and the note from the user's
   template when the day has none.
 - **Written once.** A line already in the note is not added again, so a
   retry, or a second device acting on the same task, changes nothing.

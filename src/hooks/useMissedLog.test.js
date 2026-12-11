@@ -271,6 +271,22 @@ describe('through the Bridge', () => {
     expect(h.state.tasks.map((x) => x.id)).toEqual(['c1']);
   });
 
+  it('sends the heading as the app\'s copy of the note writes it, for a plugin that matches headings exactly', async () => {
+    const io = { emit: vi.fn(() => true) };
+    const notes = { '2026-12-08': { text: '# Tue\n\n## Missed Tasks\n\n## Completed\n' } };
+    const h = mount({ tasks: [call], notes, obsidian: { heartbeat: { vaultPosture: 'plugin' } }, io });
+    h.api().logMissed(call, 'no time');
+    await settle();
+    expect(io.emit).toHaveBeenCalledWith('completion_log_append', expect.objectContaining({ heading: '## Missed Tasks', entry: callLine }));
+    // A day whose note has no such section gets the app's heading.
+    const other = { ...call, id: 'c2', date: '2026-12-07' };
+    h.state.tasks = [other];
+    h.render();
+    h.api().logMissed(other, 'no time');
+    await settle();
+    expect(io.emit).toHaveBeenLastCalledWith('completion_log_append', expect.objectContaining({ heading: HEADING }));
+  });
+
   it('a line the queue refuses leaves the task where it was', async () => {
     const io = { emit: vi.fn(() => false) };
     const h = mount({ tasks: [call], obsidian: { heartbeat: { vaultPosture: 'holding' } }, io });

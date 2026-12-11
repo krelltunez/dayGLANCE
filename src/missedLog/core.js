@@ -8,7 +8,7 @@
 // and an MCP host all read one shape.
 import { hasTaskEnded } from '@glance-apps/agenda-core';
 import {
-  formatMissedLogEntry, dailyNoteFilename, renderNoteTemplateSubset, applyBridgeIntent, removeLogEntry,
+  formatMissedLogEntry, dailyNoteFilename, renderNoteTemplateSubset, applyBridgeIntent, removeLogEntry, logHeadingAsWritten,
 } from '@glance-apps/obsidian-format';
 import { occurrencePlan } from '../jobo/skipOccurrence.js';
 import { projectLogName } from '../utils/obsidianProjectNotes.js';
@@ -116,12 +116,17 @@ export function missedLineFields(target, live, { reason = '', projects = [] } = 
  * intent's shape: the note's path in the vault, its date, the heading, the
  * template for a note that does not exist, and the line.
  */
-export function missedLogWrite(target, live, { reason, projects, heading, obsidianConfig, dailyNoteTemplate }) {
+export function missedLogWrite(target, live, { reason, projects, heading, obsidianConfig, dailyNoteTemplate, noteText }) {
   const prefix = obsidianConfig?.dailyNotesPath ? `${obsidianConfig.dailyNotesPath.replace(/\/+$/, '')}/` : '';
   return {
     path: prefix + dailyNoteFilename(target.date, obsidianConfig?.dailyNotePattern || 'yyyy-MM-dd'),
     date: target.date,
-    heading,
+    // The heading as the day's note already writes it, in any case or
+    // spacing (`## Missed Tasks` in the user's template), from the app's
+    // copy of the note: the line joins that section. It matters for the
+    // Bridge, whose applier is the plugin's own copy, and plugin builds
+    // before this rule matched a heading exactly.
+    heading: logHeadingAsWritten(noteText, heading) ?? heading,
     template: dailyNoteTemplate || '',
     entry: formatMissedLogEntry(missedLineFields(target, live, { reason, projects })),
   };
