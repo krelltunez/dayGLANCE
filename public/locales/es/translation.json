@@ -3165,5 +3165,32 @@
     "showTranslation": "Ver traducción",
     "translateFailed": "No se pudieron traducir los títulos. No se cambió nada.",
     "undoNothing": "No quedaba nada del volcado mental por deshacer."
+  },
+  "missedLog": {
+    "heading": "Tareas no realizadas",
+    "title": "Registrar como no realizada",
+    "action": "Registrar como no realizada",
+    "confirm": "Registrar",
+    "reasonPlaceholder": "¿Por qué? (opcional)",
+    "hintTask": "Añade una línea a la nota diaria del {{day}} y luego mueve la tarea a la papelera.",
+    "hintOccurrence": "Añade una línea a la nota diaria del {{day}} y luego omite esta repetición. La serie no cambia.",
+    "logged": "Se registró «{{title}}» como no realizada",
+    "loggedShort": "Registrada como no realizada",
+    "logging": "Registrando…",
+    "cancelHeld": "Cancelar el registro",
+    "waiting": "«{{title}}» se registrará como no realizada cuando se carguen tus notas diarias.",
+    "notesFailed": "No se pudieron cargar tus notas diarias, así que no se registró nada.",
+    "notReady": "Tus notas diarias aún no están listas. Vuelve a intentarlo en un momento.",
+    "changed": "Esta tarea ha cambiado desde entonces, así que se ha dejado como está.",
+    "failed": "No se pudo escribir la línea en la nota diaria, así que la tarea se ha dejado como está.",
+    "failedQueue": "No se pudo poner en cola la línea para tu vault de Obsidian, así que la tarea se ha dejado como está.",
+    "failedEmpty": "La nota de ese día en tu vault de Obsidian se leyó vacía, así que no se escribió nada y la tarea se ha dejado como está.",
+    "undone": "Deshecho: «{{title}}» ha vuelto y su línea se quitó de la nota diaria",
+    "undoneManual": "«{{title}}» ha vuelto. Quita su línea de la nota diaria en Obsidian.",
+    "undoneLineKept": "«{{title}}» ha vuelto. Su línea en la nota diaria había cambiado, así que se dejó.",
+    "settingTitle": "Tareas no realizadas",
+    "settingLabel": "Encabezado en la nota diaria",
+    "settingHint": "«Registrar como no realizada» añade sus líneas bajo este encabezado. Se guarda en este dispositivo.",
+    "skipTitle": "Omitir esta repetición"
   }
 }

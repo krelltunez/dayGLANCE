@@ -3165,5 +3165,32 @@
     "showTranslation": "Afficher la traduction",
     "translateFailed": "Les titres n'ont pas pu être traduits. Rien n'a été modifié.",
     "undoNothing": "Il ne restait rien du vidage mental à annuler."
+  },
+  "missedLog": {
+    "heading": "Tâches manquées",
+    "title": "Noter comme manquée",
+    "action": "Noter comme manquée",
+    "confirm": "Noter",
+    "reasonPlaceholder": "Pourquoi ? (facultatif)",
+    "hintTask": "Ajoute une ligne à la note du jour du {{day}}, puis déplace la tâche vers la corbeille.",
+    "hintOccurrence": "Ajoute une ligne à la note du jour du {{day}}, puis passe cette occurrence. La série reste telle quelle.",
+    "logged": "« {{title}} » notée comme manquée",
+    "loggedShort": "Notée comme manquée",
+    "logging": "Enregistrement…",
+    "cancelHeld": "Annuler l’enregistrement",
+    "waiting": "« {{title}} » sera notée comme manquée dès que vos notes du jour seront chargées.",
+    "notesFailed": "Vos notes du jour n’ont pas pu être chargées, rien n’a donc été noté.",
+    "notReady": "Vos notes du jour ne sont pas encore prêtes. Réessayez dans un instant.",
+    "changed": "Cette tâche a changé depuis, elle a donc été laissée telle quelle.",
+    "failed": "La ligne n’a pas pu être écrite dans la note du jour, la tâche a donc été laissée telle quelle.",
+    "failedQueue": "La ligne n’a pas pu être mise en file pour votre coffre, la tâche a donc été laissée telle quelle.",
+    "failedEmpty": "La note de ce jour dans votre coffre a été lue vide : rien n’a été écrit et la tâche a été laissée telle quelle.",
+    "undone": "Annulé : « {{title}} » est de retour et sa ligne a été retirée de la note du jour",
+    "undoneManual": "« {{title}} » est de retour. Retirez sa ligne de la note du jour dans Obsidian.",
+    "undoneLineKept": "« {{title}} » est de retour. Sa ligne dans la note du jour avait changé, elle a donc été laissée.",
+    "settingTitle": "Tâches manquées",
+    "settingLabel": "Titre dans la note du jour",
+    "settingHint": "« Noter comme manquée » ajoute ses lignes sous ce titre. Enregistré sur cet appareil.",
+    "skipTitle": "Passer cette occurrence"
   }
 }

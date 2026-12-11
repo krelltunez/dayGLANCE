@@ -3297,5 +3297,32 @@
     "showTranslation": "Pokaż tłumaczenie",
     "translateFailed": "Nie udało się przetłumaczyć tytułów. Nic nie zostało zmienione.",
     "undoNothing": "Nie zostało nic ze zrzutu myśli do cofnięcia."
+  },
+  "missedLog": {
+    "heading": "Pominięte zadania",
+    "title": "Zapisz jako niewykonane",
+    "action": "Zapisz jako niewykonane",
+    "confirm": "Zapisz",
+    "reasonPlaceholder": "Dlaczego? (opcjonalnie)",
+    "hintTask": "Dodaje wiersz do notatki dnia z {{day}}, a potem przenosi zadanie do kosza.",
+    "hintOccurrence": "Dodaje wiersz do notatki dnia z {{day}}, a potem pomija to wystąpienie. Seria zostaje bez zmian.",
+    "logged": "Zapisano „{{title}}” jako niewykonane",
+    "loggedShort": "Zapisano jako niewykonane",
+    "logging": "Zapisywanie…",
+    "cancelHeld": "Anuluj zapisywanie",
+    "waiting": "„{{title}}” zostanie zapisane jako niewykonane, gdy wczytają się twoje notatki dnia.",
+    "notesFailed": "Nie udało się wczytać notatek dnia, więc nic nie zapisano.",
+    "notReady": "Notatki dnia nie są jeszcze gotowe. Spróbuj ponownie za chwilę.",
+    "changed": "To zadanie zmieniło się w międzyczasie, więc pozostawiono je bez zmian.",
+    "failed": "Nie udało się zapisać wiersza w notatce dnia, więc zadanie pozostawiono bez zmian.",
+    "failedQueue": "Nie udało się dodać wiersza do kolejki dla twojego magazynu, więc zadanie pozostawiono bez zmian.",
+    "failedEmpty": "Notatka z tego dnia w twoim magazynie była pusta, więc nic nie zapisano, a zadanie pozostawiono bez zmian.",
+    "undone": "Cofnięto: „{{title}}” wróciło, a jego wiersz usunięto z notatki dnia",
+    "undoneManual": "„{{title}}” wróciło. Usuń jego wiersz z notatki dnia w Obsidianie.",
+    "undoneLineKept": "„{{title}}” wróciło. Jego wiersz w notatce dnia był zmieniony, więc go pozostawiono.",
+    "settingTitle": "Pominięte zadania",
+    "settingLabel": "Nagłówek w notatce dnia",
+    "settingHint": "„Zapisz jako niewykonane” dodaje wiersze pod tym nagłówkiem. Zapisywane na tym urządzeniu.",
+    "skipTitle": "Pomiń to wystąpienie"
   }
 }

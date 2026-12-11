@@ -3157,5 +3157,32 @@
     "showTranslation": "显示译文",
     "translateFailed": "无法翻译标题。未作任何更改。",
     "undoNothing": "清空大脑的内容已没有可撤销的部分。"
+  },
+  "missedLog": {
+    "heading": "未完成的任务",
+    "title": "记为未完成",
+    "action": "记为未完成",
+    "confirm": "记录",
+    "reasonPlaceholder": "原因（可选）",
+    "hintTask": "在 {{day}} 的每日笔记中添加一行，然后将任务移至回收站。",
+    "hintOccurrence": "在 {{day}} 的每日笔记中添加一行，然后跳过这一次。重复系列保持不变。",
+    "logged": "已将“{{title}}”记为未完成",
+    "loggedShort": "已记为未完成",
+    "logging": "正在记录…",
+    "cancelHeld": "取消记录",
+    "waiting": "每日笔记加载完成后，将把“{{title}}”记为未完成。",
+    "notesFailed": "无法加载每日笔记，因此没有记录任何内容。",
+    "notReady": "每日笔记尚未就绪，请稍后再试。",
+    "changed": "此任务之后已有改动，因此保持不变。",
+    "failed": "无法将这一行写入每日笔记，因此任务保持不变。",
+    "failedQueue": "无法将这一行加入发往库的队列，因此任务保持不变。",
+    "failedEmpty": "库中那一天的笔记读取为空，因此没有写入任何内容，任务保持不变。",
+    "undone": "已撤销：“{{title}}”已恢复，并已从每日笔记中删除那一行",
+    "undoneManual": "“{{title}}”已恢复。请在 Obsidian 中从每日笔记删除那一行。",
+    "undoneLineKept": "“{{title}}”已恢复。每日笔记中的那一行已被改动，因此保留不动。",
+    "settingTitle": "未完成的任务",
+    "settingLabel": "每日笔记中的标题",
+    "settingHint": "“记为未完成”会把记录添加在此标题下。仅保存在此设备上。",
+    "skipTitle": "跳过这一次"
   }
 }

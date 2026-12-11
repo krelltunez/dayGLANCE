@@ -65,6 +65,8 @@ const { createScenario, VAULT_URL, ACCOUNT_ID, until, advanceFake, makePairing }
 const { default: useObsidianSync } = await import('../../src/hooks/useObsidianSync.js');
 const { flushBridgeOutbox, emitBridgeIntent, __resetBridgeStreamForTests } = await import('../../src/utils/obsidianBridgeStream.js');
 const { toInboxCopy } = await import('../../src/utils/inboxMove.js');
+const { appendMissedLine, removeMissedLine } = await import('../../src/missedLog/routes.js');
+const { missedTarget, liveTarget, missedLogWrite } = await import('../../src/missedLog/core.js');
 const { PROJECT_NOTE_ID_KEY, BRIDGE_PAIRING_META_ID, BRIDGE_APPLIER_META_ID, BRIDGE_VAULT_APP, decodePlainBridgeRow, sealBridgeEnvelope, importBridgeSubkey, bridgeCopyStatusId, openBridgeEnvelope, observationEntityId } = await import('@glance-apps/obsidian-format');
 void PROJECT_NOTE_ID_KEY;
 
@@ -165,6 +167,12 @@ function mountDevice(name: string) {
     },
     all: () => [...state.tasks, ...state.inbox],
     byPath: (p: string) => [...state.tasks, ...state.inbox].filter((t) => t.obsidianNotePath === p),
+    /** Run app code against this device's storage, then push what it queued (an app module that emits on its own). */
+    act: <T,>(fn: () => Promise<T> | T) => run(async () => {
+      const out = await fn();
+      await until(flushBridgeOutbox());
+      return out;
+    }),
     /** Emit one raw intent from this device and push it to the vault (the harness's hand-rolled writeback). */
     emit: (type: string, fields: Record<string, unknown>) => run(async () => {
       if (!emitBridgeIntent(type, fields)) throw new Error(`emit ${type} refused`);
@@ -1144,6 +1152,48 @@ describe('vault task scope, end to end', () => {
     await A.sync();
     expect(s.text(DAILY)).toMatch(/- \[ \] 09:00-09:30 Water the ferns \^dg-/);
     expect(A.all().find((t) => t.id === task.id)).toMatchObject({ title: 'Water the ferns #obsidian' });
+  });
+
+  it('32. LOG AS MISSED (docs/missed-tasks-log.md): the line alone travels; the plugin waits out an open editor, adds it under its heading once, and the note comes back to the app; Undo through the plugin is by hand', async () => {
+    await bootWithScopedNote();
+    const DAILY = 'Daily/2026-09-03.md';
+    await s.write(DAILY, '## Notes\nSlept badly.\n');
+    await s.settle();
+    await A.sync();
+    const run = { id: 'run', title: 'Morning run #fitness', startTime: '07:00', duration: 30, recurrence: { type: 'daily' }, completedDates: [], exceptions: {} };
+    const target = missedTarget({ id: 'recurring-run-2026-09-03', recurringTemplateId: 'run', date: '2026-09-03', title: run.title })!;
+    const write = missedLogWrite(target, liveTarget(target, { recurringTasks: [run] }), {
+      reason: 'overslept', projects: [], heading: '## Missed tasks',
+      obsidianConfig: { dailyNotesPath: 'Daily', dailyNotePattern: 'yyyy-MM-dd' }, dailyNoteTemplate: '',
+    });
+    const LINE = '- ❌ 07:00–07:30 Morning run — overslept [recurring:: true] #fitness';
+    expect(write).toMatchObject({ path: DAILY, entry: LINE });
+
+    // Obsidian has the note open with unsaved typing: the line waits.
+    s.plugin.app.workspace.openEditor(s.file(DAILY), `${s.text(DAILY)}typing…`);
+    expect(await A.act(() => appendMissedLine('bridge', write))).toEqual({ ok: true });
+    for (let i = 0; i < 3; i++) { await s.plugin.transport.drain(); await s.advance(500); }
+    expect(s.text(DAILY)).toBe('## Notes\nSlept badly.\n');
+
+    // The editor closes: the line lands at the end, under its own heading.
+    s.plugin.app.workspace.closeEditors();
+    for (let i = 0; i < 5 && !s.text(DAILY)!.includes(LINE); i++) { await s.advance(5_000); await s.plugin.transport.drain(); }
+    expect(s.text(DAILY)).toBe(`## Notes\nSlept badly.\n\n## Missed tasks\n${LINE}\n`);
+
+    // A second send (a retry, or another device acting on the same miss) adds nothing.
+    await A.act(() => appendMissedLine('bridge', write));
+    for (let i = 0; i < 3; i++) { await s.plugin.transport.drain(); await s.advance(500); }
+    expect(s.text(DAILY)!.split(LINE).length - 1).toBe(1);
+
+    // The note comes back to the app through the plugin's report, as any note edit does.
+    await s.settle();
+    await A.sync();
+    expect(A.state.dailyNotes['2026-09-03']!.text).toContain(`## Missed tasks\n${LINE}`);
+
+    // Undo cannot remove the line through the plugin yet (decision 6): nothing is sent.
+    const before = s.vault.all(BRIDGE_VAULT_APP).length;
+    expect(await A.act(() => removeMissedLine('bridge', write))).toEqual({ removed: false, reason: 'manual' });
+    expect(s.vault.all(BRIDGE_VAULT_APP).length).toBe(before);
   });
 
   it('9. a plugin reload republishes the pairing meta WITH the scope (harness finding)', async () => {

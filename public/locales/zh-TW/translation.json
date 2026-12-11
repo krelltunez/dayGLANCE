@@ -3157,5 +3157,32 @@
     "showTranslation": "顯示譯文",
     "translateFailed": "無法翻譯標題。未做任何變更。",
     "undoNothing": "清空大腦的內容已沒有可還原的部分。"
+  },
+  "missedLog": {
+    "heading": "未完成的待辦事項",
+    "title": "記為未完成",
+    "action": "記為未完成",
+    "confirm": "記錄",
+    "reasonPlaceholder": "原因（選填）",
+    "hintTask": "在 {{day}} 的每日筆記中加上一行，然後將待辦事項移至資源回收筒。",
+    "hintOccurrence": "在 {{day}} 的每日筆記中加上一行，然後略過此次。重複系列維持不變。",
+    "logged": "已將「{{title}}」記為未完成",
+    "loggedShort": "已記為未完成",
+    "logging": "正在記錄…",
+    "cancelHeld": "取消記錄",
+    "waiting": "每日筆記載入完成後，會將「{{title}}」記為未完成。",
+    "notesFailed": "無法載入每日筆記，因此沒有記錄任何內容。",
+    "notReady": "每日筆記尚未就緒，請稍後再試。",
+    "changed": "此待辦事項之後已有變更，因此維持原樣。",
+    "failed": "無法將這一行寫入每日筆記，因此待辦事項維持原樣。",
+    "failedQueue": "無法將這一行排入送往儲存庫的佇列，因此待辦事項維持原樣。",
+    "failedEmpty": "儲存庫中那一天的筆記讀取為空，因此沒有寫入任何內容，待辦事項維持原樣。",
+    "undone": "已取消：「{{title}}」已恢復，並已從每日筆記刪除那一行",
+    "undoneManual": "「{{title}}」已恢復。請在 Obsidian 中從每日筆記刪除那一行。",
+    "undoneLineKept": "「{{title}}」已恢復。每日筆記中的那一行已被變更，因此保留不動。",
+    "settingTitle": "未完成的待辦事項",
+    "settingLabel": "每日筆記中的標題",
+    "settingHint": "「記為未完成」會把記錄加在此標題下。儲存在此裝置上。",
+    "skipTitle": "略過此次"
   }
 }

@@ -20,6 +20,7 @@ export const SECTION_SEARCH = {
   goals: ['settings.goalsProjects', 'settings.enableGoalsProjects'],
   routines: ['settings.routines', 'settings.enableRoutines'],
   habits: ['settings.habitTracking', 'settings.enableHabitTracking'],
+  missedLog: ['missedLog.settingTitle', 'missedLog.settingLabel'],
   multiUser: ['settings.multiUser', 'settings.multiUserMode', 'settings.multiUserPeople'],
   defaultDuration: ['settings.defaultDuration', 'settings.defaultDurationHint', 'task.duration'],
   inbox: ['settings.inbox', 'settings.inboxAutoArchive', 'settings.binAutoEmpty'],

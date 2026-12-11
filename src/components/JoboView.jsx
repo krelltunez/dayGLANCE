@@ -173,6 +173,10 @@ export default function JoboView() {
     makeTask: carryActions.makeTask && ((record) => { setCheckOpen(false); carryActions.makeTask(record); }),
     // Skip this occurrence: no form, so the Check stays open.
     skipTask: carryActions.skipTask,
+    // Log as missed, and Skip with its reason (docs/missed-tasks-log.md):
+    // a small prompt over the Check, which stays open.
+    logMissed: carryActions.logMissed,
+    canLogMissed: carryActions.canLogMissed,
     restoreSkip: carryActions.restoreSkip,
     skippedOn: carryActions.skippedOn,
   };

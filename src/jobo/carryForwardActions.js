@@ -19,6 +19,7 @@ export function createCarryForwardActions({
   openMobileEditTask, setNewTask, setShowAddTask, setMobileEditingTask, swipeSchedulingInboxTaskId,
   getNextQuarterHour, newTaskInputRef, projects = [], moveToInbox, moveToRecycleBin, openMakeTask,
   recurringTasks = [], setRecurringTasks, readRecurringTasks, pushUndoAction, joboRecords = [], isVisibleForUser, t,
+  missedLog,
   now = () => new Date(),
   schedule = callback => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(callback) : setTimeout(callback, 0)),
 }) {
@@ -166,8 +167,29 @@ export function createCarryForwardActions({
     return { restored: true };
   }
 
+  // ── Log as missed (docs/missed-tasks-log.md) ─────────────────────────────
+  // The reason prompt, then the line in the day's note and the task out of
+  // the way (useMissedLog). For an occurrence this IS Skip, under JOBO's
+  // name (decision 4): the same skip record, with the line beside it.
+  // `onLogged` runs once the action has been applied, which may be after the
+  // daily notes load. Absent where the app does not offer it.
+  const logMissed = typeof missedLog?.openLogMissed === 'function' ? (task, fromDate, onLogged) => {
+    if (task?.recurringTemplateId != null) {
+      if (task.date !== fromDate) return { stale: true };
+      missedLog.openLogMissed(task, { kind: 'skip', onLogged });
+      return { opened: true };
+    }
+    const live = liveOn(task, fromDate);
+    if (!live || live.imported || !missedLog.canLogMissed(live)) return { stale: true };
+    missedLog.openLogMissed(live, { onLogged });
+    return { opened: true };
+  } : null;
+
+  /** Whether a one-off task is offered Log as missed: its planned end has passed. */
+  const canLogMissed = logMissed ? task => missedLog.canLogMissed(task) : () => false;
+
   /** The occurrences on `date` that carry a skip, for the Skipped group. */
   const skippedOn = date => skippedOccurrences(recurringTasks, date, { records: joboRecords, isVisibleForUser });
 
-  return { continueTask, editOn, openFollowUp, unscheduleTask, deleteTask, makeTask, skipTask, restoreSkip, skippedOn };
+  return { continueTask, editOn, openFollowUp, unscheduleTask, deleteTask, makeTask, skipTask, restoreSkip, skippedOn, logMissed, canLogMissed };
 }

@@ -100,6 +100,17 @@ export function formatCompletionLogEntry(fields: {
 }): string;
 export function completionLogDate(completedAt: string | null | undefined, localToday: string): string;
 
+// ── missed log (docs/missed-tasks-log.md) ───────────────────────────────────
+export const DEFAULT_MISSED_LOG_HEADING: string;
+export function formatMissedLogEntry(fields: {
+  title: string; startTime?: string | null; duration?: number | null;
+  allDay?: boolean; reason?: string | null; projectName?: string | null;
+  priority?: number | null; deadline?: string | null; recurring?: boolean;
+}): string;
+export function removeLogEntry(
+  currentText: string | null, target: { heading: string; entry: string },
+): { text: string | null; changed: boolean };
+
 // ── note naming ─────────────────────────────────────────────────────────────
 export function assertSafeDateStr(dateStr: string): void;
 export function formatDatePattern(date: Date, pattern?: string): string;

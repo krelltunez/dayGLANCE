@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import TaskStarButton from './TaskStarButton.jsx';
+import LogMissedButton from './LogMissedButton.jsx';
 import TimeRange from './TimeRange.jsx';
 import ContinuesFrom from './ContinuesFrom.jsx';
 import { agendaItemSpan } from '../utils/todayAgenda.js';
@@ -93,6 +94,7 @@ const MobileGlanceSection = () => {
     timeToMinutes,
     selectAllTags, clearTagFilter, toggleTag,
     moveToRecycleBin,
+    missedLog,
     updateTaskNotes, addSubtask, toggleSubtask, deleteSubtask, updateSubtaskTitle,
     tagFilterBtnRef,
     goToDate, goToOverdueTask, scrollToHour,
@@ -765,6 +767,10 @@ const MobileGlanceSection = () => {
                       <Inbox size={14} />
                     </button>
                   )}
+                  <LogMissedButton
+                    task={task}
+                    className={`p-1.5 rounded-lg ${darkMode ? 'bg-white/10 text-gray-400' : 'bg-stone-100 text-stone-500'} active:scale-95 transition-transform`}
+                  />
                   <button
                     onClick={() => moveToRecycleBin(task.id, task._overdueType === 'deadline')}
                     className={`p-1.5 rounded-lg ${darkMode ? 'bg-white/10 text-gray-400' : 'bg-stone-100 text-stone-500'} active:scale-95 transition-transform`}
@@ -1009,7 +1015,7 @@ const MobileGlanceSection = () => {
               <TaskStarButton task={task} size={13} readOnly accent />
               <span className="truncate">{renderTitle(task.title)}</span>
             </div>
-            <div className={`text-sm ${textSecondary} flex items-center gap-1`}>
+            <div className={`text-sm ${textSecondary} flex flex-wrap items-center gap-x-1`}>
               {timeLabel}{relativeLabel ? <>{`, `}<span className={relativeState === 'overdue' ? 'text-orange-500 font-medium' : relativeState === 'inProgress' ? 'text-blue-500 font-medium' : ''}>{relativeLabel}</span></> : ''}
               {relativeState === 'inProgress' && focusModeAvailable && (
                 <button
@@ -1037,14 +1043,20 @@ const MobileGlanceSection = () => {
           </div>
           {(relativeState === 'overdue' || (task._agendaType === 'allday' && !task.imported)) && !task.completed && (
             <div className="flex items-center gap-1 flex-shrink-0 mr-5">
-              {task.isRecurring ? (
+              {/* Log as missed once the task has ended: an occurrence gains it
+                  in place of its greyed-out series icon. */}
+              <LogMissedButton
+                task={task}
+                className={`p-1.5 rounded-lg ${darkMode ? 'bg-white/10 text-gray-400' : 'bg-stone-100 text-stone-500'} active:scale-95 transition-transform`}
+              />
+              {task.isRecurring ? (!missedLog?.canLogMissed(task) && (
                 <span
                   className={`p-1.5 rounded-lg ${darkMode ? 'bg-white/10 text-gray-400' : 'bg-stone-100 text-stone-500'} opacity-50 cursor-default`}
                   title={t('sched.recurring')}
                 >
                   <RefreshCw size={14} />
                 </span>
-              ) : (
+              )) : (
                 <button
                   onClick={(e) => {
                     e.stopPropagation();

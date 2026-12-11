@@ -5,6 +5,7 @@ import { hasTaskEnded } from '@glance-apps/agenda-core';
 import TaskPlanHistory from '../TaskPlanHistory.jsx';
 import DoSessionsBadge from '../jobo/DoSessionsBadge.jsx';
 import TaskStarButton from '../TaskStarButton.jsx';
+import LogMissedButton from '../LogMissedButton.jsx';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
 import { useSyncCtx } from '../../context/SyncContext.jsx';
@@ -50,7 +51,7 @@ const META_ICON = 14;
 const META_HIT = 'p-1.5 -m-1.5';
 const ACTION_ICON = 18;
 
-const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = null, dnd = null, gripSpace = false, showOverdueDate = false, onSchedule = null, selected = false, onOpen = null, continuation = null }) => {
+const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = null, dnd = null, gripSpace = false, showOverdueDate = false, onSchedule = null, offerMissed = false, selected = false, onOpen = null, continuation = null }) => {
   const {
     darkMode, cardBg, borderClass, textPrimary, textSecondary,
     formatTime, toggleComplete, openMobileEditTask, currentTime,
@@ -361,6 +362,11 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
         >
           <CalendarPlus size={ACTION_ICON} />
         </button>
+      )}
+      {/* Log as missed, on SCHED's Overdue list (docs/missed-tasks-log.md). */}
+      {offerMissed && !isEvent && (
+        <LogMissedButton task={task} iconSize={ACTION_ICON}
+          className={`flex-shrink-0 p-2 -my-1 rounded-lg opacity-60 hover:opacity-100 hover:text-blue-500 ${textSecondary}`} />
       )}
       {canPostpone && (
         <button

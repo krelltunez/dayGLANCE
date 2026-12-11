@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import i18n from 'i18next';
-import { Plus, Clock, X, GripVertical, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Moon, Sun, Upload, Inbox, AlertCircle, Calendar, Check, RefreshCw, Palette, Trash2, BarChart3, SkipForward, Hash, MoreHorizontal, Save, Menu, BrainCircuit, AlertTriangle, FileText, ExternalLink, CheckSquare, HelpCircle, Sparkles, Link, GripHorizontal, Play, Pause, Trophy, Cloud, Settings, Search, Bell, Target, TrendingUp, Zap, CalendarDays, Ban, Volume2, VolumeX, Pencil, TextCursorInput, Eye, Filter, Smartphone, CheckCircle, Pin, PinOff, NotebookPen, MapPin, BookOpen, Flag, FolderOpen, Droplets, Footprints, Dumbbell, Apple, Cigarette, Coffee, Flame, Heart, ListChecks, Minus, Wine, Candy, Pill, Activity, CupSoda, Mic, MicOff, Loader, Key, Server, Wifi, WifiOff, LayoutGrid, RotateCcw } from 'lucide-react';
+import { Plus, Clock, X, XCircle, GripVertical, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Moon, Sun, Upload, Inbox, AlertCircle, Calendar, Check, RefreshCw, Palette, Trash2, BarChart3, SkipForward, Hash, MoreHorizontal, Save, Menu, BrainCircuit, AlertTriangle, FileText, ExternalLink, CheckSquare, HelpCircle, Sparkles, Link, GripHorizontal, Play, Pause, Trophy, Cloud, Settings, Search, Bell, Target, TrendingUp, Zap, CalendarDays, Ban, Volume2, VolumeX, Pencil, TextCursorInput, Eye, Filter, Smartphone, CheckCircle, Pin, PinOff, NotebookPen, MapPin, BookOpen, Flag, FolderOpen, Droplets, Footprints, Dumbbell, Apple, Cigarette, Coffee, Flame, Heart, ListChecks, Minus, Wine, Candy, Pill, Activity, CupSoda, Mic, MicOff, Loader, Key, Server, Wifi, WifiOff, LayoutGrid, RotateCcw } from 'lucide-react';
 import { mergeTaskArrays, mergeSyncData } from './mergeSync.js';
 import { hasNativeCalendar, electronGetCalendars, electronGetEventsByDate, electronRequestCalendarAccess, nativeEventToTask, nativeResultsToTasks, extendCalendarFilter, nativeEventEndString } from './utils/nativeCalendar.js';
 import { isNativeAndroid, isNativeApp, isNativeIOS, nativeShareFile, nativeShowTaskNotification, nativeGetPendingAction, nativeSyncReminders, nativeGetEvents, nativeUpdateEvent, nativeGetCalendars, nativeWriteDailyNote, nativeClearVault, nativeEnterFocusMode, nativeExitFocusMode, nativeIsDndPermissionGranted, nativeRequestDndPermission, nativeGetWidgetPendingAction, triggerHaptic, nativeTouchLauncherHeartbeat } from './native.js';
@@ -130,6 +130,7 @@ import StorageBreakdownModal from './components/StorageBreakdownModal.jsx';
 import IntentActivityLogModal from './components/IntentActivityLogModal.jsx';
 import EmptyBinConfirmModal from './components/EmptyBinConfirmModal.jsx';
 import RecurringDeleteModal from './components/RecurringDeleteModal.jsx';
+import MissedLogDialog from './components/MissedLogDialog.jsx';
 import RecurringEditModal from './components/RecurringEditModal.jsx';
 import EditRecurrenceModal from './components/EditRecurrenceModal.jsx';
 import ReminderToasts from './components/ReminderToasts.jsx';
@@ -178,6 +179,7 @@ import useObsidian from './hooks/useObsidian.js';
 import useObsidianSync from './hooks/useObsidianSync.js';
 import useTodoistSync from './hooks/useTodoistSync.js';
 import useCompletionLog from './hooks/useCompletionLog.js';
+import useMissedLog from './hooks/useMissedLog.js';
 import useJoboDetector from './hooks/useJoboDetector.js';
 import useDailyBriefings from './hooks/useDailyBriefings.js';
 import useVoiceInput from './hooks/useVoiceInput.js';
@@ -3334,6 +3336,16 @@ const DayPlanner = () => {
     isRemoteApply,
     isVisibleForUser,
   });
+  // Log as missed (docs/missed-tasks-log.md): a line in the planned day's
+  // note, then the task out of the way, as one undo step. The reason prompt
+  // is MissedLogDialog; every entry point opens it through the context.
+  const missedLog = useMissedLog({
+    tasks, unscheduledTasks, recurringTasks, recycleBin,
+    setTasks, setUnscheduledTasks, setRecurringTasks, setRecycleBin,
+    dailyNotes, setDailyNotes, dataLoaded,
+    obsidianConfig, dailyNoteTemplate, obsidianVaultHandleRef, bridgeHeartbeatRef,
+    projects, pushUndoAction, setUndoToast, playUISound, t,
+  });
   // JOBO completion detector (slice 4): the same completion transition writes
   // a Do record through the ledger's only writer. Every completion path
   // produces the same deterministic record, and a device with the flag off
@@ -6397,6 +6409,7 @@ const DayPlanner = () => {
     goalsProjectsEnabled,
     goToDate,
     goToOverdueTask,
+    openLogMissed: missedLog.openLogMissed,
     scrollToHour,
     activeReminders,
     snoozeReminder,
@@ -7393,6 +7406,7 @@ const DayPlanner = () => {
     archiveInboxTask, restoreArchivedInboxTask, unlinkMissingProject, knownProjectIds,
     deleteRecurringInstance, updateRecurrencePattern,
     updateRecurrenceEndCondition, updateRecurringTemplate,
+    missedLog,
     moveToRecycleBin, moveToInbox, undeleteTask,
     setDeadline, clearDeadline, postponeTask, postponeDeadlineTask,
     cyclePriority, changeTaskColor, setTaskEnergy,
@@ -8081,6 +8095,7 @@ const DayPlanner = () => {
 
 
       <RecurringDeleteModal />
+      <MissedLogDialog />
       <RecurringEditModal />
 
       <EditRecurrenceModal />
@@ -8910,7 +8925,11 @@ const DayPlanner = () => {
         const menuItemHeight = 36;
         const hasFollowUp = isCompleted && canFollowUp(ctxTask);
         const hasCopyLink = !!ctxTask && canLinkTask(ctxTask);
-        const menuItems = [hasEdit, hasRename, hasNotes, hasEnergy, hasMoveTomorrow, hasMoveInbox, hasComplete, hasFollowUp, hasCopyLink, hasDelete].filter(Boolean).length;
+        // Log as missed (docs/missed-tasks-log.md): a task not completed whose
+        // planned end has passed, on any day; never an imported event.
+        const hasLogMissed = !isImported && !!ctxTask && missedLog.canLogMissed(ctxTask);
+        const missedHeld = hasLogMissed && missedLog.isMissedHeld(ctxTask);
+        const menuItems = [hasEdit, hasRename, hasNotes, hasEnergy, hasMoveTomorrow, hasMoveInbox, hasComplete, hasFollowUp, hasCopyLink, hasLogMissed, hasDelete].filter(Boolean).length;
         const menuHeight = menuItems * menuItemHeight + 8;
         const clampedX = Math.min(x, window.innerWidth - menuWidth - 8);
         const clampedY = Math.min(y, window.innerHeight - menuHeight - 8);
@@ -9080,6 +9099,21 @@ const DayPlanner = () => {
                 >
                   <Link size={14} />
                   {t('task.copyLink')}
+                </button>
+              )}
+              {hasLogMissed && (
+                <button
+                  data-menu-log-missed
+                  className={`w-full text-left px-3 py-2 text-sm ${textPrimary} ${hoverBg} transition-colors flex items-center gap-2`}
+                  onClick={() => {
+                    // A held action is taken back from here; nothing has changed yet.
+                    if (missedHeld) missedLog.cancelHeldMissed(ctxTask);
+                    else missedLog.openLogMissed(ctxTask);
+                    setTaskContextMenu(null);
+                  }}
+                >
+                  <XCircle size={14} />
+                  {missedHeld ? t('missedLog.cancelHeld') : t('missedLog.action')}
                 </button>
               )}
               {!isImported && (

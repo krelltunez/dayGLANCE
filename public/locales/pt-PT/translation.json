@@ -3165,5 +3165,32 @@
     "showTranslation": "Mostrar tradução",
     "translateFailed": "Não foi possível traduzir os títulos. Nada foi alterado.",
     "undoNothing": "Não restava nada da descarga mental para anular."
+  },
+  "missedLog": {
+    "heading": "Tarefas não realizadas",
+    "title": "Registar como não realizada",
+    "action": "Registar como não realizada",
+    "confirm": "Registar",
+    "reasonPlaceholder": "Porquê? (opcional)",
+    "hintTask": "Acrescenta uma linha à nota diária de {{day}} e depois move a tarefa para a reciclagem.",
+    "hintOccurrence": "Acrescenta uma linha à nota diária de {{day}} e depois salta esta ocorrência. A série mantém-se como está.",
+    "logged": "\"{{title}}\" registada como não realizada",
+    "loggedShort": "Registada como não realizada",
+    "logging": "A registar…",
+    "cancelHeld": "Cancelar o registo",
+    "waiting": "\"{{title}}\" será registada como não realizada assim que as suas notas diárias carregarem.",
+    "notesFailed": "Não foi possível carregar as suas notas diárias, por isso nada foi registado.",
+    "notReady": "As suas notas diárias ainda não estão prontas. Tente novamente dentro de momentos.",
+    "changed": "Esta tarefa mudou entretanto, por isso foi deixada como está.",
+    "failed": "Não foi possível escrever a linha na nota diária, por isso a tarefa foi deixada como está.",
+    "failedQueue": "Não foi possível colocar a linha na fila do seu vault Obsidian, por isso a tarefa foi deixada como está.",
+    "failedEmpty": "A nota desse dia no seu vault Obsidian foi lida vazia, por isso nada foi escrito e a tarefa foi deixada como está.",
+    "undone": "Anulado: \"{{title}}\" voltou e a sua linha foi removida da nota diária",
+    "undoneManual": "\"{{title}}\" voltou. Remova a sua linha da nota diária no Obsidian.",
+    "undoneLineKept": "\"{{title}}\" voltou. A sua linha na nota diária tinha mudado, por isso foi mantida.",
+    "settingTitle": "Tarefas não realizadas",
+    "settingLabel": "Título na nota diária",
+    "settingHint": "\"Registar como não realizada\" acrescenta as linhas sob este título. Guardado neste dispositivo.",
+    "skipTitle": "Saltar esta ocorrência"
   }
 }
