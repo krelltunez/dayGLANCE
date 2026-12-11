@@ -23,5 +23,6 @@ export * from './projectNotes.js';
 export * from './noteDescription.js';
 export * from './bridgeSse.js';
 export * from './completionLog.js';
+export * from './missedLog.js';
 export * from './noteScope.js';
 export * from './noteObservations.js';
