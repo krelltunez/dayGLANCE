@@ -1,10 +1,13 @@
 // Unified AI Service Layer — provider-agnostic client-side AI calls
-// All calls go directly from the browser to the user-configured provider endpoint.
+// All calls go directly from the browser to the user-configured provider endpoint,
+// except a custom endpoint on desktop that refuses the app's origin, which is
+// asked again from the main process (utils/aiTransport.js, #2536).
 
 import { withLanguage, currentAiLanguage } from './utils/aiLanguage.js';
 import { APPLE_PROVIDER, APPLE_MODEL, appleComplete, appleError, appleGuidedCheck, refreshAppleStatus } from './appleIntelligence.js';
 import { NANO_PROVIDER, NANO_MODEL, nanoComplete, nanoError, refreshNanoStatus } from './geminiNano.js';
 import { isOnDeviceProvider, onDeviceAvailable } from './onDeviceAi.js';
+import { customEndpointFetch } from './utils/aiTransport.js';
 
 const DEFAULT_CONFIG = {
   enabled: false,
@@ -436,7 +439,10 @@ async function _aiComplete(systemPrompt, userMessage, config, options = {}) {
         'Authorization': `Bearer ${apiKey}`,
       };
       if (provider === 'openrouter') headers['HTTP-Referer'] = 'https://dayglance.app';
-      const res = await fetch(`${base}/chat/completions`, {
+      // A custom endpoint may send no CORS headers for the app's origin; on
+      // desktop that request is retried from the main process (#2536).
+      const send = provider === 'custom' ? customEndpointFetch : (url, init) => fetch(url, init);
+      const res = await send(`${base}/chat/completions`, {
         method: 'POST',
         headers,
         signal,
@@ -799,8 +805,9 @@ export async function fetchProviderModels(config) {
     default:
       throw new Error(`No model list for ${PROVIDER_LABELS[provider] || provider}`);
   }
+  const send = provider === 'custom' ? customEndpointFetch : (url, init) => fetch(url, init);
   const page = async (pageUrl) => {
-    const res = await fetch(pageUrl, { headers });
+    const res = await send(pageUrl, { headers });
     if (!res.ok) {
       let detail = '';
       try { detail = (await res.json())?.error?.message || ''; } catch { /* no body */ }

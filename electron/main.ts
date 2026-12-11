@@ -883,6 +883,46 @@ ipcMain.handle('proxy-trust:inspect', async (_event, url: unknown) => {
 // follow the OS proxy settings. It is why OFF uses net.fetch UNCHANGED: the
 // default session already follows the OS proxy, and that is how people on a
 // corporate proxy sync today.
+type GuardedFetchInit = Parameters<typeof net.fetch>[1];
+type GuardedFetchResponse = Awaited<ReturnType<typeof net.fetch>>;
+
+// Send a request and follow its redirects by hand, re-running the SSRF guard
+// on every hop. net.fetch and session.fetch follow redirects themselves but
+// would NOT re-run validateProxyUrl on the target: a public URL could 302 to
+// http://127.0.0.1/… and bypass the guard. The caller validates the first URL.
+// Resolves to null after too many redirects; a refused hop throws.
+async function fetchFollowingGuardedRedirects(
+  send: (target: string, init: GuardedFetchInit) => Promise<GuardedFetchResponse>,
+  url: string,
+  method: string,
+  headers: Record<string, string>,
+  body: string | null,
+  signal: AbortSignal,
+): Promise<GuardedFetchResponse | null> {
+  const MAX_REDIRECTS = 5;
+  let currentUrl = url;
+  let currentMethod = method;
+  let currentBody = body;
+  for (let hop = 0; ; hop++) {
+    // Built in proxyFetchInit.ts: manual redirects, and the HTTP cache kept
+    // out of it so a sync read is what the server holds now (#2409).
+    const response = await send(currentUrl, proxyFetchInit(currentMethod, headers, currentBody, signal));
+    // Not a 3xx, or a 3xx without a Location — this is the final response.
+    const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
+    if (!location) return response;
+    if (hop >= MAX_REDIRECTS) return null;
+    const nextUrl = new URL(location, currentUrl).toString();
+    await validateProxyUrl(nextUrl, true); // re-validate the redirect target (throws)
+    // Mirror fetch's method-rewrite semantics: 303 always, and 301/302 on POST,
+    // switch to a bodyless GET; other redirects preserve method and body.
+    if (response.status === 303 || ((response.status === 301 || response.status === 302) && currentMethod === 'POST')) {
+      currentMethod = 'GET';
+      currentBody = null;
+    }
+    currentUrl = nextUrl;
+  }
+}
+
 ipcMain.handle('proxy-fetch', async (_event, method: string, url: string, headers: Record<string, string>, body: string | null) => {
   const upperMethod = (method ?? '').toUpperCase();
   if (!PROXY_ALLOWED_METHODS.has(upperMethod)) {
@@ -898,10 +938,9 @@ ipcMain.handle('proxy-fetch', async (_event, method: string, url: string, header
   // Read the transport ONCE for the whole request, so a settings change
   // mid-redirect cannot make one hop go through the proxy and the next around
   // it. Resolved here, not inside `send`: a per-hop call would re-read the
-  // config on every hop and this loop runs up to MAX_REDIRECTS times.
-  type ProxyFetchInit = Parameters<typeof net.fetch>[1];
+  // config on every hop and the redirect loop runs up to five times.
   const transport = transportFor(syncProxyConfig);
-  const send = (target: string, init: ProxyFetchInit) =>
+  const send = (target: string, init: GuardedFetchInit) =>
     transport === 'proxy-session'
       ? getSyncProxySession().fetch(target, init)
       : net.fetch(target, init);
@@ -912,34 +951,9 @@ ipcMain.handle('proxy-fetch', async (_event, method: string, url: string, header
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 30_000);
   try {
-    // Both fetches follow redirects themselves, but would NOT re-run
-    // validateProxyUrl on the redirect target — a public URL could 302 to
-    // http://127.0.0.1/… and bypass the SSRF guard. So follow manually,
-    // re-validating every hop.
-    const MAX_REDIRECTS = 5;
-    let currentUrl = url;
-    let currentMethod = upperMethod;
-    let currentBody = body;
-    let response: Awaited<ReturnType<typeof net.fetch>>;
-    for (let hop = 0; ; hop++) {
-      // Built in proxyFetchInit.ts: manual redirects, and the HTTP cache kept
-      // out of it so a sync read is what the server holds now (#2409).
-      response = await send(currentUrl, proxyFetchInit(currentMethod, headers, currentBody, controller.signal));
-      // Not a 3xx, or a 3xx without a Location — this is the final response.
-      const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
-      if (!location) break;
-      if (hop >= MAX_REDIRECTS) {
-        return { status: 0, ok: false, statusText: 'Too many redirects', body: '', headers: { etag: null } };
-      }
-      const nextUrl = new URL(location, currentUrl).toString();
-      await validateProxyUrl(nextUrl, true); // re-validate the redirect target (throws, caught below)
-      // Mirror fetch's method-rewrite semantics: 303 always, and 301/302 on POST,
-      // switch to a bodyless GET; other redirects preserve method and body.
-      if (response.status === 303 || ((response.status === 301 || response.status === 302) && currentMethod === 'POST')) {
-        currentMethod = 'GET';
-        currentBody = null;
-      }
-      currentUrl = nextUrl;
+    const response = await fetchFollowingGuardedRedirects(send, url, upperMethod, headers, body, controller.signal);
+    if (!response) {
+      return { status: 0, ok: false, statusText: 'Too many redirects', body: '', headers: { etag: null } };
     }
     const text = await response.text();
     return { status: response.status, ok: response.ok, statusText: response.statusText, body: text, headers: { etag: response.headers.get('etag') || null } };
@@ -950,6 +964,76 @@ ipcMain.handle('proxy-fetch', async (_event, method: string, url: string, header
   } finally {
     clearTimeout(timeoutId);
   }
+});
+
+// A custom (OpenAI-compatible) AI endpoint that sends no CORS headers for the
+// app's origin, asked from here instead of the renderer (#2536). The renderer
+// asks first and comes here only when its own request failed the way a CORS
+// refusal fails (src/utils/aiTransport.js), so a local server that does send
+// the headers is never routed through this.
+//
+// It is NOT the sync funnel above, on purpose:
+//   - The SSRF guard is the same one and runs the same way, with no dialog: a
+//     private address nobody granted is answered `refused`, and the renderer
+//     keeps its own error. This handler grants nothing.
+//   - It uses the default session, never the sync proxy's: the sync proxy
+//     covers sync traffic only (syncProxySettings.ts), and AI never went
+//     through it.
+//   - Its timeout is a model's, not a sync poll's: an answer that thinks
+//     first can take minutes. The caller's cancel reaches it through
+//     `ai-fetch:abort`, by the id the renderer chose.
+//   - GET (the model list) and POST (a completion) only.
+const AI_FETCH_METHODS = new Set(['GET', 'POST']);
+const AI_FETCH_TIMEOUT_MS = 5 * 60_000;
+const AI_FETCH_ID = /^[A-Za-z0-9-]{1,64}$/;
+const aiFetchControllers = new Map<string, AbortController>();
+
+function stringHeaders(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === 'string') out[name] = value;
+  }
+  return out;
+}
+
+ipcMain.handle('ai-fetch', async (_event, id: unknown, method: unknown, url: unknown, headers: unknown, body: unknown) => {
+  if (typeof id !== 'string' || !AI_FETCH_ID.test(id) || aiFetchControllers.has(id)) {
+    return { refused: 'Invalid request id' };
+  }
+  const upperMethod = typeof method === 'string' ? method.toUpperCase() : '';
+  if (!AI_FETCH_METHODS.has(upperMethod)) return { refused: 'Method not allowed' };
+  if (typeof url !== 'string') return { refused: 'Invalid URL' };
+  if (body != null && typeof body !== 'string') return { refused: 'Only a text body is sent' };
+  try { await validateProxyUrl(url); } catch (e: unknown) {
+    return { refused: e instanceof Error ? e.message : 'Invalid URL' };
+  }
+
+  const controller = new AbortController();
+  aiFetchControllers.set(id, controller);
+  let timedOut = false;
+  const timeoutId = setTimeout(() => { timedOut = true; controller.abort(); }, AI_FETCH_TIMEOUT_MS);
+  try {
+    const send = (target: string, init: GuardedFetchInit) => net.fetch(target, init);
+    const response = await fetchFollowingGuardedRedirects(
+      send, url, upperMethod, stringHeaders(headers), (body as string | null) ?? null, controller.signal,
+    );
+    if (!response) return { status: 0, error: 'Too many redirects' };
+    const text = await response.text();
+    return { status: response.status, statusText: response.statusText, body: text };
+  } catch (e: unknown) {
+    const isAbort = e instanceof Error && e.name === 'AbortError';
+    if (isAbort && !timedOut) return { aborted: true };
+    const msg = isAbort ? 'The AI endpoint did not answer within 5 minutes' : (e instanceof Error ? e.message : 'Network error');
+    return { status: 0, error: msg };
+  } finally {
+    clearTimeout(timeoutId);
+    aiFetchControllers.delete(id);
+  }
+});
+
+ipcMain.handle('ai-fetch:abort', (_event, id: unknown) => {
+  if (typeof id === 'string') aiFetchControllers.get(id)?.abort();
 });
 
 // ── Sync proxy (outbound proxy server) ──────────────────────────────────────
