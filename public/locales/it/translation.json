@@ -3167,5 +3167,32 @@
     "showTranslation": "Mostra traduzione",
     "translateFailed": "Non è stato possibile tradurre i titoli. Non è cambiato nulla.",
     "undoNothing": "Non restava nulla da annullare di Svuota la mente."
+  },
+  "missedLog": {
+    "heading": "Attività mancate",
+    "title": "Segna come mancata",
+    "action": "Segna come mancata",
+    "confirm": "Segna",
+    "reasonPlaceholder": "Perché? (facoltativo)",
+    "hintTask": "Aggiunge una riga alla nota del giorno del {{day}}, poi sposta l’attività nel cestino.",
+    "hintOccurrence": "Aggiunge una riga alla nota del giorno del {{day}}, poi salta questa occorrenza. La serie resta com’è.",
+    "logged": "«{{title}}» segnata come mancata",
+    "loggedShort": "Segnata come mancata",
+    "logging": "Registrazione…",
+    "cancelHeld": "Annulla la registrazione",
+    "waiting": "«{{title}}» sarà segnata come mancata appena le tue note del giorno saranno caricate.",
+    "notesFailed": "Non è stato possibile caricare le tue note del giorno, quindi non è stato registrato nulla.",
+    "notReady": "Le tue note del giorno non sono ancora pronte. Riprova tra un attimo.",
+    "changed": "Questa attività è cambiata nel frattempo, quindi è stata lasciata com’è.",
+    "failed": "Non è stato possibile scrivere la riga nella nota del giorno, quindi l’attività è stata lasciata com’è.",
+    "failedQueue": "Non è stato possibile mettere in coda la riga per il tuo vault, quindi l’attività è stata lasciata com’è.",
+    "failedEmpty": "La nota di quel giorno nel tuo vault risultava vuota, quindi non è stato scritto nulla e l’attività è stata lasciata com’è.",
+    "undone": "Annullato: «{{title}}» è tornata e la sua riga è stata tolta dalla nota del giorno",
+    "undoneManual": "«{{title}}» è tornata. Togli la sua riga dalla nota del giorno in Obsidian.",
+    "undoneLineKept": "«{{title}}» è tornata. La sua riga nella nota del giorno era cambiata, quindi è stata lasciata.",
+    "settingTitle": "Attività mancate",
+    "settingLabel": "Intestazione nella nota del giorno",
+    "settingHint": "«Segna come mancata» aggiunge le sue righe sotto questa intestazione. Salvato su questo dispositivo.",
+    "skipTitle": "Salta questa occorrenza"
   }
 }

@@ -3165,5 +3165,32 @@
     "showTranslation": "Show translation",
     "translateFailed": "The titles could not be translated. Nothing was changed.",
     "undoNothing": "Nothing of the brain dump was left to undo."
+  },
+  "missedLog": {
+    "heading": "Missed tasks",
+    "title": "Log as missed",
+    "action": "Log as missed",
+    "confirm": "Log",
+    "reasonPlaceholder": "Why? (optional)",
+    "hintTask": "Adds a line to the daily note for {{day}}, then moves the task to the Recycle Bin.",
+    "hintOccurrence": "Adds a line to the daily note for {{day}}, then skips this occurrence. The series stays as it is.",
+    "logged": "Logged \"{{title}}\" as missed",
+    "loggedShort": "Logged as missed",
+    "logging": "Logging…",
+    "cancelHeld": "Cancel logging",
+    "waiting": "\"{{title}}\" will be logged as missed once your daily notes have loaded.",
+    "notesFailed": "Your daily notes could not be loaded, so nothing was logged.",
+    "notReady": "Your daily notes are not ready yet. Try again in a moment.",
+    "changed": "This task has changed since, so it was left as it is.",
+    "failed": "The line could not be written to the daily note, so the task was left as it is.",
+    "failedQueue": "The line could not be queued for your vault, so the task was left as it is.",
+    "failedEmpty": "That day's note in your vault read as empty, so nothing was written and the task was left as it is.",
+    "undone": "Undone: \"{{title}}\" is back, and its line was removed from the daily note",
+    "undoneManual": "\"{{title}}\" is back. Remove its line from the daily note in Obsidian.",
+    "undoneLineKept": "\"{{title}}\" is back. Its line in the daily note had changed, so it was left.",
+    "settingTitle": "Missed tasks",
+    "settingLabel": "Heading in the daily note",
+    "settingHint": "Log as missed adds its lines under this heading. Saved on this device.",
+    "skipTitle": "Skip this occurrence"
   }
 }

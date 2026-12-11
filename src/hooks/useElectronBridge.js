@@ -100,6 +100,7 @@ export default function useElectronBridge({
   goalsProjectsEnabled,
   goToDate,
   goToOverdueTask,
+  openLogMissed,
   scrollToHour,
   // Reminders
   activeReminders,
@@ -143,6 +144,7 @@ export default function useElectronBridge({
   const postponeTaskRef = useRef(postponeTask);
   const scrollToHourRef = useRef(scrollToHour);
   const goToOverdueTaskRef = useRef(goToOverdueTask);
+  const openLogMissedRef = useRef(openLogMissed);
   const unscheduledTasksRef = useRef(unscheduledTasks);
   const setHabitCountRef = useRef(setHabitCount);
   const snoozeReminderRef = useRef(snoozeReminder);
@@ -179,6 +181,7 @@ export default function useElectronBridge({
   postponeTaskRef.current = postponeTask;
   scrollToHourRef.current = scrollToHour;
   goToOverdueTaskRef.current = goToOverdueTask;
+  openLogMissedRef.current = openLogMissed;
   unscheduledTasksRef.current = unscheduledTasks;
   setHabitCountRef.current = setHabitCount;
   snoozeReminderRef.current = snoozeReminder;
@@ -280,6 +283,11 @@ export default function useElectronBridge({
         // (#2418): it has no date or time to go to, so it is shown in the Inbox.
         const task = (unscheduledTasksRef.current || []).find(t => String(t.id) === String(payload.taskId));
         if (task) goToOverdueTaskRef.current?.({ ...task, _overdueType: 'deadline' });
+      } else if (action === 'log-missed') {
+        // Log as missed from the tray (LogMissedButton's hand-off): the
+        // reason prompt opens here; the action checks the task as it stands
+        // here before it writes anything (useMissedLog).
+        if (payload.task) openLogMissedRef.current?.(payload.task);
       } else if (action === 'focus-mode') {
         enterFocusModeRef.current?.();
       } else if (action === 'hyperglance') {

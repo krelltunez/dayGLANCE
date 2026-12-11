@@ -163,3 +163,42 @@ describe.each([
   });
 });
 
+
+describe('logMissed (docs/missed-tasks-log.md)', () => {
+  const missedLog = (can = true) => ({ openLogMissed: vi.fn(), canLogMissed: vi.fn(() => can) });
+
+  it('is not offered where the app gives no Log as missed', () => {
+    const { actions } = setup();
+    expect(actions.logMissed).toBeNull();
+    expect(actions.canLogMissed(task)).toBe(false);
+  });
+  it('opens the reason prompt for the task as it stands now, passing the callback through', () => {
+    const live = { ...task, title: 'Report (renamed) #work' };
+    const m = missedLog();
+    const { actions } = setup({ tasks: [live], deps: { missedLog: m } });
+    const onLogged = vi.fn();
+    expect(actions.logMissed(task, date, onLogged)).toEqual({ opened: true });
+    expect(m.openLogMissed).toHaveBeenCalledWith(live, { onLogged });
+    expect(actions.canLogMissed(task)).toBe(true);
+  });
+  it('opens an occurrence as a Skip, which asks for a reason too', () => {
+    const occurrence = { ...task, id: `recurring-tpl-${date}`, recurringTemplateId: 'tpl', isRecurring: true };
+    const m = missedLog();
+    const { actions } = setup({ deps: { missedLog: m } });
+    expect(actions.logMissed(occurrence, date)).toEqual({ opened: true });
+    expect(m.openLogMissed).toHaveBeenCalledWith(occurrence, { kind: 'skip', onLogged: undefined });
+    expect(actions.logMissed(occurrence, '2026-09-29')).toEqual({ stale: true });
+  });
+  it.each([
+    ['completed since', [{ ...task, completed: true }], true],
+    ['moved since', [{ ...task, date: '2026-09-30' }], true],
+    ['deleted since', [], true],
+    ['owned by its calendar', [{ ...task, imported: true, isTaskCalendar: true }], true],
+    ['not yet ended', [task], false],
+  ])('opens nothing for a task %s', (_, tasks, can) => {
+    const m = missedLog(can);
+    const { actions } = setup({ tasks, deps: { missedLog: m } });
+    expect(actions.logMissed(task, date)).toEqual({ stale: true });
+    expect(m.openLogMissed).not.toHaveBeenCalled();
+  });
+});

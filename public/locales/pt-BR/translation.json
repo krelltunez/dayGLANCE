@@ -3165,5 +3165,32 @@
     "showTranslation": "Mostrar tradução",
     "translateFailed": "Não foi possível traduzir os títulos. Nada foi alterado.",
     "undoNothing": "Não restava nada da descarga mental para desfazer."
+  },
+  "missedLog": {
+    "heading": "Tarefas não realizadas",
+    "title": "Registrar como não realizada",
+    "action": "Registrar como não realizada",
+    "confirm": "Registrar",
+    "reasonPlaceholder": "Por quê? (opcional)",
+    "hintTask": "Adiciona uma linha à nota diária de {{day}} e depois move a tarefa para a reciclagem.",
+    "hintOccurrence": "Adiciona uma linha à nota diária de {{day}} e depois pula esta ocorrência. A série continua como está.",
+    "logged": "\"{{title}}\" registrada como não realizada",
+    "loggedShort": "Registrada como não realizada",
+    "logging": "Registrando…",
+    "cancelHeld": "Cancelar o registro",
+    "waiting": "\"{{title}}\" será registrada como não realizada assim que suas notas diárias carregarem.",
+    "notesFailed": "Não foi possível carregar suas notas diárias, por isso nada foi registrado.",
+    "notReady": "Suas notas diárias ainda não estão prontas. Tente de novo em instantes.",
+    "changed": "Esta tarefa mudou desde então, por isso foi deixada como está.",
+    "failed": "Não foi possível escrever a linha na nota diária, por isso a tarefa foi deixada como está.",
+    "failedQueue": "Não foi possível colocar a linha na fila do seu vault Obsidian, por isso a tarefa foi deixada como está.",
+    "failedEmpty": "A nota desse dia no seu vault Obsidian foi lida vazia, por isso nada foi escrito e a tarefa foi deixada como está.",
+    "undone": "Desfeito: \"{{title}}\" voltou e a linha dela foi removida da nota diária",
+    "undoneManual": "\"{{title}}\" voltou. Remova a linha dela da nota diária no Obsidian.",
+    "undoneLineKept": "\"{{title}}\" voltou. A linha dela na nota diária tinha mudado, por isso foi mantida.",
+    "settingTitle": "Tarefas não realizadas",
+    "settingLabel": "Título na nota diária",
+    "settingHint": "\"Registrar como não realizada\" adiciona as linhas sob este título. Salvo neste dispositivo.",
+    "skipTitle": "Pular esta ocorrência"
   }
 }

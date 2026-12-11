@@ -8,6 +8,7 @@ import { getTzLabel, getTzOptions } from '../../../utils/timezones.js';
 import DefaultDurationSetting from '../../DefaultDurationSetting.jsx';
 import DesktopBackgroundSetting, { desktopBackgroundSupported } from '../../DesktopBackgroundSetting.jsx';
 import FollowUpTagSetting from '../../FollowUpTagSetting.jsx';
+import MissedLogHeadingSetting from '../../MissedLogHeadingSetting.jsx';
 import LanguagePicker from '../../LanguagePicker.jsx';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../../context/DayPlannerContext.jsx';
@@ -265,6 +266,12 @@ export default function useGeneralTopic() {
     defaultDuration: {
       show: true,
       node: <DefaultDurationSetting />,
+    },
+    // Log as missed's heading (docs/missed-tasks-log.md): with the everyday
+    // preferences, not under Obsidian, since the missed log works without it.
+    missedLog: {
+      show: true,
+      node: <MissedLogHeadingSetting />,
     },
     followUpTag: {
       show: true,

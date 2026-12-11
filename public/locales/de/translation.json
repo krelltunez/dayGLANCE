@@ -3165,5 +3165,32 @@
     "showTranslation": "Übersetzung anzeigen",
     "translateFailed": "Die Titel konnten nicht übersetzt werden. Es wurde nichts geändert.",
     "undoNothing": "Vom Brain-Dump war nichts mehr rückgängig zu machen."
+  },
+  "missedLog": {
+    "heading": "Verpasste Aufgaben",
+    "title": "Als verpasst festhalten",
+    "action": "Als verpasst festhalten",
+    "confirm": "Festhalten",
+    "reasonPlaceholder": "Warum? (optional)",
+    "hintTask": "Fügt der Tagesnotiz vom {{day}} eine Zeile hinzu und verschiebt die Aufgabe dann in den Papierkorb.",
+    "hintOccurrence": "Fügt der Tagesnotiz vom {{day}} eine Zeile hinzu und überspringt dann dieses Vorkommen. Die Serie bleibt unverändert.",
+    "logged": "„{{title}}“ als verpasst festgehalten",
+    "loggedShort": "Als verpasst festgehalten",
+    "logging": "Wird festgehalten…",
+    "cancelHeld": "Festhalten abbrechen",
+    "waiting": "„{{title}}“ wird als verpasst festgehalten, sobald die Tagesnotizen geladen sind.",
+    "notesFailed": "Die Tagesnotizen konnten nicht geladen werden, daher wurde nichts festgehalten.",
+    "notReady": "Die Tagesnotizen sind noch nicht bereit. Bitte gleich noch einmal versuchen.",
+    "changed": "Diese Aufgabe hat sich inzwischen geändert und wurde unverändert gelassen.",
+    "failed": "Die Zeile konnte nicht in die Tagesnotiz geschrieben werden, daher bleibt die Aufgabe, wo sie war.",
+    "failedQueue": "Die Zeile konnte nicht für den Obsidian-Tresor vorgemerkt werden, daher bleibt die Aufgabe, wo sie war.",
+    "failedEmpty": "Die Notiz dieses Tages im Obsidian-Tresor war leer, daher wurde nichts geschrieben und die Aufgabe bleibt, wo sie war.",
+    "undone": "Rückgängig gemacht: „{{title}}“ ist zurück, und die Zeile wurde aus der Tagesnotiz entfernt",
+    "undoneManual": "„{{title}}“ ist zurück. Die Zeile muss in Obsidian aus der Tagesnotiz entfernt werden.",
+    "undoneLineKept": "„{{title}}“ ist zurück. Die Zeile in der Tagesnotiz wurde inzwischen geändert und blieb stehen.",
+    "settingTitle": "Verpasste Aufgaben",
+    "settingLabel": "Überschrift in der Tagesnotiz",
+    "settingHint": "„Als verpasst festhalten“ fügt seine Zeilen unter dieser Überschrift ein. Auf diesem Gerät gespeichert.",
+    "skipTitle": "Dieses Vorkommen überspringen"
   }
 }

@@ -100,14 +100,21 @@ function NotStartedItem({ item, date, carry, outcome, setOutcome, undoable, onUn
       : outcome.kind === 'project' ? t('jobo.check.movedToProject')
       : outcome.kind === 'inbox' ? t('jobo.check.movedToInbox')
       : outcome.kind === 'skipped' ? t('jobo.check.skipped')
+      : outcome.kind === 'missed' ? t('missedLog.loggedShort')
       : t('jobo.check.deleted');
     body = <p role="status" data-check-carry={outcome.kind} className="text-xs flex flex-wrap items-center gap-x-2"><span>{text}</span>{undo}</p>;
   } else if (item.recurring) {
-    const skip = carry?.skipTask && action.kind === CARRY_ACTION.SKIP;
+    const skip = (carry?.logMissed || carry?.skipTask) && action.kind === CARRY_ACTION.SKIP;
     body = <p data-check-carry="recurring" className="text-xs flex flex-wrap items-center gap-x-4 gap-y-1">
       <span className={textSecondary}>{t('jobo.check.recurringNotStarted')}</span>
+      {/* Skip asks for a reason and writes the day's Missed tasks line
+          (docs/missed-tasks-log.md, decision 4); the plain skip stays for a
+          surface that offers no prompt. */}
       {skip && <button type="button" data-check-skip className={linkButton} aria-label={label(t('jobo.check.skip'))}
-        onClick={() => { if (carry.skipTask(task, date)?.skipped) setOutcome({ kind: 'skipped' }); }}>
+        onClick={() => {
+          if (carry.logMissed) carry.logMissed(task, date, () => setOutcome({ kind: 'skipped' }));
+          else if (carry.skipTask(task, date)?.skipped) setOutcome({ kind: 'skipped' });
+        }}>
         {t('jobo.check.skip')}
       </button>}
     </p>;
@@ -132,6 +139,10 @@ function NotStartedItem({ item, date, carry, outcome, setOutcome, undoable, onUn
           aria-label={label(t(action.unschedule === 'project' ? 'jobo.check.moveToProject' : 'task.moveToInbox'))}
           onClick={() => { if (carry.unscheduleTask(task, date)?.moved) setOutcome({ kind: action.unschedule }); }}>
           {t(action.unschedule === 'project' ? 'jobo.check.moveToProject' : 'task.moveToInbox')}
+        </button>}
+        {carry.logMissed && carry.canLogMissed?.(task) && <button type="button" data-check-log-missed className={linkButton} aria-label={label(t('missedLog.action'))}
+          onClick={() => carry.logMissed(task, date, () => setOutcome({ kind: 'missed' }))}>
+          {t('missedLog.action')}
         </button>}
         {action.remove && <button type="button" data-check-delete className={linkButton} aria-label={label(t('common.delete'))}
           onClick={() => { if (carry.deleteTask(task, date)?.deleted) setOutcome({ kind: 'deleted' }); }}>
@@ -364,6 +375,10 @@ export default function CheckPanel({ model, date, loaded, error, onClose, onOpen
     // Block application shortcuts while reading, but retain ordinary text
     // selection, copying and scrolling. Tab and Escape belong to this dialog.
     const keyboard = event => {
+      // A dialog opened over the Check (Skip's and Log as missed's reason
+      // prompt) has its own keys: Enter, Escape and Tab are its, not ours.
+      const other = event.target?.closest?.('[role="dialog"][aria-modal="true"]');
+      if (other && other !== root) return;
       event.stopImmediatePropagation();
       if (event.key === 'Escape') { event.preventDefault(); close.current(); }
       if (event.key !== 'Tab') return;

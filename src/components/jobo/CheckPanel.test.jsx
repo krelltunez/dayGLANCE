@@ -269,6 +269,24 @@ describe('the Check reviews the whole plan: Not started and the summary line (ad
     expect(html).toContain('07:00–08:00');
     expect(html).not.toMatch(/jobo\.check\.|\{\{|NaN|undefined/);
   });
+  it('offers Skip through Log as missed, which asks for a reason (docs/missed-tasks-log.md)', async () => {
+    const occurrence = plain(`recurring-tpl-${today}`, { date: today, recurringTemplateId: 'tpl', isRecurring: true });
+    const model = buildJoboDayModel({ date: today, records: [], tasks: [occurrence], taskLookup: [occurrence], now: { date: today, time: '18:00' } });
+    const { html } = await render('en', { model, date: today, today, dayTasks: [occurrence],
+      carry: { ...carry, logMissed: vi.fn(), canLogMissed: () => true, restoreSkip: vi.fn(), skippedOn: () => [] } });
+    expect(html).toMatch(/data-check-not-started="recurring-tpl-2026-09-30"[^]*data-check-skip=/);
+    // An occurrence's Log as missed IS its Skip: not a second button.
+    expect(html).not.toContain('data-check-log-missed');
+  });
+  it.each(locales)('offers Log as missed on a one-off task that has ended, and not on one that has not, in %s', async lng => {
+    const canLogMissed = vi.fn(item => item.id === 'ended');
+    const { html, t } = await view([plain('ended'), plain('later', { startTime: '11:00' })], [], lng,
+      { carry: { ...carry, logMissed: vi.fn(), canLogMissed } });
+    expect(html.match(/data-check-log-missed/g)).toHaveLength(1);
+    expect(html).toMatch(/data-check-not-started="ended"[^]*data-check-log-missed[^]*data-check-not-started="later"/);
+    expect(html).toContain(`aria-label="${t('missedLog.action')}: ended"`);
+    expect(t('missedLog.action')).not.toContain('missedLog.');
+  });
   it('offers no Skip on a past day, and no Skipped group without skips', async () => {
     const occurrence = plain('recurring-tpl-2026-09-28', { recurringTemplateId: 'tpl', isRecurring: true });
     const { html } = await view([occurrence], [], 'en', { carry: { ...carry, skipTask: vi.fn(), restoreSkip: vi.fn(), skippedOn: () => [] } });

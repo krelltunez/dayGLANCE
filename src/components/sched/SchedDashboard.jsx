@@ -108,6 +108,7 @@ const SchedDashboard = () => {
                   // marker: it opens as one, and its deadline button stays live.
                   isInbox={task._overdueType === 'deadline'}
                   onSchedule={rescheduleToToday}
+                  offerMissed
                 />
               ))}
             </div>
