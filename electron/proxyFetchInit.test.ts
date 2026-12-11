@@ -40,14 +40,57 @@ describe('proxyFetchInit', () => {
   });
 });
 
-// The handler has no harness; this holds it to the one place the init is built.
-describe('the proxy-fetch handler', () => {
-  const main = readFileSync(new URL('./main.ts', import.meta.url), 'utf8');
-  const handler = main.slice(main.indexOf("ipcMain.handle('proxy-fetch'"));
-  const body = handler.slice(0, handler.indexOf('\n});'));
+// The handlers have no harness; this holds them to the one place the init is
+// built, and to the one redirect loop that re-runs the SSRF guard on every hop.
+const main = readFileSync(new URL('./main.ts', import.meta.url), 'utf8');
+function block(start: string): string {
+  const from = main.slice(main.indexOf(start));
+  return from.slice(0, from.indexOf('\n}'));
+}
+
+describe('the guarded redirect loop', () => {
+  const loop = block('async function fetchFollowingGuardedRedirects(');
 
   it('sends every hop with proxyFetchInit', () => {
-    expect(body).toContain('send(currentUrl, proxyFetchInit(currentMethod, headers, currentBody, controller.signal))');
-    expect(body).not.toMatch(/redirect: 'manual'/);
+    expect(loop).toContain('send(currentUrl, proxyFetchInit(currentMethod, headers, currentBody, signal))');
+    expect(loop).not.toMatch(/redirect: 'manual'/);
+  });
+
+  it('re-validates every redirect target as a redirect', () => {
+    expect(loop).toContain('await validateProxyUrl(nextUrl, true)');
+  });
+});
+
+describe('the proxy-fetch handler', () => {
+  const body = block("ipcMain.handle('proxy-fetch'");
+
+  it('validates the URL, then sends through the guarded loop', () => {
+    expect(body).toContain('await validateProxyUrl(url)');
+    expect(body).toContain('fetchFollowingGuardedRedirects(send, url, upperMethod, headers, body, controller.signal)');
+  });
+});
+
+// #2536: a custom AI endpoint without CORS headers, asked from main.
+describe('the ai-fetch handler', () => {
+  const body = block("ipcMain.handle('ai-fetch'");
+
+  it('runs the same SSRF guard and the same redirect loop', () => {
+    expect(body).toContain('await validateProxyUrl(url)');
+    expect(body).toContain('fetchFollowingGuardedRedirects(');
+  });
+
+  it('never raises the consent dialog, and answers a refusal as refused', () => {
+    expect(body).not.toContain('requestProxyTrust');
+    expect(body).toMatch(/catch \(e: unknown\) \{\s*return \{ refused:/);
+  });
+
+  it('uses the default session, never the sync proxy', () => {
+    expect(body).toContain('net.fetch(target, init)');
+    expect(body).not.toContain('getSyncProxySession');
+    expect(body).not.toContain('transportFor');
+  });
+
+  it('accepts GET and POST only', () => {
+    expect(main).toContain("const AI_FETCH_METHODS = new Set(['GET', 'POST']);");
   });
 });
