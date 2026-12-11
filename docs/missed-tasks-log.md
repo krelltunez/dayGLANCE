@@ -1,8 +1,11 @@
 # Log as missed
 
-Design note for #2261, a draft for review by the maintainer and by Youli,
-who raised it. Nothing here is built yet. The open questions are under
-[Decisions](#decisions); comments on any part are welcome.
+Design note for #2261, raised by Youli. Built as described here, with the
+questions under [Decisions](#decisions) settled as proposed; the one step
+not built yet is the plugin's removal message (build step 5). The code is
+`src/missedLog/` (the routes and the planners), `src/hooks/useMissedLog.js`
+(the action, the hold and the undo step) and `missedLog.js` in
+`@glance-apps/obsidian-format` (the line).
 
 ## The problem
 
@@ -82,7 +85,7 @@ does (`openMainAt`), so the reason field and the note write have one home.
      Skipped group lists it as it lists any skip, even with JOBO turned off
      at the time.
 4. **One undo step** for both halves (`pushUndoAction`, as Skip's is), with
-   the toast "Logged as missed · Undo".
+   a toast that names the task and offers Undo.
 
 The note line and the task change succeed or wait together. A task is never
 removed while its line is still unwritten: if the line cannot be written, the
@@ -103,7 +106,8 @@ task stays where it was and the user is told.
   Obsidian parser nor the Bridge can ever take the line for a task. A reason
   is flattened to one line: the applier refuses a multi-line entry.
 - **The heading** is the user's language's "Missed tasks", as a level-two
-  heading, written on first use. It can be changed in Settings (decision 3).
+  heading, written on first use and then kept on that device. It can be
+  changed in Settings → General (decision 3).
   Lines are added at the end of the section; the section is created at the
   end of the note when the note has none, and the note from the user's
   template when the day has none.
@@ -119,7 +123,7 @@ used.
 | Setup | The line is written | Undo removes it |
 |---|---|---|
 | **GLANCEvault with the Bridge** | As a Bridge message carrying only the line. The plugin adds it to the vault's note, waiting while the note has unsaved edits open in Obsidian. The note comes back to the app through the plugin's report, as any note edit does. | A new Bridge message that removes the exact line (see below). |
-| **Obsidian without the Bridge** (WebDAV, or a vault on this device) | The app reads the vault's note fresh, adds the line, and writes it back. The app's copy follows on its next read of the vault. | Read fresh, remove the exact line, write back. |
+| **Obsidian without the Bridge** (WebDAV, or a vault on this device) | The app reads the vault's note fresh, adds the line, and writes it back. The app's copy follows on its next read of the vault. No Bridge message is sent as well: one left queued would add the line again after an Undo. | Read fresh, remove the exact line, write back. |
 | **No Obsidian** | The app's own copy of the note, which both sync tiers carry. | The exact line removed from the app's copy. |
 
 The first two are exactly how the **completion log** works today
@@ -137,7 +141,8 @@ is never written over.
 **Undo through the Bridge needs a plugin release.** No message removes a line
 today. The plugin leaves a message type it does not know for a newer build,
 so a removal sent to an older plugin would land later, when it updates,
-which could surprise. Decision 6 asks what the app does meanwhile.
+which could surprise. Until then Undo restores the task and the toast asks
+for the line to be removed in Obsidian by hand (decision 6).
 
 ## Undo
 
@@ -204,7 +209,7 @@ not offered over MCP in this note.
 
 ## Decisions
 
-Open, for the maintainer, Youli and (for 4 and 5) Lcub3d.
+Settled as proposed, except where a ruling is noted.
 
 1. **The name.** "Log as missed" is a working name. Alternatives: "Didn't
    happen", "Let it go". Whatever it is, the heading should match it.
@@ -217,9 +222,10 @@ Open, for the maintainer, Youli and (for 4 and 5) Lcub3d.
    tasks logged before it would not be counted.
 3. **The heading.** Written in the language the app is in at first use and
    then kept, so a later language change does not start a second section.
-   Changeable in Settings → Features, since the missed log works without
-   Obsidian (the completion log's heading is under Obsidian's settings).
-   Proposed: both.
+   Changeable in Settings, since the missed log works without Obsidian (the
+   completion log's heading is under Obsidian's settings). Proposed: both.
+   Built in Settings → General, beside the default duration: Features holds
+   on/off switches only, and this is a text field.
 4. **Skip in JOBO's Check.** Should Skip this occurrence also ask for a
    reason and write the note line, becoming this action under JOBO's name?
    Proposed: yes, so a recurring miss has one record wherever it was logged.
@@ -242,6 +248,8 @@ Open, for the maintainer, Youli and (for 4 and 5) Lcub3d.
    too (a miss logged two days later says so).
 
 ## Build order
+
+Steps 1 to 4 and 6 are built; step 5 is still to do.
 
 1. **The line:** a pure formatter beside `formatCompletionLogEntry`, and a
    pure remover for an exact line, in `@glance-apps/obsidian-format`, with

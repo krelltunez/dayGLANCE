@@ -28,6 +28,7 @@ Part of the **GLANCE family**: focused, standalone apps connected through a shar
 - [Core Features](#core-features)
   - [The Glance Panel](#the-glance-panel)
   - [GLANCEahead](#glanceahead)
+  - [Missed tasks](#missed-tasks)
   - [Visual Time-Blocking](#visual-time-blocking)
   - [Frames](#frames)
   - [Desktop Views: MULTI, DAY, WEEK, and MONTH](#desktop-views-multi-day-week-and-month)
@@ -262,6 +263,29 @@ The heart of dayGLANCE. A real-time snapshot of your day without scrolling throu
 When your day is winding down (either once today's agenda is clear or after 7pm), the Glance panel shifts its focus to tomorrow. GLANCEahead shows the day label, first start time, task and event counts, any deadlines (highlighted in orange), and total committed hours. If tomorrow is empty, it says so. Available across all layouts: mobile, tablet, and desktop.
 
 ![GLANCEahead](screenshots/glanceahead.png)
+
+### Missed tasks
+
+A planned task that didn't happen, and won't be redone, doesn't have to sit in
+Overdue or be deleted without a trace. **Log as missed** (the ⊗ button on an
+Overdue row or on today's agenda once the task has ended, the Overdue cards in
+SCHED, or the task's right-click menu on any day) asks why, optionally, then:
+
+- writes one line under **Missed tasks** in the daily note of the day the task
+  was planned for, with its planned time, the reason, and its tags:
+  `- ❌ 07:00–07:30 Morning run — overslept #fitness`;
+- moves a one-off task to the Recycle Bin, or skips a recurring occurrence for
+  that day, leaving the series alone.
+
+The line is never a task, so it will not come back as one. With Obsidian
+connected it lands in the vault's note (through the Bridge plugin, it waits
+while the note is open with unsaved edits), and without Obsidian in the app's
+own note, which syncs as usual. Undo takes back the task and the line, unless
+you have edited the line since. Through the Bridge, Undo restores the task and
+asks you to remove the line in Obsidian yourself, until the plugin learns to do
+it. The heading can be renamed in Settings → General. An assistant reading
+your days over MCP sees the section, reasons included: "what do I keep
+missing, and why?"
 
 ### Visual Time-Blocking
 
@@ -620,7 +644,7 @@ Automatic local and remote backups with configurable frequency (hourly, daily, w
 
 ## Daily Notes
 
-Attach freeform notes to any day for journaling, reflections, or quick references. Notes sync across devices via WebDAV alongside your tasks, and bidirectionally with Obsidian daily notes.
+Attach freeform notes to any day for journaling, reflections, or quick references. Notes sync across devices via WebDAV alongside your tasks, and bidirectionally with Obsidian daily notes. A task logged as missed adds its line to the day's note (see [Missed tasks](#missed-tasks)).
 
 ---
 

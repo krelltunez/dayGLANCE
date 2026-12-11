@@ -195,6 +195,9 @@ there once its day has passed. A task of your own offers:
 
 - **Continue**, to tomorrow at its planned time with its full duration;
 - **Move to Inbox**, or **Move to its project** when it has one;
+- **Log as missed**, once its planned end has passed: it asks why, writes a
+  line under **Missed tasks** in that day's note, and moves the task to the
+  Recycle Bin (see [Missed tasks](../README.md#missed-tasks));
 - **Delete**, to the Recycle Bin.
 
 A task from a task calendar offers Continue only, since a move or a delete
@@ -203,9 +206,13 @@ here would not reach its calendar.
 A recurring occurrence is never moved or deleted from here: the next
 occurrence carries the work on. On today's Check, a timed occurrence whose
 planned time is over also offers **Skip this occurrence**, to say you
-decided not to do it today. It leaves the timeline and moves to the
-**Skipped** group. Skip changes that one date only, never the series. It is
-not offered on past days, or for an all-day occurrence.
+decided not to do it today. Skip asks why, optionally, and writes a line
+under **Missed tasks** in the day's note, as Log as missed does elsewhere,
+so a recurring miss has one record wherever you logged it. The occurrence
+leaves the timeline and moves to the **Skipped** group. Skip changes that
+one date only, never the series. The Check does not offer it on past days,
+or for an all-day occurrence; there, the occurrence's right-click menu
+offers Log as missed, which skips it the same way.
 
 ### Skipped
 
@@ -218,7 +225,10 @@ which puts the occurrence back on the timeline as it was.
 Continue, Skip, Restore and the Not started actions can be undone from the
 entry itself, and each is one step of the app's normal undo history. Undoing
 a skip or a restore changes nothing if the occurrence has changed since, for
-example on another device. A follow-up or a task made
+example on another device. Undoing a Skip or a Log as missed also removes its
+line from the note, unless you have edited the line since. Restore in the
+Skipped group leaves the note alone: by then the line is a record of what
+happened. A follow-up or a task made
 from a Do is undone like any new task. The Check never changes the times or
 progress of your Do records; the only change it makes to one is the link that
 Make a task adds.
