@@ -110,6 +110,8 @@ export function formatMissedLogEntry(fields: {
 export function removeLogEntry(
   currentText: string | null, target: { heading: string; entry: string },
 ): { text: string | null; changed: boolean };
+export function findLogHeadingIndex(lines: string[], heading: string): number;
+export function logHeadingAsWritten(text: string | null | undefined, heading: string): string | null;
 
 // ── note naming ─────────────────────────────────────────────────────────────
 export function assertSafeDateStr(dateStr: string): void;

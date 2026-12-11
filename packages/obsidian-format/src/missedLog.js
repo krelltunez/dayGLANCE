@@ -19,6 +19,7 @@
 
 import { splitNoteLines } from './taskLines.js';
 import { flattenLine, splitLogTitle } from './logLabel.js';
+import { findLogHeadingIndex } from './logHeading.js';
 
 /** The English heading; the app writes the user's language's, and keeps it. */
 export const DEFAULT_MISSED_LOG_HEADING = '## Missed tasks';
@@ -97,7 +98,7 @@ export function removeLogEntry(currentText, { heading, entry } = {}) {
   if (!target || target.includes('\n') || !headingStr) return unchanged;
 
   const { lines, eol } = splitNoteLines(currentText);
-  const headingIdx = lines.findIndex((l) => l === headingStr);
+  const headingIdx = findLogHeadingIndex(lines, headingStr);
   if (headingIdx === -1) return unchanged;
   let sectionEnd = lines.length;
   for (let i = headingIdx + 1; i < lines.length; i++) {

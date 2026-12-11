@@ -1196,6 +1196,35 @@ describe('vault task scope, end to end', () => {
     expect(s.vault.all(BRIDGE_VAULT_APP).length).toBe(before);
   });
 
+  it('32b. LOG AS MISSED into the template\'s own section: `## Missed Tasks` in the note takes the line, whatever the heading\'s case, with no second section', async () => {
+    await bootWithScopedNote();
+    const DAILY = 'Daily/2026-09-04.md';
+    const TEMPLATE = '## Tasks\n\n## Missed Tasks\n\n## Completed\n- ✅ 08:52 Fix the thing\n';
+    await s.write(DAILY, TEMPLATE);
+    await s.settle();
+    await A.sync();
+    const call = { id: 'c1', title: 'Call the bank', date: '2026-09-04', startTime: '14:00', duration: 15 };
+    const target = missedTarget(call)!;
+    const LINE = '- ❌ 14:00–14:15 Call the bank — no time';
+    const writeWith = (noteText: string | null, reason = 'no time') => missedLogWrite(target, liveTarget(target, { tasks: [call] }), {
+      reason, projects: [], heading: '## Missed tasks',
+      obsidianConfig: { dailyNotesPath: 'Daily', dailyNotePattern: 'yyyy-MM-dd' }, dailyNoteTemplate: '', noteText,
+    });
+    // The app's copy of the note, from the plugin's report, names the section as the note does.
+    const write = writeWith(A.state.dailyNotes['2026-09-04']!.text);
+    expect(write.heading).toBe('## Missed Tasks');
+    await A.act(() => appendMissedLine('bridge', write));
+    for (let i = 0; i < 5 && !s.text(DAILY)!.includes(LINE); i++) { await s.advance(5_000); await s.plugin.transport.drain(); }
+    expect(s.text(DAILY)).toBe(`## Tasks\n\n## Missed Tasks\n${LINE}\n\n## Completed\n- ✅ 08:52 Fix the thing\n`);
+
+    // Sent with the app's own spelling (a device with no copy of the note to
+    // read), the plugin's applier still finds the section.
+    const LINE2 = '- ❌ 14:00–14:15 Call the bank — closed';
+    await A.act(() => appendMissedLine('bridge', writeWith(null, 'closed')));
+    for (let i = 0; i < 5 && !s.text(DAILY)!.includes(LINE2); i++) { await s.advance(5_000); await s.plugin.transport.drain(); }
+    expect(s.text(DAILY)).toBe(`## Tasks\n\n## Missed Tasks\n${LINE}\n${LINE2}\n\n## Completed\n- ✅ 08:52 Fix the thing\n`);
+  });
+
   it('9. a plugin reload republishes the pairing meta WITH the scope (harness finding)', async () => {
     await bootWithScopedNote();
     s.plugin.reload();

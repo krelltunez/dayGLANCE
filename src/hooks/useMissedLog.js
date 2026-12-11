@@ -5,7 +5,7 @@ import { dailyNotesSyncable } from '../utils/dailyNotesStore.js';
 import { skipOccurrence, restoreOccurrence, updateTemplate } from '../jobo/skipOccurrence.js';
 import {
   missedTarget, missedTargetKey, canLogMissed as canLogMissedAt, liveTarget, missedLogWrite, missedLogRoute,
-  binEntry, unbinEntry,
+  binEntry, unbinEntry, appNoteText,
 } from '../missedLog/core.js';
 import { appendMissedLine, removeMissedLine } from '../missedLog/routes.js';
 
@@ -157,6 +157,7 @@ export default function useMissedLog({
       projects: live.current.projects,
       obsidianConfig: live.current.obsidianConfig,
       dailyNoteTemplate: live.current.dailyNoteTemplate,
+      noteText: appNoteText(live.current.dailyNotes?.[target.date]),
     });
     const added = await appendMissedLine(via, write, routeDeps());
     if (!added.ok) return { ok: false, message: failedMessage(added.reason) };
