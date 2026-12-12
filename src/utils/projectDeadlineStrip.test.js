@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEADLINE_STRIP_HORIZON_DAYS, daysBetween, deadlineRelativeLabel, upcomingProjectDeadlines,
+  DEADLINE_STRIP_HORIZON_DAYS, DEADLINE_URGENT_TEXT_CLASS, daysBetween, deadlineRelativeLabel, isDeadlineOverdue,
+  upcomingProjectDeadlines,
 } from './projectDeadlineStrip.js';
 
 // The Projects tab's deadline strip: which tasks, in what order, and how a
@@ -126,5 +127,33 @@ describe('deadlineRelativeLabel', () => {
     expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1);
     expect(daysBetween('2026-03-28', '2026-03-30')).toBe(2);
     expect(daysBetween('2026-03-10', '2026-03-01')).toBe(-9);
+  });
+});
+
+// The board's task rows turn an overdue date red with the strip's own check
+// and token (ProjectCard.jsx), so the two cannot come to disagree.
+describe('isDeadlineOverdue', () => {
+  // MUTATION: `<= 0` and a deadline due today reads as overdue on the board.
+  it('is true before today, and not today or later', () => {
+    expect(isDeadlineOverdue('2026-03-09', TODAY)).toBe(true);
+    expect(isDeadlineOverdue('2025-12-31', TODAY)).toBe(true);
+    expect(isDeadlineOverdue('2026-03-10', TODAY)).toBe(false);
+    expect(isDeadlineOverdue('2026-03-11', TODAY)).toBe(false);
+  });
+
+  it('agrees with the strip\'s label on every day around today', () => {
+    for (const deadline of ['2026-03-08', '2026-03-09', '2026-03-10', '2026-03-11', '2026-03-17']) {
+      expect(isDeadlineOverdue(deadline, TODAY)).toBe(deadlineRelativeLabel(deadline, TODAY).kind === 'overdue');
+    }
+  });
+
+  it('a task with no deadline is not overdue', () => {
+    expect(isDeadlineOverdue(undefined, TODAY)).toBe(false);
+    expect(isDeadlineOverdue('', TODAY)).toBe(false);
+    expect(isDeadlineOverdue('2026-03-09', undefined)).toBe(false);
+  });
+
+  it('the red is one Tailwind text class', () => {
+    expect(DEADLINE_URGENT_TEXT_CLASS).toMatch(/^text-red-\d+$/);
   });
 });

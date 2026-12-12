@@ -8,7 +8,7 @@ import { taskColorToHex, hexToRgba } from '../../utils/colorUtils.js';
 import { renderTitleWithoutTags } from '../../utils/textFormatting.jsx';
 import { cardTitleTooltip } from '../../utils/cardTitle.js';
 import { formatLocalizedDate } from '../../utils/localeFormatting.js';
-import { deadlineRelativeLabel } from '../../utils/projectDeadlineStrip.js';
+import { DEADLINE_URGENT_TEXT_CLASS, deadlineRelativeLabel } from '../../utils/projectDeadlineStrip.js';
 import ClockTimePicker from '../ClockTimePicker.jsx';
 
 /**
@@ -90,7 +90,7 @@ export const SchedDeadlineCard = ({ task, dateStr, relativeTo = null, onOpen = n
             {relative ? (
               <span
                 data-deadline-when={relative.kind}
-                className={`font-medium flex-shrink-0 whitespace-nowrap ${relative.urgent ? 'text-red-400' : ''}`}
+                className={`font-medium flex-shrink-0 whitespace-nowrap ${relative.urgent ? DEADLINE_URGENT_TEXT_CLASS : ''}`}
               >
                 {relativeText()}
               </span>

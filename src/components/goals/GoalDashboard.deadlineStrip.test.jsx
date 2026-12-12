@@ -9,6 +9,7 @@ import { FeaturesContext } from '../../context/FeaturesContext.jsx';
 import { SyncContext } from '../../context/SyncContext.jsx';
 import GoalDashboard from './GoalDashboard.jsx';
 import { dateToString } from '../../utils/taskUtils.js';
+import { DEADLINE_URGENT_TEXT_CLASS } from '../../utils/projectDeadlineStrip.js';
 
 // The Projects tab's "upcoming deadlines" strip, on the real dashboard and
 // the real cards: where it is drawn, what it lists, and that it is not drawn
@@ -221,5 +222,71 @@ describe('the Projects tab deadline strip', () => {
   it('every strip task has its row on a project card of the board', () => {
     const markup = html();
     for (const [id] of cards(markup)) expect(markup).toContain(`data-project-task="${id}"`);
+  });
+});
+
+// The board under the strip: a task row whose deadline is behind us shows
+// its date in the strip's overdue red. Same check, same token; the date's
+// own format stays, and today's deadline stays blue.
+describe('an overdue deadline on a project card\'s task row', () => {
+  // The row's deadline button: [class, text, overdue marker].
+  const rowDeadline = (markup, id) => {
+    const start = markup.indexOf(`data-project-task="${id}"`);
+    expect(start, id).toBeGreaterThan(-1);
+    const next = markup.indexOf('data-project-task="', start + 1);
+    const row = markup.slice(start, next === -1 ? undefined : next);
+    const button = row.match(/<div class="deadline-picker-container[^"]*"><button([^>]*)>[\s\S]*?<\/button>/);
+    expect(button, id).toBeTruthy();
+    return {
+      cls: button[1].match(/class="([^"]*)"/)[1],
+      text: button[0].match(/<span class="[^"]*whitespace-nowrap[^"]*">([^<]*)<\/span>/)?.[1] ?? '',
+      overdue: /data-deadline-overdue="true"/.test(button[1]),
+    };
+  };
+  const stripLabelClass = (markup, id) => stripOf(markup).match(new RegExp(`data-deadline-card="${id}"[\\s\\S]*?data-deadline-when="[a-z]+" class="([^"]*)"`))[1];
+
+  // MUTATION: put the blue back for every dated row and this fails.
+  it('is in the strip\'s overdue red, in light and in dark', () => {
+    for (const darkMode of [false, true]) {
+      const markup = html(undefined, { plannerOverrides: { darkMode } });
+      const row = rowDeadline(markup, 'late');
+      expect(row.overdue).toBe(true);
+      expect(row.cls.split(' ')).toContain(DEADLINE_URGENT_TEXT_CLASS);
+      expect(row.cls).not.toMatch(/text-blue-/);
+      // The very class the strip's "3d overdue" wears.
+      expect(stripLabelClass(markup, 'late').split(' ')).toContain(DEADLINE_URGENT_TEXT_CLASS);
+    }
+  });
+
+  it('keeps the board\'s own date format', () => {
+    expect(rowDeadline(html(), 'late').text).toMatch(/^Mar\s*9$/);
+  });
+
+  // MUTATION: use the strip's `urgent` (overdue or today) instead of the
+  // overdue check and today's row turns red.
+  it('leaves today\'s deadline, and later ones, the blue they had', () => {
+    const light = html();
+    for (const id of ['today', 'far', 'edge']) {
+      const row = rowDeadline(light, id);
+      expect(row.overdue).toBe(false);
+      expect(row.cls).toContain('text-blue-600');
+      expect(row.cls).not.toMatch(/text-red-/);
+    }
+    expect(rowDeadline(html(undefined, { plannerOverrides: { darkMode: true } }), 'today').cls).toContain('text-blue-400');
+  });
+
+  it('leaves a row with no deadline its dimmed button', () => {
+    const row = rowDeadline(html(), 'plain');
+    expect(row.overdue).toBe(false);
+    expect(row.cls).toContain('opacity-40');
+    expect(row.cls).not.toMatch(/text-red-/);
+  });
+
+  // The row and the strip read one clock: a deadline is overdue on both the
+  // moment the day turns.
+  it('turns with the app\'s clock, together with the strip', () => {
+    const tomorrow = html(undefined, { plannerOverrides: { currentTime: new Date(2030, 2, 13, 12) } });
+    expect(rowDeadline(tomorrow, 'today').overdue).toBe(true);
+    expect(cards(tomorrow).find(([id]) => id === 'today')[1]).toBe('1d overdue');
   });
 });

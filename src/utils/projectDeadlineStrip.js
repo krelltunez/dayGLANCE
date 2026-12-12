@@ -63,6 +63,22 @@ export function upcomingProjectDeadlines({
 }
 
 /**
+ * The red of a deadline that needs attention now: the strip's "3d overdue"
+ * and "Today", and an overdue date on a project card's task row. One token,
+ * so the strip and the board under it cannot come to disagree. (SCHED's
+ * "Deadline" label wears the same red.)
+ */
+export const DEADLINE_URGENT_TEXT_CLASS = 'text-red-400';
+
+/**
+ * Whether a deadline is behind us: before today, never today itself. The
+ * strip's "Xd overdue" and the board's red date both ask this, through
+ * deadlineRelativeLabel below, so a date is overdue on both or on neither.
+ */
+export const isDeadlineOverdue = (deadline, todayStr) => typeof deadline === 'string' && !!deadline && !!todayStr
+  && deadlineRelativeLabel(deadline, todayStr).kind === 'overdue';
+
+/**
  * How a deadline reads on a strip card, relative to today:
  *   overdue  → days overdue (urgent)
  *   today    → "Today" (urgent)
