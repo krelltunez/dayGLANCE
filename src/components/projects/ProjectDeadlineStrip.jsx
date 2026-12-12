@@ -24,10 +24,12 @@ import { SchedDeadlineCard } from '../sched/SchedDayExtras.jsx';
  *
  * With no tasks it renders nothing at all, so the board keeps the space.
  *
- * `scale` is the space's card size (utils/cardSize.js): the cards grow and
- * shrink with the project cards under them, by the same zoom. Each card is
- * zoomed, not the row, so the row's margins stay the board's and its scroll
- * positions stay in plain pixels.
+ * `scale` is the space's card size (utils/cardSize.js). The cards follow it,
+ * but by half the step the project cards take (deadlineStripScale): the row
+ * is pinned above the board and is height the board loses, and at the full
+ * step a strip card's title came out as big as a project's own. Each card
+ * is zoomed, not the row, so the row's margins stay the board's and its
+ * scroll positions stay in plain pixels.
  *
  * A card's schedule button is SCHED's own (pick a time, the task lands on
  * the day). The day is the deadline's, as on SCHED's day group, except for a
@@ -35,14 +37,19 @@ import { SchedDeadlineCard } from '../sched/SchedDayExtras.jsx';
  * Overdue list does it. A click on the rest of the card is `onOpenTask`.
  */
 
-/** Width of a strip card on the desktop space: about 35 characters of title, and three cards across a laptop's board. */
-export const DEADLINE_STRIP_CARD_WIDTH = 360;
+/** Width of a strip card on the desktop space, at the Normal card size: about 33 characters of title. */
+export const DEADLINE_STRIP_CARD_WIDTH = 340;
 /** …and on the phone, where a card that wide would fill the screen and hide that the row scrolls. */
 export const DEADLINE_STRIP_PHONE_CARD_WIDTH = 300;
 const CARD_GAP = 8;
 // The row's height at the Normal card size: a card (60px) and the space
 // above and below it.
 const ROW_HEIGHT = 78;
+// How much of the space's card-size step the strip takes: half. Larger
+// (1.3 for the project cards) is 1.15 here, Small (0.9) is 0.95.
+const CARD_SIZE_SHARE = 0.5;
+/** The strip's own scale for the space's card scale. */
+export const deadlineStripScale = (spaceScale = 1) => Math.round((1 + (spaceScale - 1) * CARD_SIZE_SHARE) * 1000) / 1000;
 // How much of an edge fades, and how far the row has to be scrolled before
 // that edge is fully faded (the fade grows with the first pixels scrolled,
 // so it never pops in).
@@ -50,8 +57,9 @@ const FADE_PX = 40;
 
 const ProjectDeadlineStrip = ({
   tasks, todayStr, onOpenTask, arrows = false, className = '', insetClass = 'mx-6',
-  cardWidth = DEADLINE_STRIP_CARD_WIDTH, scale = 1,
+  cardWidth = DEADLINE_STRIP_CARD_WIDTH, scale: spaceScale = 1,
 }) => {
+  const scale = deadlineStripScale(spaceScale);
   const { borderClass, cardBg, textSecondary, hoverBg } = useDayPlannerCtx();
   const { t } = useTranslation();
   const stripRef = useRef(null);
