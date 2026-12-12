@@ -56,6 +56,8 @@ import useProjectDrag from './useProjectDrag.js';
 import { useTranslation } from 'react-i18next';
 import GoalProgress from './GoalProgress.jsx';
 import ProjectCard from '../projects/ProjectCard.jsx';
+import ProjectDeadlineStrip from '../projects/ProjectDeadlineStrip.jsx';
+import { upcomingProjectDeadlines } from '../../utils/projectDeadlineStrip.js';
 import ProjectTaskDefaultsFields, { ApplyTaskDefaults, taskDefaultsForm, taskDefaultsFromForm } from '../projects/ProjectTaskDefaultsFields.jsx';
 import { applyTargets, seedTaskDefaultsFor } from '../../utils/projectTaskDefaults.js';
 import ConfirmDialog from '../ConfirmDialog.jsx';
@@ -1066,7 +1068,7 @@ const CardColumns = ({ items, cols, justify, renderItem, scale = 1, className = 
 // reorder target (drop before this card); the group itself appends. The grip
 // on every card picks it up for both paths (useProjectDrag.dragHandleProps).
 
-const ProjectCardGroup = ({ projects, goalId, drag, projectCardRefs, onEditProject, onMoveToClick, justify = 'center', focusedProjectId = null }) => {
+const ProjectCardGroup = ({ projects, goalId, drag, projectCardRefs, onEditProject, onMoveToClick, justify = 'center', focusedProjectId = null, revealTask = null }) => {
   const { moveProject } = useFeaturesCtx();
   const { dragProjectId, dropInsertBeforeId, setDropInsertBeforeId, endDrag, dragHandleProps } = drag;
   const goalAttr = goalId ?? '';
@@ -1111,6 +1113,7 @@ const ProjectCardGroup = ({ projects, goalId, drag, projectCardRefs, onEditProje
         dragHandleProps={dragHandleProps(proj.id)}
         wide
         visibleCount={SPACE_VISIBLE_TASKS}
+        revealTask={revealTask?.projectId === proj.id ? revealTask : null}
       />
     </div>
   );
@@ -1705,6 +1708,10 @@ const MobileDashboard = ({
   onPageGoalChange,   // the carousel's goal, for the "+" (GoalsAddMenu)
   hiddenCompletedCount = 0,   // completed goals the toggle hides
   onRevealGoal,       // widen the filters that hide a goal (utils/goalFilters.js)
+  deadlineTasks = [], // the Projects tab's deadline strip (utils/projectDeadlineStrip.js)
+  todayStr,
+  onOpenDeadlineTask,
+  revealTask = null,  // the strip card just clicked: { projectId, taskId, nonce }
 }) => {
   const { darkMode, textPrimary, textSecondary, hoverBg, cardBg, borderClass } = useDayPlannerCtx();
   const {
@@ -1996,6 +2003,7 @@ const MobileDashboard = ({
           onTouchMove: handleGripTouchMove,
           onTouchEnd: (e) => handleGripTouchEnd(e, goalId),
         }}
+        revealTask={revealTask?.projectId === proj.id ? revealTask : null}
       />
     </div>
   );
@@ -2159,6 +2167,15 @@ const MobileDashboard = ({
               )}
             </div>
           )}
+          {/* Upcoming deadlines: under the controls, and not hidden with them
+              (the chevron folds the controls away, not what is due). */}
+          <ProjectDeadlineStrip
+            tasks={deadlineTasks}
+            todayStr={todayStr}
+            onOpenTask={onOpenDeadlineTask}
+            padClass="px-4"
+            className="-mt-2.5"
+          />
           <div ref={projectsRef} data-standalone-list className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 pb-24">
             {standaloneProjects.length > 0 ? (
               <div className="flex flex-col gap-3">
@@ -2783,6 +2800,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
     cardBg, borderClass, textPrimary, textSecondary, hoverBg,
     expandedNotesTaskId, setExpandedNotesTaskId,
     expandSidePanel,
+    currentTime,
   } = useDayPlannerCtx();
   const {
     goals, projects, setProjects,
@@ -2927,6 +2945,29 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
     const q = projectQuery.trim().toLowerCase();
     return q ? byStatus.filter(p => (p.title || '').toLowerCase().includes(q)) : byStatus;
   }, [projectsFilter, completedStandalone, onHoldStandalone, openStandalone, projectQuery]);
+  // Projects tab: the deadline strip above the board. Only the projects on
+  // the board (the selected Open | On hold | Completed list, after the text
+  // filter), so a card in the strip always has a project card to go to. The
+  // day comes from the app's clock, so the strip rolls over at midnight.
+  const todayStr = dateToString(currentTime || new Date());
+  const deadlineStripTasks = useMemo(
+    () => upcomingProjectDeadlines({ unscheduledTasks, projects: shownStandalone, todayStr, isVisibleForUser }),
+    [unscheduledTasks, shownStandalone, todayStr, isVisibleForUser],
+  );
+  // The strip card just clicked: its project's card opens the fold that hides
+  // the task, scrolls to its row and lights it (ProjectCard's revealTask).
+  // Dropped once the row has been lit, so a card that mounts later (another
+  // tab and back) does not replay it.
+  const [revealTask, setRevealTask] = useState(null);
+  const revealSeqRef = useRef(0);
+  const revealTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(revealTimerRef.current), []);
+  const openDeadlineTask = useCallback((task) => {
+    const nonce = ++revealSeqRef.current;
+    setRevealTask({ projectId: task.projectId, taskId: task.id, nonce });
+    clearTimeout(revealTimerRef.current);
+    revealTimerRef.current = setTimeout(() => setRevealTask(cur => (cur?.nonce === nonce ? null : cur)), 3000);
+  }, []);
   const selectedGoal = useMemo(
     () => sortedGoals.find(g => g.id === selectedGoalId) || sortedGoals[findDefaultActiveIdx(sortedGoals)] || null,
     [sortedGoals, selectedGoalId]
@@ -3377,6 +3418,10 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
               onPageGoalChange={setMobilePageGoalId}
               hiddenCompletedCount={hiddenCompletedCount}
               onRevealGoal={revealGoal}
+              deadlineTasks={deadlineStripTasks}
+              todayStr={todayStr}
+              onOpenDeadlineTask={openDeadlineTask}
+              revealTask={revealTask}
             />
           )}
           {fabStack('absolute bottom-4 right-4')}
@@ -3453,6 +3498,19 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
             : <CardSizeToggle />}
         </div>
 
+        {/* Projects tab: upcoming deadlines, one row between the toggle and
+            the board. It stays put while the board scrolls under it, and it
+            is not drawn at all when nothing is due. */}
+        {!goalsTab && (
+          <ProjectDeadlineStrip
+            tasks={deadlineStripTasks}
+            todayStr={todayStr}
+            onOpenTask={openDeadlineTask}
+            arrows
+            className={`border-b ${borderClass}`}
+          />
+        )}
+
         {/* The main area scrolls on its own; the sidebar, header and the
             Archived footer stay put. The FAB column floats over the scroll
             area's bottom-right corner (above the Archived footer), the way the
@@ -3488,6 +3546,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
                 onMoveToClick={setMoveToProject}
                 justify="start"
                 focusedProjectId={focusedProjectId}
+                revealTask={revealTask}
               />
             ) : projectQuery.trim() ? emptyState(
               t('goals.noProjectsMatch'),

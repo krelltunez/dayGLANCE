@@ -1,10 +1,14 @@
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CalendarClock, CalendarPlus } from 'lucide-react';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
 import { useTranslation } from 'react-i18next';
 import { taskColorToHex, hexToRgba } from '../../utils/colorUtils.js';
 import { renderTitleWithoutTags } from '../../utils/textFormatting.jsx';
+import { cardTitleTooltip } from '../../utils/cardTitle.js';
+import { formatLocalizedDate } from '../../utils/localeFormatting.js';
+import { deadlineRelativeLabel } from '../../utils/projectDeadlineStrip.js';
 import ClockTimePicker from '../ClockTimePicker.jsx';
 
 /**
@@ -21,30 +25,56 @@ import ClockTimePicker from '../ClockTimePicker.jsx';
     editing, as every other card in the view does; the calendar button (and
     only it) opens the time picker that schedules the task into the day,
     mirroring what dragging it onto the timeline does. The project pill shows
-    where the task belongs, matching the scheduled cards beside it (#2116). */
-export const SchedDeadlineCard = ({ task, dateStr }) => {
+    where the task belongs, matching the scheduled cards beside it (#2116).
+
+    The Projects tab's deadline strip (projects/ProjectDeadlineStrip.jsx) is a
+    row of these same cards, away from any day group, so three things about
+    the card can be asked for there:
+      `relativeTo` (today, YYYY-MM-DD): the red "Deadline" label gives way to
+        when the deadline falls, since no day heading says it.
+      `onOpen`: what a click on the card's body does instead of opening the
+        editor; the card's tooltip is then its full title.
+      `fixedWidth` (px): a card of that width, whatever its row would give
+        it, with the project pill giving way before the title's row
+        overflows. */
+export const SchedDeadlineCard = ({ task, dateStr, relativeTo = null, onOpen = null, fixedWidth = null }) => {
   const {
     darkMode, cardBg, borderClass, textPrimary, textSecondary,
     scheduleDeadlineTaskAt, use24HourClock, isTablet,
     openMobileEditTask,
   } = useDayPlannerCtx();
   const { projects, goalsProjectsEnabled } = useFeaturesCtx();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [showPicker, setShowPicker] = useState(false);
   const hex = taskColorToHex(task.color);
   const project = goalsProjectsEnabled && task.projectId
     ? projects.find(p => p.id === task.projectId)
     : null;
 
+  // When the deadline falls, for a card outside a day group: days overdue and
+  // "Today" in the label's red, then "Tomorrow", the weekday within the next
+  // six days, and a short date beyond that (utils/projectDeadlineStrip.js).
+  const relative = relativeTo && task.deadline ? deadlineRelativeLabel(task.deadline, relativeTo) : null;
+  const relativeText = () => {
+    const locale = i18n.resolvedLanguage || i18n.language;
+    const due = new Date(`${task.deadline}T12:00:00`);
+    if (relative.kind === 'overdue') return t('goals.daysOverdue', { count: -relative.days });
+    if (relative.kind === 'today') return t('common.today');
+    if (relative.kind === 'tomorrow') return t('common.tomorrow');
+    if (relative.kind === 'weekday') return formatLocalizedDate(due, { weekday: 'short' }, locale);
+    return formatLocalizedDate(due, { month: 'short', day: 'numeric' }, locale);
+  };
+
   return (
     <>
       <div
-        onClick={() => openMobileEditTask(task, true)}
+        onClick={() => (onOpen ? onOpen(task) : openMobileEditTask(task, true))}
+        data-deadline-card={task.id}
         className={`flex items-center gap-2 rounded-xl border border-dashed ${borderClass} ${cardBg} px-3 py-2 ${
           task.completed ? 'opacity-55' : 'cursor-pointer active:opacity-70'
-        }`}
-        style={{ borderLeft: `4px solid ${hex}` }}
-        title={t('common.edit', 'Edit')}
+        } ${fixedWidth ? 'flex-shrink-0' : ''}`}
+        style={{ borderLeft: `4px solid ${hex}`, width: fixedWidth ? `${fixedWidth}px` : undefined }}
+        title={onOpen ? cardTitleTooltip(task.title) : t('common.edit', 'Edit')}
       >
         {/* The deadline glyph (the summary strip's and the launcher's), where a
             task card has its checkbox, so the two kinds of row line up. */}
@@ -54,11 +84,20 @@ export const SchedDeadlineCard = ({ task, dateStr }) => {
             {renderTitleWithoutTags(task.title)}
           </span>
           <span className={`text-xs ${textSecondary} flex items-center gap-1.5 min-w-0`}>
-            <span className="font-medium text-red-400 flex-shrink-0">{t('sched.deadline', 'Deadline')}</span>
+            {relative ? (
+              <span
+                data-deadline-when={relative.kind}
+                className={`font-medium flex-shrink-0 whitespace-nowrap ${relative.urgent ? 'text-red-400' : ''}`}
+              >
+                {relativeText()}
+              </span>
+            ) : (
+              <span className="font-medium text-red-400 flex-shrink-0">{t('sched.deadline', 'Deadline')}</span>
+            )}
             {task.duration ? <span className="flex-shrink-0">{task.duration}m</span> : null}
             {project && (
               <span
-                className="px-2 py-0.5 rounded-full text-[11px] font-medium truncate flex-shrink-0 max-w-[12rem] ml-auto"
+                className={`px-2 py-0.5 rounded-full text-[11px] font-medium truncate max-w-[12rem] ml-auto ${fixedWidth ? 'min-w-0' : 'flex-shrink-0'}`}
                 style={{
                   backgroundColor: hexToRgba(hex, darkMode ? 0.22 : 0.12),
                   color: hex,
@@ -81,13 +120,16 @@ export const SchedDeadlineCard = ({ task, dateStr }) => {
           </button>
         )}
       </div>
-      {showPicker && (
+      {/* On the body, not beside the card: the picker covers the screen, and
+          the deadline strip clips and fades what it holds. */}
+      {showPicker && createPortal(
         <ClockTimePicker
           value="09:00"
           onChange={(time) => { setShowPicker(false); scheduleDeadlineTaskAt(task.id, dateStr, time); }}
           onClose={() => setShowPicker(false)}
           darkMode={darkMode} isTablet={isTablet} use24HourClock={use24HourClock}
-        />
+        />,
+        document.body
       )}
     </>
   );

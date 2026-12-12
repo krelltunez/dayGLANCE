@@ -127,6 +127,8 @@ body.using-pointer a:focus-visible {
 /* Hide scrollbar on review carousel and goal dashboard carousel */
 .review-carousel::-webkit-scrollbar { display: none; }
 .goal-carousel::-webkit-scrollbar { display: none; }
+/* …and on the Projects tab's deadline strip (ProjectDeadlineStrip.jsx) */
+.deadline-strip-scroll::-webkit-scrollbar { display: none; }
 
 /* Dark mode scrollbar — applied when html.dark is active */
 .dark ::-webkit-scrollbar-track { background: #1f2937; }
