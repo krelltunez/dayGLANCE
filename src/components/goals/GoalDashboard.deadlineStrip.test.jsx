@@ -141,7 +141,7 @@ describe('the Projects tab deadline strip', () => {
     expect(scroller).not.toContain('flex-wrap');
     expect(scroller).toMatch(/height:\d+px/);
     for (const card of strip.match(/<div data-deadline-card="[^"]+"[^>]*>/g)) {
-      expect(card).toContain('width:360px');
+      expect(card).toContain('width:340px');
       expect(card).toContain('flex-shrink-0');
     }
   });
@@ -155,16 +155,23 @@ describe('the Projects tab deadline strip', () => {
     expect(scroller).not.toMatch(/\bp[xlr]-\d/);
   });
 
+  // By half the project cards' step: at the full step (1.3 at Larger) a strip
+  // card's title was as big as a project's own, and the pinned row took that
+  // much more of the board's height.
   // MUTATION: stop passing `scale` and the strip stays at Normal beside a
-  // board of Larger cards.
-  it('follows the space\'s card size, like the project cards', () => {
+  // board of Larger cards; pass the space's scale straight through and it is
+  // back at the full step.
+  it('follows the space\'s card size, by half the step the project cards take', () => {
     const normal = stripOf(html());
     expect(normal).not.toContain('zoom:');
     expect(normal).toMatch(/data-card-scale="1"[^>]*style="[^"]*height:78px/);
-    const larger = stripOf(html(undefined, { plannerOverrides: { spaceCardSize: 'larger' } }));
     // Each card is zoomed (not the row, whose margins stay the board's).
-    expect(larger.match(/<div class="flex-shrink-0" style="zoom:1.3">/g)).toHaveLength(5);
-    expect(larger).toMatch(/data-card-scale="1.3"[^>]*style="[^"]*height:101px/);
+    const larger = stripOf(html(undefined, { plannerOverrides: { spaceCardSize: 'larger' } }));
+    expect(larger.match(/<div class="flex-shrink-0" style="zoom:1.15">/g)).toHaveLength(5);
+    expect(larger).toMatch(/data-card-scale="1.15"[^>]*style="[^"]*height:90px/);
+    const small = stripOf(html(undefined, { plannerOverrides: { spaceCardSize: 'small' } }));
+    expect(small.match(/<div class="flex-shrink-0" style="zoom:0.95">/g)).toHaveLength(5);
+    expect(small).toMatch(/data-card-scale="0.95"[^>]*style="[^"]*height:74px/);
   });
 
   it('reuses SCHED\'s deadline card: glyph, project pill, schedule button', () => {
