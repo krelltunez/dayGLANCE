@@ -32,6 +32,7 @@ import { hyperGlanceRuns, isOnHold } from '../../utils/projectStatus.js';
 import { readDefaultTaskDuration } from '../../utils/defaultTaskDuration.js';
 import { reopenTask } from '../../utils/referentialIntegrity.js';
 import { scrollCardRowIntoView } from '../../utils/scrollCardRow.js';
+import { DEADLINE_URGENT_TEXT_CLASS, isDeadlineOverdue } from '../../utils/projectDeadlineStrip.js';
 
 const toHex = (bgClass) => TAILWIND_TO_HEX[bgClass] || '#3b82f6';
 
@@ -82,7 +83,7 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
     unscheduledTasks, setUnscheduledTasks, reorderUnscheduledTasks,
     recurringTasks,
     openMobileEditTask,
-    getTodayStr, currentTimeMinutes,
+    getTodayStr, currentTimeMinutes, currentTime,
     darkMode, isMobile, isTablet, use24HourClock,
     setTaskContextMenu,
     cardBg, borderClass, textPrimary, textSecondary, hoverBg,
@@ -111,6 +112,11 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
   const { goals, deleteProject, updateProject, setPlannerProjectId, generateAISubtasks, aiSubtasksLoadingForTask, aiConfig, showGoalsDashboard, enterHyperGlanceMode, isVisibleForUser } = useFeaturesCtx();
 
   const isScheduled = (t) => !!tasks.find(s => s.id === t.id);
+
+  // Today, for a task row's deadline: the app's clock, read the way the
+  // deadline strip above the board reads it (GoalDashboard), so a date turns
+  // overdue on the row and in the strip at the same moment.
+  const deadlineTodayStr = dateToString(currentTime || new Date());
 
   // Right-click on a task row: the app's task menu, as on every other task
   // surface (#2263). Edit and Rename open what the row's title opens (the
@@ -785,8 +791,13 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
                           e.stopPropagation();
                           setShowDeadlinePicker(showDeadlinePicker === task.id ? null : task.id);
                         }}
+                        // A deadline behind us wears the strip's overdue red
+                        // (its token and its check, utils/projectDeadlineStrip.js);
+                        // today's and later ones keep the blue.
+                        data-deadline-overdue={isDeadlineOverdue(task.deadline, deadlineTodayStr) ? 'true' : undefined}
                         className={`flex items-center gap-1 p-1 rounded transition-colors ${hoverBg} ${
-                          task.deadline ? (darkMode ? 'text-blue-400' : 'text-blue-600') : `${textSecondary} opacity-40`
+                          isDeadlineOverdue(task.deadline, deadlineTodayStr) ? DEADLINE_URGENT_TEXT_CLASS
+                            : task.deadline ? (darkMode ? 'text-blue-400' : 'text-blue-600') : `${textSecondary} opacity-40`
                         }`}
                         title={task.deadline
                           ? t('task.deadlineWithDate', { date: formatDeadlineDate(task.deadline), defaultValue: 'Deadline: {{date}}' })
