@@ -31,7 +31,8 @@ import ClockTimePicker from '../ClockTimePicker.jsx';
     row of these same cards, away from any day group, so three things about
     the card can be asked for there:
       `relativeTo` (today, YYYY-MM-DD): the red "Deadline" label gives way to
-        when the deadline falls, since no day heading says it.
+        when the deadline falls, since no day heading says it, and the
+        duration gives its place to that date: the strip is about when.
       `onOpen`: what a click on the card's body does instead of opening the
         editor; the card's tooltip is then its full title.
       `fixedWidth` (px): a card of that width, whatever its row would give
@@ -52,8 +53,10 @@ export const SchedDeadlineCard = ({ task, dateStr, relativeTo = null, onOpen = n
     : null;
 
   // When the deadline falls, for a card outside a day group: days overdue and
-  // "Today" in the label's red, then "Tomorrow", the weekday within the next
-  // six days, and a short date beyond that (utils/projectDeadlineStrip.js).
+  // "Today" in the label's red, then "Tomorrow", the weekday with its date
+  // within the next six days ("Tue, Dec 15": the board's rows under the
+  // strip say "Dec 15", and the weekday alone left the two to be matched by
+  // counting), and the short date beyond that (utils/projectDeadlineStrip.js).
   const relative = relativeTo && task.deadline ? deadlineRelativeLabel(task.deadline, relativeTo) : null;
   const relativeText = () => {
     const locale = i18n.resolvedLanguage || i18n.language;
@@ -61,7 +64,7 @@ export const SchedDeadlineCard = ({ task, dateStr, relativeTo = null, onOpen = n
     if (relative.kind === 'overdue') return t('goals.daysOverdue', { count: -relative.days });
     if (relative.kind === 'today') return t('common.today');
     if (relative.kind === 'tomorrow') return t('common.tomorrow');
-    if (relative.kind === 'weekday') return formatLocalizedDate(due, { weekday: 'short' }, locale);
+    if (relative.kind === 'weekday') return formatLocalizedDate(due, { weekday: 'short', month: 'short', day: 'numeric' }, locale);
     return formatLocalizedDate(due, { month: 'short', day: 'numeric' }, locale);
   };
 
@@ -94,7 +97,7 @@ export const SchedDeadlineCard = ({ task, dateStr, relativeTo = null, onOpen = n
             ) : (
               <span className="font-medium text-red-400 flex-shrink-0">{t('sched.deadline', 'Deadline')}</span>
             )}
-            {task.duration ? <span className="flex-shrink-0">{task.duration}m</span> : null}
+            {task.duration && !relative ? <span className="flex-shrink-0">{task.duration}m</span> : null}
             {project && (
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-medium truncate max-w-[12rem] ml-auto ${fixedWidth ? 'min-w-0' : 'flex-shrink-0'}`}

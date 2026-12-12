@@ -56,7 +56,7 @@ import useProjectDrag from './useProjectDrag.js';
 import { useTranslation } from 'react-i18next';
 import GoalProgress from './GoalProgress.jsx';
 import ProjectCard from '../projects/ProjectCard.jsx';
-import ProjectDeadlineStrip from '../projects/ProjectDeadlineStrip.jsx';
+import ProjectDeadlineStrip, { DEADLINE_STRIP_PHONE_CARD_WIDTH } from '../projects/ProjectDeadlineStrip.jsx';
 import { upcomingProjectDeadlines } from '../../utils/projectDeadlineStrip.js';
 import ProjectTaskDefaultsFields, { ApplyTaskDefaults, taskDefaultsForm, taskDefaultsFromForm } from '../projects/ProjectTaskDefaultsFields.jsx';
 import { applyTargets, seedTaskDefaultsFor } from '../../utils/projectTaskDefaults.js';
@@ -2173,7 +2173,8 @@ const MobileDashboard = ({
             tasks={deadlineTasks}
             todayStr={todayStr}
             onOpenTask={onOpenDeadlineTask}
-            padClass="px-4"
+            insetClass="mx-4"
+            cardWidth={DEADLINE_STRIP_PHONE_CARD_WIDTH}
             className="-mt-2.5"
           />
           <div ref={projectsRef} data-standalone-list className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 pb-24">
@@ -2958,6 +2959,8 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
   // the task, scrolls to its row and lights it (ProjectCard's revealTask).
   // Dropped once the row has been lit, so a card that mounts later (another
   // tab and back) does not replay it.
+  // The strip's cards follow the space's card size, like the project cards.
+  const spaceCardScale = useSpaceCardScale();
   const [revealTask, setRevealTask] = useState(null);
   const revealSeqRef = useRef(0);
   const revealTimerRef = useRef(null);
@@ -3507,6 +3510,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
             todayStr={todayStr}
             onOpenTask={openDeadlineTask}
             arrows
+            scale={spaceCardScale}
             className={`border-b ${borderClass}`}
           />
         )}

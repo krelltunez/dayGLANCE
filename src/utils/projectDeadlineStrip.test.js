@@ -62,8 +62,38 @@ describe('upcomingProjectDeadlines', () => {
     })).toEqual(['mine']);
   });
 
-  it('keeps the list order of tasks due the same day', () => {
+  // Same-day deadlines used to come in the Inbox array's order, which put
+  // them in a different order from the cards right under the strip.
+  // MUTATION: take the tasks in the Inbox array's order again (filter it,
+  // then sort by deadline alone) and these three fail.
+  it('orders tasks due the same day by project, as the board lays the projects out', () => {
+    const list = [
+      task('taxTask', '2026-03-12', { projectId: 'tax' }),
+      task('webTask', '2026-03-12'),
+      task('sooner', '2026-03-11', { projectId: 'tax' }),
+    ];
+    expect(ids(list)).toEqual(['sooner', 'webTask', 'taxTask']);
+    // The board's order is the order of `projects`, not of their ids.
+    expect(ids(list, { projects: [{ id: 'tax' }, { id: 'web' }] })).toEqual(['sooner', 'taxTask', 'webTask']);
+  });
+
+  it('then by the task\'s place on its project card: the manual order', () => {
+    expect(ids([
+      task('second', '2026-03-12', { projectOrder: 10 }),
+      task('unnumbered', '2026-03-12'),
+      task('first', '2026-03-12', { projectOrder: 0 }),
+    ])).toEqual(['first', 'second', 'unnumbered']);
+    // With no manual order at all, the list's own order, as on the card.
     expect(ids([task('b', '2026-03-12'), task('a', '2026-03-12'), task('c', '2026-03-11')])).toEqual(['c', 'b', 'a']);
+  });
+
+  it('a task\'s place is counted among everything on its card, not only the dated tasks', () => {
+    expect(ids([
+      task('low', '2026-03-12', { projectOrder: 30 }),
+      task('undated', undefined, { projectOrder: 10 }),
+      task('done', '2026-03-12', { projectOrder: 0, completed: true }),
+      task('high', '2026-03-12', { projectOrder: 20 }),
+    ])).toEqual(['high', 'low']);
   });
 
   it('does not reorder the list it was given', () => {

@@ -44,6 +44,9 @@ const task = (id, title, projectId, deadline, extra = {}) => ({ id, title, proje
 const UNSCHEDULED = [
   task('far', 'Migrate DNS', 'web', day(20)),
   task('today', 'Pick a host', 'web', day(0)),
+  // Due the same day as 'today', and ahead of it in the Inbox: the board has
+  // Website relaunch before Taxes, so the strip has 'today' first.
+  task('sameDay', 'Print the forms', 'tax', day(0)),
   task('late', 'Gather receipts', 'tax', day(-3)),
   task('edge', 'File the return', 'tax', day(28)),
   task('beyond', 'Next year', 'tax', day(29)),
@@ -114,6 +117,7 @@ describe('the Projects tab deadline strip', () => {
     expect(cards(html())).toEqual([
       ['late', '3d overdue'],
       ['today', 'Today'],
+      ['sameDay', 'Today'],
       ['far', expect.stringMatching(/Apr\s*1/)],
       ['edge', expect.stringMatching(/Apr\s*9/)],
     ]);
@@ -137,24 +141,45 @@ describe('the Projects tab deadline strip', () => {
     expect(scroller).not.toContain('flex-wrap');
     expect(scroller).toMatch(/height:\d+px/);
     for (const card of strip.match(/<div data-deadline-card="[^"]+"[^>]*>/g)) {
-      expect(card).toContain('width:300px');
+      expect(card).toContain('width:360px');
       expect(card).toContain('flex-shrink-0');
     }
   });
 
-  it('reuses SCHED\'s deadline card: glyph, project pill, duration, schedule button', () => {
+  // The cards start and stop where the board's columns do: the row is inset
+  // by the board's margin on both sides, rather than padded inside (which let
+  // the cards run to the window's right edge).
+  it('insets the row by the board\'s margin on both sides', () => {
+    const scroller = stripOf(html()).match(/<div data-deadline-strip-scroller="true"[^>]*>/)[0];
+    expect(scroller).toMatch(/class="[^"]*\bmx-6\b/);
+    expect(scroller).not.toMatch(/\bp[xlr]-\d/);
+  });
+
+  // MUTATION: stop passing `scale` and the strip stays at Normal beside a
+  // board of Larger cards.
+  it('follows the space\'s card size, like the project cards', () => {
+    const normal = stripOf(html());
+    expect(normal).not.toContain('zoom:');
+    expect(normal).toMatch(/data-card-scale="1"[^>]*style="[^"]*height:78px/);
+    const larger = stripOf(html(undefined, { plannerOverrides: { spaceCardSize: 'larger' } }));
+    // Each card is zoomed (not the row, whose margins stay the board's).
+    expect(larger.match(/<div class="flex-shrink-0" style="zoom:1.3">/g)).toHaveLength(5);
+    expect(larger).toMatch(/data-card-scale="1.3"[^>]*style="[^"]*height:101px/);
+  });
+
+  it('reuses SCHED\'s deadline card: glyph, project pill, schedule button', () => {
     const strip = stripOf(html());
-    expect(strip.match(/lucide-calendar-clock/g)).toHaveLength(4);
-    expect(strip.match(/aria-label="Schedule for today"/g)).toHaveLength(4);
+    expect(strip.match(/lucide-calendar-clock/g)).toHaveLength(5);
+    expect(strip.match(/aria-label="Schedule for today"/g)).toHaveLength(5);
     expect(strip).toContain('title="Website relaunch"');
-    expect(strip).toContain('30m');
+    expect(strip).not.toContain('30m');
     expect(strip).not.toContain('>Deadline<');
   });
 
   // MUTATION: render the strip unconditionally and an empty bordered band
   // sits above the board.
   it('is not drawn at all when nothing qualifies', () => {
-    const none = html(undefined, { plannerOverrides: { unscheduledTasks: UNSCHEDULED.filter((t) => !['far', 'today', 'late', 'edge'].includes(t.id)) } });
+    const none = html(undefined, { plannerOverrides: { unscheduledTasks: UNSCHEDULED.filter((t) => !['far', 'today', 'sameDay', 'late', 'edge'].includes(t.id)) } });
     expect(none).not.toContain('data-deadline-strip');
     // The board is still there.
     expect(none).toContain('data-proj-id="web"');
@@ -166,7 +191,7 @@ describe('the Projects tab deadline strip', () => {
 
   it('follows the multi-user filter the cards follow', () => {
     const mine = html(undefined, { featureOverrides: { isVisibleForUser: (item) => item.id !== 'late' } });
-    expect(cards(mine).map(([id]) => id)).toEqual(['today', 'far', 'edge']);
+    expect(cards(mine).map(([id]) => id)).toEqual(['today', 'sameDay', 'far', 'edge']);
   });
 
   it('rolls over with the app\'s clock', () => {
@@ -178,8 +203,10 @@ describe('the Projects tab deadline strip', () => {
 
   it('the phone\'s Projects tab has the same strip, above its list', () => {
     const markup = html({ embedded: true, initialSidebarTab: 'projects' }, { plannerOverrides: { isMobile: true } });
-    expect(cards(markup).map(([id]) => id)).toEqual(['late', 'today', 'far', 'edge']);
+    expect(cards(markup).map(([id]) => id)).toEqual(['late', 'today', 'sameDay', 'far', 'edge']);
     expect(markup.indexOf('data-deadline-strip="true"')).toBeLessThan(markup.indexOf('data-standalone-list'));
+    // A narrower card than the desktop's, so the next one shows at the edge.
+    expect(stripOf(markup).match(/width:300px/g)).toHaveLength(5);
     // No hover arrows on the phone; they are rendered by the desktop space only.
     expect(markup).not.toContain('data-deadline-strip-arrow');
   });

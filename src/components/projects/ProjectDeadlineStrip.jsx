@@ -11,14 +11,23 @@ import { SchedDeadlineCard } from '../sched/SchedDayExtras.jsx';
  *
  * One row, always: the cards have a fixed width and the row scrolls sideways
  * with the browser's own scrolling, so a swipe on a touch screen or a
- * trackpad works as it does anywhere. On top of that:
+ * trackpad works as it does anywhere. The row is inset from both edges of
+ * the area (`insetClass`) by the board's own margin, so the cards start and
+ * stop where the board's columns do instead of running into the window's
+ * edge. On top of that:
  *   - a soft fade at an edge that has more beyond it (a mask, so it fades
  *     to whatever is behind the strip in either theme);
  *   - `arrows` (the desktop space): a small button at an edge that can still
- *     scroll, shown while the pointer is over the strip;
+ *     scroll, shown while the pointer is over the strip. They sit at the
+ *     area's edges, in the margin, not at the row's;
  *   - a mouse wheel turned over the strip moves it sideways.
  *
  * With no tasks it renders nothing at all, so the board keeps the space.
+ *
+ * `scale` is the space's card size (utils/cardSize.js): the cards grow and
+ * shrink with the project cards under them, by the same zoom. Each card is
+ * zoomed, not the row, so the row's margins stay the board's and its scroll
+ * positions stay in plain pixels.
  *
  * A card's schedule button is SCHED's own (pick a time, the task lands on
  * the day). The day is the deadline's, as on SCHED's day group, except for a
@@ -26,15 +35,23 @@ import { SchedDeadlineCard } from '../sched/SchedDayExtras.jsx';
  * Overdue list does it. A click on the rest of the card is `onOpenTask`.
  */
 
-/** Width of a strip card: room for a title of four or five words, and three and a bit cards across a laptop's board. */
-export const DEADLINE_STRIP_CARD_WIDTH = 300;
+/** Width of a strip card on the desktop space: about 35 characters of title, and three cards across a laptop's board. */
+export const DEADLINE_STRIP_CARD_WIDTH = 360;
+/** …and on the phone, where a card that wide would fill the screen and hide that the row scrolls. */
+export const DEADLINE_STRIP_PHONE_CARD_WIDTH = 300;
 const CARD_GAP = 8;
+// The row's height at the Normal card size: a card (60px) and the space
+// above and below it.
+const ROW_HEIGHT = 78;
 // How much of an edge fades, and how far the row has to be scrolled before
 // that edge is fully faded (the fade grows with the first pixels scrolled,
 // so it never pops in).
 const FADE_PX = 40;
 
-const ProjectDeadlineStrip = ({ tasks, todayStr, onOpenTask, arrows = false, className = '', padClass = 'px-6' }) => {
+const ProjectDeadlineStrip = ({
+  tasks, todayStr, onOpenTask, arrows = false, className = '', insetClass = 'mx-6',
+  cardWidth = DEADLINE_STRIP_CARD_WIDTH, scale = 1,
+}) => {
   const { borderClass, cardBg, textSecondary, hoverBg } = useDayPlannerCtx();
   const { t } = useTranslation();
   const stripRef = useRef(null);
@@ -66,6 +83,8 @@ const ProjectDeadlineStrip = ({ tasks, todayStr, onOpenTask, arrows = false, cla
 
   // When the cards change (one added, scheduled, completed, re-dated)…
   useEffect(() => { measure(); }, [measure, taskKey]);
+  // …when the cards' size does (the card-size setting)…
+  useEffect(() => { measure(); }, [measure, scale, cardWidth]);
   // …and when the strip's own width does (the window, the side panel).
   useEffect(() => {
     const el = scrollerRef.current;
@@ -107,7 +126,8 @@ const ProjectDeadlineStrip = ({ tasks, todayStr, onOpenTask, arrows = false, cla
   const page = (direction) => {
     const el = scrollerRef.current;
     if (!el) return;
-    const step = Math.max(DEADLINE_STRIP_CARD_WIDTH + CARD_GAP, el.clientWidth - DEADLINE_STRIP_CARD_WIDTH);
+    const card = cardWidth * scale;
+    const step = Math.max(card + CARD_GAP, el.clientWidth - card);
     el.scrollBy({ left: direction * step, behavior: 'smooth' });
   };
   const arrowClass = `absolute top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full border ${borderClass} ${cardBg} ${textSecondary} ${hoverBg} shadow-md items-center justify-center hidden group-hover:flex`;
@@ -124,10 +144,11 @@ const ProjectDeadlineStrip = ({ tasks, todayStr, onOpenTask, arrows = false, cla
         ref={scrollerRef}
         data-deadline-strip-scroller
         onScroll={measure}
-        className={`deadline-strip-scroll flex items-center overflow-x-auto overflow-y-hidden ${padClass}`}
+        data-card-scale={scale}
+        className={`deadline-strip-scroll flex items-center overflow-x-auto overflow-y-hidden ${insetClass}`}
         style={{
           gap: `${CARD_GAP}px`,
-          height: '78px',
+          height: `${Math.round(ROW_HEIGHT * scale)}px`,
           scrollbarWidth: 'none',
           msOverflowStyle: 'none',
           WebkitOverflowScrolling: 'touch',
@@ -136,14 +157,15 @@ const ProjectDeadlineStrip = ({ tasks, todayStr, onOpenTask, arrows = false, cla
         }}
       >
         {tasks.map((task) => (
-          <SchedDeadlineCard
-            key={task.id}
-            task={task}
-            dateStr={task.deadline < todayStr ? todayStr : task.deadline}
-            relativeTo={todayStr}
-            onOpen={onOpenTask}
-            fixedWidth={DEADLINE_STRIP_CARD_WIDTH}
-          />
+          <div key={task.id} className="flex-shrink-0" style={scale === 1 ? undefined : { zoom: scale }}>
+            <SchedDeadlineCard
+              task={task}
+              dateStr={task.deadline < todayStr ? todayStr : task.deadline}
+              relativeTo={todayStr}
+              onOpen={onOpenTask}
+              fixedWidth={cardWidth}
+            />
+          </div>
         ))}
       </div>
       {arrows && more.left && (
