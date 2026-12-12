@@ -7,6 +7,7 @@
 // unscheduled list alone, and a task that gets scheduled leaves it at once.
 
 import { dateToString } from './taskUtils.js';
+import { sortProjectInbox } from './projectOrder.js';
 
 /** How far ahead the strip looks: deadlines on or before today + this many days. */
 export const DEADLINE_STRIP_HORIZON_DAYS = 28;
@@ -25,12 +26,16 @@ export const daysBetween = (fromStr, toStr) => Math.round((atNoon(toStr) - atNoo
 
 /**
  * The strip's tasks: open deadline tasks of the given projects, due on or
- * before the horizon (overdue ones included), soonest first.
+ * before the horizon (overdue ones included), soonest first. Tasks due the
+ * same day come in the order the board shows them: by project, as the board
+ * lays its cards out, then by the task's place on its project card
+ * (utils/projectOrder.js). The Inbox array's own order means nothing on this
+ * screen, and reads as shuffled against the cards right under the strip.
  *
  * `projects` are the ones on the board (the selected status tab, after the
- * text filter), so every task listed has a card to scroll to. A project's
- * card lists its unarchived tasks the current user can see, and the strip
- * keeps to the same two rules for the same reason.
+ * text filter), in the board's order, so every task listed has a card to
+ * scroll to. A project's card lists its unarchived tasks the current user
+ * can see, and the strip keeps to the same two rules for the same reason.
  *
  * @param {{ unscheduledTasks: object[], projects: object[], todayStr: string,
  *   isVisibleForUser?: (task: object) => boolean, horizonDays?: number }} a
@@ -39,15 +44,22 @@ export function upcomingProjectDeadlines({
   unscheduledTasks, projects, todayStr, isVisibleForUser = () => true, horizonDays = DEADLINE_STRIP_HORIZON_DAYS,
 }) {
   if (!todayStr || !projects?.length || !unscheduledTasks?.length) return [];
-  const onBoard = new Set(projects.map((p) => p.id));
   const horizon = addDays(todayStr, horizonDays);
-  return unscheduledTasks
-    .filter((task) => task.projectId && onBoard.has(task.projectId)
-      && typeof task.deadline === 'string' && task.deadline && task.deadline <= horizon
-      && !task.completed && !task.archived && isVisibleForUser(task))
-    // Array.prototype.sort is stable: tasks due the same day keep the order
-    // the user gave them.
-    .sort((a, b) => a.deadline.localeCompare(b.deadline));
+  // A project's card lists its unarchived Inbox tasks the user can see, in
+  // sortProjectInbox's order under the project's own task order. Walking the
+  // projects in board order numbers every candidate by where the board has it.
+  const boardRank = new Map();
+  const due = [];
+  for (const project of projects) {
+    const onCard = unscheduledTasks.filter((task) => task.projectId === project.id && !task.archived && isVisibleForUser(task));
+    for (const task of sortProjectInbox(onCard, project.taskSort)) {
+      if (task.completed || typeof task.deadline !== 'string' || !task.deadline || task.deadline > horizon) continue;
+      if (boardRank.has(task.id)) continue;
+      boardRank.set(task.id, boardRank.size);
+      due.push(task);
+    }
+  }
+  return due.sort((a, b) => a.deadline.localeCompare(b.deadline) || boardRank.get(a.id) - boardRank.get(b.id));
 }
 
 /**
@@ -55,7 +67,7 @@ export function upcomingProjectDeadlines({
  *   overdue  → days overdue (urgent)
  *   today    → "Today" (urgent)
  *   tomorrow → "Tomorrow"
- *   weekday  → the weekday, within the next 6 days
+ *   weekday  → the weekday and the short date, within the next 6 days
  *   date     → a short date, further out
  * `days` is the signed distance from today; the component words it.
  */

@@ -115,13 +115,15 @@ describe('SchedDeadlineCard in the deadline strip', () => {
     expect(cls).toContain('text-red-400');
   });
 
-  it('tomorrow, a weekday within six days, then a short date: none of them red', async () => {
+  // The board's rows under the strip give the date ("Mar 18"), so the
+  // weekday carries it too. MUTATION: format the weekday alone and this fails.
+  it('tomorrow, a weekday with its date within six days, then a short date: none of them red', async () => {
     const tomorrow = when(await strip('2030-03-13'));
     expect(tomorrow[2]).toBe('Tomorrow');
     expect(tomorrow[1]).not.toContain('text-red');
     // 2030-03-12 is a Tuesday: the 18th is the Monday six days on.
     const weekday = when(await strip('2030-03-18'));
-    expect(weekday[2]).toBe('Mon');
+    expect(weekday[2]).toBe('Mon, Mar 18');
     expect(weekday[1]).not.toContain('text-red');
     const date = when(await strip('2030-03-19'));
     expect(date[2]).toMatch(/Mar\s*19/);
@@ -146,12 +148,19 @@ describe('SchedDeadlineCard in the deadline strip', () => {
     expect(pill).toContain('min-w-0');
     expect(pill).not.toContain('flex-shrink-0');
     expect(html).toMatch(/lucide-calendar-clock/);
-    expect(html).toContain('30m');
     expect(scheduleButton(html)).toContain('lucide-calendar-plus');
   });
 
-  it('SCHED\'s own card is unchanged: full width, the pill does not shrink', async () => {
+  // The strip is about when: the date has the duration's place.
+  // MUTATION: drop `&& !relative` and the strip card shows "30m" again.
+  it('shows no duration', async () => {
+    expect(await strip('2030-03-20')).not.toContain('30m');
+    expect(await strip('2030-03-09')).not.toContain('30m');
+  });
+
+  it('SCHED\'s own card is unchanged: full width, its duration, the pill does not shrink', async () => {
     const html = await render(base, { projects: [{ id: 'p1', title: 'Home admin' }] });
+    expect(html).toContain('30m');
     const card = html.match(/<div data-deadline-card="u1"[^>]*>/)[0];
     expect(card).not.toContain('width:');
     expect(html.match(/<span class="([^"]*)"[^>]*title="Home admin"/)[1]).toContain('flex-shrink-0');
