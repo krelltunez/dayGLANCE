@@ -1,4 +1,4 @@
-import React, { forwardRef, useState, useRef, useMemo } from 'react';
+import React, { forwardRef, useEffect, useState, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import ConfirmDialog from '../ConfirmDialog.jsx';
 import {
@@ -31,6 +31,7 @@ import { projectTaskFields } from '../../utils/projectTaskDefaults.js';
 import { hyperGlanceRuns, isOnHold } from '../../utils/projectStatus.js';
 import { readDefaultTaskDuration } from '../../utils/defaultTaskDuration.js';
 import { reopenTask } from '../../utils/referentialIntegrity.js';
+import { scrollCardRowIntoView } from '../../utils/scrollCardRow.js';
 
 const toHex = (bgClass) => TAILWIND_TO_HEX[bgClass] || '#3b82f6';
 
@@ -68,7 +69,12 @@ const IS_LONG_PRESS_ROW = isLongPressRowDevice();
 //   wide         — fill the wrapper's width instead of capping at 260px (the
 //                  Goals & Projects space, whose cards are 25% wider)
 //   visibleCount — tasks shown before the "N more" fold (default 3)
-const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps, onMoveToClick, wide = false, visibleCount = 3 }, ref) => {
+//   revealTask   — { taskId, nonce }: bring that task's row into view and
+//                  light it for a moment (the Projects tab's deadline strip).
+//                  A new nonce asks again for the same task.
+// How long a revealed row stays lit: the ring a link puts on a project card.
+const REVEAL_FLASH_MS = 2400;
+const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps, onMoveToClick, wide = false, visibleCount = 3, revealTask = null }, ref) => {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
   const {
@@ -363,6 +369,36 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
     setShowQuickAdd(false);
   };
 
+  // ── Reveal a task's row (the Projects tab's deadline strip) ───────────────
+  // The row may be under the "N more" fold, or, on a completed project's
+  // compact card, in a list that is closed: open what hides it first. The
+  // scroll runs in a second effect, after the render that drew the row.
+  const [flash, setFlash] = useState(null); // { taskId, nonce }
+  const flashRowRef = useRef(null);
+  const revealRef = useRef(null);
+  revealRef.current = () => {
+    const taskId = revealTask?.taskId;
+    const list = compact ? allProjectDisplayTasks : displayableTasks;
+    const idx = list.findIndex(task => task.id === taskId);
+    if (idx === -1) return;
+    if (compact) setCompactExpanded(true);
+    else if (idx >= VISIBLE_COUNT) setTasksExpanded(true);
+    setFlash({ taskId, nonce: revealTask.nonce });
+  };
+  const revealNonce = revealTask?.nonce ?? null;
+  useEffect(() => { if (revealNonce !== null) revealRef.current(); }, [revealNonce]);
+  const flashNonce = flash?.nonce ?? null;
+  useEffect(() => {
+    if (flashNonce === null) return undefined;
+    const row = flashRowRef.current;
+    const card = row?.closest('[data-project-card]');
+    if (row && card) scrollCardRowIntoView(card, row);
+    const timer = setTimeout(() => setFlash(cur => (cur?.nonce === flashNonce ? null : cur)), REVEAL_FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flashNonce]);
+  const flashTaskId = flash?.taskId ?? null;
+  const flashRowClass = 'ring-2 ring-inset ring-blue-500 bg-blue-500/10';
+
   // ── Compact view for completed projects ───────────────────────────────────
   if (compact) {
     const btnBase = `p-1 rounded-lg transition-colors`;
@@ -372,6 +408,7 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
       <>
         <div
           ref={ref}
+          data-project-card={project.id}
           className={`flex flex-col rounded-xl border overflow-hidden ${
             darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-stone-200'
           } ${isMobile || wide ? 'w-full' : 'min-w-[180px] max-w-[260px] w-full'}`}
@@ -429,7 +466,13 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
               darkMode ? 'border-gray-700' : 'border-stone-100'
             }`}>
               {allProjectDisplayTasks.map(t => (
-                <div key={t.id} className="flex items-center gap-1.5">
+                <div
+                  key={t.id}
+                  data-project-task={t.id}
+                  data-task-revealed={t.id === flashTaskId ? 'true' : undefined}
+                  ref={t.id === flashTaskId ? flashRowRef : undefined}
+                  className={`flex items-center gap-1.5 rounded -mx-1.5 px-1.5 py-0.5 -my-0.5 transition-colors ${t.id === flashTaskId ? flashRowClass : ''}`}
+                >
                   {t.completed
                     ? <CheckCircle2 size={11} className="text-emerald-500 flex-shrink-0" />
                     : <Square size={11} className={`${textSecondary} opacity-50 flex-shrink-0`} />
@@ -459,6 +502,7 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
     <>
     <div
       ref={ref}
+      data-project-card={project.id}
       data-project-on-hold={onHold || undefined}
       className={`flex flex-col rounded-xl border overflow-hidden ${
         darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-stone-200'
@@ -659,7 +703,9 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
               return (
                 <div
                   key={task.id}
+                  ref={task.id === flashTaskId ? flashRowRef : undefined}
                   data-project-task={task.id}
+                  data-task-revealed={task.id === flashTaskId ? 'true' : undefined}
                   data-drag-idx={draggable ? incompleteUnscheduledIdx : undefined}
                   draggable={rowDraggable}
                   onDragStart={rowDraggable ? e => handleDragStart(e, incompleteUnscheduledIdx) : undefined}
@@ -668,6 +714,8 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
                   onDrop={draggable ? e => handleDrop(e, incompleteUnscheduledIdx) : undefined}
                   onTouchStart={draggable && IS_LONG_PRESS_ROW ? e => handleRowTouchStart(e, incompleteUnscheduledIdx) : undefined}
                   className={`flex items-center rounded-lg select-none dnd-no-select transition-colors ${hoverBg} ${
+                    task.id === flashTaskId ? flashRowClass : ''
+                  } ${
                     draggable && dragIdx === incompleteUnscheduledIdx ? 'opacity-40' : ''
                   } ${
                     draggable && dragOverIdx === incompleteUnscheduledIdx && dragIdx !== incompleteUnscheduledIdx

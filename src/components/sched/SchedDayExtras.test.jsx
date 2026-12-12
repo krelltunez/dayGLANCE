@@ -28,7 +28,7 @@ async function i18n() {
 
 const noop = () => {};
 
-const render = async (task, { goalsProjectsEnabled = true, projects = [] } = {}) => renderToStaticMarkup(
+const render = async (task, { goalsProjectsEnabled = true, projects = [], cardProps = {} } = {}) => renderToStaticMarkup(
   <I18nextProvider i18n={await i18n()}>
     <DayPlannerContext.Provider value={{
       darkMode: false, cardBg: 'bg-white', borderClass: 'border-stone-200',
@@ -37,7 +37,7 @@ const render = async (task, { goalsProjectsEnabled = true, projects = [] } = {})
       openMobileEditTask: noop,
     }}>
       <FeaturesContext.Provider value={{ projects, goalsProjectsEnabled }}>
-        <SchedDeadlineCard task={task} dateStr="2030-03-15" />
+        <SchedDeadlineCard task={task} dateStr="2030-03-15" {...cardProps} />
       </FeaturesContext.Provider>
     </DayPlannerContext.Provider>
   </I18nextProvider>,
@@ -82,5 +82,79 @@ describe('SchedDeadlineCard', () => {
     const html = await render(base);
     expect(html).toContain('Deadline');
     expect(html).toContain('30m');
+  });
+});
+
+// The Projects tab's deadline strip is a row of this same card away from any
+// day group (projects/ProjectDeadlineStrip.jsx): the label says WHEN, the
+// card has a fixed width, and its body does what the strip asks.
+describe('SchedDeadlineCard in the deadline strip', () => {
+  const when = (html) => html.match(/<span data-deadline-when="([a-z]+)" class="([^"]*)">([^<]*)<\/span>/)?.slice(1) ?? [];
+  const strip = (deadline, extra = {}) => render(
+    { ...base, deadline },
+    { projects: [{ id: 'p1', title: 'Home admin' }], cardProps: { relativeTo: '2030-03-12', onOpen: noop, fixedWidth: 300, ...extra } },
+  );
+
+  // MUTATION: drop the `relative ?` branch and every strip card says "Deadline".
+  it('says when the deadline falls instead of "Deadline"', async () => {
+    const html = await strip('2030-03-20');
+    expect(html).not.toContain('>Deadline<');
+    expect(when(html)[2]).toMatch(/Mar\s*20/);
+  });
+
+  it('overdue: days overdue, in red', async () => {
+    const [kind, cls, text] = when(await strip('2030-03-09'));
+    expect(kind).toBe('overdue');
+    expect(text).toBe('3d overdue');
+    expect(cls).toContain('text-red-400');
+  });
+
+  it('today: "Today", in red', async () => {
+    const [kind, cls, text] = when(await strip('2030-03-12'));
+    expect([kind, text]).toEqual(['today', 'Today']);
+    expect(cls).toContain('text-red-400');
+  });
+
+  it('tomorrow, a weekday within six days, then a short date: none of them red', async () => {
+    const tomorrow = when(await strip('2030-03-13'));
+    expect(tomorrow[2]).toBe('Tomorrow');
+    expect(tomorrow[1]).not.toContain('text-red');
+    // 2030-03-12 is a Tuesday: the 18th is the Monday six days on.
+    const weekday = when(await strip('2030-03-18'));
+    expect(weekday[2]).toBe('Mon');
+    expect(weekday[1]).not.toContain('text-red');
+    const date = when(await strip('2030-03-19'));
+    expect(date[2]).toMatch(/Mar\s*19/);
+    expect(date[1]).not.toContain('text-red');
+  });
+
+  it('is a fixed-width card that does not shrink in its row, with the whole title on hover', async () => {
+    const long = 'Draft the homepage copy and send it to the whole team for review';
+    const html = await render({ ...base, title: long }, { cardProps: { relativeTo: '2030-03-12', onOpen: noop, fixedWidth: 300 } });
+    const card = html.match(/<div data-deadline-card="u1"[^>]*>/)[0];
+    expect(card).toContain('width:300px');
+    expect(card).toContain('flex-shrink-0');
+    expect(card).toContain(`title="${long}"`);
+    expect(card).not.toContain('title="Edit"');
+    // The title itself stays one line, cut with an ellipsis.
+    expect(html).toMatch(/<span class="[^"]*truncate[^"]*">Draft the homepage/);
+  });
+
+  it('lets the project pill give way in a fixed-width card, and keeps the rest of the card', async () => {
+    const html = await strip('2030-03-20');
+    const pill = html.match(/<span class="([^"]*)"[^>]*title="Home admin"/)[1];
+    expect(pill).toContain('min-w-0');
+    expect(pill).not.toContain('flex-shrink-0');
+    expect(html).toMatch(/lucide-calendar-clock/);
+    expect(html).toContain('30m');
+    expect(scheduleButton(html)).toContain('lucide-calendar-plus');
+  });
+
+  it('SCHED\'s own card is unchanged: full width, the pill does not shrink', async () => {
+    const html = await render(base, { projects: [{ id: 'p1', title: 'Home admin' }] });
+    const card = html.match(/<div data-deadline-card="u1"[^>]*>/)[0];
+    expect(card).not.toContain('width:');
+    expect(html.match(/<span class="([^"]*)"[^>]*title="Home admin"/)[1]).toContain('flex-shrink-0');
+    expect(when(html)).toEqual([]);
   });
 });
