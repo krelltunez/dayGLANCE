@@ -149,6 +149,8 @@ export default class DayGlanceBridgePlugin extends Plugin {
   // One nudge per offer appearance: reset when the file disappears, so a
   // fresh offer (re-pair) nudges again but a sitting one doesn't nag.
   private offerNoticed = false;
+  // Kept so a pairing changed outside the tab reaches it (pairingChanged).
+  private settingTab: BridgeSettingTab | null = null;
 
   async onload(): Promise<void> {
     this.data = ((await this.loadData()) as BridgeData | null) ?? {};
@@ -336,6 +338,7 @@ export default class DayGlanceBridgePlugin extends Plugin {
         // Beat immediately so dayGLANCE's pairing panel confirms
         // without waiting out the interval.
         await this.writeHeartbeat();
+        this.settingTab?.pairingChanged();
       },
       unpair: () => this.unpair(),
       // Same action as the "Sync now" command below — one behavior, two doors.
@@ -389,7 +392,8 @@ export default class DayGlanceBridgePlugin extends Plugin {
         this.transport.adoptTick();
       },
     };
-    this.addSettingTab(new BridgeSettingTab(host));
+    this.settingTab = new BridgeSettingTab(host);
+    this.addSettingTab(this.settingTab);
 
     this.addCommand({
       id: 'enter-pairing-code',
@@ -466,6 +470,7 @@ export default class DayGlanceBridgePlugin extends Plugin {
       this.agenda.notifyViewerChanged();
       await this.writeHeartbeat();
       void this.transport.drain();
+      this.settingTab?.pairingChanged();
     }
     this.applyEditorHiding();
     this.transport.scopeChanged();
@@ -507,6 +512,7 @@ export default class DayGlanceBridgePlugin extends Plugin {
     await this.saveData(this.data);
     this.transport.recordOwnSeq(await publishPairingMeta(null, previous).catch(() => null));
     await this.writeHeartbeat();
+    this.settingTab?.pairingChanged();
     new Notice('dayGLANCE bridge: unpaired. Also revoke the device token on your GLANCEvault server. Unpairing only forgets the local credentials.');
   }
 
