@@ -58,6 +58,12 @@ export function updateTaskLines(lines: string[], opts: {
   completedAt?: string | null;
   completionFormat?: 'tasks' | 'dataview' | null;
 }): boolean;
+/** A task's line to `- [-]` (cancelled) or back to `- [ ]`; only the checkbox changes. Mutates `lines`. */
+export function setTaskLineCancelled(lines: string[], opts: {
+  obsidianRawTitle?: string | null;
+  blockId?: string | null;
+  cancelled?: boolean;
+}): boolean;
 export function parseTasksFromMarkdown(
   content: string, dateStr: string, seenBlockIds?: Set<string>,
   opts?: { notePath?: string | null; completedSince?: string | null },

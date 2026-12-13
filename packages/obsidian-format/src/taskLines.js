@@ -322,6 +322,58 @@ export function updateTaskLines(lines, { obsidianRawTitle, completed, startTime,
 }
 
 /**
+ * Mark a task's line cancelled (`- [ ]` → `- [-]`) or open again.
+ *
+ * `- [-]` is the checkbox Obsidian's task tooling reads as cancelled, and it
+ * is not a task to this package: every matcher here takes `[ ]` and `[x]`
+ * only, so a cancelled line is never parsed, stamped, sorted or rewritten.
+ * That is the point. The line stays in the user's note, with its indent, its
+ * text, its block id and whatever is nested under it, and stops being a task
+ * dayGLANCE holds (Log as missed, docs/missed-tasks-log.md).
+ *
+ * Only the checkbox changes: the rest of the line is kept byte for byte, so
+ * opening it again gives back exactly the line that was cancelled.
+ *
+ * Matching is updateTaskLines's: by block id when the task has one, else an
+ * untagged line whose bare title is the task's. A completed line is never
+ * cancelled: `[x]` is the vault saying the task was done.
+ *
+ * @param {string[]} lines  mutated in place
+ * @returns {boolean} whether any line changed
+ */
+export function setTaskLineCancelled(lines, { obsidianRawTitle = null, blockId = null, cancelled = true } = {}) {
+  const from = cancelled ? ' ' : '-';
+  const to = cancelled ? '-' : ' ';
+  const boxed = (line) => {
+    const m = line.match(/^(\s*- \[)([ -])(\]\s+)(.+)$/);
+    return m && m[2] === from ? m : null;
+  };
+  const flip = (i, m) => { lines[i] = `${m[1]}${to}${m[3]}${m[4]}`; };
+
+  let changed = false;
+  if (blockId) {
+    for (let i = 0; i < lines.length; i++) {
+      const m = boxed(lines[i]);
+      if (!m || splitBlockId(m[4]).blockId !== blockId) continue;
+      flip(i, m);
+      changed = true;
+    }
+    if (changed) return true;
+  }
+  if (typeof obsidianRawTitle !== 'string' || !obsidianRawTitle) return false;
+  for (let i = 0; i < lines.length; i++) {
+    const m = boxed(lines[i]);
+    if (!m) continue;
+    const { text: body, blockId: lineId } = splitBlockId(m[4]);
+    if (lineId) continue; // tagged line: some other task's
+    if (stripLinePrefixes(body).bareTitle !== obsidianRawTitle) continue;
+    flip(i, m);
+    changed = true;
+  }
+  return changed;
+}
+
+/**
  * Parse tasks from Obsidian markdown content.
  *
  * Recognised patterns (in priority order):

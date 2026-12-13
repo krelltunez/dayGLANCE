@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseTasksFromMarkdown, legacyObsidianId, updateTaskLines, stampUntaggedTaskLines, planStampInsertions, splitNoteLines } from './index.js';
+import { parseTasksFromMarkdown, legacyObsidianId, updateTaskLines, stampUntaggedTaskLines, planStampInsertions, splitNoteLines, setTaskLineCancelled, applyBridgeIntent } from './index.js';
 
 // Tasks-metadata PARSE-MAPPING pins, beside the grammar (moved from
 // dayGLANCE's obsidian.tasksMetadataRead.test.js in the format-package
@@ -166,5 +166,68 @@ describe('CRLF notes (audit low, 2026-09-06)', () => {
       expect(p.fromCh).toBe(p.toCh);
       expect(splitNoteLines(CRLF).lines[p.line]).toHaveLength(p.toCh);
     }
+  });
+});
+
+// Log as missed on a vault task (docs/missed-tasks-log.md): the line is
+// marked cancelled where it stands. A cancelled line is not a task to this
+// package, which is what takes the task out of dayGLANCE without deleting
+// the user's text.
+describe('setTaskLineCancelled and the task_cancel intent', () => {
+  const NOTE = '# Day\n\n## Tasks\n- [ ] 07:00-07:30 Morning run ^dg-aaaa1111\n    - bring water\n- [ ] Call the bank\n- [x] Standup ^dg-bbbb2222\n';
+  const cancel = (over = {}) => ({ type: 'task_cancel', path: '2026-12-08.md', blockId: 'aaaa1111', obsidianRawTitle: 'Morning run', cancelled: true, ...over });
+
+  it('changes only the checkbox of the line carrying the block id', () => {
+    const out = applyBridgeIntent(NOTE, cancel());
+    expect(out.changed).toBe(true);
+    expect(out.text).toBe(NOTE.replace('- [ ] 07:00-07:30 Morning run', '- [-] 07:00-07:30 Morning run'));
+  });
+
+  it('a cancelled line is no task: the parser, the stamper and a state write all pass it by', () => {
+    const { text } = applyBridgeIntent(NOTE, cancel());
+    const parsed = parseTasksFromMarkdown(text, '2026-12-08');
+    const titles = [...parsed.scheduledTasks, ...parsed.inboxTasks].map((t) => t.obsidianRawTitle);
+    expect(titles).toEqual(expect.arrayContaining(['Call the bank', 'Standup']));
+    expect(titles).not.toContain('Morning run');
+    expect(planStampInsertions(text, '2026-12-08').some((p) => /Morning run/.test(JSON.stringify(p)))).toBe(false);
+    const lines = splitNoteLines(text).lines;
+    expect(updateTaskLines(lines, { obsidianRawTitle: 'Morning run', completed: true, startTime: '07:00', duration: 30, blockId: 'aaaa1111' })).toBe(false);
+  });
+
+  it('opening it again gives back the note byte for byte', () => {
+    const cancelled = applyBridgeIntent(NOTE, cancel()).text;
+    const reopened = applyBridgeIntent(cancelled, cancel({ cancelled: false }));
+    expect(reopened.changed).toBe(true);
+    expect(reopened.text).toBe(NOTE);
+  });
+
+  it('is idempotent both ways, and a missing note or line changes nothing', () => {
+    const cancelled = applyBridgeIntent(NOTE, cancel()).text;
+    expect(applyBridgeIntent(cancelled, cancel())).toEqual({ text: cancelled, changed: false });
+    expect(applyBridgeIntent(NOTE, cancel({ cancelled: false }))).toEqual({ text: NOTE, changed: false });
+    expect(applyBridgeIntent(null, cancel())).toEqual({ text: null, changed: false });
+    expect(applyBridgeIntent(NOTE, cancel({ blockId: 'zzzz9999', obsidianRawTitle: 'No such task' }))).toEqual({ text: NOTE, changed: false });
+  });
+
+  it('an untagged line is matched by its bare title, past its time prefix; a tagged line with that title is another task', () => {
+    const plain = '- [ ] 09:00 Call the bank\n- [ ] Call the bank ^dg-cccc3333\n';
+    const out = applyBridgeIntent(plain, cancel({ blockId: null, obsidianRawTitle: 'Call the bank' }));
+    expect(out.text).toBe('- [-] 09:00 Call the bank\n- [ ] Call the bank ^dg-cccc3333\n');
+  });
+
+  it('a task whose line lost its token is still found by title', () => {
+    const lines = ['- [ ] Morning run'];
+    expect(setTaskLineCancelled(lines, { blockId: 'aaaa1111', obsidianRawTitle: 'Morning run' })).toBe(true);
+    expect(lines).toEqual(['- [-] Morning run']);
+  });
+
+  it('never cancels a completed line: the vault says it was done', () => {
+    expect(applyBridgeIntent(NOTE, cancel({ blockId: 'bbbb2222', obsidianRawTitle: 'Standup' }))).toEqual({ text: NOTE, changed: false });
+  });
+
+  it('keeps the indent and CRLF endings', () => {
+    const crlf = '## Tasks\r\n  - [ ] Morning run ^dg-aaaa1111\r\n- [ ] Other\r\n';
+    const out = applyBridgeIntent(crlf, cancel());
+    expect(out.text).toBe('## Tasks\r\n  - [-] Morning run ^dg-aaaa1111\r\n- [ ] Other\r\n');
   });
 });
