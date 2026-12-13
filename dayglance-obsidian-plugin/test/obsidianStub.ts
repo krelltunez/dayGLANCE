@@ -414,6 +414,26 @@ export class DropdownComponent {
   onChange(fn: (v: string) => void): this { this.change = fn; return this; }
   select(v: string): void { this.value = v; this.change?.(v); }
 }
+export class ToggleComponent {
+  value = false;
+  private change: ((v: boolean) => void) | null = null;
+  setValue(v: boolean): this { this.value = v; return this; }
+  onChange(fn: (v: boolean) => void): this { this.change = fn; return this; }
+  /** A user's flip. */
+  flip(): void { this.value = !this.value; this.change?.(this.value); }
+}
+
+// ── the app version, as requireApiVersion() sees it ─────────────────────────
+// The newest by default. A test of what the plugin does on an older Obsidian
+// sets it, and puts it back.
+const NEWEST_API_VERSION = '1.16.0';
+let apiVersion = NEWEST_API_VERSION;
+export function __setApiVersion(v: string | null): void { apiVersion = v ?? NEWEST_API_VERSION; }
+export function requireApiVersion(v: string): boolean {
+  const [a, b] = [apiVersion, v].map((x) => x.split('.').map(Number));
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return true;
+}
 
 export class Modal {
   contentEl = new StubElement();
@@ -426,27 +446,68 @@ export class Modal {
 }
 export class FuzzySuggestModal<T> extends Modal { getItems(): T[] { return []; } getItemText(_i: T): string { return ''; } onChooseItem(_i: T): void {} }
 export class Plugin { constructor(public app: App, public manifest: unknown) {} }
-export class PluginSettingTab { containerEl = {} as any; constructor(public app: App, public plugin: Plugin) {} }
+/**
+ * A settings tab as Obsidian 1.13.0 and later treat one: update() asks for
+ * the definitions, keeps them (the search index is built from these) and,
+ * when there are any, draws the tab from them WITHOUT calling display().
+ * Before 1.13.0 Obsidian calls display() and nothing else: a test of that
+ * calls display() itself.
+ *
+ * The row handed to a `render` definition is bare, with no name and no
+ * description on it. Obsidian's documentation does not say which it is, and
+ * this is the case a plugin could get wrong.
+ */
+export class PluginSettingTab {
+  containerEl = new StubElement();
+  settingItems: any[] = [];
+  updates = 0;
+  constructor(public app: App, public plugin: Plugin) {}
+  getSettingDefinitions(): any[] { return []; }
+  display(): void {}
+  update(): void {
+    this.updates++;
+    this.settingItems = this.getSettingDefinitions();
+    if (this.settingItems.length === 0) { this.display(); return; }
+    this.containerEl.empty();
+    const draw = (el: StubElement, def: any): void => {
+      const setting = new Setting(el);
+      if (typeof def.render === 'function') def.render(setting);
+      else setting.setName(def.name).setDesc(def.desc ?? '');
+    };
+    for (const item of this.settingItems) {
+      if (item.type !== 'group') { draw(this.containerEl, item); continue; }
+      const group = this.containerEl.createDiv({ cls: 'setting-group' });
+      group.createDiv({ cls: 'setting-group-heading', text: item.heading ?? '' });
+      for (const def of item.items ?? []) draw(group, def);
+    }
+  }
+}
+type SettingComponent = ButtonComponent | TextComponent | TextAreaComponent | DropdownComponent | ToggleComponent;
 /** A settings row: records its name and the components it was given, and hands each to its callback. */
 export class Setting {
   settingEl: StubElement;
+  infoEl: StubElement;
   name = '';
   desc = '';
   disabled = false;
-  components: Array<ButtonComponent | TextComponent | TextAreaComponent | DropdownComponent> = [];
+  heading = false;
+  components: SettingComponent[] = [];
   constructor(el: unknown) {
     this.settingEl = el instanceof StubElement ? el.createDiv({ cls: 'setting-item' }) : new StubElement();
+    this.infoEl = this.settingEl.createDiv({ cls: 'setting-item-info' });
     (this.settingEl as any).setting = this;
   }
   setName(n: string): this { this.name = String(n); return this; }
   setDesc(d: string): this { this.desc = String(d); return this; }
+  setClass(c: string): this { this.settingEl.addClass(c); return this; }
+  setHeading(): this { this.heading = true; return this; }
   setDisabled(d: boolean): this { this.disabled = d; return this; }
-  private add<C extends ButtonComponent | TextComponent | TextAreaComponent | DropdownComponent>(c: C, cb?: (c: C) => unknown): this { this.components.push(c); cb?.(c); return this; }
+  private add<C extends SettingComponent>(c: C, cb?: (c: C) => unknown): this { this.components.push(c); cb?.(c); return this; }
   addText(cb?: (c: TextComponent) => unknown): this { return this.add(new TextComponent(), cb); }
   addTextArea(cb?: (c: TextAreaComponent) => unknown): this { return this.add(new TextAreaComponent(), cb); }
   addDropdown(cb?: (c: DropdownComponent) => unknown): this { return this.add(new DropdownComponent(), cb); }
   addButton(cb?: (c: ButtonComponent) => unknown): this { return this.add(new ButtonComponent(), cb); }
-  addToggle(): this { return this; }
+  addToggle(cb?: (c: ToggleComponent) => unknown): this { return this.add(new ToggleComponent(), cb); }
 }
 /** Every Setting row under an element, in order. */
 export const settingsIn = (el: StubElement): Setting[] => el.findAll('setting-item').map((e) => (e as any).setting as Setting);

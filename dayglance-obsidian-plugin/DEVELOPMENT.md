@@ -260,6 +260,15 @@ touches the plugin, so a new warning fails it: fix it, or settle it in
 though they run on it, so without the setting every install prints a page of
 peer warnings.
 
+The settings tab (`src/settingsTab.ts`) is one list of rows shown two ways.
+Obsidian 1.13.0 and later draw it from `getSettingDefinitions()` and index
+those rows for settings search; earlier versions, which the plugin still
+supports, call `display()`. Both are built from `sections()`, so add or
+change a row there and nowhere else. To redraw after a change use the tab's
+`refresh()`, never `display()`, which redraws nothing from 1.13.0.
+`test/settingsTab.test.ts` holds the two to the same rows; how they look is
+a manual check in an Obsidian on each side of 1.13.0.
+
 A build is three files, and all three ship: `main.js`, `manifest.json` and
 `styles.css`. The CSS is not in `main.js` (0.9.4 moved it out of the
 `<style>` elements the code used to inject), so a copy without `styles.css`

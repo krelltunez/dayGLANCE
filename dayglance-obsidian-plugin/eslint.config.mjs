@@ -40,15 +40,15 @@ export default defineConfig([
     },
   },
   // The settings tab supports Obsidian from 1.7.2 (manifest.json's
-  // minAppVersion), but what replaces its two deprecated calls only exists
-  // from 1.13.0: getSettingDefinitions() for display(), setDestructive() for
-  // setWarning(). Exempt exactly those, here, because Obsidian's rules forbid
-  // an inline disable; any other deprecation still warns. Remove this block
-  // when minAppVersion reaches 1.13.0 and the tab moves to the declarative API.
+  // minAppVersion). It implements getSettingDefinitions() for 1.13.0 and
+  // later, and keeps display() for the versions before it, which have nothing
+  // else; setDestructive(), which replaces setWarning(), is from 1.13.0 too.
+  // Exempt exactly those two deprecations, here, because Obsidian's rules
+  // forbid an inline disable; any other deprecation still warns. Remove this
+  // block when minAppVersion reaches 1.13.0 and display() goes.
   {
     files: ['src/settingsTab.ts'],
     rules: {
-      'obsidianmd/settings-tab/prefer-setting-definitions': 'off',
       '@typescript-eslint/no-deprecated': ['warn', {
         allow: [
           { from: 'package', package: 'obsidian', name: ['display', 'setWarning'] },
