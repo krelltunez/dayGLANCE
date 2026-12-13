@@ -130,6 +130,15 @@ body.using-pointer a:focus-visible {
 /* …and on the Projects tab's deadline strip (ProjectDeadlineStrip.jsx) */
 .deadline-strip-scroll::-webkit-scrollbar { display: none; }
 
+/* A #tag inside a title (TITLE_TAG_CLASS, utils/textFormatting.jsx): three
+   quarters of the title's own colour. Not `opacity`: that gives the span a
+   paint layer, and a layered tag hidden past the title's "…" widens the drag
+   image of the card it is in. An engine without color-mix keeps the opacity. */
+.title-tag { color: color-mix(in srgb, currentColor 75%, transparent); }
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .title-tag { opacity: 0.75; }
+}
+
 /* Dark mode scrollbar — applied when html.dark is active */
 .dark ::-webkit-scrollbar-track { background: #1f2937; }
 .dark ::-webkit-scrollbar-thumb { background: #4b5563; }

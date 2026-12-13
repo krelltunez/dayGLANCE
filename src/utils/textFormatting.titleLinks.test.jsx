@@ -1,7 +1,9 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { renderTitle, renderTitleWithoutTags, renderTitleWithoutWikilinks, renderTitleWithNoteLinks } from './textFormatting.jsx';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { renderTitle, renderTitleWithoutTags, renderTitleWithoutWikilinks, renderTitleWithNoteLinks, TITLE_TAG_CLASS } from './textFormatting.jsx';
 import { splitTitleLinks, stripMarkdownLinks, stripWikilinks, stripWikilinksAndTags } from './taskUtils.js';
 
 // A web link in a title used to print raw: "[dayGLANCE#1840](https://…)" on
@@ -43,7 +45,7 @@ describe('titles without a link surface', () => {
   it('a title with no link renders exactly as before', () => {
     expect(renderTitleWithoutTags('Plan trip [[Trip notes]] #travel')).toBe('Plan trip');
     expect(renderTitleWithoutWikilinks('Plan trip [[Trip notes]] #travel')).toBe('Plan trip #travel');
-    expect(html(renderTitle('Plain #tag'))).toBe('<div>Plain <span class="text-xs italic opacity-75">#tag</span></div>');
+    expect(html(renderTitle('Plain #tag'))).toBe('<div>Plain <span class="text-xs italic title-tag">#tag</span></div>');
   });
 });
 
@@ -68,7 +70,7 @@ describe('titles render their links', () => {
   it('renderTitle keeps its tag styling around a link', () => {
     const out = html(renderTitle(`[Spec](${PR}) #work`));
     expect(out).toContain('>Spec</a>');
-    expect(out).toContain('<span class="text-xs italic opacity-75">#work</span>');
+    expect(out).toContain('<span class="text-xs italic title-tag">#work</span>');
   });
 
   it('the imported-event title keeps its tags and links its URL', () => {
@@ -82,5 +84,34 @@ describe('titles render their links', () => {
     expect(out).toContain('>Spec</a>');
     expect(out).toMatch(/<a[^>]*-webkit-app-region:no-drag/);
     expect(out).toContain('Trip notes');
+  });
+});
+
+// Chromium sizes a drag image from the dragged element's box plus every
+// descendant that has a paint layer, clipped or not. A #tag hidden past a
+// truncated title's "…" lies beyond the card's edge, so a tag with a layer of
+// its own (opacity makes one) widened the picture of a dragged project card
+// into the card beside it. Seen with a real drag in a headed browser; here
+// the tag is held to a style that makes no layer.
+describe("a #tag in a title makes no paint layer", () => {
+  const LAYER_MAKERS = /(^|[\s:])(opacity-|relative|absolute|fixed|sticky|transform|scale-|rotate-|translate-|skew-|filter|blur|backdrop-|mix-blend-|isolate|will-change-|z-)/;
+
+  it('in renderTitle and in renderTitleWithNoteLinks', () => {
+    expect(TITLE_TAG_CLASS).not.toMatch(LAYER_MAKERS);
+    for (const out of [html(renderTitle('Review pricing #obsidian')), html(renderTitleWithNoteLinks('Review pricing [[Notes]] #obsidian', () => {}))]) {
+      const tag = out.match(/<span class="([^"]*)">#obsidian<\/span>/);
+      expect(tag).not.toBeNull();
+      expect(tag[1]).toBe(TITLE_TAG_CLASS);
+    }
+  });
+
+  it('is fainter through its colour; opacity only where color-mix is missing', () => {
+    const css = readFileSync(fileURLToPath(new URL('../index.css', import.meta.url)), 'utf8');
+    const rules = [...css.matchAll(/\.title-tag\s*\{([^}]*)\}/g)].map((m) => m[1].trim());
+    expect(rules).toHaveLength(2);
+    expect(rules[0]).toBe('color: color-mix(in srgb, currentColor 75%, transparent);');
+    // The second rule is the fallback, and it is inside the @supports not.
+    const fallback = css.match(/@supports not \(color: color-mix\([^)]*\)\)\s*\{\s*\.title-tag\s*\{([^}]*)\}\s*\}/);
+    expect(fallback?.[1].trim()).toBe('opacity: 0.75;');
   });
 });

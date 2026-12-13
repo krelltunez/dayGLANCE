@@ -420,6 +420,14 @@ const withTitleLinks = (title, renderText, strip) => {
 // answer, the note's name, rather than rendering blank.
 export const renderTitle = (title) => withTitleLinks(title, renderTitleText);
 
+// A #tag in a title is fainter through its COLOUR (.title-tag, index.css),
+// never through `opacity`. opacity gives the span a paint layer of its own, and
+// Chromium sizes a drag image from the dragged element's box plus every
+// layered descendant, clipped or not. A tag cut off by the title's "…" still
+// lies out there to the right, so it widened the picture of a dragged project
+// card into the card beside it.
+export const TITLE_TAG_CLASS = 'text-xs italic title-tag';
+
 const renderTitleText = (title) => {
   const raw = title || '';
   let stripped = raw.replace(/\[\[[^\]]+\]\]/g, '');
@@ -427,7 +435,7 @@ const renderTitleText = (title) => {
   const parts = stripped.split(/(#\p{L}[\p{L}\p{N}_]*)/gu);
   return parts.map((part, i) => {
     if (part.match(/^#\p{L}[\p{L}\p{N}_]*$/u)) {
-      return <span key={i} className="text-xs italic opacity-75">{part}</span>;
+      return <span key={i} className={TITLE_TAG_CLASS}>{part}</span>;
     }
     return part;
   });
