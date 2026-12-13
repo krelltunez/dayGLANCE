@@ -17,7 +17,7 @@ dayGLANCE can already read and write a vault folder without this plugin. The plu
 
 - **dayGLANCE**, free on the web at [dayglance.app](https://dayglance.app) or self-hosted, and in the desktop and mobile apps.
 - **A self-hosted GLANCEvault server**, dayGLANCE's sync server, with dayGLANCE syncing to it. The plugin talks to the same server. There is no hosted GLANCEvault and no account with the plugin's author.
-- Obsidian 1.7.2 or later, on desktop or mobile. Live updates use a persistent connection on desktop; on mobile the plugin checks every 30 seconds while Obsidian is open.
+- Obsidian 1.13.0 or later, on desktop or mobile. Live updates use a persistent connection on desktop; on mobile the plugin checks every 30 seconds while Obsidian is open.
 
 ## Setup
 

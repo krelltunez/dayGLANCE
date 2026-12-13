@@ -260,14 +260,17 @@ touches the plugin, so a new warning fails it: fix it, or settle it in
 though they run on it, so without the setting every install prints a page of
 peer warnings.
 
-The settings tab (`src/settingsTab.ts`) is one list of rows shown two ways.
-Obsidian 1.13.0 and later draw it from `getSettingDefinitions()` and index
-those rows for settings search; earlier versions, which the plugin still
-supports, call `display()`. Both are built from `sections()`, so add or
-change a row there and nowhere else. To redraw after a change use the tab's
-`refresh()`, never `display()`, which redraws nothing from 1.13.0.
-`test/settingsTab.test.ts` holds the two to the same rows; how they look is
-a manual check in an Obsidian on each side of 1.13.0.
+The settings tab (`src/settingsTab.ts`) is declared, not drawn (1.3.0, which
+raised `minAppVersion` to Obsidian 1.13.0 for it): `getSettingDefinitions()`
+returns the rows, Obsidian draws them and indexes them for settings search,
+and there is no `display()`. A plain value is a `control`, read and written
+through `getControlValue` / `setControlValue`, which map each key to the
+plugin's own storage; a row with a flow (a button, a code to check, a text
+field that must not save while it is typed) is drawn by hand with `row()`.
+To redraw after the set of rows changes call `update()`. A new row needs a
+name and a description, which are what search matches.
+`test/settingsTab.test.ts` covers what search is given and what each control
+does; how the tab looks is a manual check in Obsidian.
 
 A build is three files, and all three ship: `main.js`, `manifest.json` and
 `styles.css`. The CSS is not in `main.js` (0.9.4 moved it out of the
