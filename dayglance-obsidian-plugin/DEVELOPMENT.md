@@ -260,7 +260,7 @@ touches the plugin, so a new warning fails it: fix it, or settle it in
 though they run on it, so without the setting every install prints a page of
 peer warnings.
 
-The settings tab (`src/settingsTab.ts`) is declared, not drawn (1.3.0, which
+The settings tab (`src/settingsTab.ts`) is declared, not drawn (1.2.0, which
 raised `minAppVersion` to Obsidian 1.13.0 for it): `getSettingDefinitions()`
 returns the rows, Obsidian draws them and indexes them for settings search,
 and there is no `display()`. A plain value is a `control`, read and written
