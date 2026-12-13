@@ -109,6 +109,12 @@ describe('creating an unscheduled project task carries its deadline', () => {
     });
   });
 
+  it('keeps the duration set in the form', () => {
+    const { actions, writes, apply } = useActionsSetup({ newTask: draft({ duration: 75 }) });
+    actions.addTask(false);
+    expect(apply(writes.unscheduled, 'unscheduled')[0]).toMatchObject({ projectId: 'p1', duration: 75 });
+  });
+
   it('writes no deadline key when there is none', () => {
     const { actions, writes, apply } = useActionsSetup({ newTask: draft({ deadline: null }) });
     actions.addTask(false);

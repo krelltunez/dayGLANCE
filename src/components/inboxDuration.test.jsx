@@ -10,7 +10,7 @@ import { SyncContext } from '../context/SyncContext.jsx';
 import { TASK_COLORS } from '../utils/colorUtils.js';
 import { DEFAULT_TASK_DURATION_KEY } from '../utils/defaultTaskDuration.js';
 import useNewTaskInput from '../hooks/useNewTaskInput.js';
-import { DurationField } from './TaskTimeFields.jsx';
+import { DurationField, EndTimeField } from './TaskTimeFields.jsx';
 import DesktopNewTaskModal from './DesktopNewTaskModal.jsx';
 import MobileNewTaskModal from './MobileNewTaskModal.jsx';
 
@@ -81,7 +81,7 @@ function setup({ Modal, isMobile = false, editing = null, inbox = true }) {
     );
   });
   if (inbox) act(() => { state.setNewTask((prev) => ({ ...prev, title: 'Sort the receipts', openInInbox: true })); });
-  return { root, state: () => state };
+  return { root, state: () => state, set: (patch) => act(() => { state.setNewTask((prev) => ({ ...prev, ...patch })); }) };
 }
 
 describe('the desktop Inbox editor has a duration (#2367)', () => {
@@ -114,5 +114,50 @@ describe('a new task\'s form starts at the default task duration (#2367)', () =>
     stored[DEFAULT_TASK_DURATION_KEY] = '60';
     const p = setup({ Modal: DesktopNewTaskModal });
     expect(p.state().newTask.duration).toBe(60);
+  });
+});
+
+// A project task kept unscheduled is an Inbox task by the same rule, and its
+// editor is the scheduled form with "Unscheduled" ticked. That form greyed the
+// duration out with the start and the end, so such a task could not be given
+// a length at all.
+describe.each([
+  ['desktop', { Modal: DesktopNewTaskModal }],
+  ['phone', { Modal: MobileNewTaskModal, isMobile: true }],
+])('an unscheduled project task has a duration, %s', (_name, form) => {
+  const open = (patch = {}) => {
+    const p = setup({ ...form, inbox: false });
+    p.set({ title: 'Draft the brief', projectId: 'p1', keepUnscheduled: true, ...patch });
+    return p;
+  };
+  const duration = (p) => {
+    const fields = p.root.root.findAllByType(DurationField);
+    expect(fields).toHaveLength(1);
+    return fields[0];
+  };
+
+  it('the field is live, and setting it sets the task\'s length', () => {
+    const p = open();
+    expect(duration(p).props.disabled).toBe(false);
+    expect(duration(p).props.className).not.toContain('cursor-not-allowed');
+    act(() => { duration(p).props.onChange(75); });
+    expect(p.state().newTask.duration).toBe(75);
+  });
+
+  it('the end stays off: there is no start to count from', () => {
+    const p = open();
+    expect(p.root.root.findByType(EndTimeField).props.disabled).toBe(true);
+  });
+
+  it('All day ticked before Unscheduled does not lock it (the All day box is off by then)', () => {
+    const p = open({ isAllDay: true });
+    expect(duration(p).props.disabled).toBe(false);
+  });
+
+  it('a scheduled all-day task still has none', () => {
+    const p = open({ keepUnscheduled: false, isAllDay: true });
+    expect(duration(p).props.disabled).toBe(true);
+    p.set({ isAllDay: false });
+    expect(duration(p).props.disabled).toBe(false);
   });
 });
