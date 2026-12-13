@@ -11,6 +11,7 @@
 // What is faked: Obsidian (the stub), the vault server (in memory), and the
 // app's direct vault access (off: the plugin is authoritative throughout).
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
 import { App, TFile, __setRequestHandler } from 'obsidian';
 import { FakeGlanceVault } from './fakeGlanceVault';
@@ -22,6 +23,8 @@ import { getDbRootKey, hasDbRootKey as hasDbRootKeyDirect, encryptEntity, KEYCHE
 import { deriveBridgeSubkey, exportBridgeSubkey, normalizeScope, normalizeProjectNoteSettings, type VaultScope, type ProjectNoteSettings } from '@glance-apps/obsidian-format';
 
 export const VAULT_URL = 'https://vault.test';
+// The build under test names itself as main.ts does: by its manifest.
+export const PLUGIN_VERSION: string = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8')).version;
 
 // Captured at import time, BEFORE a test installs fake timers: real async
 // work (Web Crypto runs on Node's threadpool) lands only on a real
@@ -61,7 +64,7 @@ let generationCounter = 0;
 export interface PluginSide {
   app: App;
   transport: BridgeTransport;
-  data: { pairing?: BridgePairing; bridge?: BridgeState; scope?: VaultScope; projectNotes?: Partial<ProjectNoteSettings>; saves: number; deviceId?: string };
+  data: { pairing?: BridgePairing; bridge?: BridgeState; scope?: VaultScope; projectNotes?: Partial<ProjectNoteSettings>; saves: number; deviceId?: string; /** This copy's plugin build, when not the one in manifest.json (an older copy in the fleet). */ pluginVersion?: string };
   setScope(scope: Partial<VaultScope>): Promise<void>;
   /** Simulate a plugin reload: a fresh transport over the same data.json. */
   reload(): void;
@@ -146,6 +149,7 @@ export async function createScenario(): Promise<Scenario> {
     getScope: () => (data.scope ? normalizeScope(data.scope) : null),
     getProjectNotes: () => normalizeProjectNoteSettings(data.projectNotes ?? null),
     getViewer: () => pairing.userSyncId ?? null,
+    getPluginVersion: () => data.pluginVersion ?? PLUGIN_VERSION,
   });
   const boot = () => { transport = new BridgeTransport(host()); wireVaultEvents(app, transport); };
   boot();
@@ -174,6 +178,7 @@ export async function createScenario(): Promise<Scenario> {
         getScope: () => (other.scope ? normalizeScope(other.scope) : null),
         getProjectNotes: () => normalizeProjectNoteSettings(other.projectNotes ?? null),
         getViewer: () => pairing.userSyncId ?? null,
+        getPluginVersion: () => other.pluginVersion ?? PLUGIN_VERSION,
       } as unknown as ConstructorParameters<typeof BridgeTransport>[0]);
       return { transport: t, data: other, shutdown: () => t.shutdown() };
     },

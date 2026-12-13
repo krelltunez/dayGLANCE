@@ -5,9 +5,11 @@ import { dailyNotesSyncable } from '../utils/dailyNotesStore.js';
 import { skipOccurrence, restoreOccurrence, updateTemplate } from '../jobo/skipOccurrence.js';
 import {
   missedTarget, missedTargetKey, canLogMissed as canLogMissedAt, liveTarget, missedLogWrite, missedLogRoute,
-  binEntry, unbinEntry, appNoteText,
+  binEntry, unbinEntry, appNoteText, vaultLineOf,
 } from '../missedLog/core.js';
-import { appendMissedLine, removeMissedLine } from '../missedLog/routes.js';
+import { appendMissedLine, removeMissedLine, setVaultLineCancelled } from '../missedLog/routes.js';
+import { pluginCancelsLines, LINE_CANCEL_MIN_PLUGIN } from '../missedLog/pluginSupport.js';
+import { isLineRetired } from '../utils/obsidianBinRestore.js';
 
 // Log as missed (docs/missed-tasks-log.md, #2261): one line in the planned
 // day's note, then the task out of the way, as one undo step.
@@ -23,7 +25,19 @@ import { appendMissedLine, removeMissedLine } from '../missedLog/routes.js';
 // So an action taken then is held, in memory only, and applied once its
 // route is ready; if the notes cannot be loaded this session, it is refused
 // and nothing changes. Through the Bridge nothing is held: the line travels
-// alone and needs no note here.
+// alone and needs no note here. Without Obsidian the hold also covers this
+// session's first sync pull (`syncSettled`): the app's copy of a note syncs
+// whole, newest wins, and a line added to a copy the pull was about to
+// replace would replace the other device's text instead.
+//
+// A TASK WITH A LINE IN THE VAULT (vaultLineOf). The vault decides whether
+// such a task exists: binned while its line is open, it is put back. So its
+// line is marked cancelled (`- [-]`) before the task is binned, and the bin
+// entry is marked so that an open line read from an older copy of the note
+// does not undo that (utils/obsidianBinRestore.js). Where the line cannot be
+// reached (no vault on this device, or a Bridge plugin from before it could
+// cancel a line) the action is refused and says why, rather than binning a
+// task the vault would return.
 
 export const MISSED_LOG_HEADING_KEY = 'dayglance-missed-log-heading';
 
@@ -70,6 +84,11 @@ export default function useMissedLog({
   dailyNotes, setDailyNotes, dataLoaded,
   obsidianConfig, dailyNoteTemplate, obsidianVaultHandleRef, bridgeHeartbeatRef,
   projects, pushUndoAction, setUndoToast, playUISound, t,
+  // Every sync tier that is on has pulled once this session (App.jsx;
+  // missedLog/core.js syncSettledFor). Absent: nothing to wait for.
+  syncSettled = () => true,
+  // The vault's plugin can mark a line cancelled (missedLog/pluginSupport.js).
+  pluginCanCancel = pluginCancelsLines,
   notesSyncable = dailyNotesSyncable,
   now = () => new Date(),
   io,
@@ -94,6 +113,7 @@ export default function useMissedLog({
     streamPosture: isStreamPosture(bridgeHeartbeatRef?.current),
     vaultHandle: obsidianVaultHandleRef?.current ?? null,
     notesState: notesStateOf(dataLoaded, notesSyncable),
+    syncSettled: syncSettled() !== false,
   });
 
   const routeDeps = () => ({
@@ -106,7 +126,7 @@ export default function useMissedLog({
 
   // The task half, and its inverse. One-off: to the Recycle Bin as Delete
   // stamps it, and back. Occurrence: Skip's own record and inverse.
-  function resolveTask(target, found) {
+  function resolveTask(target, found, { lineRetired = false } = {}) {
     if (target.kind === 'occurrence') {
       const at = completionTimestamp(now());
       const lastModified = now().toISOString();
@@ -114,12 +134,16 @@ export default function useMissedLog({
         (template) => skipOccurrence(template, target.date, { at, lastModified })) || prev);
       return { at };
     }
-    const entry = binEntry(found.task, { fromInbox: target.fromInbox, nowMs: now().getTime() });
+    const entry = binEntry(found.task, { fromInbox: target.fromInbox, nowMs: now().getTime(), lineRetired });
     setRecycleBin((prev) => [...prev.filter((row) => !sameId(row.id, entry.id)), entry]);
     if (target.fromInbox) setUnscheduledTasks((prev) => prev.filter((row) => !sameId(row.id, entry.id)));
     else setTasks((prev) => prev.filter((row) => !sameId(row.id, entry.id)));
     return { binnedAt: entry.deletedAt };
   }
+
+  // Whether the bin entry this action made is still there to restore.
+  const canUnresolve = (target, resolved) => target.kind === 'occurrence'
+    || (live.current.recycleBin || []).some((row) => sameId(row.id, target.id) && row.deletedAt === resolved.binnedAt);
 
   function unresolveTask(target, resolved) {
     if (target.kind === 'occurrence') {
@@ -141,7 +165,21 @@ export default function useMissedLog({
   }
 
   const changedMessage = () => say('missedLog.changed');
-  const failedMessage = (reason) => say(reason === 'queue' ? 'missedLog.failedQueue' : reason === 'empty' ? 'missedLog.failedEmpty' : 'missedLog.failed');
+  const FAILED = { queue: 'missedLog.failedQueue', empty: 'missedLog.failedEmpty', missing: 'missedLog.failedMissing', vault: 'missedLog.needsVault' };
+  const failedMessage = (reason) => say(FAILED[reason] || 'missedLog.failed');
+
+  // The task's own line in the vault, for a one-off task that has one.
+  const lineOf = (target, found) => (target.kind === 'task' ? vaultLineOf(found.task, live.current.obsidianConfig) : null);
+  // Why the line cannot be cancelled by `via`, or null when it can be tried.
+  const lineBlocked = (line, via) => {
+    if (!line) return null;
+    if (via === 'app') return say('missedLog.needsVault');
+    // A line in a project's note is the plugin's to write: the direct
+    // writers reach daily notes only (setVaultLineCancelled).
+    if (via === 'direct' && (line.isNoteTask || !line.date)) return say('missedLog.needsVault');
+    if (via === 'bridge' && !pluginCanCancel()) return say('missedLog.needsPlugin', { version: LINE_CANCEL_MIN_PLUGIN });
+    return null;
+  };
 
   /**
    * Write the line by `via`, then change the task: { ok, write, resolved }
@@ -151,6 +189,11 @@ export default function useMissedLog({
   async function apply(target, reason, via) {
     const before = liveTarget(target, live.current);
     if (!before) return { ok: false, message: changedMessage() };
+    // A vault task whose line cannot be reached from here: nothing is
+    // written, since the vault would put the task back.
+    const line = lineOf(target, before);
+    const blocked = lineBlocked(line, via);
+    if (blocked) return { ok: false, message: blocked };
     const heading = missedLogHeadingForWrite(t);
     const write = missedLogWrite(target, before, {
       reason, heading,
@@ -169,6 +212,23 @@ export default function useMissedLog({
       await removeMissedLine(via, write, routeDeps());
       return { ok: false, message: changedMessage() };
     }
+    // The task's own line, marked cancelled before the task goes: a line
+    // left open would bring the task back. If it cannot be, the missed line
+    // is taken back where it can be and the task is left alone.
+    if (line) {
+      const cancelled = await setVaultLineCancelled(via, line, true, routeDeps());
+      if (!cancelled.ok) {
+        await removeMissedLine(via, write, routeDeps());
+        return { ok: false, message: failedMessage(cancelled.reason) };
+      }
+      const still = liveTarget(target, live.current);
+      if (!still) {
+        await setVaultLineCancelled(via, line, false, routeDeps());
+        await removeMissedLine(via, write, routeDeps());
+        return { ok: false, message: changedMessage() };
+      }
+      return { ok: true, write, resolved: { ...resolveTask(target, still, { lineRetired: true }), line } };
+    }
     return { ok: true, write, resolved: resolveTask(target, after) };
   }
 
@@ -179,6 +239,16 @@ export default function useMissedLog({
   function pushStep(target, reason, title, state) {
     pushUndoAction?.({
       undo: async () => {
+        // A vault task's line is opened again before the task comes back,
+        // so the task is never live beside a cancelled line (the vault
+        // would remove it again). Asked only while the task is still this
+        // action's to restore.
+        const line = state.resolved?.line;
+        if (line) {
+          if (!canUnresolve(target, state.resolved)) return { ok: false, message: changedMessage() };
+          const reopened = await setVaultLineCancelled(state.via, line, false, routeDeps());
+          if (!reopened.ok) return { ok: false, message: failedMessage(reopened.reason) };
+        }
         if (!unresolveTask(target, state.resolved)) return { ok: false, message: changedMessage() };
         const removed = await removeMissedLine(state.via, state.write, routeDeps());
         const message = removed.removed ? say('missedLog.undone', { title })
@@ -228,7 +298,10 @@ export default function useMissedLog({
       const next = [...heldRef.current, action];
       heldRef.current = next;
       setHeld(next);
-      setUndoToast?.({ message: say('missedLog.waiting', { title: action.title }) });
+      // Held for this session's first sync, not for the notes: say which.
+      const forSync = via === 'wait' && !obsidianConfig?.enabled
+        && notesStateOf(dataLoaded, notesSyncable) === 'ready';
+      setUndoToast?.({ message: say(forSync ? 'missedLog.waitingSync' : 'missedLog.waiting', { title: action.title }) });
       return 'held';
     }
     runningRef.current = true;
@@ -255,8 +328,9 @@ export default function useMissedLog({
     run(action, via).finally(() => { runningRef.current = false; drain(); });
   }
 
-  // The notes loading re-renders; the vault reconnecting does not (refs), so
-  // a hold also looks again every two seconds while it waits.
+  // The notes loading re-renders; the vault reconnecting and a first sync
+  // finishing do not (refs), so a hold also looks again every two seconds
+  // while it waits.
   useEffect(() => { drain(); });
   useEffect(() => {
     if (held.length === 0) return undefined;
@@ -275,9 +349,29 @@ export default function useMissedLog({
     return target ? missedTargetKey(target) : null;
   };
 
+  /**
+   * A task restored from the Recycle Bin whose vault line this action
+   * cancelled: the line is opened again, or the vault, which holds no open
+   * line for it, would remove the task once more. Best effort and silent:
+   * the restore is the user's, and a line that has changed since is theirs.
+   */
+  function reopenVaultLine(entry) {
+    if (!isLineRetired(entry)) return;
+    const line = vaultLineOf(entry, live.current.obsidianConfig);
+    const via = route();
+    if (!line || (via !== 'bridge' && via !== 'direct')) return;
+    setVaultLineCancelled(via, line, false, routeDeps()).catch((error) => {
+      console.error('[missed log] could not reopen the vault line of a restored task:', error);
+    });
+  }
+
   return {
     /** Whether the action is offered on `task` now. */
     canLogMissed: (task) => canLogMissedAt(task, clock()),
+    /** The Recycle Bin's Restore, for a task whose vault line Log as missed cancelled. */
+    reopenVaultLine,
+    /** Whether `task` has a line in the vault that the action will mark cancelled (the prompt's hint). */
+    hasVaultLine: (task) => !!vaultLineOf(task, live.current.obsidianConfig),
     /** Open the reason prompt. `kind: 'skip'` is JOBO's Skip, which is this action (decision 4). */
     openLogMissed: (task, { kind = 'missed', onLogged } = {}) => { if (missedTarget(task)) setPrompt({ task, kind, onLogged }); },
     closeLogMissed: () => setPrompt(null),

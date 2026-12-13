@@ -211,7 +211,7 @@ const COPY_STATUS_RENEW_MS = 60 * 60 * 1000;
 // Intent types that rewrite one note's text and can share a single write
 // (coalesced per note per drain: a burst of four is one edit and one
 // editor reload, the other half of the incident's fix).
-const COALESCED_INTENT_TYPES = new Set(['task_state', 'task_retitle', 'task_append', 'task_remove', 'completion_log_append', 'daily_note_write', 'project_note_description']);
+const COALESCED_INTENT_TYPES = new Set(['task_state', 'task_retitle', 'task_append', 'task_remove', 'task_cancel', 'completion_log_append', 'daily_note_write', 'project_note_description']);
 type ApplyOutcome = 'applied' | 'unsupported' | 'deferred' | 'failed';
 interface PendingIntent { intent: Record<string, unknown>; intentId: string; entityId: string; seq: number }
 // The full link rescan (every markdown file's frontmatter, from the

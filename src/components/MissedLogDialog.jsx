@@ -8,8 +8,9 @@ import { stripWikilinks } from '../utils/taskUtils.js';
 // The reason prompt of Log as missed (docs/missed-tasks-log.md): one line,
 // "Why? (optional)". Enter logs, with or without text; Escape cancels and
 // changes nothing. A small sheet on a phone, a small dialog elsewhere. The
-// action itself is useMissedLog's: this only asks.
-export function MissedLogPrompt({ task, kind = 'missed', onConfirm, onCancel, isMobile, darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg }) {
+// action itself is useMissedLog's: this only asks. For a task that is a line
+// in the Obsidian vault (`vaultLine`) the hint says the line is cancelled.
+export function MissedLogPrompt({ task, kind = 'missed', vaultLine = false, onConfirm, onCancel, isMobile, darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg }) {
   const { t, i18n } = useTranslation();
   const [reason, setReason] = useState('');
   const inputRef = useRef(null);
@@ -60,7 +61,7 @@ export function MissedLogPrompt({ task, kind = 'missed', onConfirm, onCancel, is
           className={`w-full px-3 py-2 rounded-lg border ${borderClass} ${darkMode ? 'bg-gray-800 text-gray-100' : 'bg-white text-gray-900'} text-base focus:outline-none focus:ring-2 focus:ring-blue-500`}
         />
         <p className={`text-xs ${textSecondary}`}>
-          {t(target.kind === 'occurrence' ? 'missedLog.hintOccurrence' : 'missedLog.hintTask', { day })}
+          {t(target.kind === 'occurrence' ? 'missedLog.hintOccurrence' : vaultLine ? 'missedLog.hintVaultTask' : 'missedLog.hintTask', { day })}
         </p>
         <div className="flex gap-2 justify-end">
           <button type="button" onClick={onCancel} className={`px-3 py-2 text-sm rounded-lg ${hoverBg} ${textSecondary}`}>
@@ -83,6 +84,7 @@ export default function MissedLogDialog() {
     <MissedLogPrompt
       task={prompt.task}
       kind={prompt.kind}
+      vaultLine={!!ctx.missedLog.hasVaultLine?.(prompt.task)}
       onConfirm={(reason) => ctx.missedLog.confirmLogMissed(reason)}
       onCancel={() => ctx.missedLog.closeLogMissed()}
       isMobile={ctx.isMobile}

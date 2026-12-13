@@ -37,7 +37,7 @@ function storage() {
 }
 
 /** The app around the hook: its lists, notes, undo stack and toast. */
-function mount({ tasks = [], inbox = [], recurring = [], notes = {}, dataLoaded = true, syncable = true, obsidian = null, io } = {}) {
+function mount({ tasks = [], inbox = [], recurring = [], notes = {}, dataLoaded = true, syncable = true, obsidian = null, io, extra = {} } = {}) {
   const state = { tasks, inbox, recurring, bin: [], notes, toast: null, steps: [], dataLoaded, syncable };
   const set = (key) => (up) => { state[key] = typeof up === 'function' ? up(state[key]) : up; render(); };
   const refs = { vault: { current: obsidian?.handle ?? null }, heartbeat: { current: obsidian?.heartbeat ?? null } };
@@ -64,6 +64,7 @@ function mount({ tasks = [], inbox = [], recurring = [], notes = {}, dataLoaded 
         notesSyncable: () => state.syncable,
         now: () => new Date('2026-12-10T09:00:00'),
         io,
+        ...extra,
       });
       for (const effect of react.effects) effect();
     } while (again);
@@ -295,6 +296,188 @@ describe('through the Bridge', () => {
     expect(h.state.tasks.map((x) => x.id)).toEqual(['c1']);
     expect(h.state.toast).toEqual({ message: 'missedLog.failedQueue', kind: 'warning' });
     expect(h.state.steps).toEqual([]);
+  });
+});
+
+// A task that is a line in the Obsidian vault. Binned while its line is
+// open, the vault puts it back: so the line is marked cancelled first, and
+// where it cannot be, nothing is done at all.
+describe('a task that is a line in the vault', () => {
+  const plants = {
+    id: 'obsidian-2026-12-08-k3x9', title: 'Water the plants #obsidian', importSource: 'obsidian',
+    obsidianRawTitle: 'Water the plants', obsidianBlockId: 'k3x9', obsidianFileDate: '2026-12-08',
+    date: '2026-12-08', startTime: '09:00', duration: 30, lastModified: '2026-12-08T08:00:00.000Z',
+  };
+  const NOTE = '## Tasks\n- [ ] 09:00-09:30 Water the plants ^dg-k3x9\n- [ ] Feed the cat\n';
+  const CANCELLED = NOTE.replace('- [ ] 09:00', '- [-] 09:00');
+  const MISSED = '- ❌ 09:00–09:30 Water the plants — no water #obsidian';
+  const folder = (files) => ({
+    emit: vi.fn(() => true),
+    readFresh: vi.fn(async (_h, _p, date) => (date in files ? { text: files[date] } : null)),
+    writeFile: vi.fn(async (_h, _p, date, text) => { files[date] = text; }),
+  });
+
+  it('direct: the missed line, then the task\'s own line cancelled, then the task binned with the mark; Undo opens the line, brings the task back and removes the missed line', async () => {
+    const files = { '2026-12-08': NOTE };
+    const io = folder(files);
+    const h = mount({ tasks: [plants], obsidian: { handle: {} }, io });
+    expect(h.api().hasVaultLine(plants)).toBe(true);
+    expect(h.api().hasVaultLine(call)).toBe(false);
+    expect(h.api().logMissed(plants, 'no water')).toBe('logging');
+    await settle();
+    expect(files['2026-12-08']).toBe(`${CANCELLED}\n${HEADING}\n${MISSED}\n`);
+    expect(h.state.tasks).toEqual([]);
+    expect(h.state.bin).toHaveLength(1);
+    // The mark is the entry's own delete stamp (isLineRetired): an open line
+    // read from an older copy of the note will not put the task back.
+    expect(h.state.bin[0]._lineRetiredAt).toBe(h.state.bin[0].deletedAt);
+    expect(io.emit).not.toHaveBeenCalled();
+
+    expect(await h.state.steps[0].undo()).toEqual({ ok: true, message: 'missedLog.undone:Water the plants #obsidian' });
+    expect(files['2026-12-08']).toBe(`${NOTE}\n${HEADING}\n`);
+    expect(h.state.bin).toEqual([]);
+    expect(h.state.tasks.map((x) => x.id)).toEqual([plants.id]);
+    expect(h.state.tasks[0]._lineRetiredAt).toBeUndefined();
+
+    expect(await h.state.steps[0].redo()).toMatchObject({ ok: true });
+    expect(files['2026-12-08']).toContain('- [-] 09:00-09:30 Water the plants ^dg-k3x9');
+    expect(h.state.bin[0]._lineRetiredAt).toBe(h.state.bin[0].deletedAt);
+  });
+
+  it('direct: a line that cannot be cancelled takes the missed line back and leaves the task', async () => {
+    const files = { '2026-12-08': NOTE };
+    const io = folder(files);
+    // The first write (the missed line) lands; the second (the task's line) fails; the third takes the missed line back.
+    let writes = 0;
+    io.writeFile.mockImplementation(async (_h, _p, date, text) => { writes += 1; if (writes === 2) throw new Error('denied'); files[date] = text; });
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const h = mount({ tasks: [plants], obsidian: { handle: {} }, io });
+    h.api().logMissed(plants, 'no water');
+    await settle();
+    await settle();
+    quiet.mockRestore();
+    expect(h.state.tasks.map((x) => x.id)).toEqual([plants.id]);
+    expect(h.state.bin).toEqual([]);
+    expect(h.state.steps).toEqual([]);
+    expect(h.state.toast).toEqual({ message: 'missedLog.failed', kind: 'warning' });
+    expect(files['2026-12-08']).toBe(`${NOTE}\n${HEADING}\n`);
+  });
+
+  it('through the Bridge: the missed line and the cancel travel as two messages; Undo asks for the line to be opened again', async () => {
+    const io = { emit: vi.fn(() => true) };
+    const h = mount({ tasks: [plants], dataLoaded: false, obsidian: { heartbeat: { vaultPosture: 'plugin' } }, io, extra: { pluginCanCancel: () => true } });
+    h.api().logMissed(plants, 'no water');
+    await settle();
+    expect(io.emit.mock.calls.map((c) => c[0])).toEqual(['completion_log_append', 'task_cancel']);
+    expect(io.emit).toHaveBeenLastCalledWith('task_cancel', { path: 'Daily/2026-12-08.md', blockId: 'k3x9', obsidianRawTitle: 'Water the plants', cancelled: true });
+    expect(h.state.tasks).toEqual([]);
+    expect(h.state.bin[0]._lineRetiredAt).toBe(h.state.bin[0].deletedAt);
+
+    expect(await h.state.steps[0].undo()).toEqual({ ok: true, message: 'missedLog.undoneManual:Water the plants #obsidian' });
+    expect(io.emit).toHaveBeenLastCalledWith('task_cancel', expect.objectContaining({ blockId: 'k3x9', cancelled: false }));
+    expect(h.state.tasks.map((x) => x.id)).toEqual([plants.id]);
+  });
+
+  it('through the Bridge with a plugin from before it could cancel a line: refused with the reason, and nothing is sent', async () => {
+    const io = { emit: vi.fn(() => true) };
+    const h = mount({ tasks: [plants], obsidian: { heartbeat: { vaultPosture: 'plugin' } }, io, extra: { pluginCanCancel: () => false } });
+    h.api().logMissed(plants, 'no water');
+    await settle();
+    expect(io.emit).not.toHaveBeenCalled();
+    expect(h.state.tasks.map((x) => x.id)).toEqual([plants.id]);
+    expect(h.state.bin).toEqual([]);
+    expect(h.state.toast).toEqual({ message: 'missedLog.needsPlugin', kind: 'warning' });
+    // A task that is not a vault line needs nothing from the plugin.
+    h.state.tasks = [plants, call];
+    h.render();
+    h.api().logMissed(call, 'no time');
+    await settle();
+    expect(io.emit).toHaveBeenCalledTimes(1);
+    expect(h.state.tasks.map((x) => x.id)).toEqual([plants.id]);
+  });
+
+  it('on a device with no vault: refused with the reason, and the app\'s note is not written', async () => {
+    const h = mount({ tasks: [plants], notes: { '2026-12-08': { text: 'Busy day.\n' } } });
+    h.api().logMissed(plants, 'no water');
+    await settle();
+    expect(h.state.notes).toEqual({ '2026-12-08': { text: 'Busy day.\n' } });
+    expect(h.state.tasks.map((x) => x.id)).toEqual([plants.id]);
+    expect(h.state.bin).toEqual([]);
+    expect(h.state.toast).toEqual({ message: 'missedLog.needsVault', kind: 'warning' });
+  });
+
+  it('direct, a task in a project\'s note: only the plugin writes there, so it is refused before anything is written', async () => {
+    const files = { '2026-12-08': 'Busy day.\n' };
+    const io = folder(files);
+    const inNote = { ...plants, obsidianNotePath: 'Projects/House.md', obsidianFileDate: undefined };
+    const h = mount({ tasks: [inNote], obsidian: { handle: {} }, io });
+    h.api().logMissed(inNote, '');
+    await settle();
+    expect(io.writeFile).not.toHaveBeenCalled();
+    expect(files).toEqual({ '2026-12-08': 'Busy day.\n' });
+    expect(h.state.tasks.map((x) => x.id)).toEqual([plants.id]);
+    expect(h.state.toast).toEqual({ message: 'missedLog.needsVault', kind: 'warning' });
+  });
+
+  it('an occurrence of a series is skipped as before: it has no line of its own to cancel', async () => {
+    const io = { emit: vi.fn(() => true) };
+    const series = { ...run, importSource: 'obsidian', obsidianRawTitle: 'Morning run' };
+    const h = mount({ recurring: [series], obsidian: { heartbeat: { vaultPosture: 'plugin' } }, io, extra: { pluginCanCancel: () => false } });
+    h.api().logMissed(runOn('2026-12-08'), '');
+    await settle();
+    expect(io.emit.mock.calls.map((c) => c[0])).toEqual(['completion_log_append']);
+    expect(h.state.recurring[0].exceptions['2026-12-08']).toMatchObject({ skipped: true });
+  });
+
+  it('Restore from the Recycle Bin opens the line again, for an entry this action marked and no other', async () => {
+    const files = { '2026-12-08': NOTE };
+    const io = folder(files);
+    const h = mount({ tasks: [plants], obsidian: { handle: {} }, io });
+    h.api().logMissed(plants, 'no water');
+    await settle();
+    const entry = h.state.bin[0];
+    expect(files['2026-12-08']).toContain('- [-] 09:00');
+    // An ordinary bin entry: nothing is read or written.
+    const reads = io.readFresh.mock.calls.length;
+    h.api().reopenVaultLine({ ...entry, _lineRetiredAt: undefined });
+    h.api().reopenVaultLine({ ...entry, deletedAt: '2026-12-11T00:00:00.000Z' });
+    await settle();
+    expect(io.readFresh.mock.calls.length).toBe(reads);
+    h.api().reopenVaultLine(entry);
+    await settle();
+    expect(files['2026-12-08']).toContain('- [ ] 09:00-09:30 Water the plants ^dg-k3x9');
+    // The missed line is the record of what happened, and stays.
+    expect(files['2026-12-08']).toContain(MISSED);
+  });
+});
+
+describe('the first sync of the session', () => {
+  it('without Obsidian the line waits for it, says so, and is written once sync has caught up', async () => {
+    let settled = false;
+    const h = mount({ tasks: [call], notes: { '2026-12-08': { text: 'Busy day.\n' } }, extra: { syncSettled: () => settled } });
+    expect(h.api().logMissed(call, 'no time')).toBe('held');
+    expect(h.state.toast).toEqual({ message: 'missedLog.waitingSync:Call the bank' });
+    expect(h.api().isMissedHeld(call)).toBe(true);
+    await vi.advanceTimersByTimeAsync(4000);
+    // MUTATION: without syncSettled in missedLogRoute the line is written
+    // here, into a copy of the note the pull is about to replace.
+    expect(h.state.notes).toEqual({ '2026-12-08': { text: 'Busy day.\n' } });
+    expect(h.state.tasks.map((x) => x.id)).toEqual(['c1']);
+    // The pull lands: the note is the other device's now, and the line joins it.
+    h.state.notes = { '2026-12-08': { text: 'Busy day.\nAdded on the laptop.\n' } };
+    h.render();
+    settled = true; // a ref in the app: nothing re-renders
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(h.state.notes['2026-12-08'].text).toBe(`Busy day.\nAdded on the laptop.\n\n${HEADING}\n${callLine}\n`);
+    expect(h.state.tasks).toEqual([]);
+  });
+
+  it('a vault route does not wait for it: it adds one line to the vault\'s own note', async () => {
+    const io = { emit: vi.fn(() => true) };
+    const h = mount({ tasks: [call], obsidian: { heartbeat: { vaultPosture: 'plugin' } }, io, extra: { syncSettled: () => false } });
+    expect(h.api().logMissed(call, 'no time')).toBe('logging');
+    await settle();
+    expect(io.emit).toHaveBeenCalledTimes(1);
   });
 });
 

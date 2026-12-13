@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { appendMissedLine, removeMissedLine } from './routes.js';
+import { appendMissedLine, removeMissedLine, setVaultLineCancelled } from './routes.js';
 
 // The three routes (docs/missed-tasks-log.md): the line alone through the
 // Bridge, read-add-write on a vault here, the app's own copy otherwise. And
@@ -95,6 +95,16 @@ describe('the direct route', () => {
     expect(store['2026-12-08']).toContain(`${HEADING}\n${write.entry}\n`);
   });
 
+  it('a note MISSING from this vault while the app holds text for that day is refused: no second note from the template', async () => {
+    const { io, store } = vault();
+    const deps = { io, vaultHandle: {}, obsidianConfig: config, dailyNotes: { '2026-12-08': { text: 'Written on the phone' } } };
+    expect(await appendMissedLine('direct', write, deps)).toEqual({ ok: false, reason: 'missing' });
+    expect(store).toEqual({});
+    expect(io.writeFile).not.toHaveBeenCalled();
+    // A note the app deleted (a tombstone) is as good as none.
+    expect(await appendMissedLine('direct', write, { ...deps, dailyNotes: { '2026-12-08': { text: '', deleted: true } } })).toEqual({ ok: true });
+  });
+
   it('a failed read or write is not ok', async () => {
     const failingRead = vault();
     failingRead.io.readFresh.mockRejectedValue(new Error('gone'));
@@ -138,5 +148,72 @@ describe('the app route', () => {
     // the heading stays, so the note is not blank
     await removeMissedLine('app', write, { setDailyNotes, dailyNotes: cell.notes });
     expect(cell.notes['2026-12-08']).toMatchObject({ text: HEADING });
+  });
+});
+
+// A task that is a line in the vault: the line is marked cancelled before
+// the task is binned, or the vault would put the task back.
+describe('the task\'s own line', () => {
+  const NOTE = '## Tasks\n- [ ] 09:00-09:30 Water the plants ^dg-k3x9\n  - a nested note\n- [ ] Feed the cat\n- [x] Done already ^dg-d0ne\n';
+  const line = { path: 'Daily/2026-12-08.md', date: '2026-12-08', isNoteTask: false, blockId: 'k3x9', obsidianRawTitle: 'Water the plants' };
+
+  it('through the Bridge: one task_cancel message naming the line, and nothing read here', async () => {
+    const { io } = vault();
+    expect(await setVaultLineCancelled('bridge', line, true, { io })).toEqual({ ok: true });
+    expect(io.emit).toHaveBeenCalledWith('task_cancel', { path: line.path, blockId: 'k3x9', obsidianRawTitle: 'Water the plants', cancelled: true });
+    expect(await setVaultLineCancelled('bridge', line, false, { io })).toEqual({ ok: true });
+    expect(io.emit).toHaveBeenLastCalledWith('task_cancel', expect.objectContaining({ cancelled: false }));
+    expect(io.readFresh).not.toHaveBeenCalled();
+    io.emit.mockReturnValue(false);
+    expect(await setVaultLineCancelled('bridge', line, true, { io })).toEqual({ ok: false, reason: 'queue' });
+  });
+
+  for (const vaultHandle of [{}, 'native']) {
+    const shell = vaultHandle === 'native' ? 'native' : 'folder';
+    it(`${shell}: only the checkbox of that line changes, and opening it again gives the note back byte for byte`, async () => {
+      const { io, store } = vault({ '2026-12-08': NOTE });
+      const deps = { io, vaultHandle, obsidianConfig: config, dailyNotes: { '2026-12-08': { text: NOTE } } };
+      expect(await setVaultLineCancelled('direct', line, true, deps)).toEqual({ ok: true });
+      expect(store['2026-12-08']).toBe(NOTE.replace('- [ ] 09:00', '- [-] 09:00'));
+      // Asked twice: nothing more is written.
+      const writes = io.writeFile.mock.calls.length + io.writeNative.mock.calls.length;
+      expect(await setVaultLineCancelled('direct', line, true, deps)).toEqual({ ok: true });
+      expect(io.writeFile.mock.calls.length + io.writeNative.mock.calls.length).toBe(writes);
+      expect(await setVaultLineCancelled('direct', line, false, deps)).toEqual({ ok: true });
+      expect(store['2026-12-08']).toBe(NOTE);
+      expect(io.emit).not.toHaveBeenCalled();
+    });
+  }
+
+  it('a line with no block id is found by its title; a completed line is never cancelled', async () => {
+    const { io, store } = vault({ '2026-12-08': NOTE });
+    const deps = { io, vaultHandle: {}, obsidianConfig: config, dailyNotes: {} };
+    await setVaultLineCancelled('direct', { ...line, blockId: null, obsidianRawTitle: 'Feed the cat' }, true, deps);
+    expect(store['2026-12-08']).toBe(NOTE.replace('- [ ] Feed the cat', '- [-] Feed the cat'));
+    store['2026-12-08'] = NOTE;
+    expect(await setVaultLineCancelled('direct', { ...line, blockId: 'd0ne', obsidianRawTitle: 'Done already' }, true, deps)).toEqual({ ok: true });
+    expect(store['2026-12-08']).toBe(NOTE);
+  });
+
+  it('a line this device cannot reach is not ok: a project\'s note on the direct route, or no vault at all', async () => {
+    const { io } = vault({ '2026-12-08': NOTE });
+    const deps = { io, vaultHandle: {}, obsidianConfig: config, dailyNotes: {} };
+    expect(await setVaultLineCancelled('direct', { ...line, path: 'Projects/House.md', date: null, isNoteTask: true }, true, deps)).toEqual({ ok: false, reason: 'vault' });
+    expect(await setVaultLineCancelled('app', line, true, deps)).toEqual({ ok: false, reason: 'vault' });
+    expect(io.readFresh).not.toHaveBeenCalled();
+    expect(io.emit).not.toHaveBeenCalled();
+  });
+
+  it('a failed read or write is not ok, and nothing is half written', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const failingRead = vault({ '2026-12-08': NOTE });
+      failingRead.io.readFresh.mockRejectedValue(new Error('gone'));
+      expect(await setVaultLineCancelled('direct', line, true, { io: failingRead.io, vaultHandle: {}, obsidianConfig: config })).toEqual({ ok: false, reason: 'read' });
+      const failingWrite = vault({ '2026-12-08': NOTE });
+      failingWrite.io.writeFile.mockRejectedValue(new Error('denied'));
+      expect(await setVaultLineCancelled('direct', line, true, { io: failingWrite.io, vaultHandle: {}, obsidianConfig: config })).toEqual({ ok: false, reason: 'write' });
+      expect(failingWrite.store['2026-12-08']).toBe(NOTE);
+    } finally { quiet.mockRestore(); }
   });
 });

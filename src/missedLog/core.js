@@ -12,6 +12,7 @@ import {
 } from '@glance-apps/obsidian-format';
 import { occurrencePlan } from '../jobo/skipOccurrence.js';
 import { projectLogName } from '../utils/obsidianProjectNotes.js';
+import { writebackTargetFor } from '../utils/obsidianWritebackTarget.js';
 
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
 const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -46,6 +47,29 @@ export function canLogMissed(task, { todayStr, nowMinutes }) {
   if (!target) return false;
   if (target.kind === 'task' && target.fromInbox) return target.date < todayStr;
   return hasTaskEnded(task, { todayStr, nowMinutes });
+}
+
+/**
+ * The line a task has in the Obsidian vault, or null when it has none: a
+ * task read from a note, or made here with #obsidian. Where the line is
+ * (the daily note it was read from, or its project's note) and what names
+ * it there (its block id, else its raw title).
+ *
+ * Such a task cannot simply go to the Recycle Bin: while its line is open
+ * in the vault, the vault puts the task back (utils/obsidianBinRestore.js).
+ * So Log as missed marks the line cancelled first, and the task follows.
+ */
+export function vaultLineOf(task, obsidianConfig) {
+  if (!task || task.importSource !== 'obsidian' || !task.obsidianRawTitle) return null;
+  const at = writebackTargetFor(task, obsidianConfig);
+  if (!at) return null;
+  return {
+    path: at.path,
+    date: at.isNoteTask ? null : at.date,
+    isNoteTask: at.isNoteTask,
+    blockId: task.obsidianBlockId || null,
+    obsidianRawTitle: task.obsidianRawTitle,
+  };
 }
 
 /** Stable key of a target, for the held actions and the rows that show them. */
@@ -149,12 +173,34 @@ export function missedLogWrite(target, live, { reason, projects, heading, obsidi
  * its guard against an empty read (emptyReadIsAbsent) needs to know whether
  * the app holds content for that day.
  */
-export function missedLogRoute({ obsidianEnabled, streamPosture, vaultHandle, notesState }) {
+export function missedLogRoute({ obsidianEnabled, streamPosture, vaultHandle, notesState, syncSettled = true }) {
   if (obsidianEnabled && streamPosture) return 'bridge';
   if (notesState === 'failed') return 'refuse';
   if (notesState !== 'ready') return 'wait';
-  if (!obsidianEnabled) return 'app';
+  // The app's own copy syncs as the whole note, newest wins. Before this
+  // session's first pull it may be older than another device's, and a line
+  // added to it then would replace that device's text for the day.
+  if (!obsidianEnabled) return syncSettled ? 'app' : 'wait';
   return vaultHandle ? 'direct' : 'wait';
+}
+
+// The longest the app route waits for a first pull, from the app's start: a
+// sync that never answers must not hold the action for good (the intents'
+// own bound, intents/intentDrainGate.js).
+export const SYNC_WAIT_MAX_MS = 3 * 60 * 1000;
+
+/**
+ * Whether this device's notes are as current as sync can make them: every
+ * sync tier that is on has pulled once this session (the file tier, the
+ * vault, and the snapshot files: iCloud and Direct Access, which answer for
+ * themselves, useSnapshotFileSync's `settled`). Also true when nothing
+ * can be pulled (offline) or the wait has run out: the copy is then the best
+ * there is, as it is for a note the user edits by hand.
+ */
+export function syncSettledFor({ fileSyncOn, fileSyncPulled, vaultSyncOn, vaultSyncPulled, snapshotSettled = true, online = true, msSinceStart = 0 }) {
+  if ((!fileSyncOn || fileSyncPulled) && (!vaultSyncOn || vaultSyncPulled) && snapshotSettled) return true;
+  if (!online) return true;
+  return msSinceStart >= SYNC_WAIT_MAX_MS;
 }
 
 /** The text of an app note entry, or null when the day has none (or a deletion tombstone). */
@@ -188,13 +234,23 @@ export function removeFromAppNote(entry, write) {
  * lastModified, so the bin entry wins the cross-list reconciliation on every
  * device (useTaskActions.moveToRecycleBin explains the zombie it prevents).
  */
-export function binEntry(task, { fromInbox, nowMs }) {
+export function binEntry(task, { fromInbox, nowMs, lineRetired = false }) {
   const stamp = new Date(Math.max(nowMs, (task.lastModified ? Date.parse(task.lastModified) : 0) + 1000)).toISOString();
-  return { ...task, _deletedFrom: fromInbox ? 'inbox' : 'calendar', deletedAt: stamp, lastModified: stamp };
+  const { _lineRetiredAt: _stale, ...row } = task;
+  return {
+    ...row,
+    _deletedFrom: fromInbox ? 'inbox' : 'calendar',
+    deletedAt: stamp,
+    lastModified: stamp,
+    // Its vault line was asked to be cancelled just now: an open line read
+    // from an older copy of the note must not put the task back
+    // (isLineRetired, utils/obsidianBinRestore.js).
+    ...(lineRetired ? { _lineRetiredAt: stamp } : {}),
+  };
 }
 
 /** A bin entry back as a task, re-stamped to win over the bin entry (useRecycleBin.undeleteTask). */
 export function unbinEntry(entry, { nowMs }) {
-  const { _deletedFrom: _from, deletedAt: _at, ...task } = entry;
+  const { _deletedFrom: _from, deletedAt: _at, _lineRetiredAt: _retired, ...task } = entry;
   return { ...task, lastModified: new Date(nowMs).toISOString() };
 }

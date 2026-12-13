@@ -5,6 +5,7 @@ import {
   appendBinRestoreNote,
   binRestoreNoticeText,
   restoreBinnedVaultTasks,
+  isLineRetired,
 } from './obsidianBinRestore.js';
 import { reconcileCrossList } from '@glance-apps/dayglance-vault';
 import en from '../../public/locales/en/translation.json';
@@ -234,5 +235,75 @@ describe('the transient toast', () => {
     const text = binRestoreNoticeText(binned(21), tUk, 'uk');
     expect(text).toBe('Відновлено з кошика 21 завдання. Їхні рядки і далі є у вашому сховищі. Дивіться нотатки кожного завдання.');
     expect(text).not.toContain('Task 1');
+  });
+});
+
+// THE ONE EXCEPTION (2026-12-13, Log as missed): the app asked the vault to
+// cancel this task's line when it binned it. An open line read for it is the
+// line as it stood before the request, unless its note was written since.
+describe('a line the app asked to cancel', () => {
+  const DELETED = '2026-08-30T10:00:00.000Z';
+  const retired = (over = {}) => binnedTask({ _lineRetiredAt: DELETED, ...over });
+  const run = (bin, scheduled, noteMtimes, inbox = []) => restoreBinnedVaultTasks({
+    recycleBin: bin, scheduledTasks: scheduled, inboxTasks: inbox, noteMtimes, nowMs: NOW,
+  });
+
+  it('isLineRetired: only while the mark is the entry\'s own delete stamp', () => {
+    expect(isLineRetired(retired())).toBe(true);
+    expect(isLineRetired(binnedTask())).toBe(false);
+    // Restored, then deleted again the ordinary way: the old mark says nothing about this deletion.
+    expect(isLineRetired(retired({ deletedAt: '2026-08-31T09:00:00.000Z' }))).toBe(false);
+    expect(isLineRetired(retired({ _lineRetiredAt: true }))).toBe(false);
+    expect(isLineRetired(null)).toBe(false);
+  });
+
+  it('an open line from a note NOT written since the request restores nothing, and its parsed copy leaves the scan', () => {
+    const bin = [retired()];
+    const other = scannedTask({ id: 'obsidian-2026-08-29-other', title: 'Feed the cat #obsidian', obsidianRawTitle: 'Feed the cat' });
+    for (const noteMtimes of [{ '2026-08-29': '2026-08-30T09:59:59.000Z' }, { '2026-08-29': DELETED }, {}, null]) {
+      const out = run(bin, [scannedTask(), other], noteMtimes);
+      expect(out.restored).toEqual([]);
+      expect(out.held).toEqual([{ id: 'obsidian-2026-08-29-abc123', title: 'Water the plants #obsidian' }]);
+      expect(out.recycleBin).toBe(bin);
+      // Not imported beside its own bin entry (the delete/resupply war).
+      expect(out.scheduledTasks).toEqual([other]);
+    }
+  });
+
+  it('an open line from a note written AFTER the request is the vault speaking: restored as ruling 5 says, with the record', () => {
+    const out = run([retired()], [scannedTask()], { '2026-08-29': '2026-08-30T10:00:01.000Z' });
+    expect(out.held).toEqual([]);
+    expect(out.recycleBin).toEqual([]);
+    expect(out.restored.map((r) => r.id)).toEqual(['obsidian-2026-08-29-abc123']);
+    const t = out.scheduledTasks[0];
+    expect(t.notes).toBe(`my planning note\n${binRestoreNoteLine('2026-08-29')}`);
+    expect(t._lineRetiredAt).toBeUndefined();
+    expect(t.deletedAt).toBeUndefined();
+  });
+
+  it('a mark that is not this deletion\'s is ignored: the ordinary restore', () => {
+    const out = run([retired({ deletedAt: '2026-08-30T11:00:00.000Z' })], [scannedTask()], {});
+    expect(out.restored).toHaveLength(1);
+    expect(out.held).toEqual([]);
+  });
+
+  it('a task in a project\'s note is judged by that note\'s time, and an Inbox copy is held too', () => {
+    const path = 'Projects/House.md';
+    const bin = [retired({ id: 'obsidian-note-xyz', obsidianNotePath: path, _deletedFrom: 'inbox' })];
+    const scanned = scannedTask({ id: 'obsidian-note-xyz', obsidianNotePath: path, obsidianFileDate: undefined, date: undefined });
+    const held = run(bin, [], { [path]: '2026-08-30T09:00:00.000Z', '2026-08-29': '2026-08-31T00:00:00.000Z' }, [scanned]);
+    expect(held.held).toHaveLength(1);
+    expect(held.inboxTasks).toEqual([]);
+    const back = run(bin, [], { [path]: '2026-08-30T10:30:00.000Z' }, [scanned]);
+    expect(back.restored).toHaveLength(1);
+    expect(back.inboxTasks.map((x) => x.id)).toEqual(['obsidian-note-xyz']);
+  });
+
+  it('held beside an ordinary restore: one stays, one comes back', () => {
+    const plain = binnedTask({ id: 'obsidian-2026-08-29-plain', title: 'Plain #obsidian', obsidianRawTitle: 'Plain' });
+    const out = run([retired(), plain], [scannedTask(), scannedTask({ id: 'obsidian-2026-08-29-plain', title: 'Plain #obsidian', obsidianRawTitle: 'Plain' })], {});
+    expect(out.restored.map((r) => r.id)).toEqual(['obsidian-2026-08-29-plain']);
+    expect(out.recycleBin.map((b) => b.id)).toEqual(['obsidian-2026-08-29-abc123']);
+    expect(out.scheduledTasks.map((x) => x.id)).toEqual(['obsidian-2026-08-29-plain']);
   });
 });

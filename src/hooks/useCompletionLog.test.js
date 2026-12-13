@@ -375,6 +375,32 @@ describe('an empty read is not believed when we hold content for that date (2026
     await flush();
     expect(writeDailyNoteFile).not.toHaveBeenCalled();
   });
+
+  it('a note MISSING from this vault while the app holds text for that day is not created a second time from the template', async () => {
+    readDailyNoteFresh.mockResolvedValue(null);
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const props = baseProps([{ id: 'a', completed: false, title: 'A' }], {
+      obsidianVaultHandleRef: { current: { kind: 'directory' } },
+      dailyNotes: { '2026-09-02': { text: '## Quick Notes\n\nwritten on the phone\n' } },
+    });
+    useRenderedHook(props);
+    useRenderedHook({ ...props, tasks: DONE });
+    await flush();
+    expect(writeDailyNoteFile).not.toHaveBeenCalled();
+    quiet.mockRestore();
+  });
+
+  it('a missing note the app holds nothing for is still created', async () => {
+    readDailyNoteFresh.mockResolvedValue(null);
+    const props = baseProps([{ id: 'a', completed: false, title: 'A' }], {
+      obsidianVaultHandleRef: { current: { kind: 'directory' } },
+      dailyNotes: {},
+    });
+    useRenderedHook(props);
+    useRenderedHook({ ...props, tasks: DONE });
+    await flush();
+    expect(writeDailyNoteFile).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('ruling G: a linked project is named as a wikilink in the log line', () => {

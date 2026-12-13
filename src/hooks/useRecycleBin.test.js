@@ -188,3 +188,32 @@ describe('deleteFromBin', () => {
     expect(globalThis.localStorage.setItem).not.toHaveBeenCalled();
   });
 });
+
+describe('undeleteTask', () => {
+  const call = (up, prev) => (typeof up === 'function' ? up(prev) : up);
+
+  it('puts the task back without its deletion marks, and tells onRestored which entry it was', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-13T12:00:00.000Z') });
+    const entry = { id: 'o1', title: 'Water the plants', _deletedFrom: 'calendar', deletedAt: '2026-12-13T10:00:00.000Z', _lineRetiredAt: '2026-12-13T10:00:00.000Z', lastModified: '2026-12-13T10:00:00.000Z' };
+    const deps = {
+      recycleBin: [entry, { id: 'other' }], setRecycleBin: vi.fn(), pushUndo: vi.fn(),
+      setTasks: vi.fn(), setUnscheduledTasks: vi.fn(), playUISound: vi.fn(), onRestored: vi.fn(),
+    };
+    useRecycleBin(deps).undeleteTask('o1');
+    expect(call(deps.setTasks.mock.calls[0][0], [])).toEqual([{ id: 'o1', title: 'Water the plants', lastModified: '2026-12-13T12:00:00.000Z' }]);
+    expect(call(deps.setRecycleBin.mock.calls[0][0], deps.recycleBin)).toEqual([{ id: 'other' }]);
+    expect(deps.onRestored).toHaveBeenCalledTimes(1);
+    expect(deps.onRestored).toHaveBeenCalledWith(entry);
+    vi.useRealTimers();
+  });
+
+  it('an id that is not in the bin restores nothing and tells no one', () => {
+    const deps = {
+      recycleBin: [], setRecycleBin: vi.fn(), pushUndo: vi.fn(),
+      setTasks: vi.fn(), setUnscheduledTasks: vi.fn(), playUISound: vi.fn(), onRestored: vi.fn(),
+    };
+    useRecycleBin(deps).undeleteTask('gone');
+    expect(deps.onRestored).not.toHaveBeenCalled();
+    expect(deps.setTasks).not.toHaveBeenCalled();
+  });
+});

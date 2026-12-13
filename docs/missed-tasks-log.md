@@ -5,7 +5,11 @@ questions under [Decisions](#decisions) settled as proposed; the one step
 not built yet is the plugin's removal message (build step 5). The code is
 `src/missedLog/` (the routes and the planners), `src/hooks/useMissedLog.js`
 (the action, the hold and the undo step) and `missedLog.js` in
-`@glance-apps/obsidian-format` (the line).
+`@glance-apps/obsidian-format` (the line). Three things were added on
+2026-12-13, after a review before 5.20: [a task that is a line in the
+vault](#a-task-that-is-a-line-in-the-vault), the wait for [the first
+sync](#when-the-notes-are-not-ready), and the refusal of [a note missing
+from this copy of the vault](#where-the-line-is-written).
 
 ## The problem
 
@@ -78,7 +82,9 @@ does (`openMainAt`), so the reason field and the note write have one home.
    [The line](#the-line) and [Where the line is written](#where-the-line-is-written)).
 3. **The task is resolved** according to its kind:
    - **One-off task:** moved to the Recycle Bin, as Delete does. It can be
-     restored from there, and the Bin's own retention applies.
+     restored from there, and the Bin's own retention applies. A task that
+     is a line in the Obsidian vault has that line marked cancelled first
+     (see [below](#a-task-that-is-a-line-in-the-vault)).
    - **Recurring occurrence:** skipped, with the same `skip: { at, plan }`
      record Skip writes (`src/jobo/skipOccurrence.js`). The series is
      untouched, the occurrence leaves the timeline and Overdue, and JOBO's
@@ -90,6 +96,92 @@ does (`openMainAt`), so the reason field and the note write have one home.
 The note line and the task change succeed or wait together. A task is never
 removed while its line is still unwritten: if the line cannot be written, the
 task stays where it was and the user is told.
+
+## A task that is a line in the vault
+
+A task read from an Obsidian note (`importSource: 'obsidian'`) cannot simply
+go to the Recycle Bin. The vault decides whether such a task exists: binned
+while its line is open, the next read of the note puts it back, with a note
+saying so (`src/utils/obsidianBinRestore.js`, "the vault wins"). As first
+built, Log as missed wrote the missed line, binned the task, and the task
+came straight back.
+
+So for such a task the action also **marks its own line cancelled**:
+
+```markdown
+- [ ] 09:00-09:30 Water the plants ^dg-k3x9      before
+- [-] 09:00-09:30 Water the plants ^dg-k3x9      after
+```
+
+- **Only the checkbox changes** (`setTaskLineCancelled` in
+  `@glance-apps/obsidian-format`). The text, the indent, the block id and
+  whatever is nested under the line stay, so opening it again gives back the
+  line byte for byte. `- [-]` is what Obsidian's task tooling shows as
+  cancelled, and it is not a task to dayGLANCE: every matcher in the format
+  package takes `[ ]` and `[x]` only. A completed line is never cancelled.
+- **The line is not deleted.** It is the user's text in the user's note, and
+  the rule that the app sends the vault no deletion of a task stands.
+- **Order:** the missed line, then the task's line, then the task to the
+  bin. If the task's line cannot be cancelled, the missed line is taken back
+  where it can be and the task is left alone.
+
+How the line is reached, by setup:
+
+| Setup | The task's line |
+|---|---|
+| **GLANCEvault with the Bridge** | A second message, `task_cancel` (the note's path, the line's block id, its raw title, `cancelled`). It needs **dayGLANCE Bridge 1.2.0** on every current copy of the vault. |
+| **Obsidian without the Bridge** | The daily note is read fresh, the checkbox changed, the note written back. |
+| **A device with no vault** (Obsidian off here, the task synced in from a device that has it) | Cannot be reached. The action is refused and says to log the task on a device connected to the vault. |
+
+**The plugin version is asked first** (`src/missedLog/pluginSupport.js`). A
+plugin build leaves a message type it does not know for a newer build. For
+this message that would be the worst outcome: the missed line lands, the
+task's line stays open, the task comes back, and weeks later an updated
+plugin cancels a line the user has long since dealt with. Every copy of the
+vault publishes its plugin version in its status row, and whichever current
+copy holds the lease applies, so all of them have to be 1.2.0 or later. If
+not, nothing is sent and the toast says which version is needed.
+
+**The task stays binned until the vault answers.** Through the Bridge the
+cancel is queued until Obsidian runs, and another device's copy of a
+directly connected vault may be hours behind. Until then a read of the note
+still shows the line open. The bin entry therefore carries a mark,
+`_lineRetiredAt`, equal to its own delete stamp, and
+`restoreBinnedVaultTasks` treats an open line for such an entry as the line
+*before* the request unless **the note was written after it** (the note's
+modification time, the same evidence a tombstone is judged by). So:
+
+- a report or scan of the note from before the request restores nothing,
+  and the parsed copy is dropped rather than imported beside its bin entry;
+- once the line reads `- [-]` there is nothing to restore from;
+- the user opening the line again in Obsidian (`- [ ]`) is the vault
+  speaking after the request, and the task comes back, as any binned vault
+  task does.
+
+The mark is a field of the bin entry, not of the task: `binEntry` sets it,
+every way out of the bin drops it, and it means something only while it
+equals the entry's `deletedAt`, so one left behind by an older build cannot
+be mistaken for this deletion's.
+
+**Undo** opens the line again first (the same message with
+`cancelled: false`, or the direct write), then restores the task, then
+removes the missed line. **Restore from the Recycle Bin** opens the line
+again too (`reopenVaultLine`), by whichever route the device has then:
+without that, the task would be live beside a cancelled line and the next
+read of the vault would remove it once more.
+
+Known limits, accepted:
+
+- A device still running an app build from before this does not know the
+  mark and restores the task when it reads the open line, as before.
+- If the note is edited in Obsidian after the request and before the plugin
+  has applied the cancel, the task is restored for a moment (the note is
+  newer than the request and the line is open) and leaves again when the
+  cancel lands.
+- A task in a project's note can be cancelled only through the Bridge: the
+  direct writers reach daily notes only.
+- A recurring series that lives in the vault has no line per occurrence:
+  an occurrence is skipped as before.
 
 ## The line
 
@@ -126,7 +218,7 @@ used.
 | Setup | The line is written | Undo removes it |
 |---|---|---|
 | **GLANCEvault with the Bridge** | As a Bridge message carrying only the line. The plugin adds it to the vault's note, waiting while the note has unsaved edits open in Obsidian. The note comes back to the app through the plugin's report, as any note edit does. | A new Bridge message that removes the exact line (see below). |
-| **Obsidian without the Bridge** (WebDAV, or a vault on this device) | The app reads the vault's note fresh, adds the line, and writes it back. The app's copy follows on its next read of the vault. No Bridge message is sent as well: one left queued would add the line again after an Undo. | Read fresh, remove the exact line, write back. |
+| **Obsidian without the Bridge** (WebDAV, or a vault on this device) | The app reads the vault's note fresh, adds the line, and writes it back. The app's copy follows on its next read of the vault. No Bridge message is sent as well: one left queued would add the line again after an Undo. A note missing from this copy of the vault is created from the template only when the app holds no text for that day (see below). | Read fresh, remove the exact line, write back. |
 | **No Obsidian** | The app's own copy of the note, which both sync tiers carry. | The exact line removed from the app's copy. |
 
 The first two are exactly how the **completion log** works today
@@ -140,6 +232,25 @@ action needs no plugin release.
 The Bridge is where this shines: the line is all that travels, the plugin
 applies it whichever device the click was on, and an open editor in Obsidian
 is never written over.
+
+**A note missing from this copy of the vault.** On the direct route a day
+with no note gets one, from the user's template. But when the file is
+missing here while the app holds text for that day, the text came through
+the app's own sync from another device, and this copy of the vault has not
+caught up (or is a different vault). A note created here would be a second
+file for the day, which the next read of the vault would take for the real
+one. So the action is refused and says the note is missing from this copy
+(`failed: 'missing'` in `readVaultNote`); the completion log skips its entry
+on the same evidence. It is the 2026-09-07 rule for an empty read
+(`emptyReadIsAbsent`), applied to a missing file.
+
+**One device with Obsidian and one without.** The three setups are per
+device, and each writes where it can. A miss logged on a device with no
+Obsidian goes into the app's copy of the note; a vault connected on another
+device does not receive that line, because the app never writes its copy of
+a note into a vault that has its own. The task is binned everywhere, so the
+record of that miss is in the app's note only. Log it on the device with the
+vault if the vault is where the record belongs.
 
 **Undo through the Bridge needs a plugin release.** No message removes a line
 today. The plugin leaves a message type it does not know for a newer build,
@@ -159,8 +270,9 @@ Undo puts both halves back, each only as far as it is still its own:
   (`restoreOccurrence`), only while the date carries this skip.
 
 Restoring a task from the Recycle Bin later, or Restore in JOBO's Skipped
-group, does not touch the note: by then the line is the user's text, and it
-records something that did happen at the time.
+group, does not touch the missed line: by then it is the user's text, and it
+records something that did happen at the time. For a task that is a line in
+the vault, Restore does open that task's own line again (see [above](#a-task-that-is-a-line-in-the-vault)).
 
 ## When the notes are not ready
 
@@ -178,6 +290,21 @@ nothing. The hold is in memory: nothing has changed until it is applied, so a
 closed app loses only the click, and the task is still in Overdue to log
 again. Through the Bridge the line needs no note to be loaded, and is never
 held.
+
+**Without Obsidian the hold also covers the session's first sync.** The
+app's copy of a note syncs as the whole note, newest wins. A device opened
+after a few days holds the note as it was then; a line added to that copy
+before the pull would carry a newer stamp and replace, on every device,
+whatever another device had written in that day's note since. So on this
+route the action also waits until every sync tier that is on has pulled once
+this session (`syncSettledFor` in `src/missedLog/core.js`): the file tier's
+first completed cycle, GLANCEvault's first pull, and the snapshot files
+(iCloud, Direct Access) having read their file. The toast says the line will
+be logged once sync has caught up. The wait ends on its own when the device
+is offline or three minutes after the app started, the bound the queued
+intents use: a sync that never answers must not hold the action for good,
+and the copy here is then the best there is. The vault routes do not wait:
+they add one line to the vault's own note and never send the app's copy.
 
 ## Statistics
 
@@ -201,7 +328,8 @@ not offered over MCP in this note.
 ## What stays as it is
 
 - **No new task field**, and no change to how tasks sync (with decision 2's
-  first answer).
+  first answer). The one mark added, `_lineRetiredAt`, is on a Recycle Bin
+  entry while it is in the bin.
 - **Delete, Postpone, Move to Inbox and Continue** stay as they are, beside
   the new action.
 - **The completion log** and its setting are unchanged; it and the missed

@@ -370,6 +370,37 @@ ones that are load-bearing:
   grid and snaps to 15 minutes like every view. Do not reimplement timeline
   behaviour inside JOBO: extend the shared column instead.
 
+# Log as missed
+
+`src/missedLog/` and `src/hooks/useMissedLog.js` write one line under
+**Missed tasks** in the planned day's note, then bin a one-off task or skip
+an occurrence, as one undo step (`docs/missed-tasks-log.md`). The rules that
+are load-bearing, each covered by a test:
+
+- **The line first, the task after.** A task is never removed while its line
+  is unwritten; a failure takes back what was written and leaves the task.
+- **A task that is a line in the vault has that line cancelled before it is
+  binned** (`vaultLineOf`, `setVaultLineCancelled`; `- [ ]` to `- [-]`, only
+  the checkbox). Binned with its line open, the vault puts it back
+  (`utils/obsidianBinRestore.js`). Where the line cannot be reached (no
+  vault on this device, a project's note on the direct route, a Bridge
+  plugin before 1.2.0 on any current copy, `pluginSupport.js`) the action is
+  refused with the reason. Never bin such a task without the cancel.
+- **The bin entry carries `_lineRetiredAt`, equal to its `deletedAt`**, and
+  `restoreBinnedVaultTasks` restores it only on a note written after that
+  stamp (`noteMtimes`, passed at both call sites in `useObsidianSync.js`).
+  Every way out of the bin drops the mark and opens the line again
+  (`reopenVaultLine`, through `onRestored` / `onRestoredFromBin`).
+- **The app's own copy of a note is not written before the session's first
+  sync** (`syncSettledFor`): it syncs whole, newest wins. The vault routes do
+  not wait.
+- **A note missing from this copy of the vault is not created when the app
+  holds text for that day** (`readVaultNote`; the completion log holds the
+  same rule).
+- **A new intent type needs its plugin version asked first.** An older
+  plugin leaves an unknown type for a newer build, which then applies it
+  weeks late.
+
 # Daily notes storage
 
 Daily notes live in IndexedDB, one row per date (`src/utils/dailyNotesStore.js`,

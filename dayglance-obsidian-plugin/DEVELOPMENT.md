@@ -158,6 +158,15 @@ How the plugin works, for whoever changes it. The user-facing description is
   scope by virtue of the link, folder setting or not. The plugin applies
   `task_append` (note-task placement: section end, never sorted, never a
   missing note) and `task_remove` (the line carrying a block id) for this.
+- **A vault task logged as missed** (1.2.0; `docs/missed-tasks-log.md` in
+  the app's repository): dayGLANCE sends `task_cancel` with the note's path,
+  the line's block id and its raw title. The applier (`applyBridgeIntent` in
+  the format package) changes only that line's checkbox, `- [ ]` to `- [-]`,
+  and back again for Undo; a cancelled line is no task to the stamper or the
+  parser. It is coalesced with the other line intents, so the missed line
+  and the cancel are one write to a daily note. The app sends it only when
+  every current copy's status row names 1.2.0 or later: an older build would
+  leave the row for a newer one, and cancel the line weeks afterwards.
 - **Add to dayGLANCE** (companion spec §4.2.1, `src/addTask.ts`,
   `src/addTaskModal.ts`): the editor's context menu, while text is
   selected, and the **Add selection or current line to dayGLANCE as a task** command (an `editorCallback`, so it is in the

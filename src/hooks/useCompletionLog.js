@@ -280,6 +280,15 @@ export default function useCompletionLog({
                 console.error('[Obsidian] Completion log: daily note read empty but this date has known content — entry skipped:', write.date);
                 continue;
               }
+              // A note MISSING from this copy of the vault while the app holds
+              // text for that day: the text came through the app's sync from
+              // another device, and this vault has not caught up. Creating
+              // the note here from the template would make a second file for
+              // the day, which the next read takes for the real one.
+              if (typeof note?.text !== 'string' && !emptyReadIsAbsent(dailyNotes?.[write.date]?.text)) {
+                console.error('[Obsidian] Completion log: daily note missing from this vault but this date has known content — entry skipped rather than creating a second note:', write.date);
+                continue;
+              }
               const applied = applyBridgeIntent(note?.text ?? null, { type: 'completion_log_append', ...write });
               if (applied.changed) {
                 await writeDailyNoteFile(handle, obsidianConfig.dailyNotesPath || '', write.date, applied.text, obsidianConfig?.dailyNotePattern || 'yyyy-MM-dd');
