@@ -349,13 +349,17 @@ const MobileNewTaskModal = () => {
                       className={`w-full px-3 py-2 border ${borderClass} rounded-lg text-left ${darkMode ? 'bg-gray-700 text-white' : 'bg-white'}`}
                     />
                   </div>
+                  {/* An unscheduled project task has a length like any Inbox
+                      task's (#2367): the block it takes when it is dragged onto
+                      the timeline. All day is the one thing that takes it away,
+                      and that is a scheduled task's. */}
                   <div>
                     <label className={`block text-sm ${textSecondary} mb-1`}>{t('task.duration')}</label>
                     <DurationField
                       value={newTask.duration}
                       onChange={(duration) => setNewTask(prev => ({ ...prev, duration }))}
-                      disabled={newTask.isAllDay || newTask.keepUnscheduled}
-                      className={`w-full px-3 py-2 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${darkMode ? 'bg-gray-700 text-white' : 'bg-white'} ${newTask.isAllDay || newTask.keepUnscheduled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                      disabled={!!newTask.isAllDay && !newTask.keepUnscheduled}
+                      className={`w-full px-3 py-2 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${darkMode ? 'bg-gray-700 text-white' : 'bg-white'} ${newTask.isAllDay && !newTask.keepUnscheduled ? 'opacity-50 cursor-not-allowed' : ''}`}
                     />
                   </div>
                   {/* Shows only when the task stays unscheduled (a project
