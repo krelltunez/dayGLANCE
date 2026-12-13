@@ -60,7 +60,7 @@ describe('renderTitleWithNoteLinks', () => {
 
   it('styles the hashtags around the link the way renderTitle does', () => {
     const out = html('Plan trip [[Trip notes]] #travel');
-    expect(out).toContain('<span class="text-xs italic opacity-75">#travel</span>');
+    expect(out).toContain('<span class="text-xs italic title-tag">#travel</span>');
     expect(out).toContain('Plan trip ');
   });
 
