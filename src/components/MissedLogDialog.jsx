@@ -4,6 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { missedTarget } from '../missedLog/core.js';
 import { stripWikilinks } from '../utils/taskUtils.js';
+import { keyboardSheet } from '../utils/keyboardInset.js';
+
+// The phone sheet sits on the soft keyboard rather than under it: the field
+// is focused as the sheet opens, so the keyboard is always up with it, and
+// the Android shell does not resize the page for the keyboard
+// (utils/keyboardInset.js). Without this the field and both buttons were
+// behind the keyboard.
+const MISSED_SHEET = keyboardSheet('100dvh');
 
 // The reason prompt of Log as missed (docs/missed-tasks-log.md): one line,
 // "Why? (optional)". Enter logs, with or without text; Escape cancels and
@@ -32,6 +40,7 @@ export function MissedLogPrompt({ task, kind = 'missed', vaultLine = false, onCo
     // and JOBO's Check (z-[100]), whose Skip opens it. Below the toast.
     <div
       className={`fixed inset-0 bg-black/50 flex justify-center z-[110] ${isMobile ? 'items-end' : 'items-center'}`}
+      style={isMobile ? MISSED_SHEET.overlay : undefined}
       onClick={onCancel}
       data-missed-log-dialog
     >
@@ -40,8 +49,9 @@ export function MissedLogPrompt({ task, kind = 'missed', vaultLine = false, onCo
         aria-modal="true"
         aria-labelledby="missed-log-title"
         className={`${cardBg} ${borderClass} border shadow-xl w-full p-5 space-y-3 ${isMobile
-          ? 'rounded-t-2xl max-w-none pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]'
+          ? 'rounded-t-2xl max-w-none overflow-y-auto pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]'
           : 'rounded-lg max-w-sm mx-4'}`}
+        style={isMobile ? MISSED_SHEET.sheet : undefined}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">

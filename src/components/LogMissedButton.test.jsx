@@ -95,6 +95,18 @@ describe('the reason prompt', () => {
     expect(renderToStaticMarkup(<MissedLogPrompt task={task} isMobile {...props} />)).toContain('items-end');
     expect(renderToStaticMarkup(<MissedLogPrompt task={task} {...props} />)).toContain('items-center');
   });
+  // The field is focused as the sheet opens, and the Android shell does not
+  // resize the page for the keyboard: a sheet at the bottom of the screen was
+  // under it, field and buttons both.
+  // MUTATION: drop the overlay's style and the sheet stays under the keyboard.
+  it('sits on the keyboard on a phone, and gives up that height', () => {
+    const phone = renderToStaticMarkup(<MissedLogPrompt task={task} isMobile {...props} />);
+    expect(phone).toContain('style="padding-bottom:var(--dg-keyboard-inset, 0px)"');
+    expect(phone).toContain('style="max-height:calc(100dvh - var(--dg-keyboard-inset, 0px))"');
+    expect(phone).toContain('overflow-y-auto');
+    const desktop = renderToStaticMarkup(<MissedLogPrompt task={task} {...props} />);
+    expect(desktop).not.toContain('--dg-keyboard-inset');
+  });
   it('shows nothing for a task the action does not take', () => {
     expect(renderToStaticMarkup(<MissedLogPrompt task={{ ...task, completed: true }} {...props} />)).toBe('');
   });
