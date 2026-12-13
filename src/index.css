@@ -133,9 +133,12 @@ body.using-pointer a:focus-visible {
 /* A #tag inside a title (TITLE_TAG_CLASS, utils/textFormatting.jsx): three
    quarters of the title's own colour. Not `opacity`: that gives the span a
    paint layer, and a layered tag hidden past the title's "…" widens the drag
-   image of the card it is in. An engine without color-mix keeps the opacity. */
+   image of the card it is in. An engine that does not take this very value
+   keeps the opacity: the test is the declaration itself, since some engines
+   have color-mix and still refuse currentColor inside it, and a test of two
+   named colours passed there while the rule above was dropped. */
 .title-tag { color: color-mix(in srgb, currentColor 75%, transparent); }
-@supports not (color: color-mix(in srgb, red 50%, blue)) {
+@supports not (color: color-mix(in srgb, currentColor 75%, transparent)) {
   .title-tag { opacity: 0.75; }
 }
 

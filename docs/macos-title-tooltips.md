@@ -71,6 +71,10 @@ keeps line breaks. When the pointer leaves, the attribute goes back.
   holds the element, when the pointer leaves the window, and when the window
   loses focus.
 - **SVG `<title>` children are left to the browser** (the Day Dial's wedges).
+- **It follows the page into fullscreen.** A page in fullscreen draws the
+  fullscreen element and its children only, so the box is moved into that
+  element while there is one (the Day Dial's fullscreen view) and back to the
+  body afterwards. Left on the body, it was laid out and never drawn.
 
 Other workarounds were rejected because they would change hit-testing for all
 of the app's ~450 `title` sites:

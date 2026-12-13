@@ -178,7 +178,7 @@ describe('the Projects tab deadline strip', () => {
   it('reuses SCHED\'s deadline card: glyph, project pill, schedule button', () => {
     const strip = stripOf(html());
     expect(strip.match(/lucide-calendar-clock/g)).toHaveLength(5);
-    expect(strip.match(/aria-label="Schedule for today"/g)).toHaveLength(5);
+    expect(strip.match(/aria-label="Deadline: tap to pick a time"/g)).toHaveLength(5);
     expect(strip).toContain('title="Website relaunch"');
     expect(strip).not.toContain('30m');
     expect(strip).not.toContain('>Deadline<');
