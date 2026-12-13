@@ -66,9 +66,10 @@ describe('the direct route', () => {
       expect(await appendMissedLine('direct', write, deps)).toEqual({ ok: true });
       expect(store['2026-12-08']).toBe(`# Tue\n\n${HEADING}\n- ❌ Earlier\n${write.entry}\n\n## Notes\nok\n`);
       expect(io.emit).not.toHaveBeenCalled();
-      // A second press writes nothing.
+      // A second press writes nothing, and says the line was there already:
+      // it is then not that press's to take back.
       const writes = io.writeFile.mock.calls.length + io.writeNative.mock.calls.length;
-      expect(await appendMissedLine('direct', write, deps)).toEqual({ ok: true });
+      expect(await appendMissedLine('direct', write, deps)).toEqual({ ok: true, existed: true });
       expect(io.writeFile.mock.calls.length + io.writeNative.mock.calls.length).toBe(writes);
       // Undo takes the line and nothing else.
       expect(await removeMissedLine('direct', write, deps)).toEqual({ removed: true });
@@ -138,6 +139,12 @@ describe('the app route', () => {
     expect(await removeMissedLine('app', write, { setDailyNotes, dailyNotes: cell.notes })).toEqual({ removed: true });
     expect(cell.notes['2026-12-08'].text).toBe(`Slept badly.\n\n${HEADING}\n`);
     expect(await removeMissedLine('app', write, { setDailyNotes, dailyNotes: cell.notes })).toEqual({ removed: false, reason: 'changed' });
+  });
+
+  it('a line the app\'s copy already holds is reported as there already', async () => {
+    const { cell, setDailyNotes } = appNotes({});
+    expect(await appendMissedLine('app', write, { setDailyNotes, dailyNotes: cell.notes })).toEqual({ ok: true });
+    expect(await appendMissedLine('app', write, { setDailyNotes, dailyNotes: cell.notes })).toEqual({ ok: true, existed: true });
   });
 
   it('a note that only held the line is a deletion once it goes, as an emptied note is', async () => {

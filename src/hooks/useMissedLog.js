@@ -30,6 +30,19 @@ import { isLineRetired } from '../utils/obsidianBinRestore.js';
 // whole, newest wins, and a line added to a copy the pull was about to
 // replace would replace the other device's text instead.
 //
+// A vault that stays unreachable (a folder whose permission has to be given
+// again, a phone whose vault is not mounted) must not hold an action for
+// good: after VAULT_WAIT_MAX_MS it is let go, nothing changed, and the toast
+// says the vault could not be reached.
+//
+// ONE ACTION PER TASK AT A TIME. A second press while the first is still
+// being written (Enter twice in the prompt) is the same action, not a new
+// one. Run after the first, it found the task still listed (the lists had
+// not re-rendered), wrote nothing because the line was there, then saw the
+// task gone and took back the line the FIRST action had written: a binned
+// task with no record. So the key being written is remembered, and a line
+// the note already held is never this action's to remove.
+//
 // A TASK WITH A LINE IN THE VAULT (vaultLineOf). The vault decides whether
 // such a task exists: binned while its line is open, it is put back. So its
 // line is marked cancelled (`- [-]`) before the task is binned, and the bin
@@ -40,6 +53,8 @@ import { isLineRetired } from '../utils/obsidianBinRestore.js';
 // task the vault would return.
 
 export const MISSED_LOG_HEADING_KEY = 'dayglance-missed-log-heading';
+/** How long an action waits for a vault that is not reachable before it is let go. */
+export const VAULT_WAIT_MAX_MS = 60 * 1000;
 
 /** The heading the user's notes already use, or null before the first miss. */
 export function readMissedLogHeading(storage = globalThis.localStorage) {
@@ -104,6 +119,8 @@ export default function useMissedLog({
   const heldRef = useRef(held);
   heldRef.current = held;
   const runningRef = useRef(false);
+  // The key of the action being written now, or null.
+  const runningKeyRef = useRef(null);
 
   const say = (key, options) => t(key, options);
   const titleOf = (task) => stripWikilinks(task?.title || '');
@@ -204,12 +221,14 @@ export default function useMissedLog({
     });
     const added = await appendMissedLine(via, write, routeDeps());
     if (!added.ok) return { ok: false, message: failedMessage(added.reason) };
+    // Taken back only if this action wrote it (routes.js, `existed`).
+    const takeBack = () => (added.existed ? null : removeMissedLine(via, write, routeDeps()));
     // The task as it stands after the write: changed meanwhile (completed
     // on another device, say), the line is taken back where it can be and
     // the task left alone.
     const after = liveTarget(target, live.current);
     if (!after) {
-      await removeMissedLine(via, write, routeDeps());
+      await takeBack();
       return { ok: false, message: changedMessage() };
     }
     // The task's own line, marked cancelled before the task goes: a line
@@ -218,13 +237,13 @@ export default function useMissedLog({
     if (line) {
       const cancelled = await setVaultLineCancelled(via, line, true, routeDeps());
       if (!cancelled.ok) {
-        await removeMissedLine(via, write, routeDeps());
+        await takeBack();
         return { ok: false, message: failedMessage(cancelled.reason) };
       }
       const still = liveTarget(target, live.current);
       if (!still) {
         await setVaultLineCancelled(via, line, false, routeDeps());
-        await removeMissedLine(via, write, routeDeps());
+        await takeBack();
         return { ok: false, message: changedMessage() };
       }
       return { ok: true, write, resolved: { ...resolveTask(target, still, { lineRetired: true }), line } };
@@ -289,24 +308,37 @@ export default function useMissedLog({
     if (!target) return 'unavailable';
     const action = { key: missedTargetKey(target), target, reason, title: titleOf(task), onLogged };
     if (heldRef.current.some((item) => item.key === action.key)) return 'held';
+    if (runningKeyRef.current === action.key) return 'logging';
     const via = route();
     if (via === 'refuse') {
       setUndoToast?.({ message: say('missedLog.notesFailed'), kind: 'warning' });
       return 'refused';
     }
     if (via === 'wait' || runningRef.current) {
-      const next = [...heldRef.current, action];
+      const next = [...heldRef.current, { ...action, heldAt: Date.now() }];
       heldRef.current = next;
       setHeld(next);
-      // Held for this session's first sync, not for the notes: say which.
-      const forSync = via === 'wait' && !obsidianConfig?.enabled
-        && notesStateOf(dataLoaded, notesSyncable) === 'ready';
-      setUndoToast?.({ message: say(forSync ? 'missedLog.waitingSync' : 'missedLog.waiting', { title: action.title }) });
+      // Say what it is held for: the notes, the vault, or the first sync.
+      const WAITING = { vault: 'missedLog.waitingVault', sync: 'missedLog.waitingSync' };
+      setUndoToast?.({ message: say((via === 'wait' && WAITING[waitingFor()]) || 'missedLog.waiting', { title: action.title }) });
       return 'held';
     }
-    runningRef.current = true;
-    run(action, via).finally(() => { runningRef.current = false; drain(); });
+    start(action, via);
     return 'logging';
+  }
+
+  // What a 'wait' is waiting for: the notes to load, the vault to be
+  // reachable, or this session's first sync.
+  function waitingFor() {
+    if (notesStateOf(dataLoaded, notesSyncable) !== 'ready') return 'notes';
+    return obsidianConfig?.enabled ? 'vault' : 'sync';
+  }
+
+  // Run one action now; what is held follows when it has finished.
+  function start(action, via) {
+    runningRef.current = true;
+    runningKeyRef.current = action.key;
+    run(action, via).finally(() => { runningRef.current = false; runningKeyRef.current = null; drain(); });
   }
 
   // Apply what is held, one at a time, once the route is ready. Refused
@@ -314,7 +346,16 @@ export default function useMissedLog({
   function drain() {
     if (runningRef.current || heldRef.current.length === 0) return;
     const via = route();
-    if (via === 'wait') return;
+    if (via === 'wait') {
+      // A vault that has not come back in time: let those actions go.
+      if (waitingFor() !== 'vault') return;
+      const kept = heldRef.current.filter((item) => Date.now() - item.heldAt < VAULT_WAIT_MAX_MS);
+      if (kept.length === heldRef.current.length) return;
+      heldRef.current = kept;
+      setHeld(kept);
+      setUndoToast?.({ message: say('missedLog.vaultUnreachable'), kind: 'warning' });
+      return;
+    }
     if (via === 'refuse') {
       heldRef.current = [];
       setHeld([]);
@@ -324,8 +365,7 @@ export default function useMissedLog({
     const [action, ...rest] = heldRef.current;
     heldRef.current = rest;
     setHeld(rest);
-    runningRef.current = true;
-    run(action, via).finally(() => { runningRef.current = false; drain(); });
+    start(action, via);
   }
 
   // The notes loading re-renders; the vault reconnecting and a first sync

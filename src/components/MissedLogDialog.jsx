@@ -14,12 +14,19 @@ export function MissedLogPrompt({ task, kind = 'missed', vaultLine = false, onCo
   const { t, i18n } = useTranslation();
   const [reason, setReason] = useState('');
   const inputRef = useRef(null);
+  // Once: Enter held down, or pressed twice before the prompt has closed,
+  // is one answer.
+  const answered = useRef(false);
   useEffect(() => { inputRef.current?.focus(); }, []);
   const target = missedTarget(task);
   if (!target) return null;
   const day = new Date(`${target.date}T12:00:00`).toLocaleDateString(i18n.resolvedLanguage || i18n.language || undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const title = kind === 'skip' ? t('missedLog.skipTitle') : t('missedLog.title');
-  const confirm = () => onConfirm(reason);
+  const confirm = () => {
+    if (answered.current) return;
+    answered.current = true;
+    onConfirm(reason);
+  };
   return (
     // z-[110]: above everything it opens from: the planner, the task editor,
     // and JOBO's Check (z-[100]), whose Skip opens it. Below the toast.

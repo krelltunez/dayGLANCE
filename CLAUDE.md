@@ -397,6 +397,12 @@ are load-bearing, each covered by a test:
 - **A note missing from this copy of the vault is not created when the app
   holds text for that day** (`readVaultNote`; the completion log holds the
   same rule).
+- **One action per task at a time, and a line the note already held is not
+  this action's to take back** (`runningKeyRef`; `existed` from
+  `appendMissedLine`). A second press used to remove the line the first had
+  written.
+- **A wait for the vault ends** (`VAULT_WAIT_MAX_MS`): the action is let go
+  with nothing changed. The notes loading are not timed out.
 - **A new intent type needs its plugin version asked first.** An older
   plugin leaves an unknown type for a newer build, which then applies it
   weeks late.

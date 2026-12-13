@@ -11,7 +11,10 @@
 //
 // Every writer answers { ok, reason? }. ok means the note holds the line
 // now (or, through the Bridge, that the line is queued for the plugin): the
-// action removes the task only then.
+// action removes the task only then. `existed: true` beside ok means the
+// note held the line already and nothing was written: the line is then not
+// this action's to take back (another device logged the same miss, or the
+// same press arrived twice).
 import { applyBridgeIntent, removeLogEntry } from '@glance-apps/obsidian-format';
 import { emitBridgeIntent } from '../utils/obsidianBridgeStream.js';
 import {
@@ -79,7 +82,7 @@ async function writeVaultNote({ io, vaultHandle, obsidianConfig, date, text }) {
  * @param {object} [deps.dailyNotes] the app's notes, for the read guard and the app route
  * @param {Function} [deps.setDailyNotes] the app route's writer
  * @param {object} [deps.io]         the I/O, for tests
- * @returns {Promise<{ ok: boolean, reason?: string }>}
+ * @returns {Promise<{ ok: boolean, reason?: string, existed?: boolean }>}
  */
 export async function appendMissedLine(route, write, { vaultHandle, obsidianConfig, dailyNotes, setDailyNotes, io = defaultIo } = {}) {
   if (route === 'bridge') {
@@ -92,19 +95,20 @@ export async function appendMissedLine(route, write, { vaultHandle, obsidianConf
     // A missing note is created from the template, with the vault's
     // creation frontmatter, as the completion log creates one.
     const applied = applyBridgeIntent(note.text, { type: 'completion_log_append', ...write });
-    if (!applied.changed) return applied.text === null ? { ok: false, reason: 'write' } : { ok: true };
+    if (!applied.changed) return applied.text === null ? { ok: false, reason: 'write' } : { ok: true, existed: true };
     return (await writeVaultNote({ io, vaultHandle, obsidianConfig, date: write.date, text: applied.text }))
       ? { ok: true } : { ok: false, reason: 'write' };
   }
   if (route === 'app') {
     if (typeof setDailyNotes !== 'function') return { ok: false, reason: 'write' };
+    const existed = appendToAppNote(dailyNotes?.[write.date], write) === null;
     // Applied inside the updater, against the notes as they are then: the
     // applier dedupes, so a second application changes nothing.
     setDailyNotes((prev) => {
       const text = appendToAppNote(prev?.[write.date], write);
       return text === null ? prev : { ...prev, [write.date]: { text, lastModified: new Date().toISOString() } };
     });
-    return { ok: true };
+    return existed ? { ok: true, existed: true } : { ok: true };
   }
   return { ok: false, reason: 'route' };
 }

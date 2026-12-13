@@ -291,6 +291,21 @@ closed app loses only the click, and the task is still in Overdue to log
 again. Through the Bridge the line needs no note to be loaded, and is never
 held.
 
+**A vault that does not come back is not waited for indefinitely.** With
+Obsidian connected directly, the folder may need its permission given again
+after a restart, which only the user can do. The toast says the action is
+waiting for the vault, and after a minute (`VAULT_WAIT_MAX_MS`) the action
+is let go with nothing changed and a toast saying the vault could not be
+reached. The notes loading are not timed out: they load, or fail and say so.
+
+**One action per task at a time.** A second press on the same task while
+the first is still being written (Enter twice in the prompt) is ignored. As
+first built it ran after the first, found the line already in the note and
+the task gone, and "took back" the line the first press had written,
+leaving a binned task with no record. For the same reason a line the note
+already held (`existed` from `appendMissedLine`) is never removed by an
+action that did not write it.
+
 **Without Obsidian the hold also covers the session's first sync.** The
 app's copy of a note syncs as the whole note, newest wins. A device opened
 after a few days holds the note as it was then; a line added to that copy

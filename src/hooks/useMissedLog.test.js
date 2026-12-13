@@ -24,7 +24,7 @@ vi.mock('react', () => ({
   },
 }));
 
-const { default: useMissedLog, MISSED_LOG_HEADING_KEY, saveMissedLogHeading, readMissedLogHeading } = await import('./useMissedLog.js');
+const { default: useMissedLog, MISSED_LOG_HEADING_KEY, VAULT_WAIT_MAX_MS, saveMissedLogHeading, readMissedLogHeading } = await import('./useMissedLog.js');
 // A plain alias, as useCloudSyncAfterEdit.test.js does: the stub above is not React.
 const runHook = useMissedLog;
 
@@ -178,6 +178,37 @@ describe('Log as missed, in the app\'s own notes', () => {
     expect(h.state.toast).toEqual({ message: 'missedLog.changed', kind: 'warning' });
   });
 
+  it('GUARD (2026-12-13): the same task confirmed twice is one action; the line the first wrote is not taken back by the second', async () => {
+    const h = mount({ tasks: [call], notes: { '2026-12-08': { text: 'Busy day.\n' } } });
+    // Enter twice in the prompt, before it has closed: both reach the action.
+    expect(h.api().logMissed(call, 'no time')).toBe('logging');
+    expect(h.api().logMissed(call, 'no time')).toBe('logging');
+    await settle();
+    await settle();
+    expect(h.state.notes['2026-12-08'].text).toBe(`Busy day.\n\n${HEADING}\n${callLine}\n`);
+    expect(h.state.bin.map((x) => x.id)).toEqual(['c1']);
+    expect(h.state.steps).toHaveLength(1);
+    expect(h.state.toast).toEqual({ message: 'missedLog.logged:Call the bank', actionable: true });
+  });
+
+  it('a line the note already held is not this action\'s to remove when the task turns out to have changed', async () => {
+    // Another device logged the same miss (its line synced in), and completed nothing; here the task is completed while the write runs.
+    const files = { '2026-12-08': `Busy day.\n\n${HEADING}\n${callLine}\n` };
+    const h = mount({ tasks: [call], obsidian: { handle: {} }, io: {
+      emit: vi.fn(() => true),
+      readFresh: vi.fn(async (_h, _p, date) => {
+        h.state.tasks = [{ ...call, completed: true }];
+        h.render();
+        return { text: files[date] };
+      }),
+      writeFile: vi.fn(async (_h, _p, date, text) => { files[date] = text; }),
+    } });
+    h.api().logMissed(call, 'no time');
+    await settle();
+    expect(h.state.toast).toEqual({ message: 'missedLog.changed', kind: 'warning' });
+    expect(files['2026-12-08']).toContain(callLine);
+  });
+
   it('nothing is offered on a task that cannot be logged', () => {
     const h = mount({ tasks: [call] });
     expect(h.api().logMissed({ id: 'x', title: 'Inbox, no deadline' }, '')).toBe('unavailable');
@@ -255,6 +286,31 @@ describe('the hold', () => {
     expect(files['2026-12-08']).toContain(callLine);
     expect(io.emit).not.toHaveBeenCalled();
     expect(h.state.tasks).toEqual([]);
+  });
+});
+
+describe('a vault that does not come back', () => {
+  it('says it is waiting for the vault, and lets the action go after a minute with nothing changed', async () => {
+    const io = { emit: vi.fn(() => true), readFresh: vi.fn(), writeFile: vi.fn() };
+    const h = mount({ tasks: [call], obsidian: { handle: null }, io });
+    expect(h.api().logMissed(call, 'no time')).toBe('held');
+    expect(h.state.toast).toEqual({ message: 'missedLog.waitingVault:Call the bank' });
+    await vi.advanceTimersByTimeAsync(VAULT_WAIT_MAX_MS - 2000);
+    expect(h.api().isMissedHeld(call)).toBe(true);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(h.api().isMissedHeld(call)).toBe(false);
+    expect(h.state.toast).toEqual({ message: 'missedLog.vaultUnreachable', kind: 'warning' });
+    expect(h.state.tasks.map((x) => x.id)).toEqual(['c1']);
+    expect(io.readFresh).not.toHaveBeenCalled();
+    expect(io.emit).not.toHaveBeenCalled();
+  });
+
+  it('the notes loading are not timed out: they load, or fail and say so', async () => {
+    const h = mount({ tasks: [call], dataLoaded: false });
+    expect(h.api().logMissed(call, 'no time')).toBe('held');
+    expect(h.state.toast).toEqual({ message: 'missedLog.waiting:Call the bank' });
+    await vi.advanceTimersByTimeAsync(VAULT_WAIT_MAX_MS * 3);
+    expect(h.api().isMissedHeld(call)).toBe(true);
   });
 });
 
