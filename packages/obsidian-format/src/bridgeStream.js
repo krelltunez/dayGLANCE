@@ -35,6 +35,11 @@
 //   wiki_note_write  {noteName, content, newNotesFolder, mode?} — mode
 //                     'create_or_append' appends to an existing note
 //                     instead of replacing it (task notes into the vault)
+//   task_cancel      {path, blockId, obsidianRawTitle, cancelled} — the
+//                     line's checkbox to `- [-]` (cancelled: true) or back
+//                     to `- [ ]` (false); nothing else on the line changes
+//                     (Log as missed on a vault task). A plugin build that
+//                     does not know the type leaves the row for one that does
 //   completion_log_append {path, date, heading, template, entry} — entry is
 //                     the FINISHED log line, formatted by the emitter
 //                     (completionLog.js), inserted at section end
@@ -85,7 +90,7 @@
 // is the crash story — an applier that dies between applying a batch and
 // persisting its applied-ID set simply re-applies as no-ops.
 
-import { updateTaskLines, sortTaskLinesInSection, buildObsidianTaskLine, splitNoteLines } from './taskLines.js';
+import { updateTaskLines, sortTaskLinesInSection, buildObsidianTaskLine, splitNoteLines, setTaskLineCancelled } from './taskLines.js';
 import { noteTextHash, extractNoteDescription, replaceNoteDescription, mergeNoteDescription, appendDescriptionConflict } from './noteDescription.js';
 import { splitBlockId } from './identity.js';
 import { findLogHeadingIndex } from './logHeading.js';
@@ -510,6 +515,24 @@ export function applyBridgeIntent(currentText, intent) {
       if (idx === -1) return { text: currentText, changed: false };
       lines.splice(idx, 1);
       return { text: lines.join(eol), changed: true };
+    }
+
+    case 'task_cancel': {
+      // The line's checkbox goes to `- [-]`, or back to `- [ ]` (Log as
+      // missed and its Undo, docs/missed-tasks-log.md). Nothing else on the
+      // line moves and no section is sorted: a cancelled line is no longer a
+      // task to the parser, and the note is otherwise as the user left it.
+      // Idempotent: a line already in the asked state, or no such line, is
+      // the change having landed. A missing note has no line to change.
+      if (currentText === null) return { text: null, changed: false };
+      const { lines: cancelLines, eol: cancelEol } = splitNoteLines(currentText);
+      const flipped = setTaskLineCancelled(cancelLines, {
+        obsidianRawTitle: typeof intent.obsidianRawTitle === 'string' ? intent.obsidianRawTitle : null,
+        blockId: intent.blockId ? String(intent.blockId) : null,
+        cancelled: intent.cancelled !== false,
+      });
+      if (!flipped) return { text: currentText, changed: false };
+      return { text: cancelLines.join(cancelEol), changed: true };
     }
 
     case 'completion_log_append': {

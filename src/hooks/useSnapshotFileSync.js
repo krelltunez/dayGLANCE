@@ -67,6 +67,12 @@ import { timeAsync } from '../utils/perfTrace.js';
 /** How long a cycle skipped under the shared mutex waits before its one retry. */
 export const SKIPPED_RETRY_MS = 2000;
 
+// Cycle outcomes after which this device holds what the file held: it was
+// read and merged, or there was nothing newer to read. Not a file still
+// downloading, unreadable, or missing within its grace period.
+const SETTLED_OUTCOMES = new Set(['merged', 'seeded', 'reseeded']);
+const SETTLED_SKIPS = new Set(['unchanged', 'no-data']);
+
 export default function useSnapshotFileSync({
   transport, active, dataLoaded,
   cloudSyncInProgressRef, pendingRef, startedAtRef,
@@ -95,6 +101,8 @@ export default function useSnapshotFileSync({
   // another device sealed has the key cached from its first unlock and
   // nothing else to say so, and was asked again on every launch (2026-10-10).
   const keyRestoreTriedRef = useRef(false);
+  // A cycle of this session has read the file (see `settled` below).
+  const cycledRef = useRef(false);
   // Ref gates the loop synchronously; state drives the modal.
   const firstRunPendingRef = useRef(false);
   const [firstRun, setFirstRun] = useState(null);
@@ -163,6 +171,7 @@ export default function useSnapshotFileSync({
         state: cycleStateRef.current,
       });
       cycleStateRef.current = state;
+      if (SETTLED_OUTCOMES.has(outcome.kind) || (outcome.kind === 'skipped' && SETTLED_SKIPS.has(outcome.reason))) cycledRef.current = true;
       if (outcome.kind === 'prompted') {
         firstRunPendingRef.current = true;
         setFirstRun(outcome.info);
@@ -259,5 +268,15 @@ export default function useSnapshotFileSync({
     };
   }, [enabled]);
 
-  return { runSync, firstRun, acceptFirstRun, declineFirstRun };
+  // Whether this session has read the folder's file once, or has nothing to
+  // read (off, unavailable, or waiting on the first-run prompt). Asked by a
+  // writer that must not add to a note this device has not caught up on
+  // (Log as missed, missedLog/core.js syncSettledFor).
+  const settled = useCallback(() => {
+    if (!enabled || firstRunPendingRef.current) return true;
+    try { if (!transport.isEnabled() || !transport.isAvailable()) return true; } catch { return true; }
+    return cycledRef.current;
+  }, [enabled, transport]);
+
+  return { runSync, firstRun, acceptFirstRun, declineFirstRun, settled };
 }

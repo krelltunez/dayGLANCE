@@ -41,9 +41,53 @@
 // peer devices' cross-list reconciliation would send the restore straight
 // back to the bin.
 
+// THE ONE EXCEPTION: A LINE THE APP ASKED TO CANCEL (2026-12-13; Log as
+// missed, docs/missed-tasks-log.md). Ruling 5 rests on the app having no way
+// to take a line out of the vault. Log as missed does have one: it marks the
+// line `- [-]` (the task_cancel intent, or the direct write), which is no
+// longer a task to the parser, and bins the task with `_lineRetiredAt` set
+// to its delete stamp. Until the vault shows that change, an open line read
+// for such a task is the line as it stood BEFORE the request: through the
+// Bridge the request is queued until Obsidian runs, and another device's
+// copy of a directly connected vault may be hours behind. Restoring on that
+// evidence undid the action the user had just taken, with a note saying the
+// vault had put the task back.
+//
+// So the evidence has to be newer than the request, by the same statement
+// time ruling 6 uses for a tombstone: the NOTE'S MTIME. An open line in a
+// note written after the bin entry's delete stamp is the vault speaking
+// after the request (the cancel did not find the line, or the user opened
+// the task again by hand), and it restores the task as ruling 5 says. An
+// open line with no newer mtime restores nothing, and its parsed copy is
+// taken out of the scan so it cannot be imported beside the bin entry
+// (the delete/resupply war above). No mtime is no evidence.
+//
+// The mark is honoured only while it equals the entry's own `deletedAt`, so
+// one left on a task that was restored and later deleted the ordinary way
+// means nothing.
+
 import { stripObsidianDisplayTag } from './obsidianTitleConflict.js';
 import { stripWikilinks } from './taskUtils.js';
 import { activeLocale, formatLocalizedDate } from './localeFormatting.js';
+import { obsidianKeyDate } from './obsidianDeletions.js';
+
+/** A bin entry whose vault line the app asked to cancel when it binned it. */
+export const isLineRetired = (entry) => !!entry && typeof entry._lineRetiredAt === 'string'
+  && !!entry._lineRetiredAt && entry._lineRetiredAt === entry.deletedAt;
+
+const ms = (value) => {
+  const t = value ? Date.parse(value) : NaN;
+  return Number.isNaN(t) ? 0 : t;
+};
+
+// Whether the vault said, AFTER the cancel was asked for, that the line is
+// open: the note the line was read from was written later than the request.
+function lineOpenedSince(entry, scanned, noteMtimes) {
+  const key = scanned.obsidianNotePath || scanned.obsidianFileDate || obsidianKeyDate(String(scanned.id));
+  const mtime = key && noteMtimes ? noteMtimes[key] : undefined;
+  return !!mtime && ms(mtime) > ms(entry.deletedAt);
+}
+
 
 // App-owned fields carried from the bin copy onto the restored task —
 // the same set the scan pipeline carries from a live existing task
@@ -113,11 +157,11 @@ export function binRestoreNoticeText(restored, t, language = activeLocale()) {
  * notes record appended, and lastModified stamped past the delete stamp.
  * List placement honors `_deletedFrom` exactly like undeleteTask.
  */
-export function restoreBinnedVaultTasks({ recycleBin, scheduledTasks, inboxTasks, liveIds = null, nowMs = Date.now() }) {
+export function restoreBinnedVaultTasks({ recycleBin, scheduledTasks, inboxTasks, liveIds = null, noteMtimes = null, nowMs = Date.now() }) {
   const bin = recycleBin || [];
   const scheduled = scheduledTasks || [];
   const inbox = inboxTasks || [];
-  const none = { recycleBin: bin, scheduledTasks: scheduled, inboxTasks: inbox, restored: [], superseded: [] };
+  const none = { recycleBin: bin, scheduledTasks: scheduled, inboxTasks: inbox, restored: [], superseded: [], held: [] };
   if (!bin.length) return none;
 
   // THE LIVE-COPY GUARD (§3.10 ruling 5 correction, 2026-09-01). `liveIds`
@@ -159,8 +203,18 @@ export function restoreBinnedVaultTasks({ recycleBin, scheduledTasks, inboxTasks
   const replacements = new Map(); // scanned task → { task, target }
   const restored = [];
   const keptBin = [];
+  const heldScans = new Set(); // scanned copies of lines asked to be cancelled
+  const held = [];
   for (const b of restorable) {
     const scanned = b.importSource === 'obsidian' ? index.get(String(b.id)) : undefined;
+    if (scanned && isLineRetired(b) && !lineOpenedSince(b, scanned, noteMtimes)) {
+      // The line as it stood before the cancel was asked for (see the
+      // header): the task stays binned, and the parsed copy leaves the scan.
+      heldScans.add(scanned);
+      held.push({ id: String(b.id), title: b.title });
+      keptBin.push(b);
+      continue;
+    }
     if (!scanned || replacements.has(scanned)) {
       // No vault line for this bin entry (stays binned — nothing to
       // restore FROM), or a second alias of a line already restored this
@@ -189,19 +243,21 @@ export function restoreBinnedVaultTasks({ recycleBin, scheduledTasks, inboxTasks
     replacements.set(scanned, { task: t, target });
     restored.push({ id: String(t.id), title: t.title, dateStr });
   }
-  if (!restored.length) return { ...none, recycleBin: superseded.length ? keptBin : bin, superseded };
+  if (!restored.length && !held.length) return { ...none, recycleBin: superseded.length ? keptBin : bin, superseded };
 
   const outScheduled = [];
   const outInbox = [];
   for (const s of scheduled) {
+    if (heldScans.has(s)) continue;
     const r = replacements.get(s);
     if (!r) outScheduled.push(s);
     else (r.target === 'inbox' ? outInbox : outScheduled).push(r.task);
   }
   for (const s of inbox) {
+    if (heldScans.has(s)) continue;
     const r = replacements.get(s);
     if (!r) outInbox.push(s);
     else (r.target === 'scheduled' ? outScheduled : outInbox).push(r.task);
   }
-  return { recycleBin: keptBin, scheduledTasks: outScheduled, inboxTasks: outInbox, restored, superseded };
+  return { recycleBin: restored.length || superseded.length ? keptBin : bin, scheduledTasks: outScheduled, inboxTasks: outInbox, restored, superseded, held };
 }

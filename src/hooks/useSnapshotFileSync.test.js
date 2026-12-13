@@ -251,6 +251,32 @@ describe('useSnapshotFileSync: synchronous guards', () => {
     expect(d.mutex.current).toBe(false);
   });
 
+  it('settled: not until a cycle has read the file; at once when there is nothing to read (off, unreachable, or the first-run prompt is up)', async () => {
+    const folder = makeFolder();
+    const seed = mountDevice('S0', folder, { tasks: [task('t', 'x', at(0))] });
+    expect(seed.api.settled()).toBe(false);
+    await seed.sync();                       // seeds the folder
+    expect(seed.api.settled()).toBe(true);
+
+    // A file still downloading is not a read: the device has not caught up.
+    const waiting = mountDevice('S1', { text: '{"downloading":true}', writes: 0 });
+    await waiting.sync();
+    expect(waiting.api.settled()).toBe(false);
+    // MUTATION: mark every finished cycle as settled and this is true.
+
+    const off = mountDevice('S2', makeFolder(), { enabled: false });
+    expect(off.api.settled()).toBe(true);
+    const unreachable = mountDevice('S3', makeFolder());
+    unreachable.transport.isAvailable = () => false;
+    expect(unreachable.api.settled()).toBe(true);
+
+    // The restore prompt: nothing is read until the user answers.
+    const asked = mountDevice('S4', folder, { decided: false });
+    await asked.sync();
+    expect(asked.firstRunSlot.value?.taskCount).toBe(1);
+    expect(asked.api.settled()).toBe(true);
+  });
+
   it('surfaces a transport error object through onUnavailable and keeps the mutex clean', async () => {
     const folder = makeFolder();
     folder.text = '{"error":"iCloud not available"}';

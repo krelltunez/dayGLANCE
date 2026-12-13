@@ -1345,6 +1345,9 @@ export default function useObsidianSync({
               scheduledTasks: applied.scheduledTasks,
               inboxTasks: applied.inboxTasks,
               liveIds: liveObsidianIds, // the live-copy guard (ruling 5 correction)
+              // A line the app asked to cancel restores only on a note
+              // written since (obsidianBinRestore.js, the one exception).
+              noteMtimes: applied.noteMtimes,
             });
             if ((binRestore.restored.length || binRestore.superseded.length) && setRecycleBin) {
               const dropIds = new Set([...binRestore.restored, ...binRestore.superseded].map(r => r.id));
@@ -1615,6 +1618,9 @@ export default function useObsidianSync({
         liveIds: new Set(
           [...(obsidianTasksRef.current || []), ...(obsidianInboxRef.current || [])]
             .filter(t => t?.importSource === 'obsidian').map(t => String(t.id))),
+        // A line the app asked to cancel restores only on a note written
+        // since (obsidianBinRestore.js, the one exception).
+        noteMtimes: scanGate.noteMtimes,
       });
       if ((binRestore.restored.length || binRestore.superseded.length) && setRecycleBin) {
         const dropIds = new Set([...binRestore.restored, ...binRestore.superseded].map(r => r.id));

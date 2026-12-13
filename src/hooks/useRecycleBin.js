@@ -12,6 +12,9 @@ export default function useRecycleBin({
   onStorageFull,
   // Told what a per-task delete did, in words (or null), to offer its undo.
   onDeleted,
+  // Told the bin entry a Restore brought back (Log as missed reopens the
+  // line it cancelled in the vault, hooks/useMissedLog.js reopenVaultLine).
+  onRestored,
   // Automatic emptying (#2141): days after which a bin item is removed for
   // good, 0 for never. Runs once the data has loaded and whenever the setting
   // changes; the app reloads every night, which makes that a daily sweep.
@@ -30,7 +33,7 @@ export default function useRecycleBin({
       // restore wins against the bin entry on other devices (whose deletedAt is
       // the deletion-time stamp). Without a fresher lastModified the cross-list
       // reconciliation would just send the task straight back to the bin.
-      const { _deletedFrom, deletedAt, ...rest } = task;
+      const { _deletedFrom, deletedAt, _lineRetiredAt, ...rest } = task;
       const cleanTask = { ...rest, lastModified: new Date().toISOString() };
 
       if (_deletedFrom === 'inbox') {
@@ -40,6 +43,7 @@ export default function useRecycleBin({
       }
 
       setRecycleBin(prev => prev.filter(t => t.id !== id));
+      onRestored?.(task);
       playUISound('restore');
     }
   };

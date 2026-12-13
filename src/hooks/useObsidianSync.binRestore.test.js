@@ -99,7 +99,7 @@ const { binRestoreNoteLine } = await import('../utils/obsidianBinRestore.js');
 
 const setObsidianSyncNotice = vi.fn();
 
-function useMountedHook() {
+function useMountedHook(bin = [binnedTask()]) {
   effects.length = 0;
   vi.stubGlobal('setTimeout', (cb, ms) => { if (!ms || ms < 3000) cb(); return 1; });
   vi.stubGlobal('setInterval', () => 1);
@@ -113,7 +113,7 @@ function useMountedHook() {
     removeItem: (k) => store.delete(k),
   });
   // Live state so the functional updaters actually apply.
-  const state = { tasks: [], inbox: [], bin: [binnedTask()] };
+  const state = { tasks: [], inbox: [], bin };
   const setTasks = (up) => { state.tasks = typeof up === 'function' ? up(state.tasks) : up; };
   const setUnscheduledTasks = (up) => { state.inbox = typeof up === 'function' ? up(state.inbox) : up; };
   const setRecycleBin = (up) => { state.bin = typeof up === 'function' ? up(state.bin) : up; };
@@ -171,6 +171,35 @@ describe('bin-versus-vault through the DIRECT scan', () => {
     expect(state.bin).toHaveLength(1);
     expect(state.tasks).toHaveLength(0);
     expect(setObsidianSyncNotice).not.toHaveBeenCalled();
+  });
+});
+
+// The one exception (2026-12-13, Log as missed): the app asked for this
+// task's line to be cancelled when it binned it. The scan's own note times
+// are the evidence, as they are for a tombstone (ruling 6).
+describe('a binned task whose line the app asked to cancel, through the DIRECT scan', () => {
+  const retired = () => ({ ...binnedTask(), _lineRetiredAt: '2026-08-30T10:00:00.000Z' });
+  const scanOf = (lastModified) => ({
+    dailyNotes: { '2026-08-29': { text: '- [ ] 09:00 Water the plants\n', lastModified } },
+    scheduledTasks: [scannedTask()], inboxTasks: [],
+  });
+
+  it('this copy of the note has not been written since the request: the task stays binned and is not imported beside its bin entry', async () => {
+    syncObsidianVault.mockResolvedValueOnce(scanOf('2026-08-30T09:00:00.000Z'));
+    const { api, state } = useMountedHook([retired()]);
+    await api.performObsidianSync();
+    expect(state.bin.map((t) => t.id)).toEqual([TASK_ID]);
+    expect(state.tasks).toEqual([]);
+    expect(setObsidianSyncNotice).not.toHaveBeenCalled();
+  });
+
+  it('the note was written after the request with the line open: the vault wins, as ruling 5 says', async () => {
+    syncObsidianVault.mockResolvedValueOnce(scanOf('2026-08-30T10:05:00.000Z'));
+    const { api, state } = useMountedHook([retired()]);
+    await api.performObsidianSync();
+    expect(state.bin).toEqual([]);
+    expect(state.tasks.map((t) => t.id)).toEqual([TASK_ID]);
+    expect(setObsidianSyncNotice).toHaveBeenCalledWith(expect.stringContaining('Restored "Water the plants"'));
   });
 });
 

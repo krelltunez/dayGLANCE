@@ -54,6 +54,9 @@ export default function useDragDrop({
   unscheduledTasks, setMobileEditingTask,
   expandedRecurringTasksRef, moveToInboxRef, openMobileEditTaskRef, openMobileEditNativeEventRef,
   getTasksForDate,
+  // Told the bin entry a drag out of the Recycle Bin restored (see
+  // useRecycleBin's onRestored).
+  onRestoredFromBin,
 }) {
   const [draggedTask, setDraggedTask] = useState(null);
   const [dragSource, setDragSource] = useState(null);
@@ -553,8 +556,9 @@ export default function useDragDrop({
       }
     } else if (dragSource === 'recycleBin') {
       // Remove metadata and add to calendar
-      const { _deletedFrom, ...cleanTask } = draggedTask;
+      const { _deletedFrom, _lineRetiredAt, ...cleanTask } = draggedTask;
       setRecycleBin(prev => prev.filter(t => t.id !== draggedTask.id));
+      onRestoredFromBin?.(draggedTask);
       setTasks(prev => [...prev, {
         ...cleanTask,
         startTime,
@@ -672,8 +676,9 @@ export default function useDragDrop({
         ));
       }
     } else if (dragSource === 'recycleBin') {
-      const { _deletedFrom, ...cleanTask } = draggedTask;
+      const { _deletedFrom, _lineRetiredAt, ...cleanTask } = draggedTask;
       setRecycleBin(prev => prev.filter(t => t.id !== draggedTask.id));
+      onRestoredFromBin?.(draggedTask);
       setTasks(prev => [...prev, {
         ...cleanTask,
         startTime: '00:00',
@@ -738,7 +743,8 @@ export default function useDragDrop({
       }
     } else if (dragSource === 'recycleBin') {
       setRecycleBin(prev => prev.filter(t => t.id !== draggedTask.id));
-      const { _deletedFrom, startTime, date, ...taskWithoutSchedule } = draggedTask;
+      onRestoredFromBin?.(draggedTask);
+      const { _deletedFrom, _lineRetiredAt, startTime, date, ...taskWithoutSchedule } = draggedTask;
       setUnscheduledTasks(prev => [...prev, { ...taskWithoutSchedule, priority: taskWithoutSchedule.priority || 0 }]);
     } else if (dragSource === 'overdue' && draggedTask._overdueType === 'scheduled') {
       // Move overdue scheduled task back to inbox

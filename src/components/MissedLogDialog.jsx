@@ -4,26 +4,43 @@ import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { missedTarget } from '../missedLog/core.js';
 import { stripWikilinks } from '../utils/taskUtils.js';
+import { keyboardSheet } from '../utils/keyboardInset.js';
+
+// The phone sheet sits on the soft keyboard rather than under it: the field
+// is focused as the sheet opens, so the keyboard is always up with it, and
+// the Android shell does not resize the page for the keyboard
+// (utils/keyboardInset.js). Without this the field and both buttons were
+// behind the keyboard.
+const MISSED_SHEET = keyboardSheet('100dvh');
 
 // The reason prompt of Log as missed (docs/missed-tasks-log.md): one line,
 // "Why? (optional)". Enter logs, with or without text; Escape cancels and
 // changes nothing. A small sheet on a phone, a small dialog elsewhere. The
-// action itself is useMissedLog's: this only asks.
-export function MissedLogPrompt({ task, kind = 'missed', onConfirm, onCancel, isMobile, darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg }) {
+// action itself is useMissedLog's: this only asks. For a task that is a line
+// in the Obsidian vault (`vaultLine`) the hint says the line is cancelled.
+export function MissedLogPrompt({ task, kind = 'missed', vaultLine = false, onConfirm, onCancel, isMobile, darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg }) {
   const { t, i18n } = useTranslation();
   const [reason, setReason] = useState('');
   const inputRef = useRef(null);
+  // Once: Enter held down, or pressed twice before the prompt has closed,
+  // is one answer.
+  const answered = useRef(false);
   useEffect(() => { inputRef.current?.focus(); }, []);
   const target = missedTarget(task);
   if (!target) return null;
   const day = new Date(`${target.date}T12:00:00`).toLocaleDateString(i18n.resolvedLanguage || i18n.language || undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const title = kind === 'skip' ? t('missedLog.skipTitle') : t('missedLog.title');
-  const confirm = () => onConfirm(reason);
+  const confirm = () => {
+    if (answered.current) return;
+    answered.current = true;
+    onConfirm(reason);
+  };
   return (
     // z-[110]: above everything it opens from: the planner, the task editor,
     // and JOBO's Check (z-[100]), whose Skip opens it. Below the toast.
     <div
       className={`fixed inset-0 bg-black/50 flex justify-center z-[110] ${isMobile ? 'items-end' : 'items-center'}`}
+      style={isMobile ? MISSED_SHEET.overlay : undefined}
       onClick={onCancel}
       data-missed-log-dialog
     >
@@ -32,8 +49,9 @@ export function MissedLogPrompt({ task, kind = 'missed', onConfirm, onCancel, is
         aria-modal="true"
         aria-labelledby="missed-log-title"
         className={`${cardBg} ${borderClass} border shadow-xl w-full p-5 space-y-3 ${isMobile
-          ? 'rounded-t-2xl max-w-none pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]'
+          ? 'rounded-t-2xl max-w-none overflow-y-auto pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]'
           : 'rounded-lg max-w-sm mx-4'}`}
+        style={isMobile ? MISSED_SHEET.sheet : undefined}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">
@@ -60,7 +78,7 @@ export function MissedLogPrompt({ task, kind = 'missed', onConfirm, onCancel, is
           className={`w-full px-3 py-2 rounded-lg border ${borderClass} ${darkMode ? 'bg-gray-800 text-gray-100' : 'bg-white text-gray-900'} text-base focus:outline-none focus:ring-2 focus:ring-blue-500`}
         />
         <p className={`text-xs ${textSecondary}`}>
-          {t(target.kind === 'occurrence' ? 'missedLog.hintOccurrence' : 'missedLog.hintTask', { day })}
+          {t(target.kind === 'occurrence' ? 'missedLog.hintOccurrence' : vaultLine ? 'missedLog.hintVaultTask' : 'missedLog.hintTask', { day })}
         </p>
         <div className="flex gap-2 justify-end">
           <button type="button" onClick={onCancel} className={`px-3 py-2 text-sm rounded-lg ${hoverBg} ${textSecondary}`}>
@@ -83,6 +101,7 @@ export default function MissedLogDialog() {
     <MissedLogPrompt
       task={prompt.task}
       kind={prompt.kind}
+      vaultLine={!!ctx.missedLog.hasVaultLine?.(prompt.task)}
       onConfirm={(reason) => ctx.missedLog.confirmLogMissed(reason)}
       onCancel={() => ctx.missedLog.closeLogMissed()}
       isMobile={ctx.isMobile}

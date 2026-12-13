@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { parseTasksFromMarkdown } from '@glance-apps/obsidian-format';
 import {
   missedTarget, canLogMissed, missedTargetKey, liveTarget, missedLogWrite, missedLogRoute,
-  appendToAppNote, removeFromAppNote, binEntry, unbinEntry,
+  appendToAppNote, removeFromAppNote, binEntry, unbinEntry, vaultLineOf, syncSettledFor, SYNC_WAIT_MAX_MS,
 } from './core.js';
+import { isLineRetired } from '../utils/obsidianBinRestore.js';
 
 const HEADING = '## Missed tasks';
 const run = {
@@ -141,6 +142,60 @@ describe('missedLogRoute', () => {
     expect(missedLogRoute({ obsidianEnabled: true, vaultHandle: null, notesState: 'ready' })).toBe('wait');
     expect(missedLogRoute({ obsidianEnabled: false, vaultHandle: null, notesState: 'ready' })).toBe('app');
   });
+
+  it('the app\'s copy waits for this session\'s first sync; a vault route does not (it writes one line, not the note)', () => {
+    expect(missedLogRoute({ obsidianEnabled: false, notesState: 'ready', syncSettled: false })).toBe('wait');
+    expect(missedLogRoute({ obsidianEnabled: false, notesState: 'ready', syncSettled: true })).toBe('app');
+    expect(missedLogRoute({ obsidianEnabled: true, vaultHandle: {}, notesState: 'ready', syncSettled: false })).toBe('direct');
+    expect(missedLogRoute({ obsidianEnabled: true, streamPosture: true, notesState: 'ready', syncSettled: false })).toBe('bridge');
+    // Notes that failed to load are refused whatever sync says.
+    expect(missedLogRoute({ obsidianEnabled: false, notesState: 'failed', syncSettled: false })).toBe('refuse');
+  });
+});
+
+describe('syncSettledFor', () => {
+  const none = { fileSyncOn: false, fileSyncPulled: false, vaultSyncOn: false, vaultSyncPulled: false };
+  it('nothing to wait for when no tier is on', () => {
+    expect(syncSettledFor(none)).toBe(true);
+  });
+
+  it('every tier that is on has to have pulled this session', () => {
+    expect(syncSettledFor({ ...none, fileSyncOn: true })).toBe(false);
+    expect(syncSettledFor({ ...none, fileSyncOn: true, fileSyncPulled: true })).toBe(true);
+    expect(syncSettledFor({ ...none, vaultSyncOn: true })).toBe(false);
+    expect(syncSettledFor({ ...none, vaultSyncOn: true, vaultSyncPulled: true })).toBe(true);
+    expect(syncSettledFor({ fileSyncOn: true, fileSyncPulled: true, vaultSyncOn: true, vaultSyncPulled: false })).toBe(false);
+    expect(syncSettledFor({ ...none, snapshotSettled: false })).toBe(false);
+  });
+
+  it('offline, or once the wait has run out, the copy here is the best there is', () => {
+    const waiting = { ...none, vaultSyncOn: true };
+    expect(syncSettledFor({ ...waiting, online: false })).toBe(true);
+    expect(syncSettledFor({ ...waiting, msSinceStart: SYNC_WAIT_MAX_MS - 1 })).toBe(false);
+    expect(syncSettledFor({ ...waiting, msSinceStart: SYNC_WAIT_MAX_MS })).toBe(true);
+  });
+});
+
+describe('vaultLineOf', () => {
+  const config = { dailyNotesPath: 'Daily', dailyNotePattern: 'yyyy-MM-dd' };
+  const plants = { id: 'obsidian-2026-12-08-abc', title: 'Water the plants #obsidian', importSource: 'obsidian', obsidianRawTitle: 'Water the plants', obsidianBlockId: 'k3x9', obsidianFileDate: '2026-12-08', date: '2026-12-09' };
+
+  it('a daily-note task: the note it was read from (not the day it is planned on), named by its block id and raw title', () => {
+    expect(vaultLineOf(plants, config)).toEqual({ path: 'Daily/2026-12-08.md', date: '2026-12-08', isNoteTask: false, blockId: 'k3x9', obsidianRawTitle: 'Water the plants' });
+    expect(vaultLineOf({ ...plants, obsidianBlockId: undefined }, config).blockId).toBeNull();
+  });
+
+  it('a task in a project\'s note: by path, with no date (only the plugin writes there)', () => {
+    expect(vaultLineOf({ ...plants, obsidianNotePath: 'Projects/House.md' }, config))
+      .toMatchObject({ path: 'Projects/House.md', date: null, isNoteTask: true });
+  });
+
+  it('null for a task that is not a line in the vault', () => {
+    expect(vaultLineOf({ id: 1, title: 'Call', date: '2026-12-08' }, config)).toBeNull();
+    expect(vaultLineOf({ ...plants, importSource: 'ics' }, config)).toBeNull();
+    expect(vaultLineOf({ ...plants, obsidianRawTitle: '' }, config)).toBeNull();
+    expect(vaultLineOf(null, config)).toBeNull();
+  });
 });
 
 describe('the app\'s own note', () => {
@@ -180,5 +235,17 @@ describe('the Recycle Bin entry', () => {
       .toMatchObject({ _deletedFrom: 'inbox', deletedAt: '2026-12-11T00:00:00.000Z' });
     const back = unbinEntry(entry, { nowMs: Date.parse('2026-12-10T10:05:00.000Z') });
     expect(back).toEqual({ id: 1, title: 'Call', lastModified: '2026-12-10T10:05:00.000Z' });
+  });
+
+  it('lineRetired marks the entry with its own delete stamp; an old mark is not carried; restoring drops it', () => {
+    const task = { id: 'o1', title: 'Water', lastModified: '2026-12-10T08:00:00.000Z', _lineRetiredAt: '2026-12-01T00:00:00.000Z' };
+    const nowMs = Date.parse('2026-12-10T09:00:00.000Z');
+    const plain = binEntry(task, { fromInbox: false, nowMs });
+    expect(plain._lineRetiredAt).toBeUndefined();
+    expect(isLineRetired(plain)).toBe(false);
+    const marked = binEntry(task, { fromInbox: false, nowMs, lineRetired: true });
+    expect(marked._lineRetiredAt).toBe(marked.deletedAt);
+    expect(isLineRetired(marked)).toBe(true);
+    expect(unbinEntry(marked, { nowMs: nowMs + 1000 })).toEqual({ id: 'o1', title: 'Water', lastModified: '2026-12-10T09:00:01.000Z' });
   });
 });

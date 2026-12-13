@@ -81,9 +81,31 @@ describe('the reason prompt', () => {
     expect(html).toContain('missedLog.skipTitle');
     expect(html).toMatch(/missedLog\.hintOccurrence\(/);
   });
+  it('says the line in the vault is cancelled, for a one-off task that is one', () => {
+    expect(renderToStaticMarkup(<MissedLogPrompt task={task} vaultLine {...props} />)).toMatch(/missedLog\.hintVaultTask\(/);
+    // An occurrence has no line of its own: it is skipped, as ever.
+    expect(renderToStaticMarkup(<MissedLogPrompt task={occurrence} vaultLine {...props} />)).toMatch(/missedLog\.hintOccurrence\(/);
+    // The dialog asks the hook which it is.
+    ctx = { missedLog: { prompt: { task, kind: 'missed' }, hasVaultLine: (t) => t === task }, isMobile: false };
+    expect(renderToStaticMarkup(<MissedLogDialog />)).toMatch(/missedLog\.hintVaultTask\(/);
+    ctx = { missedLog: { prompt: { task, kind: 'missed' }, hasVaultLine: () => false }, isMobile: false };
+    expect(renderToStaticMarkup(<MissedLogDialog />)).toMatch(/missedLog\.hintTask\(/);
+  });
   it('is a bottom sheet on a phone', () => {
     expect(renderToStaticMarkup(<MissedLogPrompt task={task} isMobile {...props} />)).toContain('items-end');
     expect(renderToStaticMarkup(<MissedLogPrompt task={task} {...props} />)).toContain('items-center');
+  });
+  // The field is focused as the sheet opens, and the Android shell does not
+  // resize the page for the keyboard: a sheet at the bottom of the screen was
+  // under it, field and buttons both.
+  // MUTATION: drop the overlay's style and the sheet stays under the keyboard.
+  it('sits on the keyboard on a phone, and gives up that height', () => {
+    const phone = renderToStaticMarkup(<MissedLogPrompt task={task} isMobile {...props} />);
+    expect(phone).toContain('style="padding-bottom:var(--dg-keyboard-inset, 0px)"');
+    expect(phone).toContain('style="max-height:calc(100dvh - var(--dg-keyboard-inset, 0px))"');
+    expect(phone).toContain('overflow-y-auto');
+    const desktop = renderToStaticMarkup(<MissedLogPrompt task={task} {...props} />);
+    expect(desktop).not.toContain('--dg-keyboard-inset');
   });
   it('shows nothing for a task the action does not take', () => {
     expect(renderToStaticMarkup(<MissedLogPrompt task={{ ...task, completed: true }} {...props} />)).toBe('');

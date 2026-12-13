@@ -61,12 +61,13 @@ vi.mock('../../src/utils/obsidianBridgeMode.js', () => ({
   reconcileArchivedBaseline: vi.fn(() => null),
 }));
 
-const { createScenario, VAULT_URL, ACCOUNT_ID, until, advanceFake, makePairing } = await import('./harness');
+const { createScenario, VAULT_URL, ACCOUNT_ID, until, advanceFake, makePairing, PLUGIN_VERSION } = await import('./harness');
 const { default: useObsidianSync } = await import('../../src/hooks/useObsidianSync.js');
 const { flushBridgeOutbox, emitBridgeIntent, __resetBridgeStreamForTests } = await import('../../src/utils/obsidianBridgeStream.js');
 const { toInboxCopy } = await import('../../src/utils/inboxMove.js');
-const { appendMissedLine, removeMissedLine } = await import('../../src/missedLog/routes.js');
-const { missedTarget, liveTarget, missedLogWrite } = await import('../../src/missedLog/core.js');
+const { appendMissedLine, removeMissedLine, setVaultLineCancelled } = await import('../../src/missedLog/routes.js');
+const { missedTarget, liveTarget, missedLogWrite, vaultLineOf, binEntry, unbinEntry } = await import('../../src/missedLog/core.js');
+const { pluginCancelsLines } = await import('../../src/missedLog/pluginSupport.js');
 const { PROJECT_NOTE_ID_KEY, BRIDGE_PAIRING_META_ID, BRIDGE_APPLIER_META_ID, BRIDGE_VAULT_APP, decodePlainBridgeRow, sealBridgeEnvelope, importBridgeSubkey, bridgeCopyStatusId, openBridgeEnvelope, observationEntityId } = await import('@glance-apps/obsidian-format');
 void PROJECT_NOTE_ID_KEY;
 
@@ -103,7 +104,7 @@ function mountDevice(name: string) {
   const replace = (arr: Task[], next: Task[]) => { arr.splice(0, arr.length, ...next); };
   const setTasks = (up: Task[] | ((p: Task[]) => Task[])) => { replace(state.tasks, typeof up === 'function' ? up([...state.tasks]) : up); };
   const setUnscheduledTasks = (up: Task[] | ((p: Task[]) => Task[])) => { replace(state.inbox, typeof up === 'function' ? up([...state.inbox]) : up); };
-  const setRecycleBin = (up: Task[] | ((p: Task[]) => Task[])) => { state.recycleBin = typeof up === 'function' ? up(state.recycleBin) : up; };
+  const setRecycleBin = (up: Task[] | ((p: Task[]) => Task[])) => { replace(state.recycleBin, typeof up === 'function' ? up([...state.recycleBin]) : up); };
   // Daily notes are kept as a map mutated IN PLACE (like the task arrays) so
   // the hook's captured reference always reads the current texts.
   const setDailyNotes = (up: Record<string, unknown> | ((p: Record<string, unknown>) => Record<string, unknown>)) => {
@@ -147,7 +148,7 @@ function mountDevice(name: string) {
       await advanceFake(50);
       await until(flushBridgeOutbox());
     }),
-    setTasks, setUnscheduledTasks,
+    setTasks, setUnscheduledTasks, setRecycleBin,
     /** dayGLANCE-side edits, as the UI would make them (fresh lastModified). */
     schedule: (id: string, date: string) => {
       const t = state.inbox.find((x) => x.id === id) ?? state.tasks.find((x) => x.id === id);
@@ -1223,6 +1224,108 @@ describe('vault task scope, end to end', () => {
     await A.act(() => appendMissedLine('bridge', writeWith(null, 'closed')));
     for (let i = 0; i < 5 && !s.text(DAILY)!.includes(LINE2); i++) { await s.advance(5_000); await s.plugin.transport.drain(); }
     expect(s.text(DAILY)).toBe(`## Tasks\n\n## Missed Tasks\n${LINE}\n${LINE2}\n\n## Completed\n- ✅ 08:52 Fix the thing\n`);
+  });
+
+  it('32c. LOG AS MISSED ON A VAULT TASK (2026-12-13): the task\'s own line is cancelled rather than left open. A report of the note from before the request does not put the task back; the cancelled line is no task; opened again in Obsidian, the task returns', async () => {
+    await bootWithScopedNote();
+    const DAILY = 'Daily/2026-09-04.md';
+    const CONFIG = { enabled: true, dailyNotesPath: 'Daily', dailyNotePattern: 'yyyy-MM-dd' };
+    await s.write(DAILY, '## Tasks\n- [ ] 09:00-09:30 Water the plants\n- [ ] Feed the cat\n');
+    await s.settle();
+    await A.sync();
+    const task = A.all().find((t) => /Water the plants/.test(t.title))!;
+    const line = vaultLineOf(task, CONFIG)!;
+    expect(line).toMatchObject({ path: DAILY, date: '2026-09-04', isNoteTask: false, obsidianRawTitle: 'Water the plants' });
+    // The one copy of the vault runs this build, which cancels lines.
+    expect(await A.act(() => pluginCancelsLines())).toBe(true);
+
+    // Another line of the note is edited in Obsidian and reported. The app has not read that report yet.
+    await s.write(DAILY, s.text(DAILY)!.replace('Feed the cat', 'Feed the cats'));
+    await s.settle();
+    await s.advance(5_000);
+
+    // Log as missed, as useMissedLog does it: the missed line, the task's own line, then the task to the bin.
+    const target = missedTarget(task)!;
+    const write = missedLogWrite(target, liveTarget(target, { tasks: A.state.tasks })!, {
+      reason: 'no water', projects: [], heading: '## Missed tasks', obsidianConfig: CONFIG, dailyNoteTemplate: '',
+    });
+    expect(await A.act(async () => [await appendMissedLine('bridge', write), await setVaultLineCancelled('bridge', line, true)])).toEqual([{ ok: true }, { ok: true }]);
+    const entry = binEntry(task, { fromInbox: false, nowMs: Date.now(), lineRetired: true });
+    A.setTasks((p) => p.filter((t) => t.id !== task.id));
+    A.setRecycleBin((p) => [...p, entry]);
+
+    // The report from before the request arrives, with the line still open: the task stays binned.
+    await A.sync();
+    expect(A.all().some((t) => /Feed the cats/.test(t.title))).toBe(true);
+    expect(A.all().filter((t) => /Water the plants/.test(t.title))).toEqual([]);
+    expect(A.state.recycleBin.map((t) => t.id)).toEqual([task.id]);
+    // MUTATION: without the isLineRetired branch in restoreBinnedVaultTasks
+    // the task is live again here, with a note that the vault put it back.
+    expect(A.log.some((l) => l.startsWith('notice:') && /Water the plants/.test(l))).toBe(false);
+
+    // The plugin applies both messages in one write: only the checkbox of the task's line changes.
+    for (let i = 0; i < 5 && !/- \[-\]/.test(s.text(DAILY)!); i++) { await s.advance(5_000); await s.plugin.transport.drain(); }
+    expect(s.text(DAILY)).toMatch(/^## Tasks\n- \[-\] 09:00-09:30 Water the plants \^dg-[a-z0-9]+\n- \[ \] Feed the cats \^dg-[a-z0-9]+\n\n## Missed tasks\n- ❌ 09:00–09:30 Water the plants — no water #obsidian\n$/);
+    await s.settle();
+    await A.sync();
+    expect(A.all().filter((t) => /Water the plants/.test(t.title))).toEqual([]);
+    expect(A.state.recycleBin.map((t) => t.id)).toEqual([task.id]);
+
+    // The user opens the task again in Obsidian: the vault has spoken after the request, and the task is back.
+    await s.advance(60_000);
+    await s.write(DAILY, s.text(DAILY)!.replace('- [-] 09:00', '- [ ] 09:00'));
+    await s.settle();
+    await A.sync();
+    expect(A.all().filter((t) => /Water the plants/.test(t.title)).map((t) => t.id)).toEqual([task.id]);
+    expect(A.state.recycleBin).toEqual([]);
+  });
+
+  it('32d. LOG AS MISSED ON A VAULT TASK, taken back, and a copy of the vault on an older plugin: Undo opens the line again by message and the task is back once; while any current copy cannot cancel a line, the app does not ask', async () => {
+    await bootWithScopedNote();
+    const DAILY = 'Daily/2026-09-04.md';
+    const CONFIG = { enabled: true, dailyNotesPath: 'Daily', dailyNotePattern: 'yyyy-MM-dd' };
+    await s.write(DAILY, '## Tasks\n- [ ] 09:00-09:30 Water the plants\n');
+    await s.settle();
+    await A.sync();
+    const task = A.all().find((t) => /Water the plants/.test(t.title))!;
+    const line = vaultLineOf(task, CONFIG)!;
+
+    // A second desktop still runs the build before this one. Either copy may
+    // be the one that applies, and that one would leave the message unread.
+    const B = s.plugin.second('plugin-B');
+    B.data.pluginVersion = '1.1.2';
+    await B.transport.drain();
+    await A.sync();
+    expect(await A.act(() => pluginCancelsLines())).toBe(false);
+    // It updates, and says so in its status row.
+    B.data.pluginVersion = PLUGIN_VERSION;
+    await B.transport.drain();
+    await A.sync();
+    expect(await A.act(() => pluginCancelsLines())).toBe(true);
+    B.shutdown();
+
+    // Logged as missed; the plugin cancels the line.
+    expect(await A.act(() => setVaultLineCancelled('bridge', line, true))).toEqual({ ok: true });
+    const entry = binEntry(task, { fromInbox: false, nowMs: Date.now(), lineRetired: true });
+    A.setTasks((p) => p.filter((t) => t.id !== task.id));
+    A.setRecycleBin((p) => [...p, entry]);
+    await A.writeback();                     // the writeback effect sees the task leave the list
+    for (let i = 0; i < 5 && !/- \[-\]/.test(s.text(DAILY)!); i++) { await s.advance(5_000); await s.plugin.transport.drain(); }
+    expect(s.text(DAILY)).toMatch(/- \[-\] 09:00-09:30 Water the plants \^dg-/);
+    await s.settle();
+
+    // Undo, before the app has read the cancelled note: the line is asked open first, then the task comes back.
+    expect(await A.act(() => setVaultLineCancelled('bridge', line, false))).toEqual({ ok: true });
+    A.setRecycleBin((p) => p.filter((t) => t.id !== task.id));
+    A.setTasks((p) => [...p, unbinEntry(entry, { nowMs: Date.now() })]);
+    await A.writeback();                     // and sees it come back
+    for (let i = 0; i < 5 && !/- \[ \] 09:00/.test(s.text(DAILY)!); i++) { await s.advance(5_000); await s.plugin.transport.drain(); }
+    expect(s.text(DAILY)).toMatch(/^## Tasks\n- \[ \] 09:00-09:30 Water the plants \^dg-[a-z0-9]+\n$/);
+    await s.settle();
+    await A.sync();
+    await A.sync();
+    expect(A.all().filter((t) => /Water the plants/.test(t.title)).map((t) => t.id)).toEqual([task.id]);
+    expect(A.state.recycleBin).toEqual([]);
   });
 
   it('9. a plugin reload republishes the pairing meta WITH the scope (harness finding)', async () => {

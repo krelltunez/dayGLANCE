@@ -180,6 +180,8 @@ import useObsidianSync from './hooks/useObsidianSync.js';
 import useTodoistSync from './hooks/useTodoistSync.js';
 import useCompletionLog from './hooks/useCompletionLog.js';
 import useMissedLog from './hooks/useMissedLog.js';
+import { syncSettledFor } from './missedLog/core.js';
+import { initialPullCompleted, msSinceAppStart } from './sync/initialPull.js';
 import useJoboDetector from './hooks/useJoboDetector.js';
 import useDailyBriefings from './hooks/useDailyBriefings.js';
 import useVoiceInput from './hooks/useVoiceInput.js';
@@ -1010,6 +1012,12 @@ const DayPlanner = () => {
     cloudSyncDownloadRef,
     iCloudPendingRef,
   } = useCloudSync();
+  // The file tier has completed a sync in THIS session. Not
+  // cloudSyncInitialDoneRef, which a last-synced time kept from an earlier
+  // session also sets: Log as missed asks whether today's pull has happened.
+  const fileSyncedThisSessionRef = useRef(false);
+  // Log as missed's Restore half, bound below where the hook is created.
+  const reopenVaultLineRef = useRef(null);
 
   // Ref so interval/timeout callbacks can read the current syncKeyReady without stale closure
   const syncKeyReadyRef = useRef(syncKeyReady);
@@ -1077,6 +1085,7 @@ const DayPlanner = () => {
       onLastSyncedChange:   (iso) => {
         setCloudSyncLastSynced(iso);
         setCloudSyncRemoteUnreadable(false);
+        fileSyncedThisSessionRef.current = true;
       },
       onConflict:           (remoteData, remoteModified, etag) =>
         setCloudSyncConflict({ remoteData, remoteModified, etag }),
@@ -1678,6 +1687,7 @@ const DayPlanner = () => {
     pushUndo,
     setTasks, setUnscheduledTasks,
     playUISound,
+    onRestored: (entry) => reopenVaultLineRef.current?.(entry),
     onStorageFull: () => setUndoToast({ message: t('backup.storageFull'), kind: 'warning' }),
     onDeleted: (said) => setUndoToast({ message: said ?? t('app.deleteForever'), actionable: true }),
     autoEmptyDays: binAutoEmptyDays, dataLoaded, isTrayMode,
@@ -3345,7 +3355,19 @@ const DayPlanner = () => {
     dailyNotes, setDailyNotes, dataLoaded,
     obsidianConfig, dailyNoteTemplate, obsidianVaultHandleRef, bridgeHeartbeatRef,
     projects, pushUndoAction, setUndoToast, playUISound, t,
+    // Without Obsidian the line joins the app's own copy of the note, which
+    // syncs whole: not before this session has pulled (syncSettledFor).
+    syncSettled: () => syncSettledFor({
+      fileSyncOn: !!cloudSyncConfig?.enabled,
+      fileSyncPulled: fileSyncedThisSessionRef.current,
+      vaultSyncOn: isVaultEnabled(),
+      vaultSyncPulled: initialPullCompleted(),
+      snapshotSettled: iCloudSync.settled() && directAccessSync.settled(),
+      online: typeof navigator === 'undefined' || navigator.onLine !== false,
+      msSinceStart: msSinceAppStart(),
+    }),
   });
+  reopenVaultLineRef.current = missedLog.reopenVaultLine;
   // JOBO completion detector (slice 4): the same completion transition writes
   // a Do record through the ledger's only writer. Every completion path
   // produces the same deterministic record, and a device with the flag off
@@ -3640,6 +3662,7 @@ const DayPlanner = () => {
     expandedRecurringTasksRef, moveToInboxRef, openMobileEditTaskRef, openMobileEditNativeEventRef,
     // Declared further down; called only during a drag.
     getTasksForDate: (...args) => getTasksForDate(...args),
+    onRestoredFromBin: (entry) => reopenVaultLineRef.current?.(entry),
   });
 
   const {

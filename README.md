@@ -277,10 +277,18 @@ SCHED, or the task's right-click menu on any day) asks why, optionally, then:
 - moves a one-off task to the Recycle Bin, or skips a recurring occurrence for
   that day, leaving the series alone.
 
+A task that is a line in your Obsidian vault has that line marked cancelled
+(`- [-]`), so the vault does not bring the task back; nothing else on the line
+changes, and Undo or Restore from the Recycle Bin opens it again. Through the
+Bridge this needs plugin 1.2.0 or later on every device that opens the vault.
+A device with no connection to the vault cannot change the line, and says so
+instead of logging.
+
 The line is never a task, so it will not come back as one. With Obsidian
 connected it lands in the vault's note (through the Bridge plugin, it waits
 while the note is open with unsaved edits), and without Obsidian in the app's
-own note, which syncs as usual. Undo takes back the task and the line, unless
+own note, which syncs as usual (after the app has synced once since it was
+opened, so the line joins the latest copy of the note). Undo takes back the task and the line, unless
 you have edited the line since. Through the Bridge, Undo restores the task and
 asks you to remove the line in Obsidian yourself, until the plugin learns to do
 it. The heading can be renamed in Settings → General. An assistant reading
