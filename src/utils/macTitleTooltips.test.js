@@ -32,7 +32,8 @@ class El {
   hasAttribute(name) { return this.attrs.has(name); }
   setAttribute(name, value) { this.attrs.set(name, String(value)); }
   removeAttribute(name) { this.attrs.delete(name); }
-  appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
+  // As the DOM does: a node has one parent, and appending it moves it.
+  appendChild(child) { child.remove?.(); child.parentNode = this; this.children.push(child); return child; }
   contains(other) { for (let n = other; n; n = n.parentNode) if (n === this) return true; return false; }
   remove() {
     if (!this.parentNode) return;
@@ -328,6 +329,31 @@ describe('installTitleTooltips', () => {
     expect(texted.getAttribute('aria-description')).toBe('New inbox task');
     env.fire(outside, 'mouseover');
     expect(texted.hasAttribute('aria-description')).toBe(false);
+  });
+
+  it('goes into the fullscreen element while the page is in fullscreen, and back to the body after', () => {
+    // The Day Dial in fullscreen: the browser draws that element and its
+    // children only, so a box on the body would not be on screen.
+    const dial = el('div');
+    const close = el('button', { attrs: { title: 'Exit fullscreen' } });
+    dial.appendChild(close);
+    env.body.appendChild(dial);
+    const inDial = () => dial.children.find((c) => c.hasAttribute('data-title-tooltip')) ?? null;
+
+    env.doc.fullscreenElement = dial;
+    env.fire(close, 'mouseover');
+    advance(TOOLTIP_DELAY_MS);
+    expect(inDial()?.style.display).toBe('block');
+    expect(inDial().textContent).toBe('Exit fullscreen');
+    expect(env.box()).toBeNull(); // not on the body as well
+
+    env.fire(env.body, 'mouseover', { relatedTarget: env.body });
+    env.doc.fullscreenElement = null;
+    const { line1 } = statsButton();
+    env.fire(line1, 'mouseover');
+    advance(TOOLTIP_DELAY_MS);
+    expect(env.visible()).toBe(true);
+    expect(inDial()).toBeNull();
   });
 
   it('never shows for an empty title, and an ancestor\'s does not show through', () => {

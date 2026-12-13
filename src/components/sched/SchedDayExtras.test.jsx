@@ -44,7 +44,9 @@ const render = async (task, { goalsProjectsEnabled = true, projects = [], cardPr
 );
 
 const base = { id: 'u1', title: 'Call the plumber', deadline: '2030-03-15', duration: 30, completed: false, projectId: 'p1' };
-const scheduleButton = (html) => html.match(/<button[^>]*aria-label="Schedule for today"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? '';
+// Named for what it does, on any day's row: it opens a time picker. Not
+// "Schedule for today", which the row of another day would be wrong to say.
+const scheduleButton = (html) => html.match(/<button[^>]*aria-label="Deadline: tap to pick a time"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? '';
 
 describe('SchedDeadlineCard', () => {
   // MUTATION: drop the leading CalendarClock and this fails.

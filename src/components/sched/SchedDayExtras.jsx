@@ -117,7 +117,9 @@ export const SchedDeadlineCard = ({ task, dateStr, relativeTo = null, onOpen = n
             onClick={e => { e.stopPropagation(); setShowPicker(true); }}
             className={`flex-shrink-0 p-1 -m-1 rounded ${textSecondary} opacity-60 hover:opacity-100 hover:text-blue-500`}
             title={t('sched.deadlineTapToSchedule', 'Deadline — tap to pick a time')}
-            aria-label={t('sched.scheduleForToday', 'Schedule for today')}
+            // The same words as the tooltip: the button opens a time picker
+            // for the day this row is on, which is not always today.
+            aria-label={t('sched.deadlineTapToSchedule', 'Deadline — tap to pick a time')}
           >
             <CalendarPlus size={14} />
           </button>

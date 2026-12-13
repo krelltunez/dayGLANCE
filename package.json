@@ -99,7 +99,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.4.14",
     "concurrently": "^8.2.0",
-    "electron": "^43.8.3",
+    "electron": "^43.9.2",
     "electron-builder": "^26.18.0",
     "electronmon": "^2.0.3",
     "eslint": "^10.16.0",

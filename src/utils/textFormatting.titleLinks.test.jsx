@@ -111,7 +111,11 @@ describe("a #tag in a title makes no paint layer", () => {
     expect(rules).toHaveLength(2);
     expect(rules[0]).toBe('color: color-mix(in srgb, currentColor 75%, transparent);');
     // The second rule is the fallback, and it is inside the @supports not.
-    const fallback = css.match(/@supports not \(color: color-mix\([^)]*\)\)\s*\{\s*\.title-tag\s*\{([^}]*)\}\s*\}/);
-    expect(fallback?.[1].trim()).toBe('opacity: 0.75;');
+    const fallback = css.match(/@supports not \((color: color-mix\([^)]*\))\)\s*\{\s*\.title-tag\s*\{([^}]*)\}\s*\}/);
+    expect(fallback?.[2].trim()).toBe('opacity: 0.75;');
+    // The test is the declaration itself. An engine with color-mix that
+    // refuses currentColor inside it drops the rule above; a test of two
+    // named colours passed there, and the tag got neither rule.
+    expect(`${fallback?.[1]};`).toBe(rules[0]);
   });
 });

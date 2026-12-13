@@ -118,6 +118,12 @@ export function installTitleTooltips({ doc, win, now = () => Date.now() }) {
     timer = null;
     if (!host || !text || suppressed || host.isConnected === false) return;
     const el = ensureBox();
+    // A page in fullscreen draws the fullscreen element and what is inside
+    // it, nothing else: a box left on the body is not on screen at all (the
+    // Day Dial's fullscreen view). So the box goes where the page is drawn,
+    // and back to the body afterwards.
+    const home = doc.fullscreenElement || doc.body;
+    if (el.parentNode !== home) home.appendChild(el);
     el.textContent = text.slice(0, MAX_TOOLTIP_LENGTH);
     el.style.left = '0px';
     el.style.top = '0px';
