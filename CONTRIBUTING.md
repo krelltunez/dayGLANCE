@@ -70,12 +70,12 @@ When adding new logic, please add a test file alongside it if the logic is non-t
 
 ## Regenerating screenshots
 
-The images in `screenshots/` (used by `README.md`) and `screenshots/app-store/` (store listings) are generated from the running app rather than captured by hand, so they stay consistent as the UI evolves. Two scripts drive a headless Chromium (via [Playwright](https://playwright.dev/)) against the dev server, seed realistic demo data, and capture each view:
+The images in `screenshots/` (used by `README.md`) and the store listings' images in `screenshots/app-store/` and `screenshots/play/` are generated from the running app rather than captured by hand, so they stay consistent as the UI evolves. Two scripts drive a headless Chromium (via [Playwright](https://playwright.dev/)) against the dev server, seed realistic demo data, and capture each view:
 
 | Script | Output |
 |---|---|
 | `scripts/gen-readme-screenshots.mjs` | `screenshots/*.png` (the images `README.md` references) |
-| `scripts/gen-appstore-screenshots.mjs` | `screenshots/app-store/{phone,tablet,desktop}/*.png` |
+| `scripts/store-screenshots.mjs` | `screenshots/store-renders/{en,ja}/*.png`, framed by `scripts/frame-store-screenshots.py` (`screenshots/README.md`) |
 
 To run them:
 
@@ -84,12 +84,12 @@ npm i -D playwright          # not a runtime dependency, install on demand
 npx playwright install chromium
 npm run dev                  # in one terminal (serves on :5173 or :5174)
 node scripts/gen-readme-screenshots.mjs
-node scripts/gen-appstore-screenshots.mjs both   # light | dark | both
+STORE_LANG=en node scripts/store-screenshots.mjs   # or ja; see screenshots/README.md
 ```
 
 How they work, briefly:
 
-- **Seeding:** each run evaluates `scripts/seed-demo-data.js` inside the page to write demo tasks, goals, routines, and habits into `localStorage`, then reloads so the app boots with that state.
+- **Seeding:** each run evaluates `scripts/seed-demo-data.js` (or its Japanese counterpart) inside the page to write demo tasks, goals, routines, and habits into `localStorage`, then reloads so the app boots with that state.
 - **Frozen clock:** the browser clock is pinned to a fixed weekday mid-morning, so the day reads as in progress (one live task plus upcoming ones) instead of overdue, and so runs are deterministic.
 - **Device sizing:** the viewport and device scale factor select the phone, tablet, or desktop layout; the app's own responsive breakpoints do the rest.
 
