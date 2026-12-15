@@ -6,6 +6,11 @@
 // English store set at the content-area sizes the GLANCE screenshot kit frames
 // (no status bar, home indicator or window chrome: the framer grafts those).
 //
+// STORE_LANG=en takes the same shots in English instead (the English seed,
+// scripts/seed-demo-data.js, at 11:20 in Denver), into
+// screenshots/app-store/en/content unless an out-dir is given, so a frame of
+// the English set can be taken again from the current app the same way.
+//
 //   iphone-*  1320 x 2547   (440 x 849 @ 3, the kit's 1:1.9284)
 //   pixel-*   1320 x 2655   (440 x 885 @ 3, the kit's 1:2.012)
 //   tablet-*  2048 x 2732   (1024 x 1366 @ 2, portrait)
@@ -30,12 +35,27 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'screenshots', 'app-store', 'ja', 'content'));
-const SEED = fs.readFileSync(path.join(__dirname, 'seed-demo-data-ja.js'), 'utf8');
-const JA = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'locales', 'ja', 'translation.json'), 'utf8'));
+const LANG = process.env.STORE_LANG || 'ja';
+const L = {
+  ja: {
+    seed: 'seed-demo-data-ja.js', locale: 'ja-JP', zone: 'Asia/Tokyo', offset: '+09:00',
+    goal: 'クライアント向けSaaS v2.0をリリース',
+    // Left out of the GLANCE shot only (below).
+    dropFromGlance: 'コミュニティのDiscordに返信',
+  },
+  en: {
+    seed: 'seed-demo-data.js', locale: 'en-US', zone: 'America/Denver', offset: '-06:00',
+    goal: 'Launch v2.0 client SaaS platform',
+    dropFromGlance: 'Reply to community Discord questions',
+  },
+}[LANG];
+if (!L) throw new Error(`STORE_LANG=${LANG}: ja or en`);
+const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'screenshots', 'app-store', LANG, 'content'));
+const SEED = fs.readFileSync(path.join(__dirname, L.seed), 'utf8');
+const JA = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'locales', LANG, 'translation.json'), 'utf8'));
 const URL = process.env.DAYGLANCE_URL || 'http://localhost:5174/';
 // Thursday mid-morning, in the zone the pages run in.
-const FIXED = new Date('2026-07-02T11:20:00+09:00');
+const FIXED = new Date(`2026-07-02T11:20:00${L.offset}`);
 
 const require = createRequire(process.env.PLAYWRIGHT_MODULE_FROM || '/home/user/lastGLANCE/package.json');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
@@ -48,7 +68,7 @@ fs.mkdirSync(OUT, { recursive: true });
 // Japanese: no getting-started card, no daily content, project tasks in the
 // inbox, and no goal whose target date has passed.
 const PREFS = (extra) => `
-  localStorage.setItem('i18nextLng', 'ja');
+  localStorage.setItem('i18nextLng', '${LANG}');
   localStorage.setItem('day-planner-darkmode', 'true');
   localStorage.setItem('gettingStartedDismissed', 'true');
   localStorage.setItem('day-planner-daily-content-enabled', 'false');
@@ -84,8 +104,8 @@ async function seeded(size, { extra = '', query = '' } = {}) {
     deviceScaleFactor: size.dsf,
     isMobile: size.mobile,
     hasTouch: size.mobile,
-    locale: 'ja-JP',
-    timezoneId: 'Asia/Tokyo',
+    locale: L.locale,
+    timezoneId: L.zone,
     colorScheme: 'dark',
   });
   await ctx.clock.install({ time: FIXED });
@@ -130,17 +150,27 @@ async function focusActive(ctx, p) {
 async function roadmapSelect(p) {
   await p.getByRole('button', { name: t('goals.roadmap') }).click();
   await settle(p);
-  await p.getByText('クライアント向けSaaS v2.0をリリース', { exact: false }).first().click();
+  await p.getByText(L.goal, { exact: false }).first().click();
   await settle(p, 1500);
 }
 
 async function phoneSet(prefix, size) {
   {
     // The GLANCE buttons folded into their handle, so the shot shows the
-    // list and not the buttons floating over its last rows. Only the GLANCE
-    // tab draws them, so the other shots from this page are unaffected.
-    const { ctx, p } = await seeded(size, { extra: `localStorage.setItem('day-planner-glance-fabs-collapsed', '1');` });
+    // list and not the buttons floating over its last rows, and one task of
+    // the afternoon left out, so the Routines row clears the handle on the
+    // shorter iPhone page. A page of its own: the other shots keep the task.
+    const { ctx, p } = await seeded(size, { extra: `
+      localStorage.setItem('day-planner-glance-fabs-collapsed', '1');
+      const tasks = JSON.parse(localStorage.getItem('day-planner-tasks') || '[]');
+      localStorage.setItem('day-planner-tasks', JSON.stringify(
+        tasks.filter((x) => !String(x.title || '').startsWith(${JSON.stringify(L.dropFromGlance)}))));
+    ` });
     await attempt(`${prefix}-glance`, () => shot(p, `${prefix}-01-glance`));
+    await ctx.close();
+  }
+  {
+    const { ctx, p } = await seeded(size);
     await attempt(`${prefix}-timeline`, async () => { await tab(p, t('common.timeline')); await shot(p, `${prefix}-02-timeline`); });
     await attempt(`${prefix}-inbox`, async () => { await tab(p, t('settings.inbox')); await shot(p, `${prefix}-06-inbox`); });
     await attempt(`${prefix}-roadmap`, async () => {
