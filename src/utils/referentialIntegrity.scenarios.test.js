@@ -59,6 +59,7 @@ function device(overrides = {}) {
     // Refs the sync deps list, not slices: nothing in these scenarios uses
     // day windows or the JOBO ledger.
     dayWindowsRef: { current: null },
+    skippedEventsRef: { current: {} },
     joboRecordsRef: { current: undefined },
     applyingRemoteDataRef: { current: false },
     suppressClearPendingRef: { current: false },
@@ -85,12 +86,14 @@ function device(overrides = {}) {
       // Slices whose App value is derived from another hook's state.
       deps.allTodayRoutines = state.todayRoutines;
       deps.dayWindowsRef = refs.dayWindowsRef;
+      deps.skippedEventsRef = refs.skippedEventsRef;
       deps.joboRecordsRef = refs.joboRecordsRef;
       deps.tasksLiveRef = refs.tasksLiveRef;
       deps.unscheduledLiveRef = refs.unscheduledLiveRef;
       Object.assign(deps, setters);
       for (const key of SYNC_ENGINE_DATA_DEPS.refs) deps[key] = refs[key];
       deps.applyRemoteDayWindows = vi.fn();
+      deps.applyRemoteSkippedEvents = vi.fn();
       deps.applyRemoteJobo = vi.fn();
       deps.stampTaskTimestamps = (list) => list;
       // The hook holds no React state of its own (the deps object carries every

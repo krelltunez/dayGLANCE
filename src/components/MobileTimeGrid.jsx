@@ -25,6 +25,7 @@ import { cardShowsSubtasks, cardTitleClamp, mobileCardTitleLines, mobileTitleExt
 import { overnightSpillMinutes } from '@glance-apps/agenda-core';
 import { continuationLayoutRow } from '../utils/continuations.js';
 import EventRail from './EventRail.jsx';
+import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 
 /**
  * The phone's timeline. JOBO on the phone (slice 8, docs/jobo-mobile.md)
@@ -55,6 +56,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
     expandedTaskMenu, setExpandedTaskMenu,
     taskContextMenu, setTaskContextMenu,
     setTimelineContextMenu,
+    isEventSkipped,
     hoverPreviewTime, hoverPreviewDate,
     setHoverPreviewTime, setHoverPreviewDate,
     draggedTask,
@@ -540,13 +542,15 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                 {/* Flex wrapper: content fills full width */}
                 <div className="flex h-full">
                 <div className="flex-1 min-w-0 h-full">
+                {/* A skipped event, as a card or a rail (#2554). */}
+                {isCalendarEvent && <SkippedEventOverlay task={task} />}
                 {isCalendarEvent && conflictPos.rail ? (
                   // An event a task overlaps is a rail: its name down the strip (#2554).
                   <EventRail task={task} />
                 ) : isCalendarEvent ? (
                   <div className="h-full px-2 py-1 flex flex-col justify-start text-white overflow-hidden">
                     <div className="flex items-start gap-1 min-w-0">
-                      <span className="text-sm font-semibold truncate flex-1 min-w-0 leading-tight">
+                      <span className={`text-sm font-semibold truncate flex-1 min-w-0 leading-tight ${isEventSkipped?.(task) ? 'line-through' : ''}`}>
                         {renderTitle(task.title)}
                       </span>
                       <div className="flex items-center gap-0.5 flex-shrink-0 mt-0.5">

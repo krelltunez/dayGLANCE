@@ -116,6 +116,26 @@ export function mergeDayWindowMaps(local: DayWindowMap | null | undefined, remot
 export function dayWindowMapsEqual(a: DayWindowMap | null | undefined, b: DayWindowMap | null | undefined): boolean;
 export function resolveDayWindow(map: DayWindowMap | null | undefined, dateStr: string): { start: string | null; stop: string | null } | null;
 
+// ── skippedEvents.js ─────────────────────────────────────────────────────────
+
+export interface SkippedEventEntry { skipped: boolean; at: string }
+export type SkippedEventMap = Record<string, SkippedEventEntry>;
+export const SKIPPED_EVENTS_STORAGE_KEY: string;
+export const SKIPPED_EVENT_RETENTION_DAYS: number;
+export function skippedEventKey(
+  event: { date?: unknown; startTime?: unknown; title?: unknown; isAllDay?: unknown } | null | undefined,
+  scopeId?: string | null,
+): string | null;
+export function skippedEventCutoff(nowMs?: number): string;
+export function normalizeSkippedEvents(raw: unknown): SkippedEventMap;
+export function pruneSkippedEvents(map: SkippedEventMap | null | undefined, cutoff?: string): SkippedEventMap;
+export function mergeSkippedEvents(local: unknown, remote: unknown, cutoff?: string): SkippedEventMap;
+export function skippedEventsEqual(a: SkippedEventMap | null | undefined, b: SkippedEventMap | null | undefined): boolean;
+export function isSkippedKey(map: SkippedEventMap | null | undefined, key: string | null | undefined): boolean;
+export function markSkippedEvent(
+  map: SkippedEventMap | null | undefined, key: string | null | undefined, skipped: boolean, at?: string, cutoff?: string,
+): SkippedEventMap;
+
 // ── recurringExceptions.js ───────────────────────────────────────────────────
 
 export function stampExceptionDates<T>(template: T, previous: unknown, now: string): T;

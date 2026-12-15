@@ -2877,7 +2877,10 @@
     "slidPastUnnamed": "Déplacée à {{time}} pour éviter un événement du calendrier",
     "keepAt": "Garder à {{time}}",
     "kept": "Gardée à {{time}}",
-    "keepGone": "La tâche a changé depuis ; elle a été laissée telle quelle."
+    "keepGone": "La tâche a changé depuis ; elle a été laissée telle quelle.",
+    "skipEvent": "Ignorer cet événement",
+    "unskipEvent": "Ne plus ignorer",
+    "skippedEvent": "Ignoré"
   },
   "timelineZoom": {
     "label": "Taille de la chronologie",

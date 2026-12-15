@@ -2877,7 +2877,10 @@
     "slidPastUnnamed": "カレンダーの予定と重ならないよう{{time}}に移動しました",
     "keepAt": "{{time}}のままにする",
     "kept": "{{time}}のままにしました",
-    "keepGone": "その後変更されたため、そのままにしました。"
+    "keepGone": "その後変更されたため、そのままにしました。",
+    "skipEvent": "この予定をスキップ",
+    "unskipEvent": "スキップを取り消す",
+    "skippedEvent": "スキップ"
   },
   "timelineZoom": {
     "label": "タイムラインのサイズ",

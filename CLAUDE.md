@@ -424,6 +424,25 @@ are load-bearing, each covered by a test:
   plugin leaves an unknown type for a newer build, which then applies it
   weeks late.
 
+# Skipped calendar events
+
+A calendar event can be marked as skipped for one occurrence (#2554): it stays
+on the timeline, hatched and struck through, and a task placed over it is not
+moved past it (`src/utils/eventObstacles.js`). The rules:
+
+- **The mark is a synced slice of its own, `skippedEvents`, never a field on
+  the event.** Calendar events are not synced (each device reads its own
+  calendars, and the payload drops them), so a field would never leave the
+  device. The key, merge and retention are one module,
+  `packages/dayglance-vault/src/skippedEvents.js`, used by both tiers and by
+  `useSkippedEvents`; the hook is the only writer.
+- **The key is the date, start time and title**, not an event id: a phone
+  reading its own calendar has no id another device shares. Under multi-user
+  it ends with the member's sync id, so one member's skip is theirs alone.
+- **An un-skip is an entry (`skipped: false`), not a deletion**, so it travels
+  through the merge; per key the newer stamp wins, a skip on a tie. Every
+  merge and write prunes at one fixed window (`SKIPPED_EVENT_RETENTION_DAYS`).
+
 # Daily notes storage
 
 Daily notes live in IndexedDB, one row per date (`src/utils/dailyNotesStore.js`,

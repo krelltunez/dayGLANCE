@@ -10,6 +10,7 @@ export * from './merges.js';
 export * from './tombstoneRetention.js';
 export * from './tombstoneHorizon.js';
 export * from './dayWindowSync.js';
+export * from './skippedEvents.js';
 export * from './recurringExceptions.js';
 export { mergeDeferrals } from './deferrals.js';
 export { TRAIL_CAP, mergePlanTrail, sameTrail } from './planTrail.js';

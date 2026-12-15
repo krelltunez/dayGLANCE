@@ -2877,7 +2877,10 @@
     "slidPastUnnamed": "Moved to {{time}} to avoid a calendar event",
     "keepAt": "Keep at {{time}}",
     "kept": "Kept at {{time}}",
-    "keepGone": "It has changed since, so it was left as it is."
+    "keepGone": "It has changed since, so it was left as it is.",
+    "skipEvent": "Skip this event",
+    "unskipEvent": "Don't skip",
+    "skippedEvent": "Skipped"
   },
   "timelineZoom": {
     "label": "Timeline size",

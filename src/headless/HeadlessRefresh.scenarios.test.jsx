@@ -285,6 +285,48 @@ describe('HeadlessRefresh', () => {
     root.unmount();
   });
 
+  it('pushes the skipped-event marks from storage and applies a pulled merge to storage (#2554)', async () => {
+    seedStorage(ls);
+    // Relative to the real clock: the marks are pruned at a window from now.
+    const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    const mine = `${day(1)}|09:30|Standup`;
+    const theirs = `${day(2)}|14:00|Review`;
+    const local = {
+      [mine]: { skipped: true, at: '2026-12-14T10:00:00.000Z' },
+      [theirs]: { skipped: true, at: '2026-12-14T10:00:00.000Z' },
+    };
+    ls.setItem('day-planner-skipped-events', JSON.stringify(local));
+    // The other device un-skipped Review later, and skipped a third event.
+    const third = `${day(3)}|08:00|Gym`;
+    const remote = {
+      [theirs]: { skipped: false, at: '2026-12-14T11:00:00.000Z' },
+      [third]: { skipped: true, at: '2026-12-14T11:00:00.000Z' },
+    };
+    const { bridge, calls } = fakeBridge();
+    globalThis.window.DayGlanceNative = bridge;
+    const seen = [];
+    const factory = vi.fn((callbacks) => ({
+      sync: async () => {
+        const payload = await callbacks.buildPayload();
+        seen.push(payload.data);
+        const { data } = mergeSyncData(payload.data, { ...payload.data, skippedEvents: remote }, 0);
+        await callbacks.applyPayload(data, { allowEmpty: true });
+      },
+      getLastSynced: () => '2026-10-19T10:00:00.000Z',
+    }));
+    const root = await mount({ bridge: () => bridge, createFileEngine: factory, createVaultEngine: () => null, now: () => new Date('2026-10-19T12:00:00') });
+    await until(() => calls.headlessDone.length > 0);
+
+    expect(seen[0].skippedEvents).toEqual(local);
+    expect(JSON.parse(ls.getItem('day-planner-skipped-events'))).toEqual({
+      [mine]: local[mine],
+      [theirs]: remote[theirs],
+      [third]: remote[third],
+    });
+    expect(calls.headlessDone[0]).toMatchObject({ outcome: 'ran' });
+    root.unmount();
+  });
+
   it('leaves unreadable frame sets out of the payload rather than pushing []', async () => {
     seedStorage(ls);
     ls.setItem('day-planner-frame-sets', '{not json');

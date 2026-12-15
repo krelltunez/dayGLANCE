@@ -2877,7 +2877,10 @@
     "slidPastUnnamed": "Auf {{time}} verschoben, um einem Kalendertermin auszuweichen",
     "keepAt": "Um {{time}} lassen",
     "kept": "Um {{time}} belassen",
-    "keepGone": "Die Aufgabe wurde inzwischen geändert und bleibt, wie sie ist."
+    "keepGone": "Die Aufgabe wurde inzwischen geändert und bleibt, wie sie ist.",
+    "skipEvent": "Diesen Termin auslassen",
+    "unskipEvent": "Nicht mehr auslassen",
+    "skippedEvent": "Ausgelassen"
   },
   "timelineZoom": {
     "label": "Zeitleistengröße",

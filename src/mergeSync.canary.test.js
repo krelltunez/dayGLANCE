@@ -90,6 +90,9 @@ const REPRESENTATIVE = {
   removedTodayRoutineIds: { removedchip: ISO },
   dailyNotes: { '2026-08-01': 'a note' },
   dayWindows: { defaults: { start: '08:00', stop: '22:00', lastModified: ISO } },
+  // Skipped calendar events (#2554), dated from now: the merge prunes a
+  // fixed window back from today.
+  skippedEvents: { [`${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}|09:30|Standup`]: { skipped: true, at: ISO } },
   habits: [{ id: 'h1', name: 'walk', lastModified: ISO }],
   habitLogs: { '2026-08-01': { h1: 1 } },
   habitLogTimestamps: { '2026-08-01:h1': ISO },

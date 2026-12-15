@@ -19,7 +19,7 @@ import {
 import { mergeRetiredTaskIds, pruneRetiredTaskIds, applyRetirementsToTaskLists } from './utils/retiredTaskIds.js';
 import { dropTombstonedObsidianTasks, dropTombstonedObsidianNotes } from './utils/obsidianDeletions.js';
 import { containObsidianGhostRows } from './utils/obsidianGhostRows.js';
-import { mergeDayWindowMaps, dayWindowMapsEqual, migrateDayWindows } from '@glance-apps/dayglance-vault';
+import { mergeDayWindowMaps, dayWindowMapsEqual, migrateDayWindows, mergeSkippedEvents, skippedEventsEqual } from '@glance-apps/dayglance-vault';
 import { mergeJoboCollections } from './jobo/ledger.js';
 import { mergeHabitLogs, mergeRoutineCompletions, mergeCompletedDates } from '@glance-apps/dayglance-vault';
 
@@ -283,6 +283,19 @@ export const mergeSyncData = (local, remote, retentionDays) => {
     // remote file missing our entries (e.g. one written by an older client).
     if (mergedW !== lw) result.localChanged = true;
     if (!dayWindowMapsEqual(mergedW, rw)) result.remoteChanged = true;
+  }
+
+  // Skipped calendar events (#2554): per-key newer stamp, a skip on a tie,
+  // pruned at the fixed window: the vault bundle's merge (dbAdapter.js),
+  // through the same shared function. The upstream merge drops unknown keys,
+  // hence the wrapper; the change flags follow dayWindows above.
+  if (local?.skippedEvents || remote?.skippedEvents) {
+    const ls = local?.skippedEvents || {};
+    const rs = remote?.skippedEvents || {};
+    const mergedS = mergeSkippedEvents(ls, rs);
+    result.data.skippedEvents = mergedS;
+    if (!skippedEventsEqual(mergedS, ls)) result.localChanged = true;
+    if (!skippedEventsEqual(mergedS, rs)) result.remoteChanged = true;
   }
 
   // Bucket List config (headings / secondListHidden / notes): whole-object LWW

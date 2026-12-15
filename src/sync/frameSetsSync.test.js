@@ -209,6 +209,7 @@ function appDevice(overrides = {}) {
     tasksLiveRef: { current: state.tasks },
     unscheduledLiveRef: { current: state.unscheduledTasks },
     dayWindowsRef: { current: null },
+    skippedEventsRef: { current: {} },
     joboRecordsRef: { current: undefined },
     applyingRemoteDataRef: { current: false },
     suppressClearPendingRef: { current: false },
@@ -230,6 +231,7 @@ function appDevice(overrides = {}) {
       deps.allTodayRoutines = state.todayRoutines;
       Object.assign(deps, refs, setters);
       deps.applyRemoteDayWindows = vi.fn();
+      deps.applyRemoteSkippedEvents = vi.fn();
       deps.applyRemoteJobo = vi.fn();
       deps.stampTaskTimestamps = (list) => list;
       const build = useSyncEngineData;

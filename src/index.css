@@ -250,3 +250,21 @@ body.using-pointer a:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   [data-settings-found] { animation: none; }
 }
+
+/* A calendar event the user marked as skipped (#2554): hatched in the page's
+   colour over the event's own, so it reads as faded and as time that is free.
+   Drawn by components/SkippedEventOverlay.jsx inside the card. */
+.skipped-event-overlay {
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.62) 0 6px,
+    rgba(255, 255, 255, 0.42) 6px 12px
+  );
+}
+.dark .skipped-event-overlay {
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(17, 24, 39, 0.62) 0 6px,
+    rgba(17, 24, 39, 0.42) 6px 12px
+  );
+}
