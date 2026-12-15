@@ -473,15 +473,22 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
             // Same card rule as MULTI (TimeGrid): measure the rendered card
             // and switch to the compact layout under 300px; stay hidden
             // until the first measurement so the wide layout never flashes.
-            const taskWidth = taskWidths[task.id];
+            // Measured per slice, not per task: a task across both columns is
+            // drawn twice, often at different widths (a rail beside a task in
+            // one, a full card in the other, #2554). One width for both made
+            // the slices overwrite each other on every frame, and the card
+            // flipped between its narrow and wide layouts without end.
+            const measureKey = `${task.id}@${col.startHour}`;
+            const taskWidth = taskWidths[measureKey];
             const isMeasured = taskWidth !== undefined;
             const isNarrowWidth = taskWidth / zoom < 300;
 
             return (
               <div
                 key={`${task.id}-${col.startHour}`}
-                ref={setTaskRef(task.id)}
+                ref={setTaskRef(measureKey)}
                 data-task-id={task.id}
+                data-measure-key={measureKey}
                 data-ctx-menu
                 draggable={taskDraggable}
                 onDragStart={taskDraggable ? (e) => handleDragStart(task, 'calendar', e) : undefined}

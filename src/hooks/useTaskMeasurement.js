@@ -14,7 +14,9 @@ export default function useTaskMeasurement({ tasks, visibleDays, mobileActiveTab
       setTaskWidths(prev => {
         let next = prev;
         for (const entry of entries) {
-          const taskId = entry.target.dataset.taskId;
+          // A card drawn in pieces (DAY's two columns) names each piece
+          // with data-measure-key; anything else is measured by its task id.
+          const taskId = entry.target.dataset.measureKey || entry.target.dataset.taskId;
           if (taskId) {
             const width = entry.contentRect.width;
             if (prev[taskId] !== width) {
@@ -35,7 +37,8 @@ export default function useTaskMeasurement({ tasks, visibleDays, mobileActiveTab
     return () => observer.disconnect();
   }, [tasks, visibleDays, mobileActiveTab]); // Re-setup when tasks, visible days, or mobile tab change
 
-  // Ref callback for task elements
+  // Ref callback for task elements. `taskId` is the key the width is kept
+  // under: a task's id, or a piece's own key where one task is drawn twice.
   const setTaskRef = (taskId) => (element) => {
     if (element) {
       taskElementRefs.current[taskId] = element;
@@ -43,8 +46,10 @@ export default function useTaskMeasurement({ tasks, visibleDays, mobileActiveTab
       requestAnimationFrame(() => {
         if (!element.isConnected) return;
         const width = element.offsetWidth;
-        if (width > 0 && taskWidths[taskId] !== width) {
-          setTaskWidths(prev => ({ ...prev, [taskId]: width }));
+        // Against live state, not the render's copy: the ref is set again on
+        // every render, and a stale comparison wrote (and re-rendered) anew.
+        if (width > 0) {
+          setTaskWidths(prev => (prev[taskId] === width ? prev : { ...prev, [taskId]: width }));
         }
       });
     } else {
