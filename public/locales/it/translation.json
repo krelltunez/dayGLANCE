@@ -2879,7 +2879,10 @@
     "slidPastUnnamed": "Spostata alle {{time}} per evitare un evento del calendario",
     "keepAt": "Mantieni alle {{time}}",
     "kept": "Mantenuta alle {{time}}",
-    "keepGone": "L’attività è cambiata nel frattempo, quindi è stata lasciata com’era."
+    "keepGone": "L’attività è cambiata nel frattempo, quindi è stata lasciata com’era.",
+    "skipEvent": "Salta questo evento",
+    "unskipEvent": "Non saltare",
+    "skippedEvent": "Saltato"
   },
   "timelineZoom": {
     "label": "Dimensione della timeline",

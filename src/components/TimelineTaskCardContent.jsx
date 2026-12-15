@@ -9,6 +9,7 @@ import { extractTags, extractWikilinks, stripWikilinks } from '../utils/taskUtil
 import { formatTaskDuration } from '../utils/formatDuration.js';
 import TaskTitleRenameField from './TaskTitleRenameField.jsx';
 import EventRail from './EventRail.jsx';
+import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import LastGlanceBadge from './LastGlanceBadge.jsx';
 import TaskPlanHistory from './TaskPlanHistory.jsx';
 import TaskStarButton from './TaskStarButton.jsx';
@@ -47,6 +48,7 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popov
     setInboxProjectFilter, setInboxPriorityFilter, setHideCompletedInbox,
     setHideProjectTasksInbox, setHideStandaloneTasksInbox,
     showCardSubtasks,
+    isEventSkipped,
   } = useDayPlannerCtx();
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
   const {
@@ -59,6 +61,8 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popov
 
   const isImported = task.imported;
   const isCalendarEvent = isImported && !task.isTaskCalendar;
+  // Marked as skipped (#2554): struck through, under SkippedEventOverlay.
+  const eventSkipped = isCalendarEvent && !!isEventSkipped?.(task);
   const isMicroHeight = height <= 40;
   const isRecurringTask = typeof task.id === 'string' && task.id.startsWith('recurring-');
 
@@ -206,8 +210,8 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popov
           <div className="flex flex-col h-full justify-start gap-0.5">
             <div className="flex items-center justify-between gap-2">
               <div
-                className="font-semibold text-sm leading-tight truncate flex-1 min-w-0"
-                title={stripWikilinks(task.title)}
+                className={`font-semibold text-sm leading-tight truncate flex-1 min-w-0 ${eventSkipped ? 'line-through' : ''}`}
+                title={eventSkipped ? `${stripWikilinks(task.title)} · ${t('timeline.skippedEvent')}` : stripWikilinks(task.title)}
               >
                 {renderTitleWithoutWikilinks(task.title)}
               </div>
@@ -228,6 +232,7 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popov
                 )}
                 {!isNarrowWidth && (
                   <div className="text-xs opacity-90 whitespace-nowrap flex items-center gap-1">
+                    {eventSkipped && <span data-skipped-label className="font-bold uppercase tracking-wide text-[10px] mr-1">{t('timeline.skippedEvent')}</span>}
                     <Clock size={10} />
                     {formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}
                   </div>
@@ -507,15 +512,21 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popov
  * `rail` (utils/conflictPosition.js) draws an event a task overlaps as its
  * name down a narrow strip.
  */
-const TimelineTaskCardContent = ({ zoom = 1, height, width, rail = false, ...props }) => (rail
-  // An event a task overlaps is a rail: its name down the strip (#2554).
-  ? <EventRail task={props.task} />
-  : zoom === 1
-  ? <CardContent height={height} width={width} {...props} />
-  : (
-    <div data-card-zoom={zoom} className="relative flex-1 min-w-0 h-full flex" style={{ zoom }}>
-      <CardContent height={height / zoom} width={width === undefined ? undefined : width / zoom} {...props} />
-    </div>
-  ));
+const TimelineTaskCardContent = ({ zoom = 1, height, width, rail = false, ...props }) => (
+  <>
+    {rail
+      // An event a task overlaps is a rail: its name down the strip (#2554).
+      ? <EventRail task={props.task} />
+      : zoom === 1
+      ? <CardContent height={height} width={width} {...props} />
+      : (
+        <div data-card-zoom={zoom} className="relative flex-1 min-w-0 h-full flex" style={{ zoom }}>
+          <CardContent height={height / zoom} width={width === undefined ? undefined : width / zoom} {...props} />
+        </div>
+      )}
+    {/* A skipped event, as a card or a rail (#2554). */}
+    <SkippedEventOverlay task={props.task} />
+  </>
+);
 
 export default TimelineTaskCardContent;

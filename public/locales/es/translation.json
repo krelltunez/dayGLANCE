@@ -2877,7 +2877,10 @@
     "slidPastUnnamed": "Movida a las {{time}} para evitar un evento del calendario",
     "keepAt": "Mantener a las {{time}}",
     "kept": "Se mantiene a las {{time}}",
-    "keepGone": "La tarea ha cambiado desde entonces, así que se dejó como estaba."
+    "keepGone": "La tarea ha cambiado desde entonces, así que se dejó como estaba.",
+    "skipEvent": "Saltar este evento",
+    "unskipEvent": "No saltar",
+    "skippedEvent": "Saltado"
   },
   "timelineZoom": {
     "label": "Tamaño de la línea de tiempo",

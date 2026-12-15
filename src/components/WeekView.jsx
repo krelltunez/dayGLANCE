@@ -17,6 +17,7 @@ import { continuationLayoutRow, dragPreviewSpillFor } from '../utils/continuatio
 import DragBlockPreview from './DragBlockPreview.jsx';
 import { NextDayMark } from './TimeRange.jsx';
 import TimelineTaskCardContent from './TimelineTaskCardContent.jsx';
+import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import { PastDoDetails, pastDoChipStyle, pastDoColor } from './jobo/PastDoCard.jsx';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
@@ -118,6 +119,7 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
     calculateConflictPosition,
     timeToMinutes,
     setTaskContextMenu, setTimelineContextMenu,
+    isEventSkipped,
     isTablet,
     draggedTask,
     dragPreviewTime, dragPreviewDate,
@@ -433,10 +435,12 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
               ) : (
                 <div className="flex items-center gap-0.5 text-white text-[11px] font-medium leading-tight px-1 py-0.5 min-w-0 overflow-hidden" style={zoom !== 1 ? { zoom } : undefined}>
                   {isRecurring && <Icons.RefreshCw size={8} className="shrink-0 opacity-70" />}
-                  <span className="truncate min-w-0">{chipText}</span>
+                  <span className={`truncate min-w-0 ${isCalendarEvent && isEventSkipped?.(task) ? 'line-through' : ''}`}>{chipText}</span>
                   {chipTag && <span className="shrink-0 italic opacity-75">{chipTag}</span>}
                 </div>
               )}
+              {/* A skipped event, as a chip or a rail (#2554). */}
+              {isCalendarEvent && <SkippedEventOverlay task={task} />}
             </div>
           );
         })}
@@ -497,11 +501,12 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
               {conflictPos.rail ? <EventRail task={task} /> : (
               <div className="flex items-center gap-0.5 text-white text-[11px] font-medium leading-tight px-1 py-0.5 min-w-0 overflow-hidden" style={zoom !== 1 ? { zoom } : undefined}>
                 <Icons.ChevronUp size={8} className="shrink-0 opacity-70" />
-                <span className={`truncate min-w-0 ${task.completed ? 'line-through' : ''}`}>{chipText}</span>
+                <span className={`truncate min-w-0 ${task.completed || (isCalendarEvent && isEventSkipped?.(task)) ? 'line-through' : ''}`}>{chipText}</span>
                 {chipTag && <span className="shrink-0 italic opacity-75">{chipTag}</span>}
                 {c.fromDate && <span className="shrink-0 opacity-75">{t('task.continuesFrom', { day: fromDayName(c.fromDate) })}</span>}
               </div>
               )}
+              {isCalendarEvent && <SkippedEventOverlay task={task} />}
             </div>
           );
         })}

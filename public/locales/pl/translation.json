@@ -2993,7 +2993,10 @@
     "slidPastUnnamed": "Przeniesiono na {{time}}, aby ominąć wydarzenie z kalendarza",
     "keepAt": "Zostaw na {{time}}",
     "kept": "Zostawiono na {{time}}",
-    "keepGone": "Zadanie zmieniło się w międzyczasie, więc pozostawiono je bez zmian."
+    "keepGone": "Zadanie zmieniło się w międzyczasie, więc pozostawiono je bez zmian.",
+    "skipEvent": "Pomiń to wydarzenie",
+    "unskipEvent": "Nie pomijaj",
+    "skippedEvent": "Pominięte"
   },
   "timelineZoom": {
     "label": "Rozmiar osi czasu",

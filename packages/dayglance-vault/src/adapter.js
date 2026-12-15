@@ -40,6 +40,7 @@ import { earlierCreatedAt } from './createdAt.js';
 import { carriedCompletedAt } from './completedAt.js';
 import { carriedObsidianTitle } from './obsidianTitle.js';
 import { TOMBSTONE_BUNDLE_KEYS, tombstoneCutoff, pruneCompletedTaskUids } from './tombstoneRetention.js';
+import { mergeSkippedEvents } from './skippedEvents.js';
 import { mergeRetiredTaskIds } from './retiredTaskIds.js';
 import { mergeDayWindowMaps } from './dayWindowSync.js';
 import { pickJoboRecord } from './jobo.js';
@@ -687,6 +688,13 @@ function mergeBundle(data, key, value, extra) {
       data.dayWindows = mergeDayWindowMaps(data.dayWindows || {}, value || {});
       return;
     }
+    case 'skippedEvents':
+      // {'date|start|title' → {skipped, at}}: per-key newer stamp, a skip on
+      // a tie, pruned at the fixed window. Same shared merge as the file tier
+      // (./skippedEvents.js). An un-skip is an entry, not a deletion, so it
+      // travels like a skip.
+      data.skippedEvents = mergeSkippedEvents(data.skippedEvents || {}, value || {});
+      return;
     case 'bucketConfig': {
       // Whole-object LWW by the config's embedded updatedAt (stamped on every
       // setBucketConfig edit); remote wins ties via pickByTs, matching the

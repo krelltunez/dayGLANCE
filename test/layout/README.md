@@ -32,6 +32,10 @@ harness at that one: `LAYOUT_PORT=5173 npm run test:layout`.
   WEEK on the desktop, on the tablet panel and on the phone's timeline. The
   event must be a rail with its name on it, and the task must start after it
   (`src/utils/conflictPosition.js`, #2554).
+- **`skippedEvent.layout.js`**: calendar events marked as skipped, in MULTI,
+  DAY and WEEK on the desktop and on the phone's timeline, alone and as a
+  rail under a task. The hatch must cover the event's card whole and the
+  title be struck through (`src/components/SkippedEventOverlay.jsx`, #2554).
 
 The first two were found in a store screenshot pass, by looking at the renders, and
 neither is specific to the language that showed them: the axis overlapped in

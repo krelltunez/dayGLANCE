@@ -2871,7 +2871,10 @@
     "slidPastUnnamed": "已移至 {{time}}，以避開行事曆活動",
     "keepAt": "保留在 {{time}}",
     "kept": "已保留在 {{time}}",
-    "keepGone": "它在此之後已變更，因此維持原狀。"
+    "keepGone": "它在此之後已變更，因此維持原狀。",
+    "skipEvent": "略過此行程",
+    "unskipEvent": "取消略過",
+    "skippedEvent": "已略過"
   },
   "timelineZoom": {
     "label": "時間軸大小",

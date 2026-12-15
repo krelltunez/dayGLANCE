@@ -109,6 +109,7 @@ it from `onStateChange`.
 | `engineCallbacks.js` | `vaultEngineCallbacks(getData, markDirty)`. |
 | `tombstoneRetention.js`, `tombstoneHorizon.js` | The fixed tombstone window both tiers prune at: `TOMBSTONE_RETENTION_DAYS`, `COMPLETED_UID_RETENTION_DAYS`, `TOMBSTONE_BUNDLE_KEYS`, `tombstoneCutoff`, `completedUidCutoff`, `pruneAllTombstones`, `pruneTombstoneMap`, `pruneCompletedTaskUids`, `unionNewerIso`, `floorToUtcDayIso`, `tombstoneHorizon`. |
 | `dayWindowSync.js` | The day-window map: `migrateDayWindows`, `mergeDayWindowMaps`, `dayWindowMapsEqual`, `resolveDayWindow`, `DAY_WINDOWS_STORAGE_KEY`, `DEFAULTS_KEY`. |
+| `skippedEvents.js` | Calendar events marked as skipped (#2554): `skippedEventKey` (date, start and title, so every device names the same occurrence), `mergeSkippedEvents` (newer stamp per key, a skip on a tie), `pruneSkippedEvents` at a fixed 60-day window, `markSkippedEvent`, `isSkippedKey`. |
 | `recurringExceptions.js` | A series' occurrence edits, merged per date: `mergeExceptions`, `withMergedExceptions`, `sameOccurrenceEdits`, and the save pass's `stampExceptionDates`, `stampExceptionChanges`, `applyExceptionStamps`. |
 | `merges.js` | `mergeHabitLogs`, `mergeRoutineCompletions`, `mergeCompletedDates`. |
 | `vaultEvents.js` | The `/events` client: `openWebSseStream`, `createVaultEventClient`, `createNudgeCoalescer`, `createKindFilter`, `backoffDelayMs`. |

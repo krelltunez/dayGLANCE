@@ -16,7 +16,7 @@ import useAppUpdates from './hooks/useAppUpdates.js';
 import { getStorageUsage, formatBytes } from './utils/storage.js';
 import { tombstoneCutoff, pruneCompletedTaskUids } from '@glance-apps/dayglance-vault';
 import { readMinimizedSections, readUse24HourClock, readWeekStartDay, readBucketConfig, readDailyNotes, readMultiUserEnabled, readUsers, readMeUserSyncId, readCalendarFilter, readNativeTimeOverrides, readJoboEnabled } from './utils/storedSlices.js';
-import { isTaskVisibleForUser, isOwnedBy, frameInstancesForDate, shiftDateStr } from '@glance-apps/agenda-core';
+import { isTaskVisibleForUser, isOwnedBy, frameInstancesForDate } from '@glance-apps/agenda-core';
 import { continuationsForDate } from './utils/continuations.js';
 import { preserveStickyFields } from './utils/preserveStickyFields.js';
 import { rescueUnsyncedTasks } from './utils/rescueUnsyncedTasks.js';
@@ -226,6 +226,8 @@ import useComputedViews from './hooks/useComputedViews.js';
 import useTaskDerived from './hooks/useTaskDerived.js';
 import useDeadlinePriority from './hooks/useDeadlinePriority.js';
 import useDayWindows from './hooks/useDayWindows.js';
+import useSkippedEvents from './hooks/useSkippedEvents.js';
+import { eventObstacles } from './utils/eventObstacles.js';
 import useConflictDetection from './hooks/useConflictDetection.js';
 import useNewTaskInput from './hooks/useNewTaskInput.js';
 import useTaskFormHelpers from './hooks/useTaskFormHelpers.js';
@@ -2114,6 +2116,11 @@ const DayPlanner = () => {
   const {
     dayWindows, dayWindowsRef, getDayWindow, setDayWindow, clearDayWindow, applyRemoteDayWindows,
   } = useDayWindows();
+  // Calendar events marked as skipped (#2554), synced on their own: per
+  // member under multi-user. See src/hooks/useSkippedEvents.js.
+  const {
+    skippedEvents, skippedEventsRef, isEventSkipped, setEventSkipped, applyRemoteSkippedEvents,
+  } = useSkippedEvents({ scopeId: multiUserEnabled ? meUserSyncId : null });
   // Day-window menu visibility lives here (not in SummaryStrip) so the START/
   // END marker chips on the grid can open the same popover the strip owns.
   const [dayWindowMenuOpen, setDayWindowMenuOpen] = useState(false);
@@ -2737,7 +2744,7 @@ const DayPlanner = () => {
     enabled: !isTrayMode && !!cloudSyncConfig?.enabled,
     dataLoaded, syncKeyReady, syncKeyReadyRef,
     suppressCloudUploadRef, cloudSyncDebounceRef, cloudSyncDownloadRef,
-    changeKeys: [tasks, unscheduledTasks, recycleBin, taskCalendarUrl, completedTaskUids, recurringTasks, routineDefinitions, allTodayRoutines, routinesDate, routineCompletions, removedTodayRoutineIds, use24HourClock, habits, habitLogs, habitsEnabled, routinesEnabled, dailyNotes, dayWindows, gtdFrames, frameSets, bucketConfig, multiUserEnabled, users],
+    changeKeys: [tasks, unscheduledTasks, recycleBin, taskCalendarUrl, completedTaskUids, recurringTasks, routineDefinitions, allTodayRoutines, routinesDate, routineCompletions, removedTodayRoutineIds, use24HourClock, habits, habitLogs, habitsEnabled, routinesEnabled, dailyNotes, dayWindows, skippedEvents, gtdFrames, frameSets, bucketConfig, multiUserEnabled, users],
   });
 
   // ── GLANCEvault DB transport ─────────────────────────────────────────────
@@ -3514,15 +3521,14 @@ const DayPlanner = () => {
   // deliberately absent: the timeline renders overlapping tasks in conflict
   // columns, so auto-sliding off one would fight the user. Routines are folded
   // in by the shared model rather than appended here.
+  // The night before's events count too (#2278), and an event the user
+  // marked as skipped does not (#2554): utils/eventObstacles.js.
   const getAdjustedTimeForImportedConflicts = (taskId, startTime, duration, dateStr) => (
     adjustPastConflicts(routineOccupancy, dateStr, {
       startTime,
       duration,
       excludeId: taskId,
-      tasks: tasks.filter(t => t.date === dateStr && t.imported && !t.isAllDay),
-      // An imported event from the night before still holds the hours after
-      // midnight (#2278).
-      prevDayTasks: tasks.filter(t => t.date === shiftDateStr(dateStr, -1) && t.imported && !t.isAllDay),
+      ...eventObstacles(tasks, dateStr, isEventSkipped),
     })
   );
 
@@ -5387,7 +5393,7 @@ const DayPlanner = () => {
     setRoutineDefinitions, setRoutinesDate, setRoutinesEnabled, setSyncUrl, setTaskCalendarAuth, setTaskCalendarUrl,
     setTasks, setTodayRoutines, setUnscheduledOrderTimestamp, setUnscheduledTasks, setUse24HourClock, setUsers,
     setWeatherTempUnit, setWeatherZip, applyingRemoteDataRef, suppressClearPendingRef, suppressCloudUploadRef, suppressTimestampRef,
-    applyRemoteDayWindows, applyRemoteJobo, stampTaskTimestamps,
+    applyRemoteDayWindows, applyRemoteJobo, applyRemoteSkippedEvents, stampTaskTimestamps, skippedEventsRef,
   });
 
   // Refresh the engine's callback dereferences every render so they always
@@ -7428,6 +7434,8 @@ const DayPlanner = () => {
     playUISound, playFocusSound,
     formatTime,
     toggleSection, toggleSettingsSection,
+    // Calendar events marked as skipped (#2554, hooks/useSkippedEvents.js).
+    isEventSkipped, setEventSkipped,
 
     // ── Functions – navigation ────────────────────────────────────────────────
     changeDate, goToToday, goToDate, goToOverdueTask, changeViewedMonth,
@@ -8952,7 +8960,11 @@ const DayPlanner = () => {
         const hasComplete = !isImported || isTaskCalendar;
         const hasDelete = !isImported;
         const hasEnergy = !isImported;
-        if (!hasEdit && !hasNotes && !hasMoveTomorrow && !hasMoveInbox && !hasComplete && !hasDelete) return null;
+        // Skip (#2554): a timed calendar event, marked for this occurrence
+        // and synced (hooks/useSkippedEvents.js); it then holds no time.
+        const hasSkip = isCalendarEvent && !isAllDay && !!ctxTask;
+        const isSkipped = hasSkip && isEventSkipped(ctxTask);
+        if (!hasEdit && !hasNotes && !hasMoveTomorrow && !hasMoveInbox && !hasComplete && !hasDelete && !hasSkip) return null;
         // Clamp menu position to stay within viewport
         const menuWidth = 180;
         const menuItemHeight = 36;
@@ -8962,7 +8974,7 @@ const DayPlanner = () => {
         // planned end has passed, on any day; never an imported event.
         const hasLogMissed = !isImported && !!ctxTask && missedLog.canLogMissed(ctxTask);
         const missedHeld = hasLogMissed && missedLog.isMissedHeld(ctxTask);
-        const menuItems = [hasEdit, hasRename, hasNotes, hasEnergy, hasMoveTomorrow, hasMoveInbox, hasComplete, hasFollowUp, hasCopyLink, hasLogMissed, hasDelete].filter(Boolean).length;
+        const menuItems = [hasEdit, hasRename, hasNotes, hasEnergy, hasMoveTomorrow, hasMoveInbox, hasComplete, hasSkip, hasFollowUp, hasCopyLink, hasLogMissed, hasDelete].filter(Boolean).length;
         const menuHeight = menuItems * menuItemHeight + 8;
         const clampedX = Math.min(x, window.innerWidth - menuWidth - 8);
         const clampedY = Math.min(y, window.innerHeight - menuHeight - 8);
@@ -9099,6 +9111,19 @@ const DayPlanner = () => {
                 >
                   {isCompleted ? <RotateCcw size={14} /> : <Check size={14} />}
                   {isCompleted ? t('voice.actions.uncomplete') : t('focus.complete')}
+                </button>
+              )}
+              {hasSkip && (
+                <button
+                  data-skip-event-action
+                  className={`w-full text-left px-3 py-2 text-sm ${textPrimary} ${hoverBg} transition-colors flex items-center gap-2`}
+                  onClick={() => {
+                    setEventSkipped(ctxTask, !isSkipped);
+                    setTaskContextMenu(null);
+                  }}
+                >
+                  {isSkipped ? <RotateCcw size={14} /> : <Ban size={14} />}
+                  {isSkipped ? t('timeline.unskipEvent') : t('timeline.skipEvent')}
                 </button>
               )}
               {hasFollowUp && (
