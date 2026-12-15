@@ -1,0 +1,48 @@
+# Layout geometry harness
+
+The app in a real Chromium, measured. The Vitest suite runs in jsdom, which
+has no layout: it can say what a component renders, never where it lands or
+what covers it. Here, a test opens the app at a given screen size, language
+and clock (with the demo data from `scripts/seed-demo-data.js`), puts it in a
+state, and reads the positions of what is drawn.
+
+```bash
+npm run test:layout
+```
+
+The harness starts its own Vite server on port 5199. Vite refuses a second
+server for the same project, so with `npm run dev` already running, point the
+harness at that one: `LAYOUT_PORT=5173 npm run test:layout`.
+`CHROME_PATH` launches a Chromium already on the machine instead of the one
+`npx playwright install chromium` fetches. Add `-g "<name>"` to run one test.
+
+## What it holds
+
+- **`roadmapAxis.layout.js`**: the roadmap's month axis, in every language,
+  on a 375px and a 440px phone, a portrait tablet and a desktop, for every
+  current month and every period. No two labels may come within 2px of each
+  other or leave the chart, and the first label, and every label where the
+  year changes, names its year (`src/utils/roadmapAxis.js`).
+- **`glanceFabs.layout.js`**: the GLANCE list scrolled to its end, against the
+  buttons that float over its foot, on the phone and the desktop/tablet panel:
+  collapsed, then expanded by the handle, with and without the recycle bin's
+  button. The last item must sit above every button showing
+  (`glanceFabClearance` in `src/utils/glanceFabs.js`).
+
+Both were found in a store screenshot pass, by looking at the renders, and
+neither is specific to the language that showed them: the axis overlapped in
+English at 375px, and the buttons covered the list in English as they did in
+Japanese.
+
+## Adding a test
+
+`app.js` opens the app (`openApp`) and names the screens (`VIEWPORTS`) and
+languages (`LOCALES`). A new screen shape, such as a foldable's inner and outer
+displays or a short phone, is one more `VIEWPORTS` entry, and every test that
+loops over screens picks it up. Reach the elements through `data-` attributes
+(`data-mobile-tab`, `data-glance-scroll`, `data-glance-fab`, `data-axis-label`),
+not through translated text, which changes with the language under test.
+
+Make each test check that it is measuring something (the list scrolls, the
+axis has labels), and check that it fails with the fix it guards taken out:
+a geometry assertion that passes on an empty page proves nothing.

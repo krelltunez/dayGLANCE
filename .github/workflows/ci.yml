@@ -50,6 +50,32 @@ jobs:
       - name: Build
         run: npm run build
 
+  # The layout geometry harness (test/layout): the app in Chromium, measured.
+  # jsdom has no layout, so this is the only place the roadmap axis and the
+  # GLANCE list's room under its floating buttons are seen as drawn.
+  layout:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The Chromium the pinned @playwright/test drives, and the system
+      # packages it needs, CJK fonts among them.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Layout
+        run: npm run test:layout
+
   # The suite again on the newest Node. Node 25 changed the runtime under the
   # tests (it defines localStorage and sessionStorage on globalThis), and a
   # suite green on 22 alone failed 23 tests on a release machine (#2358).

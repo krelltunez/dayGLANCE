@@ -21,6 +21,10 @@ outputs
 dayglance-android/app/src/main/assets/web
 *.local
 
+# Layout harness output (test/layout)
+test/layout/.results
+playwright-report
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
