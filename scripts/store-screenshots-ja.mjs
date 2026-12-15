@@ -136,7 +136,10 @@ async function roadmapSelect(p) {
 
 async function phoneSet(prefix, size) {
   {
-    const { ctx, p } = await seeded(size);
+    // The GLANCE buttons folded into their handle, so the shot shows the
+    // list and not the buttons floating over its last rows. Only the GLANCE
+    // tab draws them, so the other shots from this page are unaffected.
+    const { ctx, p } = await seeded(size, { extra: `localStorage.setItem('day-planner-glance-fabs-collapsed', '1');` });
     await attempt(`${prefix}-glance`, () => shot(p, `${prefix}-01-glance`));
     await attempt(`${prefix}-timeline`, async () => { await tab(p, t('common.timeline')); await shot(p, `${prefix}-02-timeline`); });
     await attempt(`${prefix}-inbox`, async () => { await tab(p, t('settings.inbox')); await shot(p, `${prefix}-06-inbox`); });
