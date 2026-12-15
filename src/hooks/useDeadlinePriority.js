@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { dateToString } from '../utils/taskUtils.js';
-import { notBucketed } from '../utils/bucketList.js';
+import { deadlineTasksForDate } from '../utils/deadlineTasks.js';
 
 export default function useDeadlinePriority({
   unscheduledTasks,
@@ -14,15 +14,11 @@ export default function useDeadlinePriority({
   const [pendingPriorities, setPendingPriorities] = useState({});
   const priorityTimeouts = useRef({});
 
-  // Get inbox tasks with deadlines for a specific date (not overdue).
-  // Respect multi-user visibility so deadlines assigned to other users don't
-  // surface in the all-day area.
-  const getDeadlineTasksForDate = (dateStr) => {
-    const todayStr = dateToString(new Date());
-    return unscheduledTasks.filter(t =>
-      notBucketed(t) && t.deadline === dateStr && (t.deadline >= todayStr || t.completed) && isVisibleForUser(t)
-    );
-  };
+  // The open Inbox tasks due on a date (not overdue, not completed), by
+  // priority. Respects multi-user visibility so deadlines assigned to other
+  // users don't surface in the all-day area. See utils/deadlineTasks.js.
+  const getDeadlineTasksForDate = (dateStr) =>
+    deadlineTasksForDate(unscheduledTasks, dateStr, { todayStr: dateToString(new Date()), isVisibleForUser });
 
   const cyclePriority = (taskId) => {
     pushUndo({ key: 'priority', taskId });

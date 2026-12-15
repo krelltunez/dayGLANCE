@@ -65,8 +65,12 @@ describe('filterInboxTasks', () => {
     expect(ids(filterInboxTasks(list, { liveTagFilter: ['work'] }))).toEqual(['high #work', 'low #work']);
   });
 
-  it('a completed task with a deadline never counts', () => {
-    expect(filterInboxTasks([task('d', { completed: true, deadline: '2026-10-30' })])).toEqual([]);
+  // #2553: a completed task with a deadline stays in the Inbox as done, like
+  // any completed task; its deadline day no longer shows it.
+  it('a completed task with a deadline stays, as done, unless completed tasks are hidden', () => {
+    const list = [task('d', { completed: true, deadline: '2026-10-30' }), task('open')];
+    expect(ids(filterInboxTasks(list))).toEqual(['open', 'd']);
+    expect(ids(filterInboxTasks(list, { hideCompletedInbox: true }))).toEqual(['open']);
   });
 });
 
@@ -187,16 +191,16 @@ describe("the launcher's count is the app's Inbox", () => {
       const headless = inboxFromStorage({ tasks, unscheduledTasks, recurringTasks: [], projects, goalsProjectsEnabled: true, isVisibleForUser, storage });
       expect(ids(headless)).toEqual(ids(app));
       if (name.startsWith('a tag')) expect(ids(headless)).toEqual(['open #work']);
-      if (name.startsWith('only')) expect(inboxCountOf(headless)).toBe(3);
+      if (name.startsWith('only')) expect(inboxCountOf(headless)).toBe(4);
       // The one dated task leads, though its priority is the lowest.
-      if (name.startsWith('sorted')) expect(ids(app)).toEqual(['open #home', 'project #work', 'open #work', 'example', 'done']);
+      if (name.startsWith('sorted')) expect(ids(app)).toEqual(['open #home', 'project #work', 'open #work', 'example', 'done with deadline', 'done']);
       expect(inboxCountOf(headless)).toBe(app.filter((t) => !t.isExample).length);
     });
   }
 
   it('with defaults, the count leaves out everything the Inbox hides', () => {
     const headless = inboxFromStorage({ tasks, unscheduledTasks, recurringTasks: [], projects, goalsProjectsEnabled: true, isVisibleForUser, storage: memStorage() });
-    // open #work, open #home and done: not the project, bucket, archived, other user's, example or completed-with-deadline tasks.
-    expect(inboxCountOf(headless)).toBe(3);
+    // open #work, open #home, done and done with deadline (#2553): not the project, bucket, archived, other user's or example tasks.
+    expect(inboxCountOf(headless)).toBe(4);
   });
 });
