@@ -17,17 +17,19 @@ them.)
 `<lang>` is `en` or `ja`. A frame has the same name in both languages, so a
 gallery uploads in the same order in each:
 
-- **Phones**, by caption number: 01 glance, 02 timeline, 03 month, 04 widget,
-  05 privacy, 06 inbox, 07 roadmap, 08 focus, 09 summary. The Play phone
-  gallery has no widget frame.
+- **Phones**, in gallery order: 01 glance (the dashboard), 02 timeline, 03
+  widget (the Day Dial), 04 month, 05 focus, 06 privacy, 07 inbox, 08
+  summary, 09 roadmap. Google Play takes eight phone screenshots: its gallery
+  leaves out the summary, so its numbers keep that gap.
 - **Tablets** (iPad and Android): 01 timeline, 02 goals, 03 focus, 04 month.
   The month holds a landscape tablet, the others a portrait one.
 - **Mac**: 01 timeline, 02 month, 03 roadmap.
 
-Every frame is rendered from the app except the widget (04), which is a Home
-Screen capture (below). The English widget frame is the English set's earlier
-one, scaled to 1206 × 2622, until it is captured again; its dial reads
-September 22.
+Every frame is rendered from the app except the widget (03), which is a Home
+Screen capture (below). The frame shows the widget's card alone, so one
+iPhone capture makes both the iPhone frame and the Play phone one (1320 ×
+2640). The English widget frames are not in this folder: they are added by
+hand.
 
 ## Regenerating
 
@@ -61,7 +63,7 @@ its typographic choices. Kanji need a Japanese fallback font in the browser: a
 container whose only CJK font is a Chinese one (WenQuanYi) draws Chinese glyph
 forms.
 
-## The widget frame (04)
+## The widget frame (03)
 
 A Home Screen capture, not a render:
 
@@ -76,7 +78,7 @@ A Home Screen capture, not a render:
    hour will do.
 4. Save Screen (⌘S) and frame it:
    `python3 scripts/frame-store-screenshots.py <lang> widget <capture.png>`,
-   which keeps it as `store-renders/<lang>/iphone-04-widget.png`.
+   which keeps it as `store-renders/<lang>/iphone-03-widget.png`.
 
 The Japanese widget's five bullet lines are not in the translator's file; the
 ones in `WIDGET_BULLETS` are drafts for the translator to check. The English

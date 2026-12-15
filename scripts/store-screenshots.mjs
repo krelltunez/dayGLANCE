@@ -216,34 +216,36 @@ async function phoneSet(prefix, size) {
   {
     const { ctx, p } = await seeded(size);
     await attempt(`${prefix}-timeline`, async () => { await tab(p, t('common.timeline')); await shot(p, `${prefix}-02-timeline`); });
-    await attempt(`${prefix}-inbox`, async () => { await tab(p, t('settings.inbox')); await shot(p, `${prefix}-06-inbox`); });
+    await attempt(`${prefix}-inbox`, async () => { await tab(p, t('settings.inbox')); await shot(p, `${prefix}-07-inbox`); });
     await attempt(`${prefix}-roadmap`, async () => {
       await tab(p, t('app.goalsLabel'));
       await roadmapSelect(p);
-      await shot(p, `${prefix}-07-roadmap`);
+      await shot(p, `${prefix}-09-roadmap`);
     });
     await attempt(`${prefix}-privacy`, async () => {
       await tab(p, t('common.settings'));
-      await shot(p, `${prefix}-05-privacy`);
+      await shot(p, `${prefix}-06-privacy`);
     });
     await ctx.close();
   }
   {
     const { ctx, p } = await seeded(size, { extra: `localStorage.setItem('day-planner-mobile-default-view', JSON.stringify('month')); ${L.monthFill}` });
-    await attempt(`${prefix}-month`, async () => { await tab(p, t('common.timeline')); await shot(p, `${prefix}-03-month`); });
+    await attempt(`${prefix}-month`, async () => { await tab(p, t('common.timeline')); await shot(p, `${prefix}-04-month`); });
     await ctx.close();
   }
   {
     const { ctx, p } = await seeded(size);
-    await attempt(`${prefix}-focus`, async () => { await focusActive(ctx, p); await shot(p, `${prefix}-08-focus`); });
+    await attempt(`${prefix}-focus`, async () => { await focusActive(ctx, p); await shot(p, `${prefix}-05-focus`); });
     await ctx.close();
   }
-  {
+  // The Daily Summary is an iPhone frame only: Google Play takes eight phone
+  // screenshots, and the Play gallery leaves this one out.
+  if (prefix === 'iphone') {
     const { ctx, p } = await seeded(size);
     await attempt(`${prefix}-summary`, async () => {
       await p.locator('button:has(svg[viewBox="0 0 36 36"])').first().click();
       await settle(p, 1500);
-      await shot(p, `${prefix}-09-summary`);
+      await shot(p, `${prefix}-08-summary`);
     });
     await ctx.close();
   }
