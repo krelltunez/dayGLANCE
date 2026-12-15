@@ -95,3 +95,31 @@ The capture seeds `scripts/seed-demo-data-ja.js`, runs the pages in Japanese
 faces it needs and the typographic choices. Kanji need a Japanese fallback font
 in the browser: a container whose only CJK font is a Chinese one (WenQuanYi)
 draws Chinese glyph forms.
+
+## English GLANCE and Roadmap frames (`en/`)
+
+The rest of the English store set was framed outside this repository, from an
+older app. Its GLANCE and Roadmap phone frames were taken again from the
+current one (the roadmap axis's labels, the GLANCE buttons folded into their
+handle) and are kept here, named by the English set's caption numbers (01
+glance, 04 roadmap):
+
+| Folder | Gallery | Canvas |
+|--------|---------|--------|
+| `en/apple/iphone-6-9/` | App Store, iPhone, the English set's size | 1320 × 2868 |
+| `en/apple/iphone-dynamic-island-medium/` | App Store, iPhone, the kit's current size | 1206 × 2622 |
+| `en/play/phone/` | Google Play, phone | 1320 × 2640 |
+| `en/content/` | the unframed renders of these two | content-area sizes |
+
+To regenerate, with the dev server running and the kit set up:
+
+```bash
+STORE_LANG=en ONLY=iphone,pixel node scripts/store-screenshots-ja.mjs /tmp/en-renders
+cp /tmp/en-renders/{iphone,pixel}-{01-glance,07-roadmap}.png screenshots/app-store/en/content/
+python3 scripts/frame-store-screenshots-en.py
+```
+
+The capture seeds `scripts/seed-demo-data.js` and runs in English (`en-US`,
+America/Denver), at the same Thursday 11:20. As in Japanese, the GLANCE shot
+leaves the afternoon's Discord task out, so the Routines row clears the
+buttons' handle on the shorter iPhone page.
