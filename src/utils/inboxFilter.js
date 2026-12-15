@@ -129,7 +129,6 @@ export function filterInboxTasks(unscheduledTasks = [], {
       return true;
     })
     .filter((task) => inboxPriorityFilter === 0 || (task.priority || 0) >= inboxPriorityFilter)
-    .filter((task) => !(task.completed && task.deadline))
     .filter((task) => !hideCompletedInbox || !task.completed)
     .filter((task) => {
       if (liveTagFilter.length === 0) return true;
