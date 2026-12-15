@@ -6,11 +6,11 @@ import { describeUndoLabel } from '../utils/undoLabels.js';
 // How long a toast stays. Each kind has a floor: 2s for a passive note, 4s
 // for one with a button (Undo or Redo), 8s for a warning, which says
 // something went wrong and may ask for something, and 10s for a follow-up
-// offer, which is a decision about what comes next, not a reflex. Past the
-// floor a toast stays long enough to read: a second, plus 60ms a character
-// (about 200 words a minute), up to 15s.
+// offer or a Keep after a slide (#2554), which is a decision about what
+// comes next, not a reflex. Past the floor a toast stays long enough to read:
+// a second, plus 60ms a character (about 200 words a minute), up to 15s.
 export function toastDelay(toast) {
-  const floor = toast.followUp ? 10000
+  const floor = toast.followUp || toast.keep ? 10000
     : toast.kind === 'warning' || toast.kind === 'error' ? 8000
       : toast.actionable || toast.redoable ? 4000 : 2000;
   const reading = 1000 + 60 * String(toast.message ?? '').length;
