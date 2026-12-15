@@ -34,6 +34,11 @@ import DayDialGeometry
 //     Screenshot day        TODAY, live: the App Store shot. Shoot between
 //                           10:00 and 12:30 for "Write API documentation"
 //                           with a live countdown and "then 1h 30m open".
+//     Screenshot day · ja   the same day with the titles and tags of the
+//                           Japanese demo data, for the Japanese listing.
+//                           Shoot it with the device or simulator in
+//                           Japanese: the strings around the titles are the
+//                           widget's own localisation.
 //
 // The corner reads the scenario, the face source and cold render time (face
 // scenarios), whether the date row is really Lora, and the rendering mode.
@@ -55,7 +60,7 @@ enum DialPreviewScenario: String, AppEnum, CaseIterable {
     case shortTitle, longTitle, sparse, dense
     // State scenarios (a WidgetSnapshot → DayDialWidgetView).
     case openTime, openUntilSleep, nothingElse, sleeping, projected, outdated, zoneChanged, southernMoon,
-         placeholder, noData, screenshot,
+         placeholder, noData, screenshot, screenshotJa,
          // Frames (docs/day-dial-frames-spec.html): the spec's day at 17:18.
          framesRunning, framesOpen, framesNested, framesEmpty
 
@@ -76,11 +81,15 @@ enum DialPreviewScenario: String, AppEnum, CaseIterable {
         .placeholder: "Placeholder",
         .noData: "No data",
         .screenshot: "Screenshot day (shoot 10:00–12:30)",
+        .screenshotJa: "Screenshot day · ja (shoot 10:00–12:30)",
         .framesRunning: "Frames · task running",
         .framesOpen: "Frames · nothing running",
         .framesNested: "Frames · nested",
         .framesEmpty: "Frames · a frame at 0 %",
     ]
+
+    /// The App Store shot, in either language: live clock, no readout.
+    var isScreenshot: Bool { self == .screenshot || self == .screenshotJa }
 
     var isFaceScenario: Bool {
         switch self {
@@ -136,7 +145,7 @@ struct DialPreviewProvider: AppIntentTimelineProvider {
         let entry = entry(for: scenario, size: context.displaySize)
         // The screenshot day follows the clock: keep the needle moving like
         // the real widget. Every other state is a frozen instant.
-        let policy: TimelineReloadPolicy = scenario == .screenshot
+        let policy: TimelineReloadPolicy = scenario.isScreenshot
             ? .after(Date().addingTimeInterval(15 * 60)) : .never
         return Timeline(entries: [entry], policy: policy)
     }
@@ -173,11 +182,11 @@ struct DialPreviewView: View {
                 }
             } else {
                 DayDialWidgetView(entry: DayDialEntry(date: entry.date, snapshot: entry.snapshot, isPlaceholder: entry.isPlaceholder),
-                                  liveCountdown: entry.scenario == .screenshot)
+                                  liveCountdown: entry.scenario.isScreenshot)
                 // The screenshot day is the store shot: no readout on it. Every
                 // other scenario keeps the corner, the only way to tell the
                 // face source, the date face and the rendering mode apart.
-                if entry.scenario != .screenshot {
+                if !entry.scenario.isScreenshot {
                     corner("preview · \(entry.scenario.rawValue) · fixture · \(lora) · \(mode)")
                 }
             }
@@ -347,6 +356,9 @@ enum DialPreviewFixture {
         case .screenshot:
             let now = Date()
             return State(snapshot: snapshot(date: isoDay(now), rows: screenshotDay, capturedAt: now), now: now)
+        case .screenshotJa:
+            let now = Date()
+            return State(snapshot: snapshot(date: isoDay(now), rows: screenshotDayJa, capturedAt: now), now: now)
         case .framesRunning:
             return framesState(rows: framesDay + [framesRunningRow], frames: framesDisjoint(adminSlots: [[840, 865], [1010, 1015]]), percent: 78)
         case .framesOpen:
@@ -381,6 +393,24 @@ enum DialPreviewFixture {
         Row(s: 1140, e: 1200, kind: .task, color: "orange", title: "Dinner"),
         Row(s: 1230, e: 1320, kind: .task, color: "indigo", title: "Reading"),
         Row(s: 1320, e: 1350, kind: .routine, title: "Journal"),
+        Row(s: 1380, e: 1440, kind: .sleep),
+    ]
+
+    /// The App Store day for the Japanese listing: `screenshotDay` with the
+    /// titles and tags of the Japanese demo data (scripts/seed-demo-data-ja.js).
+    static let screenshotDayJa: [Row] = [
+        Row(s: 0, e: 400, kind: .sleep),
+        Row(s: 400, e: 430, kind: .routine, done: true, title: "ストレッチ"),
+        Row(s: 450, e: 510, kind: .task, color: "blue", done: true, title: "メール", tag: "事務"),
+        Row(s: 510, e: 540, kind: .event, color: "ics", done: true, title: "朝会", tag: "仕事"),
+        Row(s: 540, e: 600, kind: .task, color: "red", done: true, title: "計画", tag: "仕事"),
+        Row(s: 600, e: 750, kind: .task, color: "blue", title: "APIドキュメントを書く", tag: "仕事"),
+        Row(s: 840, e: 900, kind: .event, color: "ics", title: "デザインレビュー", tag: "仕事"),
+        Row(s: 915, e: 1020, kind: .task, color: "purple", title: "集中作業", tag: "仕事"),
+        Row(s: 1050, e: 1110, kind: .task, color: "pink", title: "ジム", tag: "健康"),
+        Row(s: 1140, e: 1200, kind: .task, color: "orange", title: "夕食"),
+        Row(s: 1230, e: 1320, kind: .task, color: "indigo", title: "読書"),
+        Row(s: 1320, e: 1350, kind: .routine, title: "日記"),
         Row(s: 1380, e: 1440, kind: .sleep),
     ]
 
