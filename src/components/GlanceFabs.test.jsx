@@ -29,12 +29,13 @@ vi.mock('../context/FeaturesContext.jsx', () => ({
 }));
 
 const { default: GlanceFabs } = await import('./GlanceFabs.jsx');
+const { glanceFabColumns } = await import('../utils/glanceFabs.js');
 
 async function render() {
   const bundle = await loaders.en();
   const i18n = i18next.createInstance();
   await i18n.init({ lng: 'en', fallbackLng: false, resources: { en: { translation: bundle } }, interpolation: { escapeValue: false } });
-  return renderToStaticMarkup(<I18nextProvider i18n={i18n}><GlanceFabs /></I18nextProvider>);
+  return renderToStaticMarkup(<I18nextProvider i18n={i18n}><GlanceFabs collapsed={false} onToggle={() => {}} columns={glanceFabColumns({ brainDump: !!features.brainDump?.available })} /></I18nextProvider>);
 }
 
 describe('GlanceFabs', () => {

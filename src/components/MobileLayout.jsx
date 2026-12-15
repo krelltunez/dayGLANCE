@@ -56,7 +56,10 @@ import InboxFilterButtons from './InboxFilterButtons.jsx';
 import { useTranslation } from 'react-i18next';
 import { notBucketed } from '../utils/bucketList.js';
 import useGlanceFabs from '../hooks/useGlanceFabs.js';
-import { glanceFabStagger, glanceFabVisibilityClass } from '../utils/glanceFabs.js';
+import {
+  GLANCE_FAB_GAP_PX, GLANCE_FAB_PX, MOBILE_GLANCE_FAB_BOTTOM_PX,
+  glanceFabClearance, glanceFabColumns, glanceFabStagger, glanceFabVisibilityClass,
+} from '../utils/glanceFabs.js';
 import TouchInboxTaskRow from './TouchInboxTaskRow.jsx';
 import useIncrementalList from '../hooks/useIncrementalList.js';
 import { keyboardOverTabLayout, keyboardSheet } from '../utils/keyboardInset.js';
@@ -479,6 +482,11 @@ const MobileLayout = () => {
     brainDump,
   } = useFeaturesCtx();
 
+  // The GLANCE tab's floating buttons: what each column holds, which also
+  // sizes the room the GLANCE list leaves under its last item.
+  const glanceBinCount = recycleBin.filter(t => !t.isExample).length;
+  const glanceFabColumnsNow = glanceFabColumns({ binCount: glanceBinCount, brainDump: !!brainDump?.available });
+
   const [showInboxFilter, setShowInboxFilter] = useState(false);
   // The Inbox rows' handlers (TouchInboxTaskRow, #2143): one ref, refreshed
   // every render, so the memoized rows keep stable props and still call the
@@ -802,7 +810,7 @@ const MobileLayout = () => {
             )}
 
             {mobileActiveTab === 'dayglance' && (
-              <MobileGlanceSection />
+              <MobileGlanceSection bottomClearance={glanceFabClearance(glanceFabColumnsNow, { collapsed: glanceFabsCollapsed, layout: 'mobile' })} />
             )}
 
             {mobileActiveTab === 'inbox' && (
@@ -976,112 +984,130 @@ const MobileLayout = () => {
             </>
           )}
 
-          {/* Glance tab FABs — Daily Note bottom-left, and a right-hand column
-              of Weekly Review (bottom), Daily Stats, Recycle Bin (top) sitting
-              on the collapse handle. All four fold into that one handle; see
+          {/* Glance tab FABs — Daily Note bottom-left (Brain dump above it
+              while that feature is on), and a right-hand column of Recycle
+              Bin, Daily Stats and Weekly Review sitting on the collapse
+              handle. All of them fold into that one handle. What each column
+              holds comes from glanceFabColumns, which also sizes the room the
+              GLANCE list leaves under its last item (glanceFabClearance); see
               utils/glanceFabs.js, which the desktop/tablet panel shares. */}
           {mobileActiveTab === 'dayglance' && (() => {
-            const binCount = recycleBin.filter(t => !t.isExample).length;
+            const { left, right } = glanceFabColumnsNow;
             // Column height drives the stagger: index 0 is the button beside the
             // handle, and the recycle bin only exists when the bin is non-empty.
-            const stackCount = binCount > 0 ? 3 : 2;
+            const stackCount = right.length;
             const fabClass = (extra) => `w-14 h-14 rounded-full shadow-lg flex items-center justify-center transition-all duration-300 ease-out ${extra} ${glanceFabVisibilityClass(glanceFabsCollapsed)}`;
             const delay = (index) => ({ transitionDelay: `${glanceFabStagger(glanceFabsCollapsed, index, stackCount)}ms` });
-            return (
-              <>
-                {/* Daily Note FAB — bottom-left. Its own element rather than a
-                    column member: it is the lone left-hand button, level with
-                    the handle, so it animates on the handle's own beat (0). */}
+            const neutral = darkMode ? 'bg-gray-700 text-gray-300 active:bg-gray-600' : 'bg-stone-200 text-stone-600 active:bg-stone-300';
+            // The left-hand buttons are positioned one by one, Daily Note in
+            // the corner level with the handle and each one above it a button
+            // and a gap higher, folding a beat later.
+            const leftBottom = (fromCorner) => ({
+              bottom: `calc(${MOBILE_GLANCE_FAB_BOTTOM_PX + fromCorner * (GLANCE_FAB_PX + GLANCE_FAB_GAP_PX)}px + env(safe-area-inset-bottom, 0px))`,
+              ...delay(fromCorner),
+            });
+            const leftButtons = {
+              dailyNote: (fromCorner) => (
                 <button
+                  key="dailyNote"
+                  data-glance-fab="dailyNote"
                   onClick={() => setDailyNotesModalDate(getTodayStr())}
-                  className={`fixed left-4 z-40 ${fabClass(darkMode ? 'bg-gray-700 text-gray-300 active:bg-gray-600' : 'bg-stone-200 text-stone-600 active:bg-stone-300')}`}
-                  style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom, 0px))', ...delay(0) }}
+                  className={`fixed left-4 z-40 ${fabClass(neutral)}`}
+                  style={leftBottom(fromCorner)}
                    title={`${t('common.today')} · ${t('common.dailyNote')}`}
                 >
                   {obsidianConfig?.enabled ? <BookOpen size={22} /> : <NotebookPen size={22} />}
                 </button>
-                {/* Brain dump — directly above Daily Note, only while the
-                    feature is on (docs/brain-dump-spec.md). Daily Note keeps
-                    the corner; this one sits a button and a gap higher and
-                    folds one beat later, like the right-hand column's second. */}
-                {brainDump?.available && (
+              ),
+              // Brain dump (docs/brain-dump-spec.md), only while the feature
+              // is on. Daily Note keeps the corner.
+              brainDump: (fromCorner) => (
+                <button
+                  key="brainDump"
+                  data-glance-fab="brainDump"
+                  onClick={brainDump.openDialog}
+                  className={`fixed left-4 z-40 ${fabClass(neutral)}`}
+                  style={leftBottom(fromCorner)}
+                  title={t('brainDump.title')}
+                  aria-label={t('brainDump.title')}
+                >
+                  <Brain size={22} />
+                </button>
+              ),
+            };
+            const rightButtons = {
+              recycleBin: (style) => (
+                <button key="recycleBin" data-glance-fab="recycleBin" onClick={() => setShowMobileRecycleBin(true)} className={fabClass(neutral)} style={style}>
+                  <div className="relative">
+                    <Trash2 size={22} />
+                    <span className="absolute -top-2 -right-3 bg-red-500 text-white text-[10px] font-bold min-w-[18px] h-[18px] flex items-center justify-center rounded-full px-1">
+                      {glanceBinCount > 9 ? '9+' : glanceBinCount}
+                    </span>
+                  </div>
+                </button>
+              ),
+              dailySummary: (style) => {
+                const pct = actualTodayNonImportedTasks.length > 0 ? Math.round(((actualTodayCompletedTasks.length + inboxCompletedTodayCount) / actualTodayNonImportedTasks.length) * 100) : 0;
+                const ringColor = pct >= 100 ? 'stroke-green-500' : pct >= 50 ? 'stroke-amber-500' : 'stroke-red-500';
+                return (
                   <button
-                    data-glance-fab="brainDump"
-                    onClick={brainDump.openDialog}
-                    className={`fixed left-4 z-40 ${fabClass(darkMode ? 'bg-gray-700 text-gray-300 active:bg-gray-600' : 'bg-stone-200 text-stone-600 active:bg-stone-300')}`}
-                    style={{ bottom: 'calc(8.5rem + env(safe-area-inset-bottom, 0px))', ...delay(1) }}
-                    title={t('brainDump.title')}
-                    aria-label={t('brainDump.title')}
+                    key="dailySummary"
+                    data-glance-fab="dailySummary"
+                    onClick={() => setShowMobileDailySummary(true)}
+                    className={fabClass(darkMode ? 'bg-gray-700 active:bg-gray-600' : 'bg-stone-200 active:bg-stone-300')}
+                    style={style}
                   >
-                    <Brain size={22} />
+                    <div className="relative w-11 h-11">
+                      <svg viewBox="0 0 36 36" className="w-11 h-11 -rotate-90">
+                        <circle cx="18" cy="18" r="14" fill="none" strokeWidth="3" className={darkMode ? 'stroke-gray-600' : 'stroke-gray-200'} />
+                        <circle cx="18" cy="18" r="14" fill="none" strokeWidth="3" strokeLinecap="round" className={ringColor}
+                          strokeDasharray={`${(pct / 100) * 87.96} 87.96`}
+                        />
+                      </svg>
+                      <span className={`absolute inset-0 flex items-center justify-center text-[10px] font-bold ${textPrimary}`}>
+                        <ChevronUp size={16} />
+                      </span>
+                    </div>
                   </button>
-                )}
-                {/* Right-hand column. A flex stack rather than four separately
+                );
+              },
+              weeklyReview: (style) => (
+                <button
+                  key="weeklyReview"
+                  data-glance-fab="weeklyReview"
+                  onClick={() => {
+                    if (showWeeklyReviewReminder) {
+                      weeklyReviewDismissedRef.current = lastWeeklyReviewFiredRef.current;
+                      localStorage.setItem('day-planner-weekly-review-dismissed', lastWeeklyReviewFiredRef.current);
+                      setShowWeeklyReviewReminder(false);
+                    }
+                    setShowWeeklyReview(true);
+                  }}
+                  className={fabClass(showWeeklyReviewReminder ? 'bg-blue-600 text-white active:bg-blue-700' : neutral)}
+                  style={style}
+                >
+                  <BarChart3 size={22} />
+                </button>
+              ),
+            };
+            return (
+              <>
+                {left.map((key, i) => leftButtons[key](left.length - 1 - i))}
+                {/* Right-hand column. A flex stack rather than separately
                     positioned FABs: it keeps the narrower handle centred under
                     the 56px buttons, and closes the gap by itself when the
                     recycle-bin button comes and goes. pointer-events-none on
                     the wrapper — it is taller than the buttons it holds. */}
                 <div
+                  data-glance-fab-column="right"
                   className="fixed right-4 z-40 flex flex-col items-center gap-2 pointer-events-none"
-                  style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom, 0px))' }}
+                  style={{ bottom: `calc(${MOBILE_GLANCE_FAB_BOTTOM_PX}px + env(safe-area-inset-bottom, 0px))` }}
                 >
-                  {/* Recycle bin FAB */}
-                  {binCount > 0 && (
-                    <button
-                      onClick={() => setShowMobileRecycleBin(true)}
-                      className={fabClass(darkMode ? 'bg-gray-700 text-gray-300 active:bg-gray-600' : 'bg-stone-200 text-stone-600 active:bg-stone-300')}
-                      style={delay(2)}
-                    >
-                      <div className="relative">
-                        <Trash2 size={22} />
-                        <span className="absolute -top-2 -right-3 bg-red-500 text-white text-[10px] font-bold min-w-[18px] h-[18px] flex items-center justify-center rounded-full px-1">
-                          {binCount > 9 ? '9+' : binCount}
-                        </span>
-                      </div>
-                    </button>
-                  )}
-                  {/* Daily summary ring FAB */}
-                  {(() => {
-                    const pct = actualTodayNonImportedTasks.length > 0 ? Math.round(((actualTodayCompletedTasks.length + inboxCompletedTodayCount) / actualTodayNonImportedTasks.length) * 100) : 0;
-                    const ringColor = pct >= 100 ? 'stroke-green-500' : pct >= 50 ? 'stroke-amber-500' : 'stroke-red-500';
-                    return (
-                      <button
-                        onClick={() => setShowMobileDailySummary(true)}
-                        className={fabClass(darkMode ? 'bg-gray-700 active:bg-gray-600' : 'bg-stone-200 active:bg-stone-300')}
-                        style={delay(1)}
-                      >
-                        <div className="relative w-11 h-11">
-                          <svg viewBox="0 0 36 36" className="w-11 h-11 -rotate-90">
-                            <circle cx="18" cy="18" r="14" fill="none" strokeWidth="3" className={darkMode ? 'stroke-gray-600' : 'stroke-gray-200'} />
-                            <circle cx="18" cy="18" r="14" fill="none" strokeWidth="3" strokeLinecap="round" className={ringColor}
-                              strokeDasharray={`${(pct / 100) * 87.96} 87.96`}
-                            />
-                          </svg>
-                          <span className={`absolute inset-0 flex items-center justify-center text-[10px] font-bold ${textPrimary}`}>
-                            <ChevronUp size={16} />
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })()}
-                  {/* Weekly review FAB */}
-                  <button
-                    onClick={() => {
-                      if (showWeeklyReviewReminder) {
-                        weeklyReviewDismissedRef.current = lastWeeklyReviewFiredRef.current;
-                        localStorage.setItem('day-planner-weekly-review-dismissed', lastWeeklyReviewFiredRef.current);
-                        setShowWeeklyReviewReminder(false);
-                      }
-                      setShowWeeklyReview(true);
-                    }}
-                    className={fabClass(showWeeklyReviewReminder ? 'bg-blue-600 text-white active:bg-blue-700' : darkMode ? 'bg-gray-700 text-gray-300 active:bg-gray-600' : 'bg-stone-200 text-stone-600 active:bg-stone-300')}
-                    style={delay(0)}
-                  >
-                    <BarChart3 size={22} />
-                  </button>
+                  {right.map((key, i) => rightButtons[key](delay(right.length - 1 - i)))}
                   {/* The handle — always present, never collapsed: it is the
                       only way back once the rest have folded away. */}
                   <button
+                    data-glance-fab="handle"
                     onClick={toggleGlanceFabs}
                     aria-expanded={!glanceFabsCollapsed}
                     aria-label={glanceFabsCollapsed ? t('common.showActions') : t('common.hideActions')}

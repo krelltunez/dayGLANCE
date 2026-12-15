@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { TAILWIND_TO_HEX } from '../../utils/colorUtils.js';
 import { calculateGoalProgress } from '../../utils/goalProgress.js';
 import { formatLocalizedDate } from '../../utils/localeFormatting.js';
+import { axisMinStep, axisMonthTicks, planAxisLabels } from '../../utils/roadmapAxis.js';
+import { onFontsChange, textMeasurer } from '../../utils/textMeasure.js';
 
 /** Hex value for a Tailwind bg-* class, falling back to blue. */
 const toHex = (bgClass) => TAILWIND_TO_HEX[bgClass] || '#3b82f6';
@@ -73,6 +75,7 @@ const ROW_H = 44;       // per-goal row height (px)
 const BAR_H = 28;       // bar height (px)
 const HEADER_H = 30;    // area group header height (px)
 const CHAR_PX = 5.7;    // rough width of a pill character, for label-fit estimates
+const AXIS_FONT_PX = 10; // the month labels' size (text-[10px])
 
 const goalStartMs = (goal) => {
   if (goal.startDate) return new Date(goal.startDate + 'T00:00:00').getTime();
@@ -98,39 +101,53 @@ const GoalTimeline = ({ goals, projects, areas = [], selectedGoalId, onSelectGoa
   const setPeriodKey = onPeriodChange ?? setPeriodState;
   const period = PERIODS.find(p => p.key === periodKey) || PERIODS[2];
 
-  const chartRef = useRef(null);
+  // A callback ref: the chart mounts only once there are rows in range, which
+  // can be after this component first renders.
+  const [chartEl, setChartEl] = useState(null);
   const [chartW, setChartW] = useState(0);
+  // The month labels inherit the chart's font family and weight at 10px; the
+  // axis planner measures them in it.
+  const [axisFont, setAxisFont] = useState(null);
+  const [fontEpoch, setFontEpoch] = useState(0);
   useEffect(() => {
-    const el = chartRef.current;
+    const el = chartEl;
     if (!el) return;
-    const update = () => setChartW(el.clientWidth);
+    const update = () => {
+      setChartW(el.clientWidth);
+      const cs = getComputedStyle(el);
+      setAxisFont(`${cs.fontStyle} ${cs.fontWeight} ${AXIS_FONT_PX}px ${cs.fontFamily}`);
+    };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [chartEl]);
+  useEffect(() => onFontsChange(() => setFontEpoch((n) => n + 1)), []);
 
   const allTasks = useMemo(() => [...(tasks || []), ...(unscheduledTasks || [])], [tasks, unscheduledTasks]);
 
   const { leftEdge, span, monthTicks, nowYear } = useMemo(() => {
     const now = new Date();
-    const left = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-    const right = new Date(now.getFullYear(), now.getMonth() + period.months, 1, 0, 0, 0, 0);
-    const ticks = [];
-    for (let i = 0; i <= period.months; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
-      ticks.push({ ms: d.getTime(), month: d.getMonth(), year: d.getFullYear() });
-    }
-    return { leftEdge: left.getTime(), span: right.getTime() - left.getTime(), monthTicks: ticks, nowYear: now.getFullYear() };
+    const { leftEdge: left, span: width, ticks } = axisMonthTicks(now, period.months);
+    return { leftEdge: left, span: width, monthTicks: ticks, nowYear: now.getFullYear() };
   }, [period.months]);
 
   const frac = (ms) => Math.max(0, Math.min(1, (ms - leftEdge) / span));
   const rightEdgeMs = leftEdge + span;
 
-  let labelEvery;
-  if (period.months <= 6) labelEvery = 1;
-  else if (period.months <= 12) labelEvery = isMobile ? 2 : 1;
-  else labelEvery = isMobile ? 4 : 3;
+  // Which months get a label, what it says and which way it hangs: planned from
+  // the labels' measured widths (utils/roadmapAxis.js), so no two overlap and
+  // the year shows on the first label and wherever a new year starts.
+  const axisLabels = useMemo(() => planAxisLabels({
+    ticks: monthTicks,
+    width: axisFont ? chartW : 0,
+    label: (index, withYear) => formatLocalizedDate(new Date(monthTicks[index].ms), {
+      month: 'short',
+      ...(withYear ? { year: 'numeric' } : {}),
+    }, language),
+    measure: textMeasurer(axisFont || `${AXIS_FONT_PX}px sans-serif`, AXIS_FONT_PX),
+    minStep: axisMinStep(period.months, isMobile),
+  }).labels, [monthTicks, chartW, axisFont, fontEpoch, language, isMobile, period.months]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Short date like "Dec 20", adding the year only when it isn't the current one.
   const fmtDate = (ymd) => {
@@ -313,23 +330,21 @@ const GoalTimeline = ({ goals, projects, areas = [], selectedGoalId, onSelectGoa
           {t('goals.noGoalsInRange')}
         </div>
       ) : (
-        <div ref={chartRef} className="relative w-full">
+        <div ref={setChartEl} className="relative w-full">
           {/* Month gridlines + labels (behind the bars) */}
           <div className="pointer-events-none absolute inset-0">
-            {monthTicks.map((tick, i) => {
-              if (i % labelEvery !== 0) return null;
+            {axisLabels.map((label) => {
+              const tick = monthTicks[label.index];
               const x = frac(tick.ms) * 100;
-              const atRightEdge = x > 99;
               return (
                 <div key={tick.ms} className="absolute" style={{ left: `${x}%`, top: TOP_PAD, bottom: BOTTOM_PAD, width: 1, background: gridColor }}>
                   <span
+                    data-axis-label
+                    data-axis-month={`${tick.year}-${String(tick.month + 1).padStart(2, '0')}`}
                     className={`absolute text-[10px] ${textSecondary} opacity-70 whitespace-nowrap`}
-                    style={{ bottom: -BOTTOM_PAD + 8, ...(atRightEdge ? { right: 2, textAlign: 'right' } : { left: 2 }) }}
+                    style={{ bottom: -BOTTOM_PAD + 8, ...(label.align === 'right' ? { right: 2, textAlign: 'right' } : { left: 2 }) }}
                   >
-                    {formatLocalizedDate(new Date(tick.ms), {
-                      month: 'short',
-                      ...(tick.month === 0 ? { year: 'numeric' } : {}),
-                    }, language)}
+                    {label.text}
                   </span>
                 </div>
               );

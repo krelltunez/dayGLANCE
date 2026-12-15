@@ -45,6 +45,7 @@ const MobileTabBar = () => {
     >
       <div className="flex items-center justify-around h-14">
         <button
+          data-mobile-tab="dayglance"
           onClick={() => {
             setMobileActiveTab('dayglance');
             setMobileSettingsView('main');
@@ -55,6 +56,7 @@ const MobileTabBar = () => {
           {showLabels && <span className="text-[10px] font-medium">{t('common.glance')}</span>}
         </button>
         <button
+          data-mobile-tab="timeline"
           onClick={() => {
             if (mobileActiveTab !== 'timeline') goToToday();
             setMobileActiveTab('timeline');
@@ -86,6 +88,7 @@ const MobileTabBar = () => {
           {showLabels && <span className="text-[10px] font-medium">{t('common.timeline')}</span>}
         </button>
         <button
+          data-mobile-tab="inbox"
           onClick={() => {
             if (mobileActiveTab === 'routines') handleRoutinesDone();
             setMobileActiveTab('inbox');
@@ -105,6 +108,7 @@ const MobileTabBar = () => {
         </button>
         {goalsProjectsEnabled && (
         <button
+          data-mobile-tab="goals"
           onClick={() => {
             setMobileActiveTab('goals');
             setMobileSettingsView('main');
@@ -123,6 +127,7 @@ const MobileTabBar = () => {
         </button>
         )}
         <button
+          data-mobile-tab="settings"
           onClick={() => {
             setMobileActiveTab('settings');
           }}

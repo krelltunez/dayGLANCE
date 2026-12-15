@@ -42,7 +42,10 @@ describe.each(languages)('%s remaining UI localization', (language) => {
     for (const count of [1, 3, 6]) expect(html).toContain(escape(i18n.t('goals.rangeMonthsShort', { count })));
     for (const count of [1, 2]) expect(html).toContain(escape(i18n.t('goals.rangeYearsShort', { count })));
     const format = (date, options) => new Intl.DateTimeFormat(language, options).format(date);
-    expect(html).toContain(escape(format(new Date(2026, 8, 1), { month: 'short' })));
+    // The axis names the year on its first label and where a new year starts
+    // (utils/roadmapAxis.js); the months between are the month alone.
+    expect(html).toContain(escape(format(new Date(2026, 8, 1), { month: 'short', year: 'numeric' })));
+    expect(html).toContain(escape(format(new Date(2026, 9, 1), { month: 'short' })));
     expect(html).toContain(escape(format(new Date(2027, 0, 1), { month: 'short', year: 'numeric' })));
     expect(html).toContain(escape(format(new Date(2027, 4, 30), { month: 'short', day: 'numeric', year: 'numeric' })));
     expect(html).toContain('Release V2.0');
