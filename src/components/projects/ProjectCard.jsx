@@ -4,13 +4,14 @@ import ConfirmDialog from '../ConfirmDialog.jsx';
 import {
   AlertTriangle, BookOpen, Calendar, CheckCircle2, CheckSquare, CirclePause,
   ChevronDown, Clock, Edit2, Eye, EyeOff, GripVertical, LayoutDashboard,
-  LogIn, Plus, Square, Trash2, X, Zap,
+  LogIn, Plus, Repeat, Square, Trash2, X, Zap,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useSyncCtx } from '../../context/SyncContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
-import { calculateProjectProgress } from '../../utils/projectProgress.js';
+import { calculateProjectProgress, projectDayProgress } from '../../utils/projectProgress.js';
+import { formatDuration } from '../../utils/formatDuration.js';
 import { projectTargetDateInfo } from '../../utils/projectTargetDate.js';
 import { isProjectFlaggedStalled } from '../../utils/stalledBadge.js';
 import { TAILWIND_TO_HEX, hexToRgba, getProjectColor } from '../../utils/colorUtils.js';
@@ -213,7 +214,8 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
     .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   // Recurring series belonging to the project — listed once per series via
   // RecurringSeriesRow (never expanded per occurrence, so a daily task can't
-  // flood the list). Not counted in totals/progress: a series never completes.
+  // flood the list). Not counted in the task count or the main bar, since a
+  // series never completes; today's occurrences have a bar of their own below.
   // Ended series (past endDate / maxOccurrences exhausted) are hidden so
   // finished templates don't become permanent clutter.
   // Memoised: this card re-renders every minute (currentTimeMinutes), and
@@ -232,6 +234,14 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
   // empty project, but reads as wrong above a list of recurring series, so it
   // goes only in that case.
   const countIsMisleading = totalCount === 0 && projectRecurring.length > 0;
+  // Today's repeating tasks, duration-weighted like the bar above and kept
+  // apart from it (agenda-core projectDayProgress): a series never finishes,
+  // so its work is measured by the day, and the bar starts again tomorrow.
+  const todayStr = getTodayStr ? getTodayStr() : dateToString(new Date());
+  const dayProgress = useMemo(
+    () => projectDayProgress(project.id, recurringTasks, todayStr, isVisibleForUser),
+    [recurringTasks, project.id, todayStr, isVisibleForUser],
+  );
   // The same order the Project widget lists (utils/projectOrder.js), under
   // the project's own task order (#2394): manual, or deadlines first.
   const allProjectDisplayTasks = orderProjectTasks(projectScheduled, projectUnscheduled, project.taskSort);
@@ -689,6 +699,23 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
 
         {/* Progress bar — hidden by the standalone-card eyeball toggle */}
         {!detailsHidden && hasProgress && <ProjectProgress progress={progress} compact />}
+
+        {/* Today's repeating tasks: their own count and bar, weighted by
+            duration, starting again each day. Hidden by the same toggle. */}
+        {!detailsHidden && dayProgress && (
+          <div data-project-today className="flex flex-col gap-1">
+            <div className={`flex items-center justify-between gap-2 text-xs ${textSecondary}`}>
+              <span className="inline-flex items-center gap-1">
+                <Repeat size={11} className="flex-shrink-0" />
+                {t('goals.todayProgress', { done: dayProgress.done, total: dayProgress.total })}
+              </span>
+              <span className="whitespace-nowrap">
+                {t('goals.todayTime', { done: formatDuration(dayProgress.doneMinutes, t), total: formatDuration(dayProgress.totalMinutes, t) })}
+              </span>
+            </div>
+            <ProjectProgress progress={dayProgress.progress} compact />
+          </div>
+        )}
 
         {/* Unscheduled task list */}
         {displayableTasks.length > 0 && (

@@ -2148,7 +2148,9 @@
     "onHold": "暫緩",
     "noOnHoldProjects": "沒有暫緩的專案",
     "orderByDeadlineLabel": "依期限排序待辦事項",
-    "orderByDeadlineHint": "有期限但未排程的待辦事項會排在最前面，期限最近的優先。其餘維持您拖曳的順序。"
+    "orderByDeadlineHint": "有期限但未排程的待辦事項會排在最前面，期限最近的優先。其餘維持您拖曳的順序。",
+    "todayProgress": "今天 {{done}}/{{total}}",
+    "todayTime": "{{done}} / {{total}}"
   },
   "colors": {
     "gray": "灰色",

@@ -2154,7 +2154,9 @@
     "onHold": "On hold",
     "noOnHoldProjects": "No projects on hold",
     "orderByDeadlineLabel": "Order tasks by deadline",
-    "orderByDeadlineHint": "Unscheduled tasks with a deadline come first, soonest first. The rest stay in the order you drag them into."
+    "orderByDeadlineHint": "Unscheduled tasks with a deadline come first, soonest first. The rest stay in the order you drag them into.",
+    "todayProgress": "Today {{done}}/{{total}}",
+    "todayTime": "{{done}} of {{total}}"
   },
   "colors": {
     "gray": "Gray",

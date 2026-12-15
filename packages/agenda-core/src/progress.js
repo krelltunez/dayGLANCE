@@ -6,6 +6,8 @@
 // Duration-weighted: a 2-hour task counts more than a 15-minute one. Tasks
 // with no duration fall back to DEFAULT_DURATION so they still contribute.
 
+import { getOccurrencesInRange } from './recurrence.js';
+
 const DEFAULT_DURATION = 30; // minutes, for tasks with no duration set
 
 /**
@@ -23,6 +25,39 @@ export function calculateProjectProgress(projectId, allTasks) {
     .filter((t) => t.completed)
     .reduce((sum, t) => sum + (t.duration || DEFAULT_DURATION), 0);
   return completedDuration / totalDuration;
+}
+
+/**
+ * A project's repeating tasks for one day, duration-weighted like the main
+ * bar: the series of the project that occur on `dateStr` (a skipped or
+ * deleted occurrence does not), each weighted by that occurrence's duration,
+ * done when the day is in the series' completedDates. The main bar leaves
+ * series out because a series never finishes; this is the bar that starts
+ * again each day. null when no series of the project occurs that day.
+ *
+ * Kept apart from calculateProjectProgress and goal progress on purpose: a
+ * project's lasting progress does not fall back every morning.
+ * @returns {{done: number, total: number, doneMinutes: number, totalMinutes: number, progress: number}|null}
+ */
+export function projectDayProgress(projectId, recurringTasks, dateStr, isVisible = () => true) {
+  let done = 0;
+  let total = 0;
+  let doneMinutes = 0;
+  let totalMinutes = 0;
+  for (const series of recurringTasks || []) {
+    if (!series || series.projectId !== projectId || series.archived || !isVisible(series)) continue;
+    if (getOccurrencesInRange(series, dateStr, dateStr, 1).length === 0) continue;
+    const exception = series.exceptions?.[dateStr] || {};
+    const minutes = (exception.duration ?? series.duration) || DEFAULT_DURATION;
+    total += 1;
+    totalMinutes += minutes;
+    if ((series.completedDates || []).includes(dateStr)) {
+      done += 1;
+      doneMinutes += minutes;
+    }
+  }
+  if (total === 0) return null;
+  return { done, total, doneMinutes, totalMinutes, progress: doneMinutes / totalMinutes };
 }
 
 /** Whole percent, or null when the project has nothing to measure. */

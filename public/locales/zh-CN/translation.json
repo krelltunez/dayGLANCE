@@ -2148,7 +2148,9 @@
     "onHold": "已暂停",
     "noOnHoldProjects": "没有已暂停的项目",
     "orderByDeadlineLabel": "按截止日期排列任务",
-    "orderByDeadlineHint": "有截止日期的未排程任务排在前面，最近的在最上；其余任务保持你拖动的顺序。"
+    "orderByDeadlineHint": "有截止日期的未排程任务排在前面，最近的在最上；其余任务保持你拖动的顺序。",
+    "todayProgress": "今天 {{done}}/{{total}}",
+    "todayTime": "{{done}} / {{total}}"
   },
   "colors": {
     "gray": "灰色",

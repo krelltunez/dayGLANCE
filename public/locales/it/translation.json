@@ -2156,7 +2156,9 @@
     "onHold": "In pausa",
     "noOnHoldProjects": "Nessun progetto in pausa",
     "orderByDeadlineLabel": "Ordina le attività per scadenza",
-    "orderByDeadlineHint": "Le attività non pianificate con una scadenza vengono prima, la più vicina in cima. Le altre restano nell’ordine in cui le trascini."
+    "orderByDeadlineHint": "Le attività non pianificate con una scadenza vengono prima, la più vicina in cima. Le altre restano nell’ordine in cui le trascini.",
+    "todayProgress": "Oggi {{done}}/{{total}}",
+    "todayTime": "{{done}} di {{total}}"
   },
   "colors": {
     "gray": "Grigio",

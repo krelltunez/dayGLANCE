@@ -2154,7 +2154,9 @@
     "onHold": "Pausiert",
     "noOnHoldProjects": "Keine pausierten Projekte",
     "orderByDeadlineLabel": "Aufgaben nach Frist ordnen",
-    "orderByDeadlineHint": "Ungeplante Aufgaben mit Frist stehen zuerst, die nächste Frist oben. Die übrigen bleiben in der Reihenfolge, in die du sie ziehst."
+    "orderByDeadlineHint": "Ungeplante Aufgaben mit Frist stehen zuerst, die nächste Frist oben. Die übrigen bleiben in der Reihenfolge, in die du sie ziehst.",
+    "todayProgress": "Heute {{done}}/{{total}}",
+    "todayTime": "{{done}} von {{total}}"
   },
   "colors": {
     "gray": "Grau",

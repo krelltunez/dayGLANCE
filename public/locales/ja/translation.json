@@ -2154,7 +2154,9 @@
     "onHold": "保留中",
     "noOnHoldProjects": "保留中のプロジェクトはありません",
     "orderByDeadlineLabel": "タスクを期限順に並べる",
-    "orderByDeadlineHint": "期限のある予定なしのタスクが、期限の近い順に先頭に並びます。残りは、ドラッグした順に並びます。"
+    "orderByDeadlineHint": "期限のある予定なしのタスクが、期限の近い順に先頭に並びます。残りは、ドラッグした順に並びます。",
+    "todayProgress": "今日 {{done}}/{{total}}",
+    "todayTime": "{{total}}中 {{done}}"
   },
   "colors": {
     "gray": "グレー",
