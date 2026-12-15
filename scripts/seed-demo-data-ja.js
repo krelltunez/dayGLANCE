@@ -4,7 +4,7 @@
 // Japanese, plus a month of work around today so the month views are full.
 // Tags are Japanese too (#仕事, #健康 ...), and the frames' tag affinities
 // follow them. Paste into the browser console, or let
-// gen-appstore-screenshots.mjs evaluate it; seed-backup-ja.mjs wraps the same
+// store-screenshots.mjs evaluate it; seed-backup-ja.mjs wraps the same
 // data as a backup file to restore on a device.
 
 (() => {
