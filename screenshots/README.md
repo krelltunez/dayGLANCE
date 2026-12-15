@@ -20,15 +20,16 @@ gallery uploads in the same order in each:
 - **Phones**, in gallery order: 01 glance (the dashboard), 02 timeline, 03
   widget (the Day Dial), 04 month, 05 focus, 06 privacy, 07 inbox, 08
   summary, 09 roadmap. Google Play takes eight phone screenshots: its gallery
-  has no widget frame and leaves out the summary, so its numbers keep those
-  two gaps.
+  leaves out the summary, so its numbers keep that gap.
 - **Tablets** (iPad and Android): 01 timeline, 02 goals, 03 focus, 04 month.
   The month holds a landscape tablet, the others a portrait one.
 - **Mac**: 01 timeline, 02 month, 03 roadmap.
 
 Every frame is rendered from the app except the widget (03), which is a Home
-Screen capture (below). The English widget frame is not in this folder: it is
-added by hand.
+Screen capture (below). The frame shows the widget's card alone, so one
+iPhone capture makes both the iPhone frame and the Play phone one (1320 ×
+2640). The English widget frames are not in this folder: they are added by
+hand.
 
 ## Regenerating
 

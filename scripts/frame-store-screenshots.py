@@ -13,8 +13,8 @@ language:
 
 A phone frame is named by its place in the gallery, the same in both
 languages (01 glance, 02 timeline, 03 widget, 04 month, 05 focus, 06 privacy,
-07 inbox, 08 summary, 09 roadmap). The Play phone gallery takes eight and has
-no widget frame or summary, so its numbers keep those two gaps. Tablet and
+07 inbox, 08 summary, 09 roadmap). The Play phone gallery takes eight and
+leaves out the summary, so its numbers keep that gap. Tablet and
 Mac frames are numbered in their galleries' order.
 
 Needs the GLANCE screenshot kit (v2.3) set up as its README says, at
@@ -37,8 +37,10 @@ store-renders/<lang>/iphone-03-widget.png (the steps are in
 screenshots/README.md). The kit's widget framer crops the card at a box
 measured on its own capture; iOS 26 puts the widget elsewhere, so the box is
 measured on this capture instead (widget_card_box), and the 1320 x 2868
-frame is scaled to the 1206 x 2622 canvas. A language with no capture keeps
-the widget frame it has.
+frame is scaled to the 1206 x 2622 canvas. The frame shows the card alone,
+with no phone around it, so the same capture makes the Play phone's widget
+frame too, at 1320 x 2640 (see widget()). A language with no capture keeps
+the widget frames it has.
 
 Nothing in the kit is forked. English is the kit as it is. For Japanese,
 the framers' fonts and drawing, which they read as module globals at call
@@ -140,7 +142,7 @@ PHONE = [
     ("09-roadmap", (CHROME, CHROME)),
 ]
 # Google Play takes eight phone screenshots: its gallery leaves out the Daily
-# Summary (and has no widget frame), so the numbers keep the iPhone's gaps.
+# Summary, so its numbers keep the iPhone's gap at 08.
 NOT_ON_PLAY = {"08-summary"}
 # Tablets: render, frame, tone, landscape. The Japanese carry the
 # translator's captions 10, 12, 8 and 11.
@@ -306,12 +308,35 @@ def widget(capture=None):
     F.CARD_BOX = widget_card_box(shot)
     print("card box", F.CARD_BOX)
     eb, l1, l2 = CAPTIONS["03-widget"]
+    bullets = WIDGET_BULLETS or F.BULLETS
+
     dest = out("app-store", "iphone", "03-widget.png")
     full = dest.replace(".png", "-1320.png")
-    F.render(src, eb, l1, l2, WIDGET_BULLETS or F.BULLETS, full)
+    F.render(src, eb, l1, l2, bullets, full)
     Image.open(full).resize((1206, 2622), Image.LANCZOS).save(dest)
     os.remove(full)
     print("saved", dest)
+
+    # Google Play: 1320 x 2640, the tallest phone image it takes (no more than
+    # twice as tall as wide). The framer draws at 1320 x 2868 only, and its
+    # bullets centre between the card and the canvas's bottom edge. So the
+    # whole frame is drawn PLAY_CUT lower, with the background's glow moved
+    # down to match, and that much is cut off the top: the caption and the
+    # card sit where they do on the iPhone, and the bullets centre in the
+    # shorter space below the card.
+    H = 2868
+    PLAY_CUT = H - 2640
+    build_bg = F.build_bg
+    F.build_bg = lambda W, Hh, glow_y=0.16: build_bg(W, Hh, glow_y=(PLAY_CUT + glow_y * 2640) / H)
+    try:
+        dest = out("play", "phone", "03-widget.png")
+        full = dest.replace(".png", "-2868.png")
+        F.render(src, eb, l1, l2, bullets, full, card_top=620 + PLAY_CUT, cap_top=150 + PLAY_CUT)
+        Image.open(full).crop((0, PLAY_CUT, 1320, H)).save(dest)
+        os.remove(full)
+        print("saved", dest)
+    finally:
+        F.build_bg = build_bg
 
 
 if __name__ == "__main__":
