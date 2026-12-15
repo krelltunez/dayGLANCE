@@ -28,8 +28,13 @@ gallery uploads in the same order in each:
 Every frame is rendered from the app except the widget (03), which is a Home
 Screen capture (below). The frame shows the widget's card alone, so one
 iPhone capture makes both the iPhone frame and the Play phone one (1320 ×
-2640). The English widget frames are not in this folder: they are added by
-hand.
+2640). The English widget frames come from the English set's earlier iPhone
+frame (1320 × 2868, its dial on Tuesday, September 22), not from a capture
+kept here: the iPhone one is that frame scaled to 1206 × 2622, and the Play
+one is its card, cut out at (85, 620, 1234, 1815), framed the way
+`widget()` frames a capture for Play. Framed again for the iPhone that way,
+the card gives the original frame back pixel for pixel. A new English capture
+replaces both through the steps below.
 
 ## Regenerating
 
