@@ -45,3 +45,37 @@ node scripts/gen-appstore-screenshots.mjs both   # light | dark | both
 Requires Playwright + a Chromium build. On a normal machine:
 `npm i -D playwright && npx playwright install chromium`, then drop the
 `executablePath` override in the script (or set `CHROMIUM_PATH`).
+
+## The Japanese set (`ja/`)
+
+The framed Japanese store images, ready to upload, and the renders they are
+built from:
+
+| Folder | Gallery | Canvas |
+|--------|---------|--------|
+| `ja/apple/iphone-dynamic-island-medium/` | App Store, iPhone | 1206 × 2622 |
+| `ja/apple/ipad-13/` | App Store, iPad | 2064 × 2752 |
+| `ja/apple/mac/` | Mac App Store | 2880 × 1800 |
+| `ja/play/phone/` | Google Play, phone | 1320 × 2640 |
+| `ja/play/tablet/` | Google Play, tablet | 2064 × 2752 |
+| `ja/content/` | the unframed renders | content-area sizes |
+
+Phone frames are named by the translator's caption number (01 glance, 02
+timeline, 03 month, 05 privacy, 06 inbox, 07 roadmap, 08 focus, 09 summary).
+04, the home-screen widget, is a device capture and has no Japanese version.
+Tablet frames carry captions 10, 12, 8 and 11; Mac frames are Mac captions 1 to 3.
+
+To regenerate, with the dev server running and the GLANCE screenshot kit (v2.3)
+set up as its README says:
+
+```bash
+node scripts/store-screenshots-ja.mjs
+python3 scripts/frame-store-screenshots-ja.py
+```
+
+The capture seeds `scripts/seed-demo-data-ja.js`, runs the pages in Japanese
+(`i18nextLng=ja`, `ja-JP`, Asia/Tokyo) and freezes the day at Thursday
+2026-07-02 11:20 Tokyo time. The framing script's header lists the two Noto JP
+faces it needs and the typographic choices. Kanji need a Japanese fallback font
+in the browser: a container whose only CJK font is a Chinese one (WenQuanYi)
+draws Chinese glyph forms.
