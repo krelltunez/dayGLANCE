@@ -1,8 +1,8 @@
 // dayGLANCE store screenshots, English and Japanese: the raw content renders.
 //
 // Boots the running dev server (http://localhost:5174), seeds the demo data in
-// the language asked for (STORE_LANG=en, scripts/seed-demo-data.js, at 11:20 in
-// Denver; STORE_LANG=ja, the default, scripts/seed-demo-data-ja.js, at 11:20 in
+// the language asked for (STORE_LANG=en, scripts/seed-demo-data.js, at 11:55 in
+// Denver; STORE_LANG=ja, the default, scripts/seed-demo-data-ja.js, at 11:55 in
 // Tokyo), turns that language on, freezes the day at Thursday 2 July 2026, and
 // captures the store set's screens at the content-area sizes the GLANCE
 // screenshot kit frames (no status bar, home indicator or window chrome: the
@@ -99,8 +99,16 @@ const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'screenshots', 'stor
 const SEED = fs.readFileSync(path.join(__dirname, L.seed), 'utf8');
 const STRINGS = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'locales', LANG, 'translation.json'), 'utf8'));
 const URL = process.env.DAYGLANCE_URL || 'http://localhost:5174/';
-// Thursday mid-morning, in the zone the pages run in.
-const FIXED = new Date(`2026-07-02T11:20:00${L.offset}`);
+// Thursday late morning, in the zone the pages run in. The clock decides where
+// the timeline's now line is drawn, and it is the one thing to choose with a
+// ruler: the line runs through the 11:00-12:30 block in progress (it must stay
+// inside it, so the block reads as in progress), whose subtasks fill its top
+// third. At 11:20 it struck through the first subtask. At 11:55 it is in the
+// empty part of the block below them, 46 CSS px clear on both phones. It
+// stays in the 11 o'clock hour because the timeline opens scrolled to the
+// current hour: from 12:00 the block's title and subtasks are off the top of
+// the page. nowLineClearance() below measures it on every timeline shot.
+const FIXED = new Date(`2026-07-02T11:55:00${L.offset}`);
 
 const require = createRequire(process.env.PLAYWRIGHT_MODULE_FROM || '/home/user/lastGLANCE/package.json');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
@@ -165,6 +173,46 @@ async function seeded(size, { extra = '', query = '' } = {}) {
 
 const settle = (p, ms = 1200) => p.waitForTimeout(ms);
 
+// How far the now line is from the nearest text drawn across it, in CSS px
+// (negative: it crosses a line of text). Logged with each timeline shot, so a
+// reseed that puts the line on a task's text says so. A clearance under
+// NOW_LINE_MIN fails the shot.
+const NOW_LINE_MIN = 8;
+async function nowLineClearance(p) {
+  return p.evaluate(() => {
+    const bars = [...document.querySelectorAll('[data-now-line] > :last-child')]
+      .map((e) => e.getBoundingClientRect())
+      .filter((b) => b.width > 0 && b.bottom > 0 && b.top < innerHeight);
+    if (!bars.length) return null;
+    let worst = Infinity;
+    let near = '';
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const n = walk.currentNode;
+      if (!n.textContent.trim() || n.parentElement.closest('[data-now-line]')) continue;
+      const r = document.createRange();
+      r.selectNodeContents(n);
+      for (const t of r.getClientRects()) {
+        for (const b of bars) {
+          if (t.right <= b.left || t.left >= b.right) continue;
+          const gap = b.top >= t.bottom ? b.top - t.bottom : t.top >= b.bottom ? t.top - b.bottom : -Math.min(b.bottom - t.top, t.bottom - b.top);
+          if (gap < worst) { worst = gap; near = n.textContent.trim().slice(0, 40); }
+        }
+      }
+    }
+    return { px: Math.round(worst * 10) / 10, near };
+  });
+}
+
+async function timelineShot(p, name) {
+  const c = await nowLineClearance(p);
+  if (c) {
+    console.log(`  now line: ${c.px}px from "${c.near}"`);
+    if (c.px < NOW_LINE_MIN) throw new Error(`the now line is ${c.px}px from "${c.near}": move FIXED`);
+  }
+  await shot(p, name);
+}
+
 async function shot(p, name) {
   await p.screenshot({ path: path.join(OUT, `${name}.png`) });
   console.log('ok', name);
@@ -215,7 +263,7 @@ async function phoneSet(prefix, size) {
   }
   {
     const { ctx, p } = await seeded(size);
-    await attempt(`${prefix}-timeline`, async () => { await tab(p, t('common.timeline')); await shot(p, `${prefix}-02-timeline`); });
+    await attempt(`${prefix}-timeline`, async () => { await tab(p, t('common.timeline')); await timelineShot(p, `${prefix}-02-timeline`); });
     await attempt(`${prefix}-inbox`, async () => { await tab(p, t('settings.inbox')); await shot(p, `${prefix}-07-inbox`); });
     await attempt(`${prefix}-roadmap`, async () => {
       await tab(p, t('app.goalsLabel'));
@@ -260,7 +308,7 @@ if (want('pixel')) await phoneSet('pixel', PHONE_ANDROID);
 if (want('tablet')) {
   {
     const { ctx, p } = await seeded(TABLET);
-    await attempt('tablet-timeline', () => shot(p, 'tablet-01-timeline'));
+    await attempt('tablet-timeline', () => timelineShot(p, 'tablet-01-timeline'));
     await attempt('tablet-goals', async () => {
       await p.getByRole('button', { name: t('goals.dashboardTitle') }).first().click();
       await settle(p, 1500);
@@ -283,7 +331,7 @@ if (want('tablet')) {
 if (want('mac')) {
   {
     const { ctx, p } = await seeded(MAC, { query: '?view=multi' });
-    await attempt('mac-timeline', () => shot(p, 'mac-01-timeline'));
+    await attempt('mac-timeline', () => timelineShot(p, 'mac-01-timeline'));
     await attempt('mac-roadmap', async () => {
       await p.getByRole('button', { name: t('goals.dashboardTitle') }).first().click();
       await settle(p, 1500);

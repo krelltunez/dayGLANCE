@@ -55,7 +55,12 @@ language.
 The capture seeds the demo data, runs the pages in the language (`en-US` in
 America/Denver with `scripts/seed-demo-data.js`, or `ja-JP` in Asia/Tokyo with
 `scripts/seed-demo-data-ja.js`) and freezes the day at Thursday 2026-07-02
-11:20, so it reads as in progress. Both languages get the same polish:
+11:55, inside the 11:00 to 12:30 block so it reads as in progress. The time
+is chosen for where the timeline's now line falls: below that block's
+subtasks, not through them, and still in the 11 o'clock hour the timeline
+opens scrolled to. The capture measures the line against the text around it
+on every timeline shot and stops if it is closer than 8 px (`FIXED` and
+`nowLineClearance` in the script). Both languages get the same polish:
 
 - The GLANCE shot folds the GLANCE buttons into their handle and leaves the
   afternoon's Discord task out, so the Routines row clears the handle on the
