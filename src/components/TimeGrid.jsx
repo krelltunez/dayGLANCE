@@ -589,7 +589,7 @@ const TimeGrid = () => {
                 )}
                 <div className={`${isTablet ? 'flex h-full items-start' : 'h-full'}`} {...(isTablet ? { 'data-swipe-container': true } : {})}>
                 {/* Protruding drag tab (tablet only) */}
-                {isTablet && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && (
+                {isTablet && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !conflictPos.rail && (
                   <div
                     data-drag-handle
                     className={`${task.isTaskCalendar || task.nativeCalendarColor ? '' : task.color} rounded-l-lg flex items-center pl-px cursor-grab active:opacity-70 text-white/70 flex-shrink-0 relative`}
@@ -622,7 +622,7 @@ const TimeGrid = () => {
                   ...(runsPastMidnight ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } : {}),
                 }}
                 >
-                  <TimelineTaskCardContent task={task} height={height} width={taskWidth} isNarrowWidth={isNarrowWidth} zoom={z} />
+                  <TimelineTaskCardContent task={task} height={height} width={taskWidth} isNarrowWidth={isNarrowWidth} zoom={z} rail={!!conflictPos.rail} />
                   {/* Resize handle at top - moves the start, keeps the end (#2273).
                       Shown on hover on desktop so it stays off the title. */}
                   {(!isImported || !!task.nativeEventId) && (
@@ -677,6 +677,7 @@ const TimeGrid = () => {
                 top={top}
                 height={height}
                 positionStyle={{ left: pos.left, right: pos.right, width: pos.width }}
+                rail={!!pos.rail}
                 zoom={z}
                 dropHandlers={{ onDragOver: (e) => handleDragOver(e, date), onDrop: (e) => handleDropOnCalendar(e, date) }}
               />

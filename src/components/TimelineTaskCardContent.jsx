@@ -8,6 +8,7 @@ import { renderTitleWithoutTags, renderTitleWithoutWikilinks, hasNotesOrSubtasks
 import { extractTags, extractWikilinks, stripWikilinks } from '../utils/taskUtils.js';
 import { formatTaskDuration } from '../utils/formatDuration.js';
 import TaskTitleRenameField from './TaskTitleRenameField.jsx';
+import EventRail from './EventRail.jsx';
 import LastGlanceBadge from './LastGlanceBadge.jsx';
 import TaskPlanHistory from './TaskPlanHistory.jsx';
 import TaskStarButton from './TaskStarButton.jsx';
@@ -503,8 +504,13 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popov
  * when the column knows it) reaches the contents divided by the zoom, so a
  * card keeps its tier (micro, short, full) at every level. The
  * card itself is placed by the column in real pixels and is not zoomed.
+ * `rail` (utils/conflictPosition.js) draws an event a task overlaps as its
+ * name down a narrow strip.
  */
-const TimelineTaskCardContent = ({ zoom = 1, height, width, ...props }) => (zoom === 1
+const TimelineTaskCardContent = ({ zoom = 1, height, width, rail = false, ...props }) => (rail
+  // An event a task overlaps is a rail: its name down the strip (#2554).
+  ? <EventRail task={props.task} />
+  : zoom === 1
   ? <CardContent height={height} width={width} {...props} />
   : (
     <div data-card-zoom={zoom} className="relative flex-1 min-w-0 h-full flex" style={{ zoom }}>

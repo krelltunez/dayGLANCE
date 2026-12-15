@@ -6,6 +6,7 @@ import { renderTitleWithoutTags } from '../utils/textFormatting.jsx';
 import { dateToString, stripWikilinks } from '../utils/taskUtils.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { opensEditorOnDoubleClick } from '../utils/cardDoubleClick.js';
+import EventRail from './EventRail.jsx';
 
 // The part of a timed task that runs past midnight, drawn on the next date's
 // timeline (#2278). It is a VIEW of the task, never a second one: every
@@ -26,6 +27,9 @@ import { opensEditorOnDoubleClick } from '../utils/cardDoubleClick.js';
 //
 // `variant` 'touch' is the phone's card: a protruding drag tab (long press)
 // and a touch resize handle, measured from 00:00 of `dateStr`.
+//
+// `rail` is an event a task overlaps after midnight (utils/conflictPosition.js,
+// #2554): the narrow strip with the event's name down it, and no drag tab.
 const ContinuationCard = ({
   continuation,
   dateStr,
@@ -40,6 +44,7 @@ const ContinuationCard = ({
   minHeight = 27,
   dropHandlers = {},
   onOpen,
+  rail = false,
 }) => {
   const { t } = useTranslation();
   const {
@@ -136,7 +141,7 @@ const ContinuationCard = ({
     >
       {/* The top edge is midnight: a dashed line, not a rounded card edge. */}
       <div className="absolute top-0 left-0 right-0 border-t-2 border-dashed border-white/60 pointer-events-none" />
-      {touch && movable && (
+      {touch && movable && !rail && (
         <div
           data-drag-handle
           className="absolute left-0 top-0 w-5 h-6 flex items-center justify-center text-white/70 cursor-grab"
@@ -150,7 +155,8 @@ const ContinuationCard = ({
           <GripVertical size={14} />
         </div>
       )}
-      {showHeader && (
+      {rail && <EventRail task={task} />}
+      {showHeader && !rail && (
         <div
           className={`flex items-center gap-1 ${touch && movable ? 'pl-5' : 'pl-2'} pr-2 pt-0.5 min-w-0 overflow-hidden`}
           style={zoom !== 1 ? { zoom } : undefined}

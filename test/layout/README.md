@@ -28,8 +28,12 @@ harness at that one: `LAYOUT_PORT=5173 npm run test:layout`.
   collapsed, then expanded by the handle, with and without the recycle bin's
   button. The last item must sit above every button showing
   (`glanceFabClearance` in `src/utils/glanceFabs.js`).
+- **`eventRail.layout.js`**: a task over a calendar event, in MULTI, DAY and
+  WEEK on the desktop, on the tablet panel and on the phone's timeline. The
+  event must be a rail with its name on it, and the task must start after it
+  (`src/utils/conflictPosition.js`, #2554).
 
-Both were found in a store screenshot pass, by looking at the renders, and
+The first two were found in a store screenshot pass, by looking at the renders, and
 neither is specific to the language that showed them: the axis overlapped in
 English at 375px, and the buttons covered the list in English as they did in
 Japanese.
