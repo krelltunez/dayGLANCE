@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import CoreText
 import DayDialGeometry
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -66,6 +67,18 @@ enum DialHubTypography {
 
     static func dateUIFont(size: Double) -> UIFont {
         UIFont(name: DialSpec.Hub.dateFontName, size: size) ?? UIFont.systemFont(ofSize: size, weight: .medium)
+    }
+
+    /// Whether Lora draws every character of `text`. It has no CJK: a
+    /// Japanese date set in it ("12月14日") took 月 and 日 from a fallback
+    /// face and was cut to "12月1…" on the Home Screen, in a row where
+    /// "September 22" fits whole. A date Lora cannot draw whole is set in
+    /// the system serif, one face for the whole string.
+    static func loraDraws(_ text: String) -> Bool {
+        guard let font = UIFont(name: DialSpec.Hub.dateFontName, size: DialSpec.Hub.dateFontSize) else { return false }
+        let units = Array(text.utf16)
+        var glyphs = [CGGlyph](repeating: 0, count: units.count)
+        return CTFontGetGlyphsForCharacters(font as CTFont, units, &glyphs, units.count)
     }
 
     /// Where a text frame's centre must sit for its baseline to land on
@@ -185,12 +198,19 @@ struct DialHubView: View {
                 baseline: H.eyebrowY,
                 metrics: UIFont.systemFont(ofSize: H.eyebrowFontSize, weight: .semibold))
 
-            // Date: Lora 500, "July 7" in the locale's own order.
-            row(Text(date, format: Date.FormatStyle().month(.wide).day())
-                    .font(DialHubTypography.dateFont(size: H.dateFontSize))
+            // Date: Lora 500, "July 7" in the locale's own order. A date Lora
+            // cannot draw whole (Japanese, Chinese, Korean) is set in the
+            // system serif, and may shrink like the title before it truncates.
+            let dateText = date.formatted(Date.FormatStyle().month(.wide).day())
+            let lora = DialHubTypography.loraDraws(dateText)
+            row(Text(verbatim: dateText)
+                    .font(lora ? DialHubTypography.dateFont(size: H.dateFontSize)
+                               : Font.system(size: H.dateFontSize, weight: .medium, design: .serif))
                     .foregroundStyle(Color.white.opacity(H.dateOpacity)),
                 baseline: H.dateY,
-                metrics: DialHubTypography.dateUIFont(size: H.dateFontSize))
+                metrics: lora ? DialHubTypography.dateUIFont(size: H.dateFontSize)
+                              : UIFont.systemFont(ofSize: H.dateFontSize, weight: .medium),
+                minimumScale: DialHubTypography.titleMinimumScale)
 
             rule
 
