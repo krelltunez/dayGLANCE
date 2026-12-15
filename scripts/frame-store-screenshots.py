@@ -11,9 +11,10 @@ language:
   screenshots/play/phone/<lang>/         1320 x 2640
   screenshots/play/tablet/<lang>/        2064 x 2752
 
-A phone frame is named by its caption number, the same in both languages (01
-glance, 02 timeline, 03 month, 04 widget, 05 privacy, 06 inbox, 07 roadmap,
-08 focus, 09 summary); the Play phone gallery has no widget frame. Tablet and
+A phone frame is named by its place in the gallery, the same in both
+languages (01 glance, 02 timeline, 03 widget, 04 month, 05 focus, 06 privacy,
+07 inbox, 08 summary, 09 roadmap). The Play phone gallery takes eight and has
+no widget frame or summary, so its numbers keep those two gaps. Tablet and
 Mac frames are numbered in their galleries' order.
 
 Needs the GLANCE screenshot kit (v2.3) set up as its README says, at
@@ -29,10 +30,10 @@ faces in /home/claude/fonts, from google/fonts on GitHub:
 
 Run:  python3 scripts/frame-store-screenshots.py en|ja [all|iphone|pixel|ipad|atablet|mac|widget [capture.png]]
 
-The widget frame (caption 4) is built from a Home Screen capture, not a
+The widget frame (03) is built from a Home Screen capture, not a
 render: the Dial Preview widget on an iPhone Pro Max simulator, saved with
 the Simulator's Save Screen at 1320 x 2868 and kept as
-store-renders/<lang>/iphone-04-widget.png (the steps are in
+store-renders/<lang>/iphone-03-widget.png (the steps are in
 screenshots/README.md). The kit's widget framer crops the card at a box
 measured on its own capture; iOS 26 puts the widget elsewhere, so the box is
 measured on this capture instead (widget_card_box), and the 1320 x 2868
@@ -131,13 +132,16 @@ def c(name):
 PHONE = [
     ("01-glance", (CHROME, CHROME)),
     ("02-timeline", (CHROME, CHROME)),
-    ("03-month", (CHROME, CHROME)),
-    ("05-privacy", (CHROME, CHROME)),
-    ("06-inbox", (CHROME, CHROME)),
-    ("07-roadmap", (CHROME, CHROME)),
-    ("08-focus", (FOCUS, FOCUS)),
-    ("09-summary", (DIMMED, CHROME)),
+    ("04-month", (CHROME, CHROME)),
+    ("05-focus", (FOCUS, FOCUS)),
+    ("06-privacy", (CHROME, CHROME)),
+    ("07-inbox", (CHROME, CHROME)),
+    ("08-summary", (DIMMED, CHROME)),
+    ("09-roadmap", (CHROME, CHROME)),
 ]
+# Google Play takes eight phone screenshots: its gallery leaves out the Daily
+# Summary (and has no widget frame), so the numbers keep the iPhone's gaps.
+NOT_ON_PLAY = {"08-summary"}
 # Tablets: render, frame, tone, landscape. The Japanese carry the
 # translator's captions 10, 12, 8 and 11.
 TABLET = [
@@ -158,13 +162,13 @@ CAPTIONS = {
     "ja": {
         "01-glance": ("毎日の拠点", "1日の全体を、", "ひと目で。"),
         "02-timeline": ("タイムブロッキング", "1日を色で", "ブロック分け。"),
-        "03-month": ("先まで見通す", "1か月分の仕事を、", "ポケットに。"),
-        "04-widget": ("ホーム画面に", "アプリを開かずに、", "1日のすべてを。"),
-        "05-privacy": ("プライバシー重視", "同期先は自由に。", "同期しない選択も。"),
-        "06-inbox": ("インボックス", "今すぐメモして、", "予定はあとで。"),
-        "07-roadmap": ("ロードマップ", "この先を、", "数か月単位で見渡す。"),
-        "08-focus": ("集中モード", "ほかは消して、", "目の前に集中。"),
-        "09-summary": ("1日のまとめ", "今日の振り返りを、", "ワンタップで。"),
+        "04-month": ("先まで見通す", "1か月分の仕事を、", "ポケットに。"),
+        "03-widget": ("ホーム画面に", "アプリを開かずに、", "1日のすべてを。"),
+        "06-privacy": ("プライバシー重視", "同期先は自由に。", "同期しない選択も。"),
+        "07-inbox": ("インボックス", "今すぐメモして、", "予定はあとで。"),
+        "09-roadmap": ("ロードマップ", "この先を、", "数か月単位で見渡す。"),
+        "05-focus": ("集中モード", "ほかは消して、", "目の前に集中。"),
+        "08-summary": ("1日のまとめ", "今日の振り返りを、", "ワンタップで。"),
         "tablet-01-timeline": ("ひとつの画面で", "計画と実行を、", "横に並べて。"),
         "tablet-02-goals": ("目標とプロジェクト", "大きな目標を、", "具体的な作業に。"),
         "tablet-03-focus": ("集中モード", "ほかは消して、", "目の前に集中。"),
@@ -176,13 +180,13 @@ CAPTIONS = {
     "en": {
         "01-glance": ("YOUR HOME BASE", "See your whole day", "at a glance."),
         "02-timeline": ("TIME-BLOCKING", "Block your day", "in color."),
-        "03-month": ("THE LONG VIEW", "A month of work,", "in your pocket."),
-        "04-widget": ("ON YOUR HOME SCREEN", "Your whole day,", "without opening a thing."),
-        "05-privacy": ("PRIVATE BY DESIGN", "Sync wherever you choose", "or nowhere at all."),
-        "06-inbox": ("THE INBOX", "Capture it now", "schedule it later."),
-        "07-roadmap": ("THE ROADMAP", "See what's ahead", "months at a time."),
-        "08-focus": ("FOCUS MODE", "Tune it all out", "and lock in."),
-        "09-summary": ("DAILY SUMMARY", "See how your day went", "in one tap."),
+        "04-month": ("THE LONG VIEW", "A month of work,", "in your pocket."),
+        "03-widget": ("ON YOUR HOME SCREEN", "Your whole day,", "without opening a thing."),
+        "06-privacy": ("PRIVATE BY DESIGN", "Sync wherever you choose", "or nowhere at all."),
+        "07-inbox": ("THE INBOX", "Capture it now", "schedule it later."),
+        "09-roadmap": ("THE ROADMAP", "See what's ahead", "months at a time."),
+        "05-focus": ("FOCUS MODE", "Tune it all out", "and lock in."),
+        "08-summary": ("DAILY SUMMARY", "See how your day went", "in one tap."),
         "tablet-01-timeline": ("ONE SCREEN", "Plan and execute", "side by side."),
         "tablet-02-goals": ("GOALS & PROJECTS", "Break big goals", "into real work."),
         "tablet-03-focus": ("FOCUS MODE", "Tune it all out", "and lock in."),
@@ -221,6 +225,8 @@ def iphone():
 def pixel():
     F = framer("build_frame_pixel")
     for name, (top, bottom) in PHONE:
+        if name in NOT_ON_PLAY:
+            continue
         path = c(f"pixel-{name}.png")
         h = Image.open(path).height
         eb, l1, l2 = CAPTIONS[name]
@@ -287,7 +293,7 @@ def widget_card_box(shot, inset=3):
 
 
 def widget(capture=None):
-    src = c("iphone-04-widget.png")
+    src = c("iphone-03-widget.png")
     if capture:
         Image.open(capture).convert("RGB").save(src)
     if not os.path.exists(src):
@@ -299,8 +305,8 @@ def widget(capture=None):
         raise SystemExit(f"widget capture is {shot.size}, expected 1320 x 2868 (a Pro Max Save Screen)")
     F.CARD_BOX = widget_card_box(shot)
     print("card box", F.CARD_BOX)
-    eb, l1, l2 = CAPTIONS["04-widget"]
-    dest = out("app-store", "iphone", "04-widget.png")
+    eb, l1, l2 = CAPTIONS["03-widget"]
+    dest = out("app-store", "iphone", "03-widget.png")
     full = dest.replace(".png", "-1320.png")
     F.render(src, eb, l1, l2, WIDGET_BULLETS or F.BULLETS, full)
     Image.open(full).resize((1206, 2622), Image.LANCZOS).save(dest)
