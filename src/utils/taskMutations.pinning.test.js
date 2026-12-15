@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { slideNotice, findKept, keepInTasks } from './slidPlacement.js';
 
 // TRANSCRIPTION PINS between taskMutations.js and the UI write paths.
 //
@@ -635,24 +636,54 @@ describe('completion pin: applySetCompletion vs toggleComplete', () => {
 // ── CONFLICT MESSAGE ─────────────────────────────────────────────────────────
 // Not a shape pin: a drop slid past an event names it. Obstacles from
 // dayOccupancy.js carry `label`; the message read `title` and said "undefined".
+// And Keep (#2554) puts the task back at the time it was dropped at.
 
-describe('a drop slid past an event names it', () => {
-  it('desktop calendar drop', async () => {
+describe('a drop slid past an event names it, and Keep puts it back', () => {
+  const fakeT = (key, vars = {}) => `${key}(${Object.values(vars).join('|')})`;
+  const event = { id: 'ev', title: 'Standup', date: '2026-08-20', startTime: '11:30', duration: 30, imported: true, isAllDay: false };
+  const dropOverStandup = async (block, depsOver = {}) => {
     const { adjustPastConflicts } = await import('./dayOccupancy.js');
-    const event = { id: 'ev', title: 'Standup', date: '2026-08-20', startTime: '11:30', duration: 30, imported: true, isAllDay: false };
-    const block = blockFixture();
     const state = { routines: [], routinesDate: '2026-08-20', routineCompletions: {}, routinesEnabled: false, todayDate: TODAY_STR };
-    const setSyncNotification = vi.fn();
-    dragAndDrop({
+    const notifySlid = vi.fn();
+    const cap = dragAndDrop({
       task: block, source: 'calendar', targetDate: new Date(2026, 7, 20), overrideTime: '11:30',
       depsOver: {
-        tasks: [block, event], setSyncNotification,
+        tasks: [block, event], notifySlid,
         getAdjustedTimeForImportedConflicts: (id, startTime, duration, date) => adjustPastConflicts(state, date, {
           startTime, duration, excludeId: id, tasks: [event].filter(t => t.date === date),
         }),
+        ...depsOver,
       },
     });
-    expect(setSyncNotification).toHaveBeenCalledTimes(1);
-    expect(setSyncNotification.mock.calls[0][0].message).toBe('Task moved to 12:00 to avoid conflict with "Standup"');
+    return { cap, notifySlid };
+  };
+
+  it('desktop calendar drop: the notice names the event and offers Keep at the dropped time', async () => {
+    const { notifySlid } = await dropOverStandup(blockFixture());
+    expect(notifySlid).toHaveBeenCalledTimes(1);
+    const info = notifySlid.mock.calls[0][0];
+    expect(info).toMatchObject({ requestedTime: '11:30', placedTime: '12:00', placement: { taskId: 'b1', date: '2026-08-20' } });
+    const toast = slideNotice(info, { t: fakeT });
+    expect(toast.message).toBe('timeline.slidPast(12:00|Standup)');
+    expect(toast.keep).toMatchObject({ taskId: 'b1', startTime: '11:30', placedTime: '12:00' });
+  });
+
+  it('Keep: the dropped task ends at the time it was dropped at, over the event', async () => {
+    const block = blockFixture();
+    const { cap, notifySlid } = await dropOverStandup(block);
+    const afterDrop = applyUpdaters(cap.calls.tasks, [block, event]);
+    expect(afterDrop.find(t => t.id === 'b1').startTime).toBe('12:00');
+    const { keep } = slideNotice(notifySlid.mock.calls[0][0], { t: fakeT });
+    expect(findKept({ tasks: afterDrop, recurringTasks: [] }, keep)).toBeTruthy();
+    const kept = keepInTasks(keep)(afterDrop);
+    expect(kept.find(t => t.id === 'b1')).toMatchObject({ startTime: '11:30', date: '2026-08-20' });
+    expect(kept.find(t => t.id === 'ev')).toEqual(event);
+  });
+
+  it('a device calendar event that slides gets the notice without Keep', async () => {
+    const native = blockFixture({ id: 'native-cal-9-2026-08-20', nativeEventId: '9', imported: true });
+    const { notifySlid } = await dropOverStandup(native);
+    expect(notifySlid.mock.calls[0][0].placement).toBeNull();
+    expect(slideNotice(notifySlid.mock.calls[0][0], { t: fakeT }).keep).toBeUndefined();
   });
 });

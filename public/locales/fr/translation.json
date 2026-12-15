@@ -2872,7 +2872,12 @@
     "addTask": "Ajouter une tâche ({{start}} – {{end}})",
     "addFrame": "Ajouter une plage ({{start}} – {{end}})",
     "selectionLabel": "Plage sélectionnée : {{range}}",
-    "selectionHint": "Cliquez pour ajouter une tâche sur ce créneau. Clic droit pour plus d'options."
+    "selectionHint": "Cliquez pour ajouter une tâche sur ce créneau. Clic droit pour plus d'options.",
+    "slidPast": "Déplacée à {{time}} pour éviter « {{name}} »",
+    "slidPastUnnamed": "Déplacée à {{time}} pour éviter un événement du calendrier",
+    "keepAt": "Garder à {{time}}",
+    "kept": "Gardée à {{time}}",
+    "keepGone": "La tâche a changé depuis ; elle a été laissée telle quelle."
   },
   "timelineZoom": {
     "label": "Taille de la chronologie",

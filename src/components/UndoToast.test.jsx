@@ -8,8 +8,8 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({
   t: (key) => key.split('.').reduce((value, part) => value?.[part], en),
 }) }));
 
-const render = (toast) => renderToStaticMarkup(
-  <UndoToast toast={toast} setToast={vi.fn()} darkMode={false} isMobile={false} onUndo={vi.fn()} onRedo={vi.fn()} onFollowUp={vi.fn()} />,
+const render = (toast, { onKeep = vi.fn() } = {}) => renderToStaticMarkup(
+  <UndoToast toast={toast} setToast={vi.fn()} darkMode={false} isMobile={false} onUndo={vi.fn()} onRedo={vi.fn()} onFollowUp={vi.fn()} onKeep={onKeep} />,
 );
 
 describe('the undo toast', () => {
@@ -64,5 +64,34 @@ describe('the undo toast', () => {
     const html = render({ message: 'Completed "Write report"', actionable: true, followUp: { id: 't1' } });
     expect(html).toContain('data-follow-up-action');
     expect(html).toContain('data-undo-action');
+  });
+
+  // #2554: a placement slid past a calendar event can be kept where it was put.
+  it('offers Keep beside Undo after a slide, and hands the Keep step over on a click', () => {
+    const keep = { taskId: 'a', date: '2026-12-15', startTime: '08:30', placedTime: '10:00', timeLabel: '08:30' };
+    const toast = { message: 'Moved to 10:00 to avoid "Polnisch"', actionable: true, keep };
+    const html = render(toast);
+    expect(html).toContain('data-keep-action');
+    expect(html).toContain('data-undo-action');
+    expect(html).toContain('pointer-events-auto');
+
+    const setToast = vi.fn();
+    const onKeep = vi.fn();
+    const tree = UndoToast({ toast, setToast, darkMode: false, isMobile: false, onUndo: vi.fn(), onRedo: vi.fn(), onFollowUp: vi.fn(), onKeep });
+    const find = (node) => {
+      if (!node || typeof node !== 'object') return null;
+      if (node.props?.['data-keep-action']) return node;
+      const kids = [].concat(node.props?.children ?? []);
+      for (const kid of kids) { const hit = find(kid); if (hit) return hit; }
+      return null;
+    };
+    find(tree).props.onClick();
+    expect(setToast).toHaveBeenCalledWith(null);
+    expect(onKeep).toHaveBeenCalledWith(keep);
+  });
+
+  it('offers no Keep without a Keep step, or where the app gives it no way to keep', () => {
+    expect(render({ message: 'Moved', actionable: true })).not.toContain('data-keep-action');
+    expect(render({ message: 'Moved', actionable: true, keep: { timeLabel: '08:30' } }, { onKeep: null })).not.toContain('data-keep-action');
   });
 });

@@ -4,7 +4,9 @@ import { AlertTriangle } from 'lucide-react';
 
 // The app's one toast (state and timing in hooks/useUndo.js). It says what
 // was done, undone or redone, offers the way back (Undo after an action or a
-// redo, Redo after an undo) and, after a completion, a follow-up task.
+// redo, Redo after an undo) and, after a completion, a follow-up task. After a
+// placement slid past a calendar event, "Keep at 08:30" puts it back where it
+// was put (hooks/useSlideNotice.js, #2554).
 //
 // `kind: 'warning'` is for something that went wrong or needs the user: it is
 // amber, carries an icon and is announced at once; everything else is
@@ -17,13 +19,13 @@ import { AlertTriangle } from 'lucide-react';
 // be seen and its button can be reached. Below HyperGlance's full-screen mode
 // (z-[200]) and the subscription wall. Also above the Refocus timeline pill,
 // which sits in the same place.
-export default function UndoToast({ toast, setToast, darkMode, isMobile, onUndo, onRedo, onFollowUp }) {
+export default function UndoToast({ toast, setToast, darkMode, isMobile, onUndo, onRedo, onFollowUp, onKeep }) {
   const { t } = useTranslation();
   const error = toast.kind === 'error';
   const warning = toast.kind === 'warning' || error;
   // A toast with a button, or a warning someone may need to hold to read,
   // takes the pointer; a passive note lets clicks through.
-  const interactive = toast.actionable || toast.redoable || toast.followUp || warning;
+  const interactive = toast.actionable || toast.redoable || toast.followUp || toast.keep || warning;
   const tone = error
     ? (darkMode ? 'bg-red-900 text-red-100' : 'bg-red-700 text-white')
     : warning
@@ -50,6 +52,15 @@ export default function UndoToast({ toast, setToast, darkMode, isMobile, onUndo,
       >
         {warning && <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />}
         <span className="min-w-0">{toast.message}</span>
+        {toast.keep && onKeep && (
+          <button
+            data-keep-action
+            onClick={() => { const keep = toast.keep; setToast(null); onKeep(keep); }}
+            className="font-semibold text-blue-400 hover:text-blue-300 ml-1 whitespace-nowrap"
+          >
+            {t('timeline.keepAt', { time: toast.keep.timeLabel })}
+          </button>
+        )}
         {toast.actionable && (
           <button
             data-undo-action

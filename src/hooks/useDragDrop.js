@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { dateToString } from '../utils/taskUtils.js';
 import { TASK_COLORS } from '../utils/colorUtils.js';
 import { nativeUpdateEvent, triggerHaptic } from '../native.js';
-import { describeObstacle } from '../utils/dayOccupancy.js';
+import { taskPlacement, occurrencePlacement } from '../utils/slidPlacement.js';
 import { holdDragImage, isTimelineBlock, dragTopPoint, dropClampMinutes } from '../utils/dragUtils.js';
 import { nativeEventEndString } from '../utils/nativeCalendar.js';
 import { pixelsToSnappedMinutes, resizeBlockByPixels } from '../utils/taskResize.js';
@@ -48,7 +48,10 @@ export default function useDragDrop({
   setNewTask, setShowAddTask, selectedDate, setExpandedNotesTaskId,
   tasks, setTasks, setUnscheduledTasks, setRecurringTasks, setRecycleBin, setTodayRoutines,
   pushUndo, parseRecurringId, getAdjustedTimeForImportedConflicts, wouldExceedMaxColumns,
-  playUISound, setSyncNotification, onboardingProgress, setOnboardingProgress,
+  playUISound, onboardingProgress, setOnboardingProgress,
+  // Told when a placement slid past a calendar event or a routine, and where
+  // the task went (utils/slidPlacement.js): the app shows the toast with Keep.
+  notifySlid = () => {},
   moveToRecycleBinRef, clearDeadlineRef,
   gtdFrames, setGtdFrames,
   unscheduledTasks, setMobileEditingTask,
@@ -482,7 +485,10 @@ export default function useDragDrop({
       key: dropsDeadline(draggedTask, dragSource) ? 'scheduledDroppedDeadline' : (dragSource === 'inbox' ? 'scheduled' : 'moved'),
       taskId: draggedTask.id,
     });
+    // Where the task went, for Keep on the slide notice (utils/slidPlacement.js).
+    let placement = null;
     if (dragSource === 'inbox') {
+      placement = taskPlacement(draggedTask.id, dropDateStr);
       setUnscheduledTasks(prev => prev.filter(t => t.id !== draggedTask.id));
       const { priority, deadline, ...taskWithoutPriorityAndDeadline } = draggedTask;
       setTasks(prev => [...prev, {
@@ -509,6 +515,7 @@ export default function useDragDrop({
             // all-day row, or it would stay there with a time it never shows.
             // The touch drop writes the same.
             const leavesAllDay = draggedTask.isAllDay ? { isAllDay: false } : {};
+            placement = occurrencePlacement(templateId, origDateStr);
             setRecurringTasks(prev => prev.map(t => {
               if (t.id !== templateId) return t;
               return { ...t, exceptions: { ...t.exceptions, [origDateStr]: { ...t.exceptions?.[origDateStr], startTime, ...leavesAllDay } }, lastModified: new Date().toISOString() };
@@ -520,11 +527,16 @@ export default function useDragDrop({
               return { ...t, exceptions: { ...t.exceptions, [origDateStr]: { ...t.exceptions?.[origDateStr], deleted: true } }, lastModified: new Date().toISOString() };
             }));
             const { id, isRecurring, recurringTemplateId, ...taskData } = draggedTask;
-            setTasks(prev => [...prev, { ...taskData, id: crypto.randomUUID(), startTime, date: dropDateStr, isAllDay: false }]);
+            const movedId = crypto.randomUUID();
+            placement = taskPlacement(movedId, dropDateStr);
+            setTasks(prev => [...prev, { ...taskData, id: movedId, startTime, date: dropDateStr, isAllDay: false }]);
           }
         }
       } else {
         const prevDraggedTask = draggedTask;
+        // A device calendar's event is written back to that calendar: not ours
+        // to place over another event.
+        if (!draggedTask.nativeEventId) placement = taskPlacement(draggedTask.id, dropDateStr);
         setTasks(prev => prev.map(t =>
           t.id === draggedTask.id
             ? { ...t, startTime, date: dropDateStr, isAllDay: false, transitionId: crypto.randomUUID() }
@@ -559,6 +571,7 @@ export default function useDragDrop({
       const { _deletedFrom, _lineRetiredAt, ...cleanTask } = draggedTask;
       setRecycleBin(prev => prev.filter(t => t.id !== draggedTask.id));
       onRestoredFromBin?.(draggedTask);
+      placement = taskPlacement(draggedTask.id, dropDateStr);
       setTasks(prev => [...prev, {
         ...cleanTask,
         startTime,
@@ -567,6 +580,7 @@ export default function useDragDrop({
       }]);
     } else if (dragSource === 'overdue') {
       // Handle overdue tasks - they can be scheduled or deadline tasks
+      placement = taskPlacement(draggedTask.id, dropDateStr);
       if (draggedTask._overdueType === 'scheduled') {
         // Reschedule an existing scheduled task
         setTasks(prev => prev.map(t =>
@@ -587,14 +601,10 @@ export default function useDragDrop({
       }
     }
 
-    // Show notification if task was rescheduled to avoid calendar conflict
+    // Say the task slid past a calendar event or a routine, with Keep.
     if (conflicted && conflictingEvent) {
       playUISound('error');
-      setSyncNotification({
-        type: 'info',
-        title: 'Task Rescheduled',
-        message: `Task moved to ${startTime} to avoid conflict with ${describeObstacle(conflictingEvent)}`
-      });
+      notifySlid({ obstacle: conflictingEvent, requestedTime: requestedStartTime, placedTime: startTime, placement });
     }
 
     playUISound('drop');
@@ -1389,6 +1399,8 @@ export default function useDragDrop({
       const newTime = droppingToAllDay ? '00:00' : _previewTime;
       const fromAllDay = mobileDragSourceType.current === 'allday';
       const dropDateStr = _previewDate || dateToString(selectedDate);
+      // Where the task went, for Keep on the slide notice (utils/slidPlacement.js).
+      let placement = null;
 
       // Check for conflicts with imported calendar events and routines (same as desktop)
       let finalTime = newTime;
@@ -1413,6 +1425,7 @@ export default function useDragDrop({
         // Deadline task: move from unscheduled to scheduled, which drops the
         // deadline — the undo step says so.
         pushUndo({ key: 'scheduledDroppedDeadline', taskId: task.id });
+        if (!droppingToAllDay) placement = taskPlacement(task.id, dropDateStr);
         setUnscheduledTasks(prev => prev.filter(t => t.id !== task.id));
         setTasks(prev => [...prev, {
           id: task.id,
@@ -1442,12 +1455,15 @@ export default function useDragDrop({
           return { ...t, exceptions: { ...t.exceptions, [origDateStr]: { ...t.exceptions?.[origDateStr], deleted: true } }, lastModified: new Date().toISOString() };
         }));
         const { id, isRecurring, recurringTemplateId, ...taskData } = task;
-        setTasks(prev => [...prev, { ...taskData, id: crypto.randomUUID(), startTime: finalTime, date: dropDateStr, isAllDay: false }]);
+        const movedId = crypto.randomUUID();
+        placement = taskPlacement(movedId, dropDateStr);
+        setTasks(prev => [...prev, { ...taskData, id: movedId, startTime: finalTime, date: dropDateStr, isAllDay: false }]);
       } else if (typeof task.id === 'string' && task.id.startsWith('recurring-')) {
         // Recurring task instances via exceptions
         const parsed = parseRecurringId(task.id);
         if (parsed) {
           pushUndo({ key: 'moved', taskId: task.id });
+          if (!droppingToAllDay) placement = occurrencePlacement(parsed.templateId, parsed.dateStr);
           setRecurringTasks(prev => prev.map(t => {
             if (t.id === parsed.templateId) {
               return {
@@ -1476,6 +1492,7 @@ export default function useDragDrop({
       } else {
         // Regular task: update time, isAllDay status, and date (for cross-column drag)
         pushUndo({ key: 'moved', taskId: task.id });
+        if (!droppingToAllDay && !task.nativeEventId) placement = taskPlacement(task.id, dropDateStr);
         const prevTask = task;
         const fromAllDayToTimed = fromAllDay && !droppingToAllDay && !!task.nativeEventId;
 
@@ -1523,14 +1540,10 @@ export default function useDragDrop({
           });
         }
       }
-      // Show notification if task was rescheduled to avoid calendar conflict
+      // Say the task slid past a calendar event or a routine, with Keep.
       if (conflicted && conflictingEvent) {
         playUISound('error');
-        setSyncNotification({
-          type: 'info',
-          title: 'Task Rescheduled',
-          message: `Task moved to ${finalTime} to avoid conflict with ${describeObstacle(conflictingEvent)}`
-        });
+        notifySlid({ obstacle: conflictingEvent, requestedTime: newTime, placedTime: finalTime, placement });
       }
       if (!(fromAllDay && droppingToAllDay)) {
         playUISound(droppingToAllDay ? 'drop' : 'slide');

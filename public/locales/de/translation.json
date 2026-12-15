@@ -2872,7 +2872,12 @@
     "addTask": "Aufgabe hinzufügen ({{start}} – {{end}})",
     "addFrame": "Rahmen hinzufügen ({{start}} – {{end}})",
     "selectionLabel": "Ausgewählte Zeit: {{range}}",
-    "selectionHint": "Klicken, um für diese Zeit eine Aufgabe hinzuzufügen. Rechtsklick für mehr."
+    "selectionHint": "Klicken, um für diese Zeit eine Aufgabe hinzuzufügen. Rechtsklick für mehr.",
+    "slidPast": "Auf {{time}} verschoben, um „{{name}}“ auszuweichen",
+    "slidPastUnnamed": "Auf {{time}} verschoben, um einem Kalendertermin auszuweichen",
+    "keepAt": "Um {{time}} lassen",
+    "kept": "Um {{time}} belassen",
+    "keepGone": "Die Aufgabe wurde inzwischen geändert und bleibt, wie sie ist."
   },
   "timelineZoom": {
     "label": "Zeitleistengröße",

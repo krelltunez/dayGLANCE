@@ -9,6 +9,7 @@ import { TASK_COLORS } from '../utils/colorUtils.js';
 import { triggerHaptic } from '../native.js';
 import { isCalendarEventRow } from '../utils/eventNotes.js';
 import { describeObstacle } from '../utils/dayOccupancy.js';
+import { taskPlacement } from '../utils/slidPlacement.js';
 import { createPendingProject } from '../utils/pendingProject.js';
 import { rememberLastUsedProject } from '../utils/lastUsedProject.js';
 import { canFollowUp, resolveTaskRef } from '../utils/followUp.js';
@@ -73,6 +74,9 @@ export default function useTaskActions({
   expandedNotesTaskId, setExpandedNotesTaskId,
   setSyncNotification,
   setUndoToast,
+  // Told when a new or scheduled task slid past a calendar event or a
+  // routine, and where it went (utils/slidPlacement.js).
+  notifySlid = () => {},
   setShowColorPicker,
   setShowDeadlinePicker,
   recurringDeleteConfirm, setRecurringDeleteConfirm,
@@ -289,11 +293,7 @@ export default function useTaskActions({
           }]);
           setUnscheduledTasks(prev => prev.filter(t => t.id !== inboxId));
           if (conflicted && conflictingEvent) {
-            setSyncNotification({
-              type: 'info',
-              title: 'Task Rescheduled',
-              message: `Task moved to ${adjustedStartTime} to avoid conflict with ${describeObstacle(conflictingEvent)}`
-            });
+            notifySlid({ obstacle: conflictingEvent, requestedTime: requestedStartTime, placedTime: adjustedStartTime, placement: taskPlacement(inboxTask.id, taskDate) });
           }
           if (!onboardingProgress.hasDraggedToTimeline) {
             setOnboardingProgress(prev => ({ ...prev, hasDraggedToTimeline: true }));
@@ -316,11 +316,7 @@ export default function useTaskActions({
         }]);
 
         if (conflicted && conflictingEvent) {
-          setSyncNotification({
-            type: 'info',
-            title: 'Task Rescheduled',
-            message: `Task moved to ${adjustedStartTime} to avoid conflict with ${describeObstacle(conflictingEvent)}`
-          });
+          notifySlid({ obstacle: conflictingEvent, requestedTime: requestedStartTime, placedTime: adjustedStartTime, placement: taskPlacement(taskId, taskDate) });
         }
       }
 

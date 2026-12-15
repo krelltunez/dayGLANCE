@@ -82,6 +82,8 @@ describe('toastDelay', () => {
     expect(toastDelay({ message: 'Saved', kind: 'warning' })).toBe(8000);
     expect(toastDelay({ message: 'Stopped', kind: 'error' })).toBe(8000);
     expect(toastDelay({ message: 'Done', actionable: true, followUp: {} })).toBe(10000);
+    // #2554: Keep after a slide is a decision too.
+    expect(toastDelay({ message: 'Moved', actionable: true, keep: {} })).toBe(10000);
   });
 
   it('keeps a longer message long enough to read', () => {

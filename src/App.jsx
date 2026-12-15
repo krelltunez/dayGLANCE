@@ -151,6 +151,7 @@ import useIsLandscape from './hooks/useIsLandscape.js';
 import useMobileTabBack from './hooks/useMobileTabBack.js';
 import useAudio from './hooks/useAudio.js';
 import useUndo from './hooks/useUndo.js';
+import useSlideNotice from './hooks/useSlideNotice.js';
 import UndoToast from './components/UndoToast.jsx';
 import RecycleBinSheet from './components/RecycleBinSheet.jsx';
 import useJoboUndo from './hooks/useJoboUndo.js';
@@ -3525,6 +3526,13 @@ const DayPlanner = () => {
     })
   );
 
+  // A placement that slid past an event or a routine says so, with Keep
+  // (hooks/useSlideNotice.js, #2554).
+  const { notifySlid, keepSlid } = useSlideNotice({
+    t, formatTime, setUndoToast, pushUndo, playUISound,
+    tasks, recurringTasks, setTasks, setRecurringTasks,
+  });
+
   const toggleSection = (sectionName) => {
     setMinimizedSections(prev => ({
       ...prev,
@@ -3655,7 +3663,7 @@ const DayPlanner = () => {
     setNewTask, setShowAddTask, selectedDate, setExpandedNotesTaskId,
     tasks, setTasks, setUnscheduledTasks, setRecurringTasks, setRecycleBin, setTodayRoutines,
     pushUndo, parseRecurringId, getAdjustedTimeForImportedConflicts, wouldExceedMaxColumns,
-    playUISound, setSyncNotification, onboardingProgress, setOnboardingProgress,
+    playUISound, onboardingProgress, setOnboardingProgress, notifySlid,
     moveToRecycleBinRef, clearDeadlineRef,
     gtdFrames, setGtdFrames,
     unscheduledTasks, setMobileEditingTask,
@@ -6057,6 +6065,7 @@ const DayPlanner = () => {
     expandedNotesTaskId, setExpandedNotesTaskId,
     setSyncNotification,
     setUndoToast,
+    notifySlid,
     setShowColorPicker,
     setShowDeadlinePicker,
     recurringDeleteConfirm, setRecurringDeleteConfirm,
@@ -8289,6 +8298,7 @@ const DayPlanner = () => {
           onUndo={performUndo}
           onRedo={performRedo}
           onFollowUp={openFollowUp}
+          onKeep={keepSlid}
         />
       )}
 

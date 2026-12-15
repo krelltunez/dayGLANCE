@@ -2872,7 +2872,12 @@
     "addTask": "タスクを追加（{{start}} – {{end}}）",
     "addFrame": "フレームを追加（{{start}} – {{end}}）",
     "selectionLabel": "選択した時間：{{range}}",
-    "selectionHint": "クリックすると、この時間のタスクを追加します。右クリックでその他の操作ができます。"
+    "selectionHint": "クリックすると、この時間のタスクを追加します。右クリックでその他の操作ができます。",
+    "slidPast": "「{{name}}」と重ならないよう{{time}}に移動しました",
+    "slidPastUnnamed": "カレンダーの予定と重ならないよう{{time}}に移動しました",
+    "keepAt": "{{time}}のままにする",
+    "kept": "{{time}}のままにしました",
+    "keepGone": "その後変更されたため、そのままにしました。"
   },
   "timelineZoom": {
     "label": "タイムラインのサイズ",
