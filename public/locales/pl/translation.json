@@ -2988,7 +2988,12 @@
     "addTask": "Dodaj zadanie ({{start}} – {{end}})",
     "addFrame": "Dodaj ramkę ({{start}} – {{end}})",
     "selectionLabel": "Wybrany czas: {{range}}",
-    "selectionHint": "Kliknij, aby dodać zadanie w tym czasie. Prawy przycisk, aby zobaczyć więcej."
+    "selectionHint": "Kliknij, aby dodać zadanie w tym czasie. Prawy przycisk, aby zobaczyć więcej.",
+    "slidPast": "Przeniesiono na {{time}}, aby ominąć „{{name}}”",
+    "slidPastUnnamed": "Przeniesiono na {{time}}, aby ominąć wydarzenie z kalendarza",
+    "keepAt": "Zostaw na {{time}}",
+    "kept": "Zostawiono na {{time}}",
+    "keepGone": "Zadanie zmieniło się w międzyczasie, więc pozostawiono je bez zmian."
   },
   "timelineZoom": {
     "label": "Rozmiar osi czasu",

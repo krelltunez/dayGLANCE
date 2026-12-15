@@ -2872,7 +2872,12 @@
     "addTask": "Añadir una tarea ({{start}} – {{end}})",
     "addFrame": "Añadir bloque ({{start}} – {{end}})",
     "selectionLabel": "Tiempo seleccionado: {{range}}",
-    "selectionHint": "Haz clic para añadir una tarea en este horario. Clic derecho para más opciones."
+    "selectionHint": "Haz clic para añadir una tarea en este horario. Clic derecho para más opciones.",
+    "slidPast": "Movida a las {{time}} para evitar «{{name}}»",
+    "slidPastUnnamed": "Movida a las {{time}} para evitar un evento del calendario",
+    "keepAt": "Mantener a las {{time}}",
+    "kept": "Se mantiene a las {{time}}",
+    "keepGone": "La tarea ha cambiado desde entonces, así que se dejó como estaba."
   },
   "timelineZoom": {
     "label": "Tamaño de la línea de tiempo",

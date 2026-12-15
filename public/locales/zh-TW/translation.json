@@ -2866,7 +2866,12 @@
     "addTask": "新增待辦事項（{{start}} – {{end}}）",
     "addFrame": "新增時間框架（{{start}} – {{end}}）",
     "selectionLabel": "已選取的時間：{{range}}",
-    "selectionHint": "點一下即可為這個時間新增待辦事項。按右鍵可看更多選項。"
+    "selectionHint": "點一下即可為這個時間新增待辦事項。按右鍵可看更多選項。",
+    "slidPast": "已移至 {{time}}，以避開「{{name}}」",
+    "slidPastUnnamed": "已移至 {{time}}，以避開行事曆活動",
+    "keepAt": "保留在 {{time}}",
+    "kept": "已保留在 {{time}}",
+    "keepGone": "它在此之後已變更，因此維持原狀。"
   },
   "timelineZoom": {
     "label": "時間軸大小",

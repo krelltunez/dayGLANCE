@@ -2866,7 +2866,12 @@
     "addTask": "添加任务（{{start}} – {{end}}）",
     "addFrame": "添加时间框架（{{start}} – {{end}}）",
     "selectionLabel": "已选时间：{{range}}",
-    "selectionHint": "单击为这段时间添加任务；右键查看更多选项。"
+    "selectionHint": "单击为这段时间添加任务；右键查看更多选项。",
+    "slidPast": "已移至 {{time}}，以避开“{{name}}”",
+    "slidPastUnnamed": "已移至 {{time}}，以避开日历事件",
+    "keepAt": "保留在 {{time}}",
+    "kept": "已保留在 {{time}}",
+    "keepGone": "它在此后已被更改，因此保持不变。"
   },
   "timelineZoom": {
     "label": "时间轴大小",
