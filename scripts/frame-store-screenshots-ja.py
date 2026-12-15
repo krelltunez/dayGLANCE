@@ -19,7 +19,16 @@ Needs the GLANCE screenshot kit (v2.3) set up as its README says, at
                                                opens a variable font at its
                                                default weight
 
-Run:  python3 scripts/frame-store-screenshots-ja.py [all|iphone|pixel|ipad|atablet|mac]
+Run:  python3 scripts/frame-store-screenshots-ja.py [all|iphone|pixel|ipad|atablet|mac|widget]
+
+The widget frame (caption 4) is built from a Home Screen capture, not a
+render: the Dial Preview widget's "Screenshot day · ja (fixed 11:55)" on an
+iPhone Pro Max simulator in Japanese, saved with the Simulator's Save Screen
+at 1320 x 2868, kept as content/iphone-04-widget.png (the steps are in
+screenshots/app-store/README.md). The kit's widget framer crops the card at
+a box measured on the English capture; iOS 26 puts the widget elsewhere, so
+the box is measured on this capture instead (widget_card_box), and the
+1320 x 2868 frame is scaled to the live 1206 x 2622 slot.
 
 Nothing in the kit is forked; the framers read their fonts, brand colour and
 donor path as module globals at call time, and this script sets them, as
@@ -165,6 +174,62 @@ def atablet():
                  body_w=tablet_size(landscape), device_top=880, show_date=False)
 
 
+# The five lines under the widget card, drafted to match the English frame's
+# bullets; the translator's file has caption 4's header and lines only.
+WIDGET_BULLETS = [
+    "1日を24時間のダイヤルで",
+    "いまのタスクと残り時間",
+    "次の空き時間もあわせて表示",
+    "日の出・日の入りと月の満ち欠け",
+    "1時間ごとの日差しの強さ",
+]
+
+
+def widget_card_box(shot, inset=3):
+    """The widget card's box on a Home Screen capture: the rows and columns
+    that are mostly the card's near-black material (the wallpaper is not),
+    then `inset` pixels in, so no wallpaper bleeds inside the rounded mask
+    (kit README, "The widget frame")."""
+    g = shot.convert("L")
+    w, h = g.size
+    px = g.load()
+    dark = lambda v: v < 30
+    def runs(flags):
+        best, start = (0, 0), None
+        for i, f in enumerate(flags + [False]):
+            if f and start is None:
+                start = i
+            elif not f and start is not None:
+                if i - start > best[1] - best[0]:
+                    best = (start, i)
+                start = None
+        return best
+    row_dark = [sum(dark(px[x, y]) for x in range(0, w, 2)) * 2 > 0.45 * w for y in range(int(h * 0.6))]
+    top, bottom = runs(row_dark)
+    span = bottom - top
+    col_dark = [sum(dark(px[x, y]) for y in range(top, bottom, 2)) * 2 > 0.45 * span for x in range(w)]
+    left, right = runs(col_dark)
+    return (left + inset, top + inset, right - inset, bottom - inset)
+
+
+def widget(capture=None):
+    F = framer("build_frame_widget_v4")
+    src = c("iphone-04-widget.png")
+    if capture:
+        Image.open(capture).convert("RGB").save(src)
+    shot = Image.open(src)
+    if shot.size != (1320, 2868):
+        raise SystemExit(f"widget capture is {shot.size}, expected 1320 x 2868 (a Pro Max Save Screen)")
+    F.CARD_BOX = widget_card_box(shot)
+    print("card box", F.CARD_BOX)
+    full = out("apple", "iphone-dynamic-island-medium", "04-widget-1320.png")
+    F.render(src, "ホーム画面に", "アプリを開かずに、", "1日のすべてを。", WIDGET_BULLETS, full)
+    dest = out("apple", "iphone-dynamic-island-medium", "04-widget.png")
+    Image.open(full).resize((1206, 2622), Image.LANCZOS).save(dest)
+    os.remove(full)
+    print("saved", dest)
+
+
 def mac():
     F = framer("build_frame_mac")
     for src, dst, eb, white, orange in MAC:
@@ -176,3 +241,5 @@ if __name__ == "__main__":
     for name, fn in [("iphone", iphone), ("pixel", pixel), ("ipad", ipad), ("atablet", atablet), ("mac", mac)]:
         if which in ("all", name):
             fn()
+    if which == "widget" or (which == "all" and os.path.exists(c("iphone-04-widget.png"))):
+        widget(sys.argv[2] if which == "widget" and len(sys.argv) > 2 else None)
