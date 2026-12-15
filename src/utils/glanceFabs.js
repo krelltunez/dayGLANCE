@@ -58,3 +58,67 @@ export const glanceFabStagger = (collapsed, index, count) => {
   // it, which is what makes the handle read as the thing they fold into.
   return (collapsed ? last - i : i) * STAGGER_STEP_MS;
 };
+
+// ── What the columns hold, and how much room they take ─────────────────────
+//
+// The buttons float over the foot of a scroll container, so the container has
+// to leave room under its last item or that item can never be scrolled out
+// from under them. The room used to be a constant written beside each
+// container (16px on the phone, `pb-44` on desktop and tablet), and both were
+// wrong: the phone reserved nothing for its column, and `pb-44` was worked
+// out for 44px buttons when they are 56px. The columns and the room under
+// them now come from here, so a button added to a column moves the clearance
+// with it.
+
+// Pixel sizes of the classes the columns are drawn with.
+export const GLANCE_FAB_PX = 56;    // a round button, w-14 h-14
+export const GLANCE_PILL_PX = 36;   // a desktop/tablet pill, h-9
+export const GLANCE_HANDLE_PX = 44; // the collapse handle, w-11 h-11
+export const GLANCE_FAB_GAP_PX = 8; // gap-2 between buttons
+
+// Where each layout stands its columns. The phone's are `fixed` over the
+// viewport, 4.5rem above its bottom edge, and the GLANCE scroll container ends
+// at the top of the 56px tab bar: so they stand 16px into the container. The
+// desktop and tablet panel's are absolute at `bottom-6` inside the panel the
+// scroll container fills.
+export const MOBILE_GLANCE_FAB_BOTTOM_PX = 72;
+const MOBILE_TAB_BAR_PX = 56;
+export const GLANCE_FAB_LAYOUTS = {
+  mobile: { item: GLANCE_FAB_PX, offset: MOBILE_GLANCE_FAB_BOTTOM_PX - MOBILE_TAB_BAR_PX },
+  panel: { item: GLANCE_PILL_PX, offset: 24 },
+};
+
+/**
+ * The buttons in each column, top-down, as both layouts render them. The
+ * right-hand column stands on the handle, which is not listed: it is always
+ * there. The recycle bin appears only while it holds something.
+ */
+export const glanceFabColumns = ({ binCount = 0, brainDump = false } = {}) => ({
+  left: [...(brainDump ? ['brainDump'] : []), 'dailyNote'],
+  right: [...(binCount > 0 ? ['recycleBin'] : []), 'dailySummary', 'weeklyReview'],
+});
+
+const stackPx = (count, item) => (count > 0 ? count * item + (count - 1) * GLANCE_FAB_GAP_PX : 0);
+
+/**
+ * How far the taller column rises above its own bottom edge, px. Collapsed,
+ * only the handle shows: the rest are invisible and take no taps.
+ */
+export const glanceFabStackHeight = (columns, { collapsed, item }) => {
+  if (collapsed) return GLANCE_HANDLE_PX;
+  const right = stackPx(columns.right.length, GLANCE_FAB_PX) + GLANCE_FAB_GAP_PX + GLANCE_HANDLE_PX;
+  return Math.max(stackPx(columns.left.length, item), right);
+};
+
+/**
+ * Bottom padding, px, that a scroll container under the columns needs for its
+ * last item to scroll clear of them, with a gap's breathing room. A render-time
+ * value: it follows the collapse handle and the recycle bin as they change.
+ *
+ * @param columns from glanceFabColumns
+ * @param layout  'mobile' or 'panel' (desktop and tablet)
+ */
+export const glanceFabClearance = (columns, { collapsed, layout }) => {
+  const { item, offset } = GLANCE_FAB_LAYOUTS[layout];
+  return offset + glanceFabStackHeight(columns, { collapsed, item }) + GLANCE_FAB_GAP_PX;
+};

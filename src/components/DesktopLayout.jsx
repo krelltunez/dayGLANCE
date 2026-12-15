@@ -16,6 +16,8 @@ import SpaceSwitcher, { GoalsSpaceTitle } from './SpaceSwitcher.jsx';
 import GoalDashboard from './goals/GoalDashboard.jsx';
 import DayDialIcon from './DayDialIcon.jsx';
 import GlanceFabs from './GlanceFabs.jsx';
+import useGlanceFabs from '../hooks/useGlanceFabs.js';
+import { glanceFabClearance, glanceFabColumns } from '../utils/glanceFabs.js';
 import CalendarHeader from './CalendarHeader.jsx';
 import TimeGrid from './TimeGrid.jsx';
 import SummaryStrip from './SummaryStrip.jsx';
@@ -467,7 +469,18 @@ const DesktopLayout = () => {
     buildTaskContextForAI, resolveTaskMatch,
     applyReminderPreset, updateCategoryReminder,
     snoozeReminder, dismissReminder, dismissAllReminders,
+    brainDump,
   } = useFeaturesCtx();
+
+  // The GLANCE panel's floating buttons (GlanceFabs) and the room the panel
+  // leaves under its last item for them. One collapsed flag, held here, feeds
+  // both: the buttons fold and the padding follows on the same render.
+  const glanceFabs = useGlanceFabs();
+  const glanceFabColumnsNow = glanceFabColumns({
+    binCount: recycleBin.filter((task) => !task.isExample).length,
+    brainDump: !!brainDump?.available,
+  });
+  const glancePanelClearance = glanceFabClearance(glanceFabColumnsNow, { collapsed: glanceFabs.collapsed, layout: 'panel' });
 
 
   const isElectronMac = window.electronAPI?.isElectron && window.electronAPI?.platform === 'darwin';
@@ -765,12 +778,13 @@ const DesktopLayout = () => {
 
               {/* Scrollable content */}
               <div className={`flex-1 overflow-y-auto ${darkMode ? 'dark-scrollbar' : ''}`}>
-                {/* Glance section — shown when glance tab active. pb-44 clears
-                    the GlanceFabs columns floating over the foot of the panel
-                    (three 44px buttons, two 8px gaps, 24px offset = 172px), so
-                    the last item can scroll out from under them. */}
+                {/* Glance section — shown when glance tab active. Its bottom
+                    padding clears the GlanceFabs columns floating over the foot
+                    of the panel, so the last item can scroll out from under
+                    them (glanceFabClearance; it was a fixed pb-44, worked out
+                    for 44px buttons when they are 56px). */}
                 {tabletActiveTab === 'glance' && (
-                  <div className="p-4 pb-44">
+                  <div data-glance-scroll className="p-4" style={{ paddingBottom: glancePanelClearance }}>
                     <GlanceSidebar variant="tablet" />
                   </div>
                 )}
@@ -784,7 +798,7 @@ const DesktopLayout = () => {
               </div>
               {tabletActiveTab === 'inbox' && <InboxArchivedBar />}
               {/* Action pills + the handle that collapses them, bottom-left. */}
-              {tabletActiveTab === 'glance' && <GlanceFabs />}
+              {tabletActiveTab === 'glance' && <GlanceFabs collapsed={glanceFabs.collapsed} onToggle={glanceFabs.toggle} columns={glanceFabColumnsNow} />}
             </div>
           )}
 
@@ -822,10 +836,10 @@ const DesktopLayout = () => {
             </div>
             {/* Scrollable content */}
             <div className={`flex-1 overflow-y-auto ${darkMode ? 'dark-scrollbar' : ''}`}>
-              {/* Glance section — shown when glance tab active. pb-44: see the
-                  tablet panel above — room under the last item for GlanceFabs. */}
+              {/* Glance section — shown when glance tab active. Its bottom
+                  padding: see the tablet panel above. */}
               {tabletActiveTab === 'glance' && (
-              <div className="p-4 pb-44">
+              <div data-glance-scroll className="p-4" style={{ paddingBottom: glancePanelClearance }}>
                 <GlanceSidebar variant="desktop" />
               </div>
               )}
@@ -839,7 +853,7 @@ const DesktopLayout = () => {
             </div>
             {tabletActiveTab === 'inbox' && <InboxArchivedBar />}
             {/* Action pills + the handle that collapses them, bottom-left. */}
-            {tabletActiveTab === 'glance' && <GlanceFabs />}
+            {tabletActiveTab === 'glance' && <GlanceFabs collapsed={glanceFabs.collapsed} onToggle={glanceFabs.toggle} columns={glanceFabColumnsNow} />}
           </div>
           </SidePanelFrame>
           )}

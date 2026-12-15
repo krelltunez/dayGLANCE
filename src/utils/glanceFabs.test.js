@@ -5,6 +5,13 @@ import {
   writeGlanceFabsCollapsed,
   glanceFabVisibilityClass,
   glanceFabStagger,
+  glanceFabColumns,
+  glanceFabClearance,
+  glanceFabStackHeight,
+  GLANCE_FAB_PX,
+  GLANCE_FAB_GAP_PX,
+  GLANCE_HANDLE_PX,
+  GLANCE_PILL_PX,
 } from './glanceFabs.js';
 
 describe('glanceFabs persistence', () => {
@@ -89,5 +96,43 @@ describe('glanceFabStagger', () => {
     expect(glanceFabStagger(false, 9, 3)).toBe(100);
     expect(glanceFabStagger(false, -1, 3)).toBe(0);
     expect(glanceFabStagger(true, 0, 0)).toBe(0);
+  });
+});
+
+describe('glanceFabColumns and the room under them', () => {
+  it('lists the buttons each column holds, the bin only while it holds something', () => {
+    expect(glanceFabColumns({ binCount: 0 })).toEqual({ left: ['dailyNote'], right: ['dailySummary', 'weeklyReview'] });
+    expect(glanceFabColumns({ binCount: 2, brainDump: true })).toEqual({
+      left: ['brainDump', 'dailyNote'],
+      right: ['recycleBin', 'dailySummary', 'weeklyReview'],
+    });
+  });
+
+  // The figures the findings measured on a 440px phone: the right-hand column
+  // rises 188px above the list's bottom edge, 252px with the bin, and the
+  // handle alone 60px. The list reserved 16px for all three.
+  it('clears the phone column in every state, a gap above its top', () => {
+    const mobile = (state, collapsed) => glanceFabClearance(glanceFabColumns(state), { collapsed, layout: 'mobile' });
+    expect(mobile({ binCount: 0 }, false)).toBe(188 + GLANCE_FAB_GAP_PX);
+    expect(mobile({ binCount: 1 }, false)).toBe(252 + GLANCE_FAB_GAP_PX);
+    expect(mobile({ binCount: 1 }, true)).toBe(60 + GLANCE_FAB_GAP_PX);
+  });
+
+  // pb-44 (176px) was worked out for 44px buttons. With 56px ones the panel's
+  // column stands 196px tall, 260px with the bin.
+  it('clears the desktop and tablet panel column, which pb-44 did not', () => {
+    const panel = (state, collapsed) => glanceFabClearance(glanceFabColumns(state), { collapsed, layout: 'panel' });
+    expect(panel({ binCount: 0 }, false)).toBe(196 + GLANCE_FAB_GAP_PX);
+    expect(panel({ binCount: 3 }, false)).toBe(260 + GLANCE_FAB_GAP_PX);
+    expect(panel({ binCount: 3 }, false)).toBeGreaterThan(176);
+    expect(panel({ binCount: 3 }, true)).toBe(68 + GLANCE_FAB_GAP_PX);
+  });
+
+  it('is the taller column: two left-hand pills stay under the right-hand stack', () => {
+    const columns = glanceFabColumns({ binCount: 0, brainDump: true });
+    expect(glanceFabStackHeight(columns, { collapsed: false, item: GLANCE_PILL_PX })).toBe(2 * GLANCE_FAB_PX + 2 * GLANCE_FAB_GAP_PX + GLANCE_HANDLE_PX);
+    // A left column taller than the right one sets the height.
+    expect(glanceFabStackHeight({ left: ['a', 'b', 'c', 'd'], right: [] }, { collapsed: false, item: GLANCE_FAB_PX }))
+      .toBe(4 * GLANCE_FAB_PX + 3 * GLANCE_FAB_GAP_PX);
   });
 });

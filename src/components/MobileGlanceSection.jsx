@@ -40,7 +40,12 @@ import { keyboardSheet } from '../utils/keyboardInset.js';
 // The task notes and subtasks sheet sits on the soft keyboard rather than under it.
 const NOTES_SHEET = keyboardSheet('60vh');
 
-const MobileGlanceSection = () => {
+/**
+ * @param bottomClearance Bottom padding, px, that keeps the last item clear of
+ *   the floating buttons MobileLayout draws over the foot of this list
+ *   (glanceFabClearance). It changes as they collapse and expand.
+ */
+const MobileGlanceSection = ({ bottomClearance = 16 }) => {
   // §6.5 status surface for narrow viewports: the GLANCE tab's utility row is
   // the mobile analog of the desktop settings cluster (and its neighbors
   // already open overlays), so the bolt lives here and opens the same status
@@ -163,7 +168,7 @@ const MobileGlanceSection = () => {
   };
 
   return (
-<div className={`px-4 py-4 mobile-tab-fade-in flex-1 min-h-0 overflow-y-auto`}>
+<div data-glance-scroll className={`px-4 pt-4 mobile-tab-fade-in flex-1 min-h-0 overflow-y-auto`} style={{ paddingBottom: bottomClearance }}>
   <div className="flex items-center gap-2 mb-4">
     <button
       onClick={() => { setShowSpotlight(true); playUISound('spotlight'); }}
