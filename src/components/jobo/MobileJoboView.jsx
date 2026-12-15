@@ -92,7 +92,8 @@ function PlanBars({ tasks, continuations = [], selectedTaskId, ctx }) {
         style={{
           top: `${top}px`,
           height: `${Math.max(3, height)}px`,
-          ...(pos.width ? { left: pos.left, width: pos.width } : { left: 3, right: 3 }),
+          // Full width, or full width after an event rail (#2554).
+          ...(pos.width ? { left: pos.left, width: pos.width } : { left: pos.left === 2 ? 3 : pos.left, right: 3 }),
         }}
       />
     );

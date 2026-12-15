@@ -24,6 +24,7 @@ import { mobileCardReservedPx } from '../utils/cardSubtasks.js';
 import { cardShowsSubtasks, cardTitleClamp, mobileCardTitleLines, mobileTitleExtraPx } from '../utils/cardTitle.js';
 import { overnightSpillMinutes } from '@glance-apps/agenda-core';
 import { continuationLayoutRow } from '../utils/continuations.js';
+import EventRail from './EventRail.jsx';
 
 /**
  * The phone's timeline. JOBO on the phone (slice 8, docs/jobo-mobile.md)
@@ -510,8 +511,9 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                   </>
                 )}
                 <div data-swipe-container className="flex h-full items-start">
-                {/* Protruding drag tab — shown for own tasks, task-calendar items, and native calendar events */}
-                {(!isImported || task.isTaskCalendar || !!task.nativeEventId) && (
+                {/* Protruding drag tab — shown for own tasks, task-calendar items, and native calendar events
+                    (not on an event drawn as a rail, #2554: the strip is narrower than the tab) */}
+                {(!isImported || task.isTaskCalendar || !!task.nativeEventId) && !conflictPos.rail && (
                   <div
                     data-drag-handle
                     className={`${task.isTaskCalendar ? '' : task.color || ''} rounded-l-lg flex items-center pl-px cursor-grab active:opacity-70 text-white/70 flex-shrink-0 relative`}
@@ -538,7 +540,10 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                 {/* Flex wrapper: content fills full width */}
                 <div className="flex h-full">
                 <div className="flex-1 min-w-0 h-full">
-                {isCalendarEvent ? (
+                {isCalendarEvent && conflictPos.rail ? (
+                  // An event a task overlaps is a rail: its name down the strip (#2554).
+                  <EventRail task={task} />
+                ) : isCalendarEvent ? (
                   <div className="h-full px-2 py-1 flex flex-col justify-start text-white overflow-hidden">
                     <div className="flex items-start gap-1 min-w-0">
                       <span className="text-sm font-semibold truncate flex-1 min-w-0 leading-tight">
@@ -734,6 +739,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                 top={top}
                 height={height}
                 positionStyle={{ left: pos.left, right: pos.right, width: pos.width ?? undefined }}
+                rail={!!pos.rail}
                 variant="touch"
               />
             );

@@ -25,6 +25,7 @@ import useTimelineZoom from '../hooks/useTimelineZoom.js';
 import { getHGBarsForDate, isHGSessionReachable } from '../hooks/useHyperGlance.js';
 import { hexToRgba, frameColorBg, frameColorBorder } from '../utils/colorUtils.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
+import EventRail from './EventRail.jsx';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -426,11 +427,16 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
                 });
               }}
             >
-              <div className="flex items-center gap-0.5 text-white text-[11px] font-medium leading-tight px-1 py-0.5 min-w-0 overflow-hidden" style={zoom !== 1 ? { zoom } : undefined}>
-                {isRecurring && <Icons.RefreshCw size={8} className="shrink-0 opacity-70" />}
-                <span className="truncate min-w-0">{chipText}</span>
-                {chipTag && <span className="shrink-0 italic opacity-75">{chipTag}</span>}
-              </div>
+              {conflictPos.rail ? (
+                // An event a task overlaps is a rail: its name down the strip (#2554).
+                <EventRail task={task} />
+              ) : (
+                <div className="flex items-center gap-0.5 text-white text-[11px] font-medium leading-tight px-1 py-0.5 min-w-0 overflow-hidden" style={zoom !== 1 ? { zoom } : undefined}>
+                  {isRecurring && <Icons.RefreshCw size={8} className="shrink-0 opacity-70" />}
+                  <span className="truncate min-w-0">{chipText}</span>
+                  {chipTag && <span className="shrink-0 italic opacity-75">{chipTag}</span>}
+                </div>
+              )}
             </div>
           );
         })}
@@ -488,12 +494,14 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
               }}
             >
               <div className="absolute top-0 left-0 right-0 border-t-2 border-dashed border-white/60 pointer-events-none" />
+              {conflictPos.rail ? <EventRail task={task} /> : (
               <div className="flex items-center gap-0.5 text-white text-[11px] font-medium leading-tight px-1 py-0.5 min-w-0 overflow-hidden" style={zoom !== 1 ? { zoom } : undefined}>
                 <Icons.ChevronUp size={8} className="shrink-0 opacity-70" />
                 <span className={`truncate min-w-0 ${task.completed ? 'line-through' : ''}`}>{chipText}</span>
                 {chipTag && <span className="shrink-0 italic opacity-75">{chipTag}</span>}
                 {c.fromDate && <span className="shrink-0 opacity-75">{t('task.continuesFrom', { day: fromDayName(c.fromDate) })}</span>}
               </div>
+              )}
             </div>
           );
         })}

@@ -531,6 +531,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
                   width={taskWidth}
                   isNarrowWidth={isNarrowWidth}
                   zoom={zoom}
+                  rail={!!conflictPos.rail}
                   flipNotesPanel={(hours.length * hourHeight) - (top + height) < 200}
                 />
                 {clippedBottom && (
@@ -584,6 +585,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
                 top={slice.top}
                 height={slice.height}
                 positionStyle={{ left: pos.left, right: pos.right, width: pos.width }}
+                rail={!!pos.rail}
                 hourHeight={hourHeight}
                 zoom={zoom}
                 showHeader={!slice.clippedTop}
