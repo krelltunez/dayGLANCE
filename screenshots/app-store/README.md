@@ -61,9 +61,25 @@ built from:
 | `ja/content/` | the unframed renders | content-area sizes |
 
 Phone frames are named by the translator's caption number (01 glance, 02
-timeline, 03 month, 05 privacy, 06 inbox, 07 roadmap, 08 focus, 09 summary).
-04, the home-screen widget, is a device capture and has no Japanese version.
-Tablet frames carry captions 10, 12, 8 and 11; Mac frames are Mac captions 1 to 3.
+timeline, 03 month, 04 widget, 05 privacy, 06 inbox, 07 roadmap, 08 focus,
+09 summary). The Play phone set has no widget frame, as in English. Tablet
+frames carry captions 10, 12, 8 and 11; Mac frames are Mac captions 1 to 3.
+
+The widget frame (04) is a Home Screen capture, not a render:
+
+1. `DG_WIDGET_FLAGS="DIAL_PREVIEW" npm run ios`, then run the DayGlance scheme
+   on an iPhone Pro Max simulator (the framer expects 1320 x 2868).
+2. In the simulator's Settings, set the language to 日本語 and the region to
+   Japan.
+3. Add the Dial Preview widget (large) at the top of the first Home Screen
+   page; Edit Widget, Scenario "Screenshot day · ja (fixed 11:55)". It is
+   frozen at 11:55, so it can be shot at any hour.
+4. Save Screen (⌘S) and frame it:
+   `python3 scripts/frame-store-screenshots-ja.py widget <capture.png>`,
+   which keeps it as `ja/content/iphone-04-widget.png`.
+
+Its five bullet lines are not in the translator's file; the ones in
+`WIDGET_BULLETS` are drafts for the translator to check.
 
 To regenerate, with the dev server running and the GLANCE screenshot kit (v2.3)
 set up as its README says:
