@@ -35,10 +35,12 @@ import DayDialGeometry
 //                           10:00 and 12:30 for "Write API documentation"
 //                           with a live countdown and "then 1h 30m open".
 //     Screenshot day · ja   the same day with the titles and tags of the
-//                           Japanese demo data, for the Japanese listing.
-//                           Shoot it with the device or simulator in
-//                           Japanese: the strings around the titles are the
-//                           widget's own localisation.
+//                           Japanese demo data, for the Japanese listing,
+//                           frozen at 11:55 today (the English shot's
+//                           moment: 35 minutes left, then 1h 30m open), so
+//                           it can be shot at any hour. Shoot it with the
+//                           device or simulator in Japanese: the strings
+//                           around the titles are the widget's own.
 //
 // The corner reads the scenario, the face source and cold render time (face
 // scenarios), whether the date row is really Lora, and the rendering mode.
@@ -81,14 +83,14 @@ enum DialPreviewScenario: String, AppEnum, CaseIterable {
         .placeholder: "Placeholder",
         .noData: "No data",
         .screenshot: "Screenshot day (shoot 10:00–12:30)",
-        .screenshotJa: "Screenshot day · ja (shoot 10:00–12:30)",
+        .screenshotJa: "Screenshot day · ja (fixed 11:55)",
         .framesRunning: "Frames · task running",
         .framesOpen: "Frames · nothing running",
         .framesNested: "Frames · nested",
         .framesEmpty: "Frames · a frame at 0 %",
     ]
 
-    /// The App Store shot, in either language: live clock, no readout.
+    /// The App Store shot, in either language: no readout in the corner.
     var isScreenshot: Bool { self == .screenshot || self == .screenshotJa }
 
     var isFaceScenario: Bool {
@@ -145,7 +147,7 @@ struct DialPreviewProvider: AppIntentTimelineProvider {
         let entry = entry(for: scenario, size: context.displaySize)
         // The screenshot day follows the clock: keep the needle moving like
         // the real widget. Every other state is a frozen instant.
-        let policy: TimelineReloadPolicy = scenario.isScreenshot
+        let policy: TimelineReloadPolicy = scenario == .screenshot
             ? .after(Date().addingTimeInterval(15 * 60)) : .never
         return Timeline(entries: [entry], policy: policy)
     }
@@ -182,7 +184,7 @@ struct DialPreviewView: View {
                 }
             } else {
                 DayDialWidgetView(entry: DayDialEntry(date: entry.date, snapshot: entry.snapshot, isPlaceholder: entry.isPlaceholder),
-                                  liveCountdown: entry.scenario.isScreenshot)
+                                  liveCountdown: entry.scenario == .screenshot)
                 // The screenshot day is the store shot: no readout on it. Every
                 // other scenario keeps the corner, the only way to tell the
                 // face source, the date face and the rendering mode apart.
@@ -357,7 +359,7 @@ enum DialPreviewFixture {
             let now = Date()
             return State(snapshot: snapshot(date: isoDay(now), rows: screenshotDay, capturedAt: now), now: now)
         case .screenshotJa:
-            let now = Date()
+            let now = Calendar.current.date(bySettingHour: 11, minute: 55, second: 0, of: Date()) ?? Date()
             return State(snapshot: snapshot(date: isoDay(now), rows: screenshotDayJa, capturedAt: now), now: now)
         case .framesRunning:
             return framesState(rows: framesDay + [framesRunningRow], frames: framesDisjoint(adminSlots: [[840, 865], [1010, 1015]]), percent: 78)
