@@ -2254,7 +2254,9 @@
     "onHold": "Wstrzymane",
     "noOnHoldProjects": "Brak wstrzymanych projektów",
     "orderByDeadlineLabel": "Sortuj zadania według terminu",
-    "orderByDeadlineHint": "Niezaplanowane zadania z terminem są na początku, od najbliższego. Pozostałe zachowują kolejność, w jakiej je przeciągniesz."
+    "orderByDeadlineHint": "Niezaplanowane zadania z terminem są na początku, od najbliższego. Pozostałe zachowują kolejność, w jakiej je przeciągniesz.",
+    "todayProgress": "Dziś {{done}}/{{total}}",
+    "todayTime": "{{done}} z {{total}}"
   },
   "colors": {
     "gray": "Szary",

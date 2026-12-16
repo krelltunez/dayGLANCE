@@ -2154,7 +2154,9 @@
     "onHold": "En pause",
     "noOnHoldProjects": "Aucun projet en pause",
     "orderByDeadlineLabel": "Trier les tâches par échéance",
-    "orderByDeadlineHint": "Les tâches non planifiées avec une échéance passent en premier, la plus proche en tête. Les autres restent dans l’ordre où vous les faites glisser."
+    "orderByDeadlineHint": "Les tâches non planifiées avec une échéance passent en premier, la plus proche en tête. Les autres restent dans l’ordre où vous les faites glisser.",
+    "todayProgress": "Aujourd'hui {{done}}/{{total}}",
+    "todayTime": "{{done}} sur {{total}}"
   },
   "colors": {
     "gray": "Gris",

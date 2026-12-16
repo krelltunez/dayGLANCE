@@ -2154,7 +2154,9 @@
     "onHold": "En pausa",
     "noOnHoldProjects": "No hay proyectos en pausa",
     "orderByDeadlineLabel": "Ordenar tareas por fecha límite",
-    "orderByDeadlineHint": "Las tareas sin programar con fecha límite van primero, la más próxima arriba. El resto conserva el orden en que las arrastras."
+    "orderByDeadlineHint": "Las tareas sin programar con fecha límite van primero, la más próxima arriba. El resto conserva el orden en que las arrastras.",
+    "todayProgress": "Hoy {{done}}/{{total}}",
+    "todayTime": "{{done}} de {{total}}"
   },
   "colors": {
     "gray": "Gris",

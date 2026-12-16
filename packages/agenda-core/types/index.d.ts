@@ -88,6 +88,10 @@ export function projectProgressPercent(projectId: string, allTasks: unknown[]): 
 export function getProjectTotalDuration(projectId: string, allTasks: unknown[]): number;
 export function isProjectStalled(projectId: string, allTasks: unknown[], project: unknown, recurringTasks?: unknown[]): boolean;
 export function calculateGoalProgress(goalId: string, projects: unknown[], allTasks: unknown[]): number;
+export interface ProjectDayProgress { done: number; total: number; doneMinutes: number; totalMinutes: number; progress: number }
+export function projectDayProgress(
+  projectId: string, recurringTasks: unknown[], dateStr: string, isVisible?: (series: unknown) => boolean,
+): ProjectDayProgress | null;
 export const NOTE_BLOCK_KEY: string;
 export interface ProjectNoteBlock { kind: 'project'; status: string; goal?: string }
 export interface GoalNoteBlock { kind: 'goal'; status: string }

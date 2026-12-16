@@ -12,6 +12,8 @@ import { DayPlannerContext } from '../../context/DayPlannerContext.jsx';
 import { FeaturesContext } from '../../context/FeaturesContext.jsx';
 import { SyncContext } from '../../context/SyncContext.jsx';
 import GoalDashboard from './GoalDashboard.jsx';
+// The generator dates everything from today (scripts/gen-goals-space-test-data.mjs).
+import { dateToString } from '../../utils/taskUtils.js';
 
 // The Goals & Projects test fixture (docs/fixtures/goals-space-test-data.json,
 // made by scripts/gen-goals-space-test-data.mjs) is only useful while the app
@@ -39,7 +41,7 @@ const render = async (data, features = {}) => renderToStaticMarkup(
     <DayPlannerContext.Provider value={{
       tasks: data.tasks, unscheduledTasks: data.unscheduledTasks, recurringTasks: data.recurringTasks,
       setTasks: noop, setUnscheduledTasks: noop, reorderUnscheduledTasks: noop,
-      openMobileEditTask: noop, getTodayStr: () => data.exportedAt.slice(0, 10), currentTimeMinutes: 600,
+      openMobileEditTask: noop, getTodayStr: () => dateToString(new Date()), currentTimeMinutes: 600,
       showAddTask: false, setShowAddTask: noop, setShowNewTaskDeadlinePicker: noop,
       isMobile: false, isTablet: false, darkMode: false, use24HourClock: false,
       cardBg: 'bg-white', borderClass: 'border-stone-200', textPrimary: 'text-stone-900', textSecondary: 'text-stone-500', hoverBg: 'hover:bg-stone-100',
