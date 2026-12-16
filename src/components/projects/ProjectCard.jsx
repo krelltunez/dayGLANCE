@@ -21,7 +21,7 @@ import NotesSubtasksPanel from '../NotesSubtasksPanel.jsx';
 import DeadlinePickerPopover from '../DeadlinePickerPopover.jsx';
 import AddFromInbox from './AddFromInbox.jsx';
 import { renderTitle, hasNotesOrSubtasks, isLinkOnlyTask, openNoteAction, NoteIcon, noteActionTarget } from '../../utils/textFormatting.jsx';
-import { dateToString, extractWikilinks, completionTimestamp, formatDeadlineDate } from '../../utils/taskUtils.js';
+import { dateToString, extractWikilinks, completionTimestamp, formatDeadlineDate, getRecurrenceLabel } from '../../utils/taskUtils.js';
 import { getNextOccurrence } from '../../utils/recurrenceEngine.js';
 import { getActiveHGInstance } from '../../hooks/useHyperGlance.js';
 import { noteLinkOf } from '../../utils/obsidianProjectNotes.js';
@@ -29,6 +29,7 @@ import { sortByProjectOrder, applyProjectReorder, orderProjectTasks, draggablePr
 import { beginLongPressReorder, isLongPressRowDevice } from '../../utils/longPressReorder.js';
 import { formatLocalizedDate } from '../../utils/localeFormatting.js';
 import { projectTaskFields } from '../../utils/projectTaskDefaults.js';
+import { repeatingProjectSeries, projectRecurrenceOf } from '../../utils/repeatingProject.js';
 import { hyperGlanceRuns, isOnHold } from '../../utils/projectStatus.js';
 import { readDefaultTaskDuration } from '../../utils/defaultTaskDuration.js';
 import { reopenTask } from '../../utils/referentialIntegrity.js';
@@ -82,7 +83,7 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
   const {
     tasks, setTasks,
     unscheduledTasks, setUnscheduledTasks, reorderUnscheduledTasks,
-    recurringTasks,
+    recurringTasks, setRecurringTasks,
     openMobileEditTask,
     getTodayStr, currentTimeMinutes, currentTime,
     darkMode, isMobile, isTablet, use24HourClock,
@@ -193,6 +194,7 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
     ? projectTargetDateInfo(project, getTodayStr ? getTodayStr() : dateToString(new Date()))
     : null;
   const showTargetDate = hasTargetDate && !!targetDateInfo;
+  const projectCadence = project.status !== 'completed' ? projectRecurrenceOf(project) : null;
   // Eyeball toggle (standalone cards only): hides task count, progress bars,
   // and completed tasks. Persisted on the project so it syncs and survives reloads.
   const detailsHidden = !parentGoal && !!project.detailsHidden;
@@ -368,19 +370,26 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
     e.preventDefault();
     const title = quickAddTitle.trim();
     if (!title) return;
-    const newTask = {
-      id: crypto.randomUUID(),
-      projectOrder: topProjectOrder(projectUnscheduled),
-      // Title (with the default tags), colour, duration, notes, checklist and
-      // users: what the project gives a new task (utils/projectTaskDefaults.js).
-      ...projectTaskFields(project, parentGoal, { title }, { defaultDuration: readDefaultTaskDuration() }),
-      completed: false,
-      isAllDay: false,
-      priority: 0,
-      projectId: project.id,
-      lastModified: new Date().toISOString(),
-    };
-    setUnscheduledTasks(prev => [...prev, newTask]);
+    // Title (with the default tags), colour, duration, notes, checklist and
+    // users: what the project gives a new task (utils/projectTaskDefaults.js).
+    const fields = projectTaskFields(project, parentGoal, { title }, { defaultDuration: readDefaultTaskDuration() });
+    // In a repeating project it is a series on the project's cadence
+    // (utils/repeatingProject.js).
+    const series = repeatingProjectSeries(project, fields, { todayStr });
+    if (series) {
+      setRecurringTasks(prev => [...prev, series]);
+    } else {
+      setUnscheduledTasks(prev => [...prev, {
+        id: crypto.randomUUID(),
+        projectOrder: topProjectOrder(projectUnscheduled),
+        ...fields,
+        completed: false,
+        isAllDay: false,
+        priority: 0,
+        projectId: project.id,
+        lastModified: new Date().toISOString(),
+      }]);
+    }
     setQuickAddTitle('');
     setShowQuickAdd(false);
   };
@@ -583,6 +592,17 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
               >
                 <Calendar size={9} />
                 {formatDeadlineDate(project.targetDate)}
+              </span>
+            )}
+            {/* A repeating project's cadence (utils/repeatingProject.js),
+                which new tasks in it take. */}
+            {projectCadence && (
+              <span
+                data-project-repeat
+                className={`flex items-center gap-0.5 text-[10px] py-0.5 font-medium whitespace-nowrap ${textSecondary} opacity-70`}
+              >
+                <Repeat size={9} />
+                {getRecurrenceLabel(projectCadence, t, locale)}
               </span>
             )}
           </div>

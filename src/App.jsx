@@ -86,6 +86,7 @@ import { recordLoadFailure } from './utils/loadFailures.js';
 import { renameFromMenu, selectTitleWhenReady } from './utils/taskMenuRename.js';
 import { detachDeletedProject, reparentDeletedGoal, clearDeletedMemberRefs } from './utils/deleteCascade.js';
 import useArchiveCascade from './hooks/useArchiveCascade.js';
+import useRepeatingProjectUpdate from './hooks/useRepeatingProjectUpdate.js';
 import { parseICS, parseDatetime, filterByDateWindow, expandMultiDayEvent } from './utils/icsParser.js';
 import { absorbCalendarDays, readCalendarProjectionCache, writeCalendarProjectionCache } from './utils/calendarProjectionCache.js';
 import { ICS_CALENDARS_KEY, loadIcsCalendars, hasActiveIcsCalendars, stripIcsCalendarCredentials, applyRemoteIcsCalendars, PRIMARY_CAL_META_KEY, defaultPrimaryCalendarMeta, injectPrimaryStub, splitPrimaryStub } from './utils/icsFeedSync.js';
@@ -1329,10 +1330,13 @@ const DayPlanner = () => {
   } = useGoalsProjects();
   // Archive/restore cascades to the rows under a project or goal, and restore
   // puts back exactly what the archive changed (#2260, hooks/useArchiveCascade.js).
-  const { updateProject, updateGoal } = useArchiveCascade({
+  const { updateProject: updateProjectCascaded, updateGoal } = useArchiveCascade({
     projects, goals, tasksLiveRef, unscheduledLiveRef,
     updateProjectEntity, updateGoalEntity, setTasks, setUnscheduledTasks, setProjects,
   });
+  // A repeating project's new cadence moves the series that follow it
+  // (utils/repeatingProject.js).
+  const updateProject = useRepeatingProjectUpdate({ projects, updateProject: updateProjectCascaded, setRecurringTasks });
   // Deleting a project/goal must also clean the rows that point at it, or they
   // become invisible: a task keeps its projectId and the Inbox treats it as a
   // project task; a project keeps its goalId and belongs to neither the goal's

@@ -2256,7 +2256,10 @@
     "orderByDeadlineLabel": "Sortuj zadania według terminu",
     "orderByDeadlineHint": "Niezaplanowane zadania z terminem są na początku, od najbliższego. Pozostałe zachowują kolejność, w jakiej je przeciągniesz.",
     "todayProgress": "Dziś {{done}}/{{total}}",
-    "todayTime": "{{done}} z {{total}}"
+    "todayTime": "{{done}} z {{total}}",
+    "repeatLabel": "Powtarzaj",
+    "repeatStart": "Pierwszy dzień",
+    "repeatHint": "Zadania dodane do tego projektu powtarzają się w tym rytmie, przez cały dzień. Zmiana przesuwa zadania, które za nim podążają; zadania już tu obecne pozostają bez zmian."
   },
   "colors": {
     "gray": "Szary",

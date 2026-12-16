@@ -2156,7 +2156,10 @@
     "orderByDeadlineLabel": "タスクを期限順に並べる",
     "orderByDeadlineHint": "期限のある予定なしのタスクが、期限の近い順に先頭に並びます。残りは、ドラッグした順に並びます。",
     "todayProgress": "今日 {{done}}/{{total}}",
-    "todayTime": "{{total}}中 {{done}}"
+    "todayTime": "{{total}}中 {{done}}",
+    "repeatLabel": "繰り返し",
+    "repeatStart": "初日",
+    "repeatHint": "このプロジェクトに追加したタスクは、この周期で終日として繰り返されます。変更すると、この周期に沿うタスクも移動します。既存のタスクはそのままです。"
   },
   "colors": {
     "gray": "グレー",

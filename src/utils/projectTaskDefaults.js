@@ -35,6 +35,7 @@
 import { getProjectColor } from './colorUtils.js';
 import { ENERGY_EFFORT, ENERGY_RESTORE } from './energyAxis.js';
 import { extractTags, tagsIn } from './taskUtils.js';
+import { projectRecurrenceOf, firstCadenceDate } from './repeatingProject.js';
 
 export const DEFAULT_TASK_DURATION = 30;
 const MAX_DURATION = 24 * 60;
@@ -165,7 +166,7 @@ const sameTitles = (subtasks = [], titles = []) =>
  *
  * Colour and users are not here: the field sets those as it always has.
  */
-export function draftWithProjectDefaults(draft, from, to, { newId, defaultDuration } = {}) {
+export function draftWithProjectDefaults(draft, from, to, { newId, defaultDuration, dateStr } = {}) {
   const was = taskDefaultsOf(from);
   const next = taskDefaultsOf(to);
   const out = { ...draft };
@@ -199,7 +200,38 @@ export function draftWithProjectDefaults(draft, from, to, { newId, defaultDurati
   const stale = (was.tags || []).filter((tag) => !keep.has(tag.toLowerCase()));
   const title = withTags(withoutTrailingTags(draft.title || '', stale), next.tags);
   if (title !== (draft.title || '')) out.title = title;
+
+  Object.assign(out, cadenceFields(draft, from, to, dateStr));
   return out;
+}
+
+const patternOf = (rec) => {
+  if (!rec) return null;
+  const { startDate: _s, endDate: _e, maxOccurrences: _m, ...pattern } = rec;
+  return pattern;
+};
+const samePattern = (a, b) => JSON.stringify(patternOf(a)) === JSON.stringify(patternOf(b));
+
+/**
+ * A repeating project's cadence on the draft (utils/repeatingProject.js), by
+ * the rule of the other defaults: only while the draft's Repeat is still what
+ * the last project gave it. A repeating project makes the draft an all-day
+ * series starting on the cadence's first day from the draft's date
+ * (`dateStr`); leaving it takes both back.
+ */
+function cadenceFields(draft, from, to, dateStr) {
+  const was = projectRecurrenceOf(from);
+  const next = projectRecurrenceOf(to);
+  if (!samePattern(draft.recurrence || null, was) || samePattern(was, next)) return {};
+  if (!next) return { recurrence: null, ...(was && draft.isAllDay ? { isAllDay: false } : {}) };
+  const { startDate: _anchor, ...pattern } = next;
+  const from_ = draft.date || dateStr;
+  return {
+    recurrence: pattern,
+    isAllDay: true,
+    keepUnscheduled: false,
+    ...(from_ ? { date: firstCadenceDate(next, from_) } : {}),
+  };
 }
 
 // ─── Goal and area defaults: seeding new projects ────────────────────────────

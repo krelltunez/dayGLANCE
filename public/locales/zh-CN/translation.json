@@ -2150,7 +2150,10 @@
     "orderByDeadlineLabel": "按截止日期排列任务",
     "orderByDeadlineHint": "有截止日期的未排程任务排在前面，最近的在最上；其余任务保持你拖动的顺序。",
     "todayProgress": "今天 {{done}}/{{total}}",
-    "todayTime": "{{done}} / {{total}}"
+    "todayTime": "{{done}} / {{total}}",
+    "repeatLabel": "重复",
+    "repeatStart": "第一天",
+    "repeatHint": "添加到此项目的任务按此周期重复，全天。更改周期会移动遵循它的任务；已有任务保持不变。"
   },
   "colors": {
     "gray": "灰色",

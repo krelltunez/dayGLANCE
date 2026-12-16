@@ -47,6 +47,7 @@ import { sortByProjectOrder, sortProjectInbox, draggableProjectTasks, dragReorde
 import { readRetiredTaskIds } from '../../utils/retiredTaskIds.js';
 import { keyboardSheet } from '../../utils/keyboardInset.js';
 import { projectTaskFields } from '../../utils/projectTaskDefaults.js';
+import { repeatingProjectSeries } from '../../utils/repeatingProject.js';
 import { readDefaultTaskDuration } from '../../utils/defaultTaskDuration.js';
 
 /**
@@ -60,7 +61,7 @@ const ProjectPlanner = ({ project, onClose, initialHyperglanceOpen = false }) =>
     isMobile, isTablet, isLandscape,
     darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg,
     tasks, unscheduledTasks, setUnscheduledTasks, reorderUnscheduledTasks,
-    recurringTasks,
+    recurringTasks, setRecurringTasks, getTodayStr,
     openMobileEditTask, scheduleTaskAtNextSlot, showAddTask,
   } = useDayPlannerCtx();
   const { goals, updateProject, isVisibleForUser } = useFeaturesCtx();
@@ -392,6 +393,18 @@ const ProjectPlanner = ({ project, onClose, initialHyperglanceOpen = false }) =>
     e.preventDefault();
     const title = quickAddTitle.trim();
     if (!title) return;
+    // In a repeating project it is a series on the project's cadence
+    // (utils/repeatingProject.js), which the Repeating list shows.
+    const series = repeatingProjectSeries(
+      project,
+      projectTaskFields(project, parentGoal, { title }, { defaultDuration: readDefaultTaskDuration() }),
+      { todayStr: getTodayStr ? getTodayStr() : dateToString(new Date()) },
+    );
+    if (series) {
+      setRecurringTasks(prev => [...prev, series]);
+      setQuickAddTitle('');
+      return;
+    }
     const id = crypto.randomUUID();
     const projectOrder = topProjectOrder(projectInbox());
     setUnscheduledTasks(prev => [...prev, {

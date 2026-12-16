@@ -2156,7 +2156,10 @@
     "orderByDeadlineLabel": "Order tasks by deadline",
     "orderByDeadlineHint": "Unscheduled tasks with a deadline come first, soonest first. The rest stay in the order you drag them into.",
     "todayProgress": "Today {{done}}/{{total}}",
-    "todayTime": "{{done}} of {{total}}"
+    "todayTime": "{{done}} of {{total}}",
+    "repeatLabel": "Repeat",
+    "repeatStart": "First day",
+    "repeatHint": "Tasks added to this project repeat on this cadence, all day. Changing it moves the tasks that follow it; tasks already here stay as they are."
   },
   "colors": {
     "gray": "Gray",

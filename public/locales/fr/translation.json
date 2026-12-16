@@ -2156,7 +2156,10 @@
     "orderByDeadlineLabel": "Trier les tâches par échéance",
     "orderByDeadlineHint": "Les tâches non planifiées avec une échéance passent en premier, la plus proche en tête. Les autres restent dans l’ordre où vous les faites glisser.",
     "todayProgress": "Aujourd'hui {{done}}/{{total}}",
-    "todayTime": "{{done}} sur {{total}}"
+    "todayTime": "{{done}} sur {{total}}",
+    "repeatLabel": "Répéter",
+    "repeatStart": "Premier jour",
+    "repeatHint": "Les tâches ajoutées à ce projet se répètent à ce rythme, toute la journée. Le modifier déplace les tâches qui le suivent ; celles déjà présentes restent telles quelles."
   },
   "colors": {
     "gray": "Gris",

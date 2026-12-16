@@ -2156,7 +2156,10 @@
     "orderByDeadlineLabel": "Ordenar tareas por fecha límite",
     "orderByDeadlineHint": "Las tareas sin programar con fecha límite van primero, la más próxima arriba. El resto conserva el orden en que las arrastras.",
     "todayProgress": "Hoy {{done}}/{{total}}",
-    "todayTime": "{{done}} de {{total}}"
+    "todayTime": "{{done}} de {{total}}",
+    "repeatLabel": "Repetir",
+    "repeatStart": "Primer día",
+    "repeatHint": "Las tareas que añadas a este proyecto se repiten con esta frecuencia, todo el día. Cambiarla mueve las tareas que la siguen; las que ya están se quedan como están."
   },
   "colors": {
     "gray": "Gris",

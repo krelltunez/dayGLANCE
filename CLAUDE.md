@@ -443,6 +443,27 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
   through the merge; per key the newer stamp wins, a skip on a tie. Every
   merge and write prunes at one fixed window (`SKIPPED_EVENT_RETENTION_DAYS`).
 
+# Repeating projects
+
+A project can carry a cadence, `project.recurrence` (a task's recurrence
+shape, its `startDate` the project's anchor). The rules are one pure module,
+`src/utils/repeatingProject.js`:
+
+- **The project does not repeat; its tasks do.** A task added to a repeating
+  project (the card's and the Planner's quick-add, the task form through
+  `draftWithProjectDefaults`) is an ordinary all-day series on the cadence,
+  from its first day on or after the day it is made. No field is added to a
+  task, and the project's field travels with the project row, which both
+  tiers carry whole on its `updatedAt`.
+- **Copy at creation, as for the other project defaults.** Turning repeat on
+  leaves the project's one-off tasks as they are; turning it off leaves its
+  series as they are.
+- **A cadence change moves only the series that follow it**
+  (`retimedProjectSeries`, through `useRepeatingProjectUpdate`, which App
+  wraps around `updateProject`): the project's own, not archived, on the old
+  pattern and phase. It is written as the task editor writes a pattern edit
+  to a whole series (`editedSeriesStart`); a series keeps its own end.
+
 # Daily notes storage
 
 Daily notes live in IndexedDB, one row per date (`src/utils/dailyNotesStore.js`,

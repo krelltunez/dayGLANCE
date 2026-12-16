@@ -2156,7 +2156,10 @@
     "orderByDeadlineLabel": "Ordenar tarefas por prazo",
     "orderByDeadlineHint": "As tarefas não agendadas com prazo vêm primeiro, a mais próxima no topo. As demais ficam na ordem em que você as arrasta.",
     "todayProgress": "Hoje {{done}}/{{total}}",
-    "todayTime": "{{done}} de {{total}}"
+    "todayTime": "{{done}} de {{total}}",
+    "repeatLabel": "Repetir",
+    "repeatStart": "Primeiro dia",
+    "repeatHint": "As tarefas adicionadas a este projeto se repetem nesta frequência, o dia todo. Alterá-la move as tarefas que a seguem; as que já estão aqui ficam como estão."
   },
   "colors": {
     "gray": "Cinza",

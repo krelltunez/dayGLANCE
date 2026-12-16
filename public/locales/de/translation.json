@@ -2156,7 +2156,10 @@
     "orderByDeadlineLabel": "Aufgaben nach Frist ordnen",
     "orderByDeadlineHint": "Ungeplante Aufgaben mit Frist stehen zuerst, die nächste Frist oben. Die übrigen bleiben in der Reihenfolge, in die du sie ziehst.",
     "todayProgress": "Heute {{done}}/{{total}}",
-    "todayTime": "{{done}} von {{total}}"
+    "todayTime": "{{done}} von {{total}}",
+    "repeatLabel": "Wiederholen",
+    "repeatStart": "Erster Tag",
+    "repeatHint": "Neue Aufgaben in diesem Projekt wiederholen sich in diesem Rhythmus, ganztägig. Eine Änderung verschiebt die Aufgaben, die ihm folgen; bestehende Aufgaben bleiben, wie sie sind."
   },
   "colors": {
     "gray": "Grau",
