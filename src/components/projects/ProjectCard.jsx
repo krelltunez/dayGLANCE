@@ -17,6 +17,8 @@ import { isProjectFlaggedStalled } from '../../utils/stalledBadge.js';
 import { TAILWIND_TO_HEX, hexToRgba, getProjectColor } from '../../utils/colorUtils.js';
 import ProjectProgress from './ProjectProgress.jsx';
 import RecurringSeriesRow from './RecurringSeriesRow.jsx';
+import { ROW_CHECK_SLOT, ROW_ICON_BOX, ROW_GRIP_SLOT } from './taskRowSlots.js';
+import { seriesInstance } from '../../utils/seriesInstance.js';
 import NotesSubtasksPanel from '../NotesSubtasksPanel.jsx';
 import DeadlinePickerPopover from '../DeadlinePickerPopover.jsx';
 import AddFromInbox from './AddFromInbox.jsx';
@@ -258,7 +260,47 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
     : allProjectDisplayTasks;
   const hasMore = displayableTasks.length > VISIBLE_COUNT;
   const visibleTasks = tasksExpanded ? displayableTasks : displayableTasks.slice(0, VISIBLE_COUNT);
-  const expandedTask = allProjectDisplayTasks.find(t => t.id === expandedNotesTaskId) ?? null;
+  // Repeating rows open the same notes panel, on today's occurrence: its id
+  // routes the notes and checklist actions to the series.
+  const seriesInstances = projectRecurring.map(template => seriesInstance(template, todayStr).instance);
+  const expandedTask = allProjectDisplayTasks.find(t => t.id === expandedNotesTaskId)
+    ?? seriesInstances.find(t => t.id === expandedNotesTaskId)
+    ?? null;
+
+  // The notes column (taskRowSlots.js): on every row, repeating ones too.
+  const notesButton = (task) => (
+    <button
+      data-row-notes
+      onMouseDown={() => {
+        if (isLinkOnlyTask(task)) {
+          longPressTriggeredRef.current = false;
+          longPressTimerRef.current = setTimeout(() => {
+            longPressTriggeredRef.current = true;
+            setExpandedNotesTaskId(prev => prev === task.id ? null : task.id);
+          }, 500);
+        }
+      }}
+      onMouseUp={() => { if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current); }}
+      onMouseLeave={() => { if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current); }}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (isLinkOnlyTask(task)) {
+          if (!longPressTriggeredRef.current) {
+            openNoteAction(task);
+          }
+          longPressTriggeredRef.current = false;
+        } else {
+          setExpandedNotesTaskId(prev => prev === task.id ? null : task.id);
+        }
+      }}
+      className={`notes-toggle-button ${ROW_ICON_BOX} rounded transition-colors ${hoverBg} ${
+        hasNotesOrSubtasks(task) || extractWikilinks(task.title).length > 0 ? `${textSecondary} opacity-70` : `${textSecondary} opacity-25`
+      }`}
+      title={isLinkOnlyTask(task) ? `${noteActionTarget(task)} (${t('common.edit')})` : t('sched.notesSubtasks')}
+    >
+      <NoteIcon task={task} size={10} />
+    </button>
+  );
 
   // ── Drag-to-reorder ────────────────────────────────────────────────────────
   const handleDragStart = (e, idx) => {
@@ -760,7 +802,7 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
                 >
                   <button
                     onClick={() => toggleTaskComplete(task.id)}
-                    className="flex items-center justify-center flex-shrink-0 pl-1.5 pr-2 py-1.5"
+                    className={ROW_CHECK_SLOT}
                     aria-label={task.completed ? t('sched.markIncomplete') : t('sched.markComplete')}
                   >
                     {task.completed
@@ -772,94 +814,73 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
                     onClick={() => openMobileEditTask?.(task, false)}
                     className="flex items-center gap-1 flex-1 min-w-0 py-1.5"
                   >
-                    <span className={`text-xs flex-1 min-w-0 truncate text-left ${
+                    <span data-row-title className={`text-xs flex-1 min-w-0 truncate text-left ${
                       task.completed ? `line-through opacity-40 ${textSecondary}` : textSecondary
                     }`}>
                       {renderTitle(task.title)}
                     </span>
                   </button>
-                  {/* Notes / link icon */}
-                  <button
-                    onMouseDown={() => {
-                      if (isLinkOnlyTask(task)) {
-                        longPressTriggeredRef.current = false;
-                        longPressTimerRef.current = setTimeout(() => {
-                          longPressTriggeredRef.current = true;
-                          setExpandedNotesTaskId(prev => prev === task.id ? null : task.id);
-                        }, 500);
-                      }
-                    }}
-                    onMouseUp={() => { if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current); }}
-                    onMouseLeave={() => { if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current); }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (isLinkOnlyTask(task)) {
-                        if (!longPressTriggeredRef.current) {
-                          openNoteAction(task);
-                        }
-                        longPressTriggeredRef.current = false;
-                      } else {
-                        setExpandedNotesTaskId(prev => prev === task.id ? null : task.id);
-                      }
-                    }}
-                    className={`notes-toggle-button flex-shrink-0 p-1 rounded transition-colors ${hoverBg} ${
-                      hasNotesOrSubtasks(task) || extractWikilinks(task.title).length > 0 ? `${textSecondary} opacity-70` : `${textSecondary} opacity-25`
-                    }`}
-                    title={isLinkOnlyTask(task) ? `${noteActionTarget(task)} (${t('common.edit')})` : t('sched.notesSubtasks')}
-                  >
-                    <NoteIcon task={task} size={10} />
-                  </button>
-                  {/* Deadline — unscheduled project tasks are inbox tasks, so
-                      this is the inbox's deadline button and picker. */}
-                  {!scheduled && !task.completed && (
-                    <div className="deadline-picker-container relative flex-shrink-0">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowDeadlinePicker(showDeadlinePicker === task.id ? null : task.id);
-                        }}
-                        // A deadline behind us wears the strip's overdue red
-                        // (its token and its check, utils/projectDeadlineStrip.js);
-                        // today's and later ones keep the blue.
-                        data-deadline-overdue={isDeadlineOverdue(task.deadline, deadlineTodayStr) ? 'true' : undefined}
-                        className={`flex items-center gap-1 p-1 rounded transition-colors ${hoverBg} ${
-                          isDeadlineOverdue(task.deadline, deadlineTodayStr) ? DEADLINE_URGENT_TEXT_CLASS
-                            : task.deadline ? (darkMode ? 'text-blue-400' : 'text-blue-600') : `${textSecondary} opacity-40`
-                        }`}
-                        title={task.deadline
-                          ? t('task.deadlineWithDate', { date: formatDeadlineDate(task.deadline), defaultValue: 'Deadline: {{date}}' })
-                          : t('task.setDeadline', { defaultValue: 'Set deadline' })}
+                  {/* The status column (taskRowSlots.js): one icon in the same
+                      place on every row, anything wider to its left. */}
+                  <span data-row-status className="flex items-center flex-shrink-0">
+                    {/* Deadline — unscheduled project tasks are inbox tasks, so
+                        this is the inbox's deadline button and picker. Its date
+                        is to the left of the icon, so it never moves the notes
+                        and grip columns. */}
+                    {!scheduled && !task.completed && (
+                      <div className="deadline-picker-container relative flex-shrink-0">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowDeadlinePicker(showDeadlinePicker === task.id ? null : task.id);
+                          }}
+                          // A deadline behind us wears the strip's overdue red
+                          // (its token and its check, utils/projectDeadlineStrip.js);
+                          // today's and later ones keep the blue.
+                          data-deadline-overdue={isDeadlineOverdue(task.deadline, deadlineTodayStr) ? 'true' : undefined}
+                          className={`flex items-center rounded transition-colors ${hoverBg} ${
+                            isDeadlineOverdue(task.deadline, deadlineTodayStr) ? DEADLINE_URGENT_TEXT_CLASS
+                              : task.deadline ? (darkMode ? 'text-blue-400' : 'text-blue-600') : `${textSecondary} opacity-40`
+                          }`}
+                          title={task.deadline
+                            ? t('task.deadlineWithDate', { date: formatDeadlineDate(task.deadline), defaultValue: 'Deadline: {{date}}' })
+                            : t('task.setDeadline', { defaultValue: 'Set deadline' })}
+                        >
+                          {task.deadline && <span className="pl-1 text-[10px] font-medium whitespace-nowrap">{formatDeadlineDate(task.deadline)}</span>}
+                          <span data-row-status-icon className={ROW_ICON_BOX}><Calendar size={10} /></span>
+                        </button>
+                        {showDeadlinePicker === task.id && (
+                          <DeadlinePickerPopover
+                            portal
+                            taskId={task.id}
+                            currentDeadline={task.deadline}
+                            onClose={() => setShowDeadlinePicker(null)}
+                          />
+                        )}
+                      </div>
+                    )}
+                    {/* Scheduled marker. It is NOT a control, and it must not be
+                        mistaken for the dimmed deadline button that unscheduled
+                        rows carry in the same slot, so it uses a clock rather
+                        than a calendar and says what it means on hover (#2116
+                        review). */}
+                    {scheduled && (
+                      <div
+                        className={`${ROW_ICON_BOX} ${textSecondary} opacity-40`}
+                        title={t('planner.scheduled', 'Scheduled')}
+                        aria-label={t('planner.scheduled', 'Scheduled')}
+                        role="img"
+                        data-scheduled-marker
+                        data-row-status-icon
                       >
-                        <Calendar size={10} />
-                        {task.deadline && <span className="text-[10px] font-medium whitespace-nowrap">{formatDeadlineDate(task.deadline)}</span>}
-                      </button>
-                      {showDeadlinePicker === task.id && (
-                        <DeadlinePickerPopover
-                          portal
-                          taskId={task.id}
-                          currentDeadline={task.deadline}
-                          onClose={() => setShowDeadlinePicker(null)}
-                        />
-                      )}
-                    </div>
-                  )}
-                  {/* Scheduled marker — w-5 h-5 matches drag handle (p-1 + size-12)
-                      footprint exactly. It is NOT a control, and it must not be
-                      mistaken for the dimmed deadline button that unscheduled
-                      rows carry in the same slot, so it uses a clock rather than
-                      a calendar and says what it means on hover (#2116 review). */}
-                  {scheduled && (
-                    <div
-                      className={`flex-shrink-0 w-5 h-5 flex items-center justify-center ${textSecondary} opacity-40`}
-                      title={t('planner.scheduled', 'Scheduled')}
-                      aria-label={t('planner.scheduled', 'Scheduled')}
-                      role="img"
-                      data-scheduled-marker
-                    >
-                      <Clock size={10} />
-                    </div>
-                  )}
-                  {draggable && (
+                        <Clock size={10} />
+                      </div>
+                    )}
+                    {/* A done unscheduled task has no status: its place stays. */}
+                    {!scheduled && task.completed && <span data-row-status-icon className={ROW_ICON_BOX} aria-hidden="true" />}
+                  </span>
+                  {notesButton(task)}
+                  {draggable ? (
                     // iOS-only drag source. On iOS the row can't be draggable (it
                     // starves the touch listeners), so the grip carries the drag and
                     // the touch path; data-drag-handle + select-none apply the iOS
@@ -873,13 +894,17 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
                       onDragStart={IS_IOS ? e => handleDragStart(e, incompleteUnscheduledIdx) : undefined}
                       onDragEnd={IS_IOS ? handleDragEnd : undefined}
                       onTouchStart={IS_IOS ? e => handleGripTouchStart(e, incompleteUnscheduledIdx) : undefined}
-                      className={`flex-shrink-0 p-2 -my-1 cursor-grab active:cursor-grabbing touch-none select-none ${textSecondary} opacity-30`}
+                      className={`${ROW_GRIP_SLOT} cursor-grab active:cursor-grabbing touch-none select-none ${textSecondary} opacity-30`}
                       aria-label={t('sched.dragToReorder')}
                     >
                       <GripVertical size={12} />
                     </div>
+                  ) : (
+                    // A row with no grip keeps its width, so the columns stay
+                    // put. `data-no-grip` marks the one the deadline order holds
+                    // in place (an open dated task), as the Planner does.
+                    <div className={ROW_GRIP_SLOT} data-no-grip={heldByDeadline ? '' : undefined} aria-hidden="true"><div className="w-3 h-3" /></div>
                   )}
-                  {heldByDeadline && <div className="flex-shrink-0 p-2 -my-1" data-no-grip aria-hidden="true"><div className="w-3 h-3" /></div>}
                 </div>
               );
             })}
@@ -906,8 +931,14 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
         {/* Recurring series — one row per template, never per occurrence */}
         {projectRecurring.length > 0 && (
           <div className={`flex flex-col gap-0.5 ${displayableTasks.length > 0 ? 'pt-1' : `pt-2 border-t ${borderClass}`}`}>
-            {projectRecurring.map(template => (
-              <RecurringSeriesRow key={template.id} template={template} projectHex={projectHex} />
+            {projectRecurring.map((template, i) => (
+              <RecurringSeriesRow
+                key={template.id}
+                template={template}
+                projectHex={projectHex}
+                notes={notesButton(seriesInstances[i])}
+                reserveGrip
+              />
             ))}
           </div>
         )}

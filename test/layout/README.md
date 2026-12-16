@@ -38,6 +38,13 @@ harness at that one: `LAYOUT_PORT=5173 npm run test:layout`.
   DAY and WEEK on the desktop and on the phone's timeline, alone and as a
   rail under a task. The hatch must cover the event's card whole and the
   title be struck through (`src/components/SkippedEventOverlay.jsx`, #2554).
+- **`projectCardRows.layout.js`**: a project card holding every kind of task
+  row (open, with a deadline, done, dated, repeating today, repeating another
+  day with a time), on the phone and the desktop. Its title, status icon,
+  notes button and grip slot must each be one column down the list, whatever
+  the row carries (`src/components/projects/taskRowSlots.js`). And the
+  PLANNER must draw a repeating task as the SCHED card the tasks around it
+  are, in their column and at their size.
 
 The first two were found in a store screenshot pass, by looking at the renders, and
 neither is specific to the language that showed them: the axis overlapped in
