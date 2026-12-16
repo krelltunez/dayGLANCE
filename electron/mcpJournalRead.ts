@@ -115,9 +115,9 @@ export function describeUndoOp(op: UndoOp, timeZone: string): JournalDescription
       return { ids: { task_id: String(op.taskId) } };
     case 'restore_unscheduled': {
       // schedule_task: the task left the inbox for a date and time, and the
-      // by-design strip dropped its priority and deadline when it had them
-      // (the rule of scheduleDroppedFields in src/utils/mcpWriteModel.js:
-      // priority 0 is "no priority", so nothing was dropped). Its duration
+      // by-design strip dropped its priority when it had one (the rule of
+      // scheduleDroppedFields in src/utils/mcpWriteModel.js: priority 0 is
+      // "no priority", so nothing was dropped). Its deadline is kept (#2553). Its duration
       // may or may not have changed, which the op cannot tell, so it is not
       // claimed.
       const task: Record<string, unknown> = isRecord(op.beforeTask) ? op.beforeTask : {};
@@ -126,7 +126,6 @@ export function describeUndoOp(op: UndoOp, timeZone: string): JournalDescription
         { field: 'start_time', before: task.isAllDay ? null : textOrNull(task.startTime) },
       ];
       if (typeof task.priority === 'number' && task.priority > 0) changes.push({ field: 'priority', before: task.priority });
-      if (task.deadline) changes.push({ field: 'deadline', before: textOrNull(task.deadline) });
       return { ids: { task_id: String(op.taskId) }, changes };
     }
     case 'restore_block_fields': {

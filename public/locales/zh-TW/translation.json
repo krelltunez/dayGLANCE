@@ -3067,7 +3067,6 @@
       "toInbox": "已將「{{title}}」移至收件匣",
       "toBucket": "已將「{{title}}」移至願望清單",
       "scheduled": "已排程「{{title}}」",
-      "scheduledDroppedDeadline": "已排程「{{title}}」（已移除期限）",
       "postponed": "已將「{{title}}」延後到明天",
       "deadlineSet": "已為「{{title}}」設定期限",
       "deadlinePostponed": "已將「{{title}}」的期限移到 {{date}}",

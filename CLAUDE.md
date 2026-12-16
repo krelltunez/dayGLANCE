@@ -443,6 +443,26 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
   through the merge; per key the newer stamp wins, a skip on a tie. Every
   merge and write prunes at one fixed window (`SKIPPED_EVENT_RETENTION_DAYS`).
 
+# Deadlines on scheduled tasks
+
+A deadline belongs to the work, not to where the task sits (#2553):
+
+- **Scheduling keeps the deadline and hides it.** Every path that schedules
+  an Inbox task drops its priority (inbox-only) and keeps its deadline: the
+  drags, the SCHED and overdue buttons, Frames, the editor, Smart Schedule,
+  voice, the launcher's MOVE and MCP's `schedule_task`. Every way back to the
+  Inbox keeps it, so it is there again. `src/utils/scheduleKeepsDeadline.test.js`
+  holds the scheduling modules to it.
+- **Hidden means the views read the Inbox list for deadlines**, as they did:
+  the chips, Overdue, the strip, the briefings. A view that lists scheduled
+  and Inbox tasks together reads a task's `date` before its `deadline`, and
+  the launcher row and MCP's blocks leave it off. It cannot be set or cleared
+  while scheduled.
+- **A follow-up takes the deadline of the task it follows**
+  (`followedDeadline` in `src/jobo/carryForward.js`). The draft marks it
+  `keepsDeadline`, never stored, and only that draft carries a deadline onto
+  the timeline when the form schedules it.
+
 # Daily notes storage
 
 Daily notes live in IndexedDB, one row per date (`src/utils/dailyNotesStore.js`,

@@ -127,14 +127,14 @@ describe('recordHandled', () => {
       expect(state.tasks[1]).toMatchObject({ date: '2026-10-23', isAllDay: true, startTime: '00:00' });
     });
 
-    it('MOVE schedules an Inbox task, dropping its inbox-only fields as the app does', async () => {
+    it('MOVE schedules an Inbox task as the app does: its priority dropped, its deadline kept hidden (#2553)', async () => {
       const { ctx, state } = makeContext({ unscheduledTasks: [{ id: 'i1', title: 'Call dentist', duration: 15, priority: 2, deadline: '2026-10-25' }] });
       expect(await handleLauncherIntent(write('MOVE', { task_id: 'i1', date: '2026-10-20' }, 'w-m4'), ctx, io())).toMatchObject({ success: false, error: expect.stringContaining('start time') });
       expect(await handleLauncherIntent(write('MOVE', { task_id: 'i1', date: '2026-10-20', start: '14:00' }, 'w-m5'), ctx, io())).toMatchObject({ success: true, task_id: 'i1' });
       expect(state.unscheduledTasks).toEqual([]);
       expect(state.tasks[0]).toMatchObject({ id: 'i1', date: '2026-10-20', startTime: '14:00', duration: 15, isAllDay: false });
       expect(state.tasks[0]).not.toHaveProperty('priority');
-      expect(state.tasks[0]).not.toHaveProperty('deadline');
+      expect(state.tasks[0].deadline).toBe('2026-10-25');
     });
 
     it('MOVE and RESIZE validate their payloads and refuse what the app refuses, recording the refusal', async () => {

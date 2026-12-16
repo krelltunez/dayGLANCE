@@ -252,10 +252,12 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
         {(!isEvent || timeLabel) && (
           <span className={`text-sm ${textSecondary} flex items-center gap-3 min-w-0`} style={{ minHeight: '1.25rem' }}>
             {/* The row's own date: the scheduled day, or — for an Inbox task in
-                the Overdue section — the deadline that put it there. */}
-            {showOverdueDate && (task.deadline || task.date) && (
+                the Overdue section — the deadline that put it there. A
+                scheduled task's deadline is hidden while it is scheduled
+                (#2553), so the day comes first. */}
+            {showOverdueDate && (task.date || task.deadline) && (
               <span className="flex-shrink-0 font-medium text-amber-500">
-                {formatLocalizedDate(new Date((task.deadline || task.date) + 'T00:00:00'), { month: 'short', day: 'numeric' })}
+                {formatLocalizedDate(new Date((task.date || task.deadline) + 'T00:00:00'), { month: 'short', day: 'numeric' })}
               </span>
             )}
             {dateLabel && (

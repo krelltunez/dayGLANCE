@@ -404,7 +404,7 @@ which is the whole session's (the journal is not trimmed, so nothing older is dr
   project, `null` where the field was unset). Present for edits of tasks, subtasks, goals and
   projects (a linked note's `description` included), moves (`date`, `start_time`, `all_day`),
   resizes (`duration_minutes`), completions (`completed`, `completed_at`) and scheduling (`date`
-  and `start_time` were unset, plus the `priority` and `deadline` the schedule dropped). Creates
+  and `start_time` were unset, plus the `priority` the schedule dropped). Creates
   carry none, and neither does a repeating-series edit (its undo snapshot holds every series field,
   touched or not, so it cannot say which changed; the summary names them).
 
@@ -561,9 +561,11 @@ Schedule an unscheduled inbox task onto a day and time.
 | `duration_minutes` | integer | no | 1–1440. Defaults to the task's own duration, then the user's default task duration. |
 | `idempotency_key` | string | no | |
 
-If the inbox task carried a priority or deadline, scheduling **drops them by design** and the
-response lists them in `dropped_fields` with a note — tell the user rather than treating it
-as an error.
+If the inbox task carried a priority, scheduling **drops it by design** and the response
+lists it in `dropped_fields` with a note — tell the user rather than treating it as an error.
+A deadline is kept: hidden while the task is scheduled (the read tools leave it off a block,
+and `update_task` cannot set or clear it there), and back on the task when it returns to the
+inbox.
 
 ### `dayglance_move_block`
 Move a scheduled block to a new local start (same or different day).

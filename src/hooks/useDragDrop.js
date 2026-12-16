@@ -139,13 +139,12 @@ export default function useDragDrop({
     return `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
   };
 
-  // Does this drop onto the timeline drop the task's deadline? Scheduling
-  // strips the inbox-only fields, and only these two sources reach a timeline
-  // drop as an inbox task (`inbox` itself, and an overdue deadline card, which
-  // is an inbox task wearing the overdue marker). Used for the UNDO LABEL, so
-  // the toast and the undo report say the deadline went.
-  const dropsDeadline = (task, source) =>
-    !!task?.deadline && (source === 'inbox' || (source === 'overdue' && task._overdueType === 'deadline'));
+  // Does this drop onto the timeline schedule an Inbox task? Only these two
+  // sources reach a timeline drop as one (`inbox` itself, and an overdue
+  // deadline card, which is an Inbox task wearing the overdue marker). It
+  // keeps its deadline, hidden while it is scheduled (#2553).
+  const schedulesInboxTask = (task, source) =>
+    source === 'inbox' || (source === 'overdue' && task?._overdueType === 'deadline');
 
   // Measure actual hour row height from DOM (handles sub-pixel borders on high-DPI screens)
   const getHourHeight = () => {
@@ -482,7 +481,7 @@ export default function useDragDrop({
     }
 
     pushUndo({
-      key: dropsDeadline(draggedTask, dragSource) ? 'scheduledDroppedDeadline' : (dragSource === 'inbox' ? 'scheduled' : 'moved'),
+      key: schedulesInboxTask(draggedTask, dragSource) ? 'scheduled' : 'moved',
       taskId: draggedTask.id,
     });
     // Where the task went, for Keep on the slide notice (utils/slidPlacement.js).
@@ -490,9 +489,11 @@ export default function useDragDrop({
     if (dragSource === 'inbox') {
       placement = taskPlacement(draggedTask.id, dropDateStr);
       setUnscheduledTasks(prev => prev.filter(t => t.id !== draggedTask.id));
-      const { priority, deadline, ...taskWithoutPriorityAndDeadline } = draggedTask;
+      // Priority is inbox-only; the deadline stays, hidden while the task
+      // is scheduled, and is back if it returns to the Inbox (#2553).
+      const { priority, ...taskWithoutPriority } = draggedTask;
       setTasks(prev => [...prev, {
-        ...taskWithoutPriorityAndDeadline,
+        ...taskWithoutPriority,
         // Its own length, as it was (a 0 stays 0: taskMutations.pinning.test.js);
         // one that never had any gets the default (#2367).
         duration: draggedTask.duration ?? readDefaultTaskDuration(),
@@ -591,7 +592,7 @@ export default function useDragDrop({
       } else if (draggedTask._overdueType === 'deadline') {
         // Schedule an overdue inbox task - remove from inbox, add to calendar
         setUnscheduledTasks(prev => prev.filter(t => t.id !== draggedTask.id));
-        const { priority, deadline, _overdueType, ...taskWithoutMeta } = draggedTask;
+        const { priority, _overdueType, ...taskWithoutMeta } = draggedTask;
         setTasks(prev => [...prev, {
           ...taskWithoutMeta,
           startTime,
@@ -642,16 +643,18 @@ export default function useDragDrop({
       return;
     }
 
-    // All-day scheduling drops the same inbox-only fields; name a deadline.
+    // All-day scheduling drops the same inbox-only priority.
     pushUndo({
-      key: dropsDeadline(draggedTask, dragSource) ? 'scheduledDroppedDeadline' : (dragSource === 'inbox' ? 'scheduled' : 'moved'),
+      key: schedulesInboxTask(draggedTask, dragSource) ? 'scheduled' : 'moved',
       taskId: draggedTask.id,
     });
     if (dragSource === 'inbox') {
       setUnscheduledTasks(prev => prev.filter(t => t.id !== draggedTask.id));
-      const { priority, deadline, ...taskWithoutPriorityAndDeadline } = draggedTask;
+      // Priority is inbox-only; the deadline stays, hidden while the task
+      // is scheduled, and is back if it returns to the Inbox (#2553).
+      const { priority, ...taskWithoutPriority } = draggedTask;
       setTasks(prev => [...prev, {
-        ...taskWithoutPriorityAndDeadline,
+        ...taskWithoutPriority,
         startTime: '00:00',
         date: dropDateStr,
         isAllDay: true
@@ -707,7 +710,7 @@ export default function useDragDrop({
       } else if (draggedTask._overdueType === 'deadline') {
         // Schedule an overdue inbox task - remove from inbox, add to calendar
         setUnscheduledTasks(prev => prev.filter(t => t.id !== draggedTask.id));
-        const { priority, deadline, _overdueType, ...taskWithoutMeta } = draggedTask;
+        const { priority, _overdueType, ...taskWithoutMeta } = draggedTask;
         setTasks(prev => [...prev, {
           ...taskWithoutMeta,
           startTime: '00:00',
@@ -1422,14 +1425,17 @@ export default function useDragDrop({
       if (fromAllDay && droppingToAllDay) {
         // no-op
       } else if (task.isDeadlineDrag) {
-        // Deadline task: move from unscheduled to scheduled, which drops the
-        // deadline — the undo step says so.
-        pushUndo({ key: 'scheduledDroppedDeadline', taskId: task.id });
+        // Deadline task: move from unscheduled to scheduled. The whole row
+        // goes, as on the desktop drop: its project, its vault line and its
+        // write-once fields (utils/createdAt.js) with it. Priority is
+        // inbox-only; the deadline stays, hidden while the task is scheduled,
+        // and is back if it returns to the Inbox (#2553).
+        pushUndo({ key: 'scheduled', taskId: task.id });
         if (!droppingToAllDay) placement = taskPlacement(task.id, dropDateStr);
+        const { isDeadlineDrag: _drag, priority: _priority, ...row } = task;
         setUnscheduledTasks(prev => prev.filter(t => t.id !== task.id));
         setTasks(prev => [...prev, {
-          id: task.id,
-          title: task.title,
+          ...row,
           startTime: droppingToAllDay ? '00:00' : finalTime,
           duration: task.duration || readDefaultTaskDuration(),
           date: dropDateStr,
@@ -1438,9 +1444,6 @@ export default function useDragDrop({
           notes: task.notes || '',
           subtasks: task.subtasks || [],
           completed: task.completed || false,
-          // The row is rebuilt from a field list, so a write-once field the
-          // list omits would be lost for good (utils/createdAt.js).
-          ...(task.createdAt !== undefined ? { createdAt: task.createdAt } : {}),
         }]);
       } else if (typeof task.id === 'string' && task.id.startsWith('recurring-')
         && !droppingToAllDay && parseRecurringId(task.id) && parseRecurringId(task.id).dateStr !== dropDateStr) {

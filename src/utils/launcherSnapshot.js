@@ -95,7 +95,8 @@ function taskRow(t, source) {
     priority: t.priority ?? 0,
     notes: t.notes || '',
     projectId: t.projectId || null,
-    deadline: t.deadline || null,
+    // An Inbox task's; a scheduled task's is hidden while it is scheduled (#2553).
+    deadline: source === 'inbox' ? (t.deadline || null) : null,
     source: isEvent ? 'calendar' : 'dayglance',
     energy: deriveBlockEnergy(t),
     clientId: t.clientId || null,

@@ -2,8 +2,8 @@
 // order, and how each one's deadline reads. Pure, so the rules are tested
 // without the dashboard around them.
 //
-// A deadline task is an Inbox task (a task has a deadline or a schedule,
-// never both: scheduling one strips its deadline), so the strip reads the
+// A deadline task is an Inbox task: a scheduled task keeps its deadline but
+// hides it until it returns to the Inbox (#2553), so the strip reads the
 // unscheduled list alone, and a task that gets scheduled leaves it at once.
 
 import { dateToString } from './taskUtils.js';

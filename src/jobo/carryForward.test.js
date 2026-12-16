@@ -181,22 +181,32 @@ describe('followUpDraft', () => {
     subtasks: [{ id: 's', title: 'x', completed: true }], title: 'Write #Report for #launch, see #report',
   };
 
-  it('carries the project, the tags and the colour, and starts unscheduled in the project', () => {
+  it('carries the project, the tags, the colour and the deadline, and starts unscheduled in the project', () => {
     expect(followUpDraft(done, { projects })).toEqual({
       title: ' #Report #launch', cursor: 0, color: 'bg-green-500', projectId: 'p1', keepUnscheduled: true,
+      deadline: '2026-10-05', keepsDeadline: true,
     });
   });
-  it('carries no time, notes, subtasks, priority or deadline', () => {
+  it('carries no time, notes, subtasks or priority', () => {
     const draft = followUpDraft(done, { projects });
-    for (const key of ['date', 'startTime', 'duration', 'isAllDay', 'notes', 'subtasks', 'priority', 'deadline', 'recurrence', 'id']) {
+    for (const key of ['date', 'startTime', 'duration', 'isAllDay', 'notes', 'subtasks', 'priority', 'recurrence', 'id']) {
       expect(draft).not.toHaveProperty(key);
     }
   });
-  it('starts in the Inbox without a project', () => {
+  it('starts in the Inbox without a project, with the same deadline (#2553)', () => {
     const { projectId: _, ...loose } = done;
     expect(followUpDraft(loose, { projects })).toEqual({
-      title: ' #Report #launch', cursor: 0, color: 'bg-green-500', openInInbox: true, followUp: true, deadline: null, priority: 0,
+      title: ' #Report #launch', cursor: 0, color: 'bg-green-500', openInInbox: true, followUp: true,
+      deadline: '2026-10-05', keepsDeadline: true, priority: 0,
     });
+  });
+  it('a task with no deadline, or one that is not a date, gives none', () => {
+    for (const deadline of [undefined, null, '', '2026-02-30', 'soon']) {
+      const draft = followUpDraft({ ...done, projectId: undefined, deadline }, { projects });
+      expect(draft.deadline).toBeNull();
+      expect(draft).not.toHaveProperty('keepsDeadline');
+      expect(followUpDraft({ ...done, deadline }, { projects })).not.toHaveProperty('deadline');
+    }
   });
   it.each([['archived', 'p2'], ['completed', 'p3'], ['gone', 'p9']])('starts in the Inbox when the project is %s', (_, projectId) => {
     const draft = followUpDraft({ ...done, projectId }, { projects });

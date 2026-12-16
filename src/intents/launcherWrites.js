@@ -136,8 +136,8 @@ function setCompletion(taskId, completed, context) {
 
 /**
  * MOVE {task_id, date, start?}. An Inbox task needs a time and is scheduled
- * (the app's own schedule path: priority and deadline are inbox-only and are
- * dropped). A scheduled block moves to the date, and to the time when one is
+ * (the app's own schedule path: the priority is inbox-only and is dropped, the
+ * deadline is kept, hidden while it is scheduled, #2553). A scheduled block moves to the date, and to the time when one is
  * given; without one an all-day task stays all-day on the new date and a
  * timed one keeps its time (dayGLANCE's postpone).
  */

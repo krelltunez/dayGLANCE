@@ -317,14 +317,27 @@ describe('create_task — the extended scheduled shape', () => {
 });
 
 describe('schedule_task — dropped_fields reporting', () => {
-  it('an inbox task carrying priority and deadline → both named, with a note', () => {
+  it('an inbox task carrying priority and deadline → the priority is named, the deadline kept (#2553)', () => {
     const state = { tasks: [], unscheduledTasks: [{ id: 'u1', title: 'Report', priority: 2, deadline: '2026-08-20' }] };
+    const setters = makeSetters();
+    const r = handleMcpWrite(state, setters, {
+      method: 'schedule_task', params: { taskId: 'u1', date: '2026-08-14', startTime: '10:00' },
+    });
+    expect(r.ok).toBe(true);
+    expect(r.data.dropped_fields).toEqual(['priority']);
+    expect(r.data.note).toMatch(/by design/);
+    expect(r.data.note).not.toMatch(/deadline/);
+    expect(setters.setTasks.mock.calls[0][0][0]).toMatchObject({ id: 'u1', date: '2026-08-14', deadline: '2026-08-20' });
+  });
+
+  it('a deadline alone is kept, so nothing is reported', () => {
+    const state = { tasks: [], unscheduledTasks: [{ id: 'u1', title: 'Report', priority: 0, deadline: '2026-08-20' }] };
     const r = handleMcpWrite(state, makeSetters(), {
       method: 'schedule_task', params: { taskId: 'u1', date: '2026-08-14', startTime: '10:00' },
     });
     expect(r.ok).toBe(true);
-    expect(r.data.dropped_fields).toEqual(['priority', 'deadline']);
-    expect(r.data.note).toMatch(/by design/);
+    expect(r.data.dropped_fields).toBeUndefined();
+    expect(r.data.note).toBeUndefined();
   });
 
   it('priority 0 and no deadline → nothing was carried, nothing reported', () => {
@@ -339,7 +352,7 @@ describe('schedule_task — dropped_fields reporting', () => {
 
   it('scheduleDroppedFields: each field independently', () => {
     expect(scheduleDroppedFields({ priority: 1 })).toEqual(['priority']);
-    expect(scheduleDroppedFields({ deadline: '2026-08-20' })).toEqual(['deadline']);
+    expect(scheduleDroppedFields({ deadline: '2026-08-20' })).toEqual([]);
     expect(scheduleDroppedFields({ priority: 0 })).toEqual([]);
     expect(scheduleDroppedFields(undefined)).toEqual([]);
   });
