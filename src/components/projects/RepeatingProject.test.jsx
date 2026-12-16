@@ -80,7 +80,9 @@ const mount = async (node, ctx) => {
 // Applies a state updater to `list` and returns the result.
 const applied = (setter, list = []) => setter.mock.calls.reduce((acc, [fn]) => (typeof fn === 'function' ? fn(acc) : fn), list);
 
-async function quickAdd(proj) {
+const repeatSwitch = (root) => root.findAll((n) => n.type === 'button' && n.props['data-quick-add-repeat'])[0];
+
+async function quickAdd(proj, { once = false } = {}) {
   const setRecurringTasks = vi.fn();
   const setUnscheduledTasks = vi.fn();
   const root = await mount(<ProjectCard project={proj} onEditClick={noop} />, { projects: [proj], plan: { setRecurringTasks, setUnscheduledTasks } });
@@ -90,8 +92,13 @@ async function quickAdd(proj) {
   const form = root.findAll((n) => n.type === 'form')[0];
   const input = form.findByType('input');
   await act(async () => { input.props.onChange({ target: { value: 'Inbox zero' } }); });
+  const before = repeatSwitch(root)?.props['data-quick-add-repeat'];
+  if (once) await act(async () => { repeatSwitch(root).props.onClick(); });
   await act(async () => { root.findAll((n) => n.type === 'form')[0].props.onSubmit({ preventDefault() {} }); });
-  return { recurring: applied(setRecurringTasks), unscheduled: applied(setUnscheduledTasks) };
+  // The field closes on add; open it again to read the switch it comes back with.
+  await act(async () => { root.findAll((n) => n.type === 'button' && (n.children || []).includes('Add task'))[0].props.onClick(); });
+  const after = repeatSwitch(root)?.props['data-quick-add-repeat'];
+  return { recurring: applied(setRecurringTasks), unscheduled: applied(setUnscheduledTasks), before, after };
 }
 
 describe('the project card of a repeating project', () => {
@@ -115,11 +122,46 @@ describe('the project card of a repeating project', () => {
     });
   });
 
-  it('adds a one-off to a project that does not repeat, as before', async () => {
-    const { recurring, unscheduled } = await quickAdd(plain);
+  it('adds a one-off to a project that does not repeat, as before, with no repeat switch', async () => {
+    const { recurring, unscheduled, before } = await quickAdd(plain);
+    expect(before).toBeUndefined();
     expect(recurring).toEqual([]);
     expect(unscheduled).toHaveLength(1);
     expect(unscheduled[0]).toMatchObject({ title: 'Inbox zero', projectId: 'p1', isAllDay: false });
+  });
+
+  it('adds a one-off when the repeat switch is tapped off, and the switch is on again for the next task', async () => {
+    const { recurring, unscheduled, before, after } = await quickAdd(repeating, { once: true });
+    expect(before).toBe('on');
+    expect(recurring).toEqual([]);
+    expect(unscheduled).toHaveLength(1);
+    expect(unscheduled[0]).toMatchObject({ title: 'Inbox zero', projectId: 'p1', isAllDay: false, duration: 20 });
+    expect(after).toBe('on');
+  });
+
+  it('counts a one-off dated today in the Today bar, beside the repeating tasks', async () => {
+    const series = { id: 's1', title: 'Duolingo', projectId: 'p1', duration: 45, isAllDay: true, startTime: '00:00',
+      recurrence: { type: 'daily', startDate: '2026-12-01' }, completedDates: [TODAY] };
+    const tasks = [
+      { id: 'x', title: 'Extra', projectId: 'p1', date: TODAY, duration: 15, completed: false },
+      { id: 'y', title: 'Tomorrow', projectId: 'p1', date: '2026-12-17', duration: 60, completed: false },
+    ];
+    const today = (html) => html.slice(html.indexOf('data-project-today'), html.indexOf('data-project-today') + 1200);
+    const html = renderToStaticMarkup(await wrap(<ProjectCard project={repeating} onEditClick={noop} />, { projects: [repeating], plan: { recurringTasks: [series], tasks } }));
+    expect(today(html)).toContain('1/2');
+    expect(today(html)).toContain('45m');
+    expect(today(html)).toContain('1h');
+    // In a project that does not repeat, the bar is its repeating tasks alone.
+    const plainHtml = renderToStaticMarkup(await wrap(<ProjectCard project={plain} onEditClick={noop} />, { projects: [plain], plan: { recurringTasks: [series], tasks } }));
+    expect(today(plainHtml)).toContain('1/1');
+  });
+
+  it('shows an all-day repeating task\'s duration on its row', async () => {
+    const series = { id: 's1', title: 'Duolingo', projectId: 'p1', duration: 45, isAllDay: true, startTime: '00:00',
+      recurrence: { type: 'daily', startDate: '2026-12-01' }, completedDates: [] };
+    const html = renderToStaticMarkup(await wrap(<ProjectCard project={repeating} onEditClick={noop} />, { projects: [repeating], plan: { recurringTasks: [series] } }));
+    const row = html.slice(html.indexOf('>Duolingo<'));
+    expect(row.slice(0, 400)).toContain('>45m<');
   });
 });
 

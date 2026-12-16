@@ -455,6 +455,11 @@ shape, its `startDate` the project's anchor). The rules are one pure module,
   from its first day on or after the day it is made. No field is added to a
   task, and the project's field travels with the project row, which both
   tiers carry whole on its `updatedAt`.
+- **The quick-add's repeat switch is for the one task.** On by default; off,
+  the task is a one-off made as in any other project, and the switch is on
+  again for the next. In a repeating project, and only there, a one-off dated
+  today counts in the card's Today bar (`projectDayProgress`'s `tasks`
+  option): an extra task for the day is part of that day's work.
 - **Copy at creation, as for the other project defaults.** Turning repeat on
   leaves the project's one-off tasks as they are; turning it off leaves its
   series as they are.

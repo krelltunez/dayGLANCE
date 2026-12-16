@@ -2159,7 +2159,10 @@
     "todayTime": "{{done}} von {{total}}",
     "repeatLabel": "Wiederholen",
     "repeatStart": "Erster Tag",
-    "repeatHint": "Neue Aufgaben in diesem Projekt wiederholen sich in diesem Rhythmus, ganztägig. Eine Änderung verschiebt die Aufgaben, die ihm folgen; bestehende Aufgaben bleiben, wie sie sind."
+    "repeatHint": "Neue Aufgaben in diesem Projekt wiederholen sich in diesem Rhythmus, ganztägig. Eine Änderung verschiebt die Aufgaben, die ihm folgen; bestehende Aufgaben bleiben, wie sie sind.",
+    "quickAddRepeatLabel": "Mit dem Projekt wiederholen",
+    "quickAddRepeats": "Wiederholt sich: {{cadence}}. Tippen für eine einmalige Aufgabe",
+    "quickAddOnce": "Nur einmal. Tippen, um mit dem Projekt zu wiederholen"
   },
   "colors": {
     "gray": "Grau",

@@ -2161,7 +2161,10 @@
     "todayTime": "{{done}} di {{total}}",
     "repeatLabel": "Ripeti",
     "repeatStart": "Primo giorno",
-    "repeatHint": "Le attività aggiunte a questo progetto si ripetono con questa cadenza, tutto il giorno. Cambiarla sposta le attività che la seguono; quelle già presenti restano come sono."
+    "repeatHint": "Le attività aggiunte a questo progetto si ripetono con questa cadenza, tutto il giorno. Cambiarla sposta le attività che la seguono; quelle già presenti restano come sono.",
+    "quickAddRepeatLabel": "Ripeti con il progetto",
+    "quickAddRepeats": "Si ripete: {{cadence}}. Tocca per un'attività singola",
+    "quickAddOnce": "Solo questa volta. Tocca per ripetere con il progetto"
   },
   "colors": {
     "gray": "Grigio",

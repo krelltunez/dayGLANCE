@@ -56,6 +56,41 @@ describe('projectDayProgress', () => {
     expect(r.total).toBe(1);
   });
 
+  describe('with the project\'s one-off tasks', () => {
+    const oneOff = (id, extra = {}) => ({ id, title: id, projectId: 'p1', date: DAY, duration: 25, completed: false, ...extra });
+
+    it('adds a one-off dated that day, weighted and done like a series', () => {
+      const r = projectDayProgress('p1', [series('a', { duration: 45, completedDates: [DAY] })], DAY, undefined, {
+        tasks: [oneOff('extra'), oneOff('done', { duration: 10, completed: true })],
+      });
+      expect(r).toEqual({ done: 2, total: 3, doneMinutes: 55, totalMinutes: 80, progress: 55 / 80 });
+    });
+
+    it('is a bar of its own when the day has only one-offs', () => {
+      expect(projectDayProgress('p1', [], DAY, undefined, { tasks: [oneOff('x')] }))
+        .toMatchObject({ total: 1, totalMinutes: 25 });
+    });
+
+    it('leaves out one-offs of another day, another project, archived or hidden, and undated', () => {
+      const tasks = [
+        oneOff('tomorrow', { date: '2026-12-16' }),
+        oneOff('other', { projectId: 'p2' }),
+        oneOff('archived', { archived: true }),
+        oneOff('hidden', { owner: 'other' }),
+        oneOff('undated', { date: undefined }),
+      ];
+      expect(projectDayProgress('p1', [], DAY, (t) => t.owner !== 'other', { tasks })).toBeNull();
+    });
+
+    it('gives a one-off with no duration the default weight', () => {
+      expect(projectDayProgress('p1', [], DAY, undefined, { tasks: [oneOff('x', { duration: undefined })] }).totalMinutes).toBe(30);
+    });
+
+    it('counts none without the option', () => {
+      expect(projectDayProgress('p1', [series('a')], DAY).total).toBe(1);
+    });
+  });
+
   it('changes nothing in the main bar or goal progress', () => {
     const tasks = [{ id: 'one', projectId: 'p1', duration: 60, completed: false }];
     expect(calculateProjectProgress('p1', tasks)).toBe(0);

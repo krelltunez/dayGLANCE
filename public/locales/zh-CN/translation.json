@@ -2153,7 +2153,10 @@
     "todayTime": "{{done}} / {{total}}",
     "repeatLabel": "重复",
     "repeatStart": "第一天",
-    "repeatHint": "添加到此项目的任务按此周期重复，全天。更改周期会移动遵循它的任务；已有任务保持不变。"
+    "repeatHint": "添加到此项目的任务按此周期重复，全天。更改周期会移动遵循它的任务；已有任务保持不变。",
+    "quickAddRepeatLabel": "随项目重复",
+    "quickAddRepeats": "重复：{{cadence}}。轻点改为一次性任务",
+    "quickAddOnce": "仅此一次。轻点随项目重复"
   },
   "colors": {
     "gray": "灰色",

@@ -35,11 +35,16 @@ export function calculateProjectProgress(projectId, allTasks) {
  * series out because a series never finishes; this is the bar that starts
  * again each day. null when no series of the project occurs that day.
  *
+ * `options.tasks`, when given, adds the project's one-off tasks dated
+ * `dateStr` (not archived, visible), weighted and done the same way: a
+ * repeating project's extra task for the day is part of that day's work. The
+ * caller decides which projects that is (the card: repeating ones only).
+ *
  * Kept apart from calculateProjectProgress and goal progress on purpose: a
  * project's lasting progress does not fall back every morning.
  * @returns {{done: number, total: number, doneMinutes: number, totalMinutes: number, progress: number}|null}
  */
-export function projectDayProgress(projectId, recurringTasks, dateStr, isVisible = () => true) {
+export function projectDayProgress(projectId, recurringTasks, dateStr, isVisible = () => true, { tasks } = {}) {
   let done = 0;
   let total = 0;
   let doneMinutes = 0;
@@ -52,6 +57,16 @@ export function projectDayProgress(projectId, recurringTasks, dateStr, isVisible
     total += 1;
     totalMinutes += minutes;
     if ((series.completedDates || []).includes(dateStr)) {
+      done += 1;
+      doneMinutes += minutes;
+    }
+  }
+  for (const task of tasks || []) {
+    if (!task || task.projectId !== projectId || task.archived || task.date !== dateStr || !isVisible(task)) continue;
+    const minutes = task.duration || DEFAULT_DURATION;
+    total += 1;
+    totalMinutes += minutes;
+    if (task.completed) {
       done += 1;
       doneMinutes += minutes;
     }

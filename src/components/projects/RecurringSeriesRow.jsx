@@ -5,6 +5,7 @@ import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { getOccurrencesInRange } from '../../utils/recurrenceEngine.js';
 import { renderTitle } from '../../utils/textFormatting.jsx';
 import { occurrenceSubtasks } from '../../utils/recurringSubtasks.js';
+import { formatDuration } from '../../utils/formatDuration.js';
 
 /**
  * RecurringSeriesRow — one row per recurring series in a project's task list
@@ -48,8 +49,11 @@ const RecurringSeriesRow = ({ template, projectHex }) => {
     projectId: template.projectId,
   };
 
+  // An all-day series has no start, but it has a length: the time it takes
+  // some time that day, which the project's Today bar adds up. Show it, so
+  // the bar's figure can be read back from the rows.
   const timeLabel = instance.isAllDay
-    ? null
+    ? (instance.duration > 0 ? formatDuration(instance.duration, t) : null)
     : instance.startTime
       ? `${formatTime(instance.startTime)}${instance.duration ? ` · ${instance.duration}m` : ''}`
       : null;

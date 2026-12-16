@@ -138,7 +138,7 @@ describe.each([
 
   it('the field is live, and setting it sets the task\'s length', () => {
     const p = open();
-    expect(duration(p).props.disabled).toBe(false);
+    expect(duration(p).props.disabled).toBeFalsy();
     expect(duration(p).props.className).not.toContain('cursor-not-allowed');
     act(() => { duration(p).props.onChange(75); });
     expect(p.state().newTask.duration).toBe(75);
@@ -151,13 +151,18 @@ describe.each([
 
   it('All day ticked before Unscheduled does not lock it (the All day box is off by then)', () => {
     const p = open({ isAllDay: true });
-    expect(duration(p).props.disabled).toBe(false);
+    expect(duration(p).props.disabled).toBeFalsy();
   });
 
-  it('a scheduled all-day task still has none', () => {
+  // An all-day task has a length too: the time it takes some time that day,
+  // which a project's Today bar adds up (agenda-core projectDayProgress).
+  it('a scheduled all-day task has one too, and setting it sets the task\'s length', () => {
     const p = open({ keepUnscheduled: false, isAllDay: true });
-    expect(duration(p).props.disabled).toBe(true);
-    p.set({ isAllDay: false });
-    expect(duration(p).props.disabled).toBe(false);
+    expect(duration(p).props.disabled).toBeFalsy();
+    expect(duration(p).props.className).not.toContain('opacity-50');
+    act(() => { duration(p).props.onChange(45); });
+    expect(p.state().newTask.duration).toBe(45);
+    // Its end stays off: an all-day task has no start to count from.
+    expect(p.root.root.findByType(EndTimeField).props.disabled).toBeTruthy();
   });
 });

@@ -17,6 +17,7 @@ import { isProjectFlaggedStalled } from '../../utils/stalledBadge.js';
 import { TAILWIND_TO_HEX, hexToRgba, getProjectColor } from '../../utils/colorUtils.js';
 import ProjectProgress from './ProjectProgress.jsx';
 import RecurringSeriesRow from './RecurringSeriesRow.jsx';
+import QuickAddRepeatToggle from './QuickAddRepeatToggle.jsx';
 import NotesSubtasksPanel from '../NotesSubtasksPanel.jsx';
 import DeadlinePickerPopover from '../DeadlinePickerPopover.jsx';
 import AddFromInbox from './AddFromInbox.jsx';
@@ -168,6 +169,10 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
 
   const [quickAddTitle, setQuickAddTitle] = useState('');
   const [showQuickAdd, setShowQuickAdd] = useState(false);
+  // In a repeating project the quick-add makes a series unless this is
+  // switched off for the one task (QuickAddRepeatToggle); on each time the
+  // field opens.
+  const [quickAddRepeats, setQuickAddRepeats] = useState(true);
   const [showConfirm, setShowConfirm] = useState(false);
   const [tasksExpanded, setTasksExpanded] = useState(false);
   const [compactExpanded, setCompactExpanded] = useState(false);
@@ -195,6 +200,10 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
     : null;
   const showTargetDate = hasTargetDate && !!targetDateInfo;
   const projectCadence = project.status !== 'completed' ? projectRecurrenceOf(project) : null;
+  // What the quick-add reads to make a series (repeatingProjectSeries), so
+  // its switch shows exactly when a series would be made.
+  const quickAddCadence = projectRecurrenceOf(project);
+  const projectRepeats = !!quickAddCadence;
   // Eyeball toggle (standalone cards only): hides task count, progress bars,
   // and completed tasks. Persisted on the project so it syncs and survives reloads.
   const detailsHidden = !parentGoal && !!project.detailsHidden;
@@ -240,9 +249,13 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
   // apart from it (agenda-core projectDayProgress): a series never finishes,
   // so its work is measured by the day, and the bar starts again tomorrow.
   const todayStr = getTodayStr ? getTodayStr() : dateToString(new Date());
+  // In a repeating project a one-off dated today is part of the day's work
+  // too (an extra task beside the ones that repeat), so it counts here; in
+  // any other project the bar is its repeating tasks alone.
   const dayProgress = useMemo(
-    () => projectDayProgress(project.id, recurringTasks, todayStr, isVisibleForUser),
-    [recurringTasks, project.id, todayStr, isVisibleForUser],
+    () => projectDayProgress(project.id, recurringTasks, todayStr, isVisibleForUser,
+      projectRepeats ? { tasks } : undefined),
+    [recurringTasks, project.id, todayStr, isVisibleForUser, projectRepeats, tasks],
   );
   // The same order the Project widget lists (utils/projectOrder.js), under
   // the project's own task order (#2394): manual, or deadlines first.
@@ -374,8 +387,8 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
     // users: what the project gives a new task (utils/projectTaskDefaults.js).
     const fields = projectTaskFields(project, parentGoal, { title }, { defaultDuration: readDefaultTaskDuration() });
     // In a repeating project it is a series on the project's cadence
-    // (utils/repeatingProject.js).
-    const series = repeatingProjectSeries(project, fields, { todayStr });
+    // (utils/repeatingProject.js), unless the switch made it a one-off.
+    const series = quickAddRepeats ? repeatingProjectSeries(project, fields, { todayStr }) : null;
     if (series) {
       setRecurringTasks(prev => [...prev, series]);
     } else {
@@ -392,6 +405,7 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
     }
     setQuickAddTitle('');
     setShowQuickAdd(false);
+    setQuickAddRepeats(true);
   };
 
   // ── Reveal a task's row (the Projects tab's deadline strip) ───────────────
@@ -943,6 +957,7 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
                 if (e.key === 'Escape') {
                   setShowQuickAdd(false);
                   setQuickAddTitle('');
+                  setQuickAddRepeats(true);
                 }
               }}
               placeholder={t('task.titlePlaceholder')}
@@ -952,6 +967,16 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
                   : 'bg-white text-stone-900 placeholder-stone-400'
               }`}
             />
+            {quickAddCadence && (
+              <QuickAddRepeatToggle
+                on={quickAddRepeats}
+                onToggle={() => setQuickAddRepeats(v => !v)}
+                cadenceLabel={getRecurrenceLabel(quickAddCadence, t, locale)}
+                activeHex={projectHex}
+                offClass={textSecondary}
+                className={`p-1.5 ${hoverBg}`}
+              />
+            )}
             <button
               type="submit"
               className="flex-shrink-0 p-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors"
@@ -960,7 +985,7 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
             </button>
             <button
               type="button"
-              onClick={() => { setShowQuickAdd(false); setQuickAddTitle(''); }}
+              onClick={() => { setShowQuickAdd(false); setQuickAddTitle(''); setQuickAddRepeats(true); }}
               className={`flex-shrink-0 p-1.5 rounded-lg ${hoverBg} transition-colors`}
             >
               <X size={12} className={textSecondary} />

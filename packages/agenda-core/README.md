@@ -26,7 +26,7 @@ is here, in `userScope.js`, because every reader must scope alike.
 | `title.js` | `splitTitle`, a task title split into text, tags and `[[wikilinks]]` for display. |
 | `calendar.js` | `mergeCalendarProjections`, which merges each device's projection of its read-only calendar events, day by day. |
 | `events.js` | Calendar-event semantics: `isCalendarEvent`, `eventHasEnded`, `agendaClock`. |
-| `progress.js` | Project and goal progress: `calculateProjectProgress`, `projectProgressPercent`, `getProjectTotalDuration`, `isProjectStalled`, `calculateGoalProgress`, and `projectDayProgress`, a project's repeating tasks for one day (the card's Today bar). |
+| `progress.js` | Project and goal progress: `calculateProjectProgress`, `projectProgressPercent`, `getProjectTotalDuration`, `isProjectStalled`, `calculateGoalProgress`, and `projectDayProgress`, a project's repeating tasks for one day, optionally with its one-off tasks dated that day (the card's Today bar). |
 | `noteBlock.js` | The `dayglance:` frontmatter map on a linked project or goal note: `projectNoteBlock`, `goalNoteBlock`, `noteBlockChanged`, `noteWikilink`, `NOTE_BLOCK_KEY`. |
 | `noteLink.js` | A project's or goal's link to its note as readers see it: `noteLinkOf`, `noteDisplayName`. |
 | `bucketList.js` | The Bucket List (someday/maybe), excluded from every inbox list: `notBucketed`, `isBucketTask`, `BUCKET_LIST_IDS`, `DEFAULT_BUCKET_CONFIG`, `demoteToBucket`, `promoteToInbox`, `stripBucketId`, `normalizeBucketConfig`. |

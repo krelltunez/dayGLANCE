@@ -2159,7 +2159,10 @@
     "todayTime": "{{done}} sur {{total}}",
     "repeatLabel": "Répéter",
     "repeatStart": "Premier jour",
-    "repeatHint": "Les tâches ajoutées à ce projet se répètent à ce rythme, toute la journée. Le modifier déplace les tâches qui le suivent ; celles déjà présentes restent telles quelles."
+    "repeatHint": "Les tâches ajoutées à ce projet se répètent à ce rythme, toute la journée. Le modifier déplace les tâches qui le suivent ; celles déjà présentes restent telles quelles.",
+    "quickAddRepeatLabel": "Répéter avec le projet",
+    "quickAddRepeats": "Se répète : {{cadence}}. Touchez pour une tâche ponctuelle",
+    "quickAddOnce": "Une seule fois. Touchez pour répéter avec le projet"
   },
   "colors": {
     "gray": "Gris",

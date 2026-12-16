@@ -90,7 +90,8 @@ export function isProjectStalled(projectId: string, allTasks: unknown[], project
 export function calculateGoalProgress(goalId: string, projects: unknown[], allTasks: unknown[]): number;
 export interface ProjectDayProgress { done: number; total: number; doneMinutes: number; totalMinutes: number; progress: number }
 export function projectDayProgress(
-  projectId: string, recurringTasks: unknown[], dateStr: string, isVisible?: (series: unknown) => boolean,
+  projectId: string, recurringTasks: unknown[], dateStr: string, isVisible?: (item: unknown) => boolean,
+  options?: { tasks?: unknown[] },
 ): ProjectDayProgress | null;
 export const NOTE_BLOCK_KEY: string;
 export interface ProjectNoteBlock { kind: 'project'; status: string; goal?: string }
