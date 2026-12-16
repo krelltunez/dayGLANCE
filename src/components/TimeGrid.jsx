@@ -625,7 +625,7 @@ const TimeGrid = () => {
                   <TimelineTaskCardContent task={task} height={height} width={taskWidth} isNarrowWidth={isNarrowWidth} zoom={z} rail={!!conflictPos.rail} />
                   {/* Resize handle at top - moves the start, keeps the end (#2273).
                       Shown on hover on desktop so it stays off the title. */}
-                  {(!isImported || !!task.nativeEventId) && (
+                  {(!isImported || !!task.nativeEventId) && !conflictPos.rail && (
                     <div
                       data-no-card-dblclick
                       data-resize-handle="top"
@@ -645,7 +645,7 @@ const TimeGrid = () => {
                   {/* Resize handle at bottom - solid white for visibility. A
                       task running past midnight is resized from its piece on
                       the next date, where its end is. */}
-                  {(!isImported || !!task.nativeEventId) && !runsPastMidnight && (
+                  {(!isImported || !!task.nativeEventId) && !runsPastMidnight && !conflictPos.rail && (
                     <div
                       data-no-card-dblclick
                       data-resize-handle="bottom"

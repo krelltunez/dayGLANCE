@@ -113,3 +113,78 @@ test('an event across DAY\'s columns, a rail in one, holds still as a card in th
   expect(layouts, 'the full card keeps one layout from frame to frame').toBe(1);
   await context.close();
 });
+
+// An event from the device's own calendar can be resized (nativeEventId), so
+// a view draws its resize handles: a white bar some 48px wide, centred. On a
+// rail, a strip about 20px wide, they were cut to a white dot or a short bar
+// (the top one on hover). A rail has no handles; the same kind of event drawn
+// as a card, with nothing over it, keeps them.
+function seedNativeEvents() {
+  const day = '2026-07-02';
+  const tasks = JSON.parse(localStorage.getItem('day-planner-tasks') || '[]').filter((t) => t.date !== day);
+  const native = { imported: true, nativeEventId: 'native-1', nativeCalendarColor: '#16a34a', isAllDay: false, color: 'bg-green-600', completed: false, calendarName: 'Home' };
+  tasks.push(
+    { ...native, id: 'layout-event', title: 'Dentist', date: day, startTime: '08:30', duration: 90 },
+    { ...native, id: 'layout-card', nativeEventId: 'native-2', title: 'Lunch with Sam', date: day, startTime: '12:00', duration: 60 },
+    { id: 'layout-task', title: 'Write the report', date: day, startTime: '08:30', duration: 60, isAllDay: false, color: 'bg-blue-500', completed: false, notes: '', subtasks: [] },
+  );
+  localStorage.setItem('day-planner-tasks', JSON.stringify(tasks));
+  localStorage.setItem('day-planner-recurring-tasks', '[]');
+  localStorage.setItem('day-planner-routines-enabled', 'false');
+}
+
+// WEEK draws no resize handles at all.
+for (const { name, screen, storage, tab } of CASES.filter((c) => c.name !== 'WEEK')) {
+  test(`a rail has no resize handles · ${name} · ${screen}`, async ({ browser }) => {
+    const { context, page } = await openApp(browser, {
+      viewport: VIEWPORTS[screen], now: new Date(2026, 6, 2, 7, 0), storage, after: seedNativeEvents,
+    });
+    if (tab) await page.getByRole('button', { name: tab, exact: true }).click();
+    await expect(page.locator('[data-task-id="layout-task"]').first()).toBeAttached();
+    await settle(page);
+    const found = await page.evaluate(() => {
+      const piece = (id) => [...document.querySelectorAll(`[data-task-id="${id}"]`)].find((e) => e.getClientRects().length);
+      const handles = (el) => (el ? el.querySelectorAll('[data-resize-handle]').length : null);
+      const rail = piece('layout-event');
+      const card = piece('layout-card');
+      return { isRail: !!rail?.querySelector('[data-event-rail]'), railHandles: handles(rail), cardHandles: handles(card) };
+    });
+    expect(found.isRail, 'the event under the task is a rail').toBe(true);
+    expect(found.cardHandles, 'the same kind of event, as a card, can be resized').toBeGreaterThan(0);
+    expect(found.railHandles, 'the rail draws no handle').toBe(0);
+    await context.close();
+  });
+}
+
+// The same past midnight: an event from 23:00 the night before is drawn on
+// the next date from 00:00 (#2278), and a task over that piece makes it a
+// rail there too (ContinuationCard).
+function seedNativeOvernight() {
+  const day = '2026-07-02';
+  const before = '2026-07-01';
+  const tasks = JSON.parse(localStorage.getItem('day-planner-tasks') || '[]').filter((t) => t.date !== day && t.date !== before);
+  tasks.push(
+    { id: 'layout-event', title: 'Night shift', date: before, startTime: '23:00', duration: 180, imported: true, nativeEventId: 'native-1', nativeCalendarColor: '#16a34a', isAllDay: false, color: 'bg-green-600', completed: false, calendarName: 'Home' },
+    { id: 'layout-task', title: 'Check the backups', date: day, startTime: '00:30', duration: 60, isAllDay: false, color: 'bg-blue-500', completed: false, notes: '', subtasks: [] },
+  );
+  localStorage.setItem('day-planner-tasks', JSON.stringify(tasks));
+  localStorage.setItem('day-planner-recurring-tasks', '[]');
+  localStorage.setItem('day-planner-routines-enabled', 'false');
+}
+
+test('an overnight event\'s rail after midnight has no resize handle · DAY · desktop1600', async ({ browser }) => {
+  const { context, page } = await openApp(browser, {
+    viewport: VIEWPORTS.desktop1600, now: new Date(2026, 6, 2, 7, 0),
+    storage: { 'day-planner-default-view': '"day"' }, after: seedNativeOvernight,
+  });
+  await expect(page.locator('[data-task-id="layout-task"]').first()).toBeAttached();
+  await settle(page);
+  const found = await page.evaluate(() => {
+    const rail = [...document.querySelectorAll('[data-event-rail]')].find((e) => e.getClientRects().length && e.textContent.includes('Night shift'));
+    const piece = rail?.closest('[data-continuation-from]');
+    return { rail: !!rail, handles: piece ? piece.querySelectorAll('[data-resize-handle]').length : null };
+  });
+  expect(found.rail, 'the piece after midnight is a rail').toBe(true);
+  expect(found.handles, 'the rail draws no handle').toBe(0);
+  await context.close();
+});
