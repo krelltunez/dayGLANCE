@@ -40,7 +40,7 @@ const NOTES_WIDTH_KEY = 'dg-planner-notes-width';
 const PLANNER_SHEET = keyboardSheet('92dvh');
 import SchedTaskCard from '../sched/SchedTaskCard.jsx';
 import HyperGlanceEditor from './HyperGlanceEditor.jsx';
-import RecurringSeriesRow from './RecurringSeriesRow.jsx';
+import { seriesInstance } from '../../utils/seriesInstance.js';
 import PaneResizeHandle from '../PaneResizeHandle.jsx';
 import { readPaneWidth, writePaneWidth } from '../../utils/paneWidth.js';
 import { sortByProjectOrder, sortProjectInbox, draggableProjectTasks, dragReorderIds, applyProjectReorder, topProjectOrder, sendToBottomIds, TASK_SORT_DEADLINE } from '../../utils/projectOrder.js';
@@ -226,8 +226,17 @@ const ProjectPlanner = ({ project, onClose, initialHyperglanceOpen = false }) =>
   // the Scheduled column (never expanded per occurrence, so a daily task
   // appears exactly once). Ended series (past endDate / maxOccurrences
   // exhausted) are hidden so finished templates don't become permanent clutter.
+  // Each is a SCHED card like the tasks around it, on the next day it occurs
+  // (today, when it occurs today): ticking it ticks that occurrence, and the
+  // editor and the notes open that occurrence's series.
   const projectRecurring = useMemo(() =>
-    recurringTasks.filter(task => task.projectId === project.id && !task.archived && isVisibleForUser(task) && getNextOccurrence(task) !== null),
+    recurringTasks
+      .filter(task => task.projectId === project.id && !task.archived && isVisibleForUser(task))
+      .map(task => {
+        const next = getNextOccurrence(task);
+        return next === null ? null : seriesInstance(task, next).instance;
+      })
+      .filter(Boolean),
     [recurringTasks, project.id, isVisibleForUser]);
 
   const incompleteScheduledCount = scheduledDays.reduce((n, g) => n + (g.dateStr ? g.tasks.length : 0), 0);
@@ -249,7 +258,8 @@ const ProjectPlanner = ({ project, onClose, initialHyperglanceOpen = false }) =>
 
   // The selection, as the lists stand: an edit or a completion keeps it on
   // the same task, and a task that leaves the planner drops it.
-  const scheduledList = scheduledDays.flatMap(group => group.tasks);
+  // The Recurring cards head the Scheduled column, so the selection starts there.
+  const scheduledList = [...projectRecurring, ...scheduledDays.flatMap(group => group.tasks)];
   const selectedTask = wide
     ? [...scheduledList, ...unscheduled].find(task => String(task.id) === String(selectedId)) || null
     : null;
@@ -688,8 +698,13 @@ const ProjectPlanner = ({ project, onClose, initialHyperglanceOpen = false }) =>
                   <span className={`text-[11px] font-semibold ${textSecondary}`}>
                     {t('sched.recurring')}
                   </span>
-                  {projectRecurring.map(template => (
-                    <RecurringSeriesRow key={template.id} template={template} projectHex={projectHex} />
+                  {projectRecurring.map(instance => (
+                    <SchedTaskCard
+                      key={instance.id}
+                      task={instance}
+                      dateLabel={instance.date !== todayStr ? dayHeading(instance.date) : null}
+                      {...cardProps(instance)}
+                    />
                   ))}
                 </div>
               )}

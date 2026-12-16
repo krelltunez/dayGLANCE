@@ -12,7 +12,7 @@ import { useSyncCtx } from '../../context/SyncContext.jsx';
 import { useTranslation } from 'react-i18next';
 import { taskColorToHex, hexToRgba } from '../../utils/colorUtils.js';
 import { isObsidianNoteOnlyTask, renderTitleWithoutTags, URL_REGEX } from '../../utils/textFormatting.jsx';
-import { dateToString, extractTags, extractWikilinks, formatDeadlineDate } from '../../utils/taskUtils.js';
+import { dateToString, extractTags, extractWikilinks, formatDeadlineDate, getRecurrenceLabel } from '../../utils/taskUtils.js';
 import { formatLocalizedDate } from '../../utils/localeFormatting.js';
 import { cardTitleTooltip } from '../../utils/cardTitle.js';
 import NotesSubtasksPanel from '../NotesSubtasksPanel.jsx';
@@ -41,6 +41,10 @@ import DeadlinePickerPopover from '../DeadlinePickerPopover.jsx';
  * on the day it runs into: the piece's own time from 00:00 and "from <day>",
  * as the timelines' ContinuationCard labels it. `task` is still the real row,
  * so every action on the card acts on the task itself.
+ *
+ * `dateLabel` names the card's day where the list around it does not (the
+ * planner's Recurring section, which shows a series once, on the next day it
+ * occurs).
  */
 // Sizes, shared by SCHED, the Project Planner, MONTH's panel and day sheet:
 // one step up from the old text-sm/text-xs card, with tap targets the size
@@ -51,7 +55,7 @@ const META_ICON = 14;
 const META_HIT = 'p-1.5 -m-1.5';
 const ACTION_ICON = 18;
 
-const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = null, dnd = null, gripSpace = false, showOverdueDate = false, onSchedule = null, offerMissed = false, selected = false, onOpen = null, continuation = null }) => {
+const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = null, dnd = null, gripSpace = false, showOverdueDate = false, onSchedule = null, offerMissed = false, selected = false, onOpen = null, continuation = null, dateLabel = null }) => {
   const {
     darkMode, cardBg, borderClass, textPrimary, textSecondary,
     formatTime, toggleComplete, openMobileEditTask, currentTime,
@@ -61,7 +65,7 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
   } = useDayPlannerCtx();
   const { projects, goalsProjectsEnabled, generateAISubtasks, aiSubtasksLoadingForTask, aiConfig } = useFeaturesCtx();
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [showNotes, setShowNotes] = useState(false);
 
@@ -87,6 +91,11 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
   const planHistoryInDoBadge = !!task.completed && !isEvent && !isInbox
     && typeof getDoSessionsForTask === 'function' && getDoSessionsForTask(task).length > 0;
   const isRecurring = typeof task.id === 'string' && task.id.startsWith('recurring-');
+  // The repeat icon says how it repeats on hover, as the project card's does.
+  const repeatTemplate = isRecurring ? (recurringTasks || []).find(r => r.id === task.recurringTemplateId) : null;
+  const repeatLabel = repeatTemplate?.recurrence
+    ? getRecurrenceLabel(repeatTemplate.recurrence, t, i18n.resolvedLanguage || i18n.language)
+    : t('sched.recurring');
 
   const timeLabel = continuation
     ? `${formatTime('00:00')} · ${continuation.minutes}m`
@@ -249,6 +258,9 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
                 {formatLocalizedDate(new Date((task.deadline || task.date) + 'T00:00:00'), { month: 'short', day: 'numeric' })}
               </span>
             )}
+            {dateLabel && (
+              <span data-sched-date className="flex-shrink-0 font-medium">{dateLabel}</span>
+            )}
             {inProgress && (
               <span
                 className="flex items-center gap-1 animate-pulse flex-shrink-0"
@@ -269,7 +281,11 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
                 {t('task.continuesFrom', { day: continuation.fromDate ? formatLocalizedDate(new Date(`${continuation.fromDate}T12:00:00`), { weekday: 'short' }) : '' })}
               </span>
             )}
-            {isRecurring && <Repeat size={META_ICON} className="opacity-60 flex-shrink-0" />}
+            {isRecurring && (
+              <span data-sched-repeat role="img" aria-label={repeatLabel} title={repeatLabel} className="flex flex-shrink-0 opacity-60">
+                <Repeat size={META_ICON} />
+              </span>
+            )}
             {!isEvent && !isInbox && <DoSessionsBadge task={task} withPlanHistory={planHistoryInDoBadge} />}
             {!isEvent && !planHistoryInDoBadge && <TaskPlanHistory task={task} size={META_ICON} pad={META_HIT} />}
             {!isEvent && <TaskStarButton task={task} size={META_ICON} accent pad={META_HIT} />}
