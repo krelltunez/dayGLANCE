@@ -9,14 +9,14 @@
 //             task, and the UI gives it both controls)
 //   present → scheduled task, created DIRECTLY onto the calendar in one
 //             transition (never inbox-then-schedule: applyScheduleTask strips
-//             priority and deadline by design, and §5.2 forbids the partial
-//             state between two transitions)
+//             priority by design, and §5.2 forbids the partial state between
+//             two transitions)
 //
 // BY-DESIGN REJECTIONS (typed 'validation' errors, §5.2): the copy must say
 // the app does not carry these combinations BY DESIGN — never that a field is
 // unsupported — so a model reports the design to the user instead of retrying
 // another way:
-//   - priority/deadline with start:      scheduled tasks never carry them
+//   - priority/deadline with start:      scheduled tasks are not given them
 //   - all_day with duration_minutes:     an all-day task has no meaningful
 //     duration (the UI disables the input)
 //   - all_day with a time in start:      all-day takes a bare date
@@ -107,8 +107,9 @@ export function planCreateTask(args: CreateTaskArgs, timeZone: string): CreatePl
 
   if (scheduled && (priority !== undefined || deadline !== undefined)) {
     return reject(
-      'Scheduled dayGLANCE tasks do not carry priority or deadline by design: those fields belong to inbox ' +
-      'tasks only, and scheduling an inbox task drops them. Create the task without start to keep them.',
+      'Scheduled dayGLANCE tasks do not take priority or deadline by design: those fields are set on inbox ' +
+      'tasks only (scheduling one drops its priority and keeps its deadline, hidden until it returns to the ' +
+      'inbox). Create the task without start to set them.',
     );
   }
 

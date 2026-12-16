@@ -34,7 +34,7 @@ describe.each([false, true])('task tool schema text (multi-user %s)', (multiUser
     }
     for (const field of ['priority', 'deadline']) {
       expect(tool.inputSchema.shape[field]!.description).toMatch(/Unscheduled tasks only \(inbox or project\)/);
-      expect(tool.inputSchema.shape[field]!.description).toMatch(/Scheduled tasks do not carry/);
+      expect(tool.inputSchema.shape[field]!.description).toMatch(/Scheduled tasks do not take/);
     }
   });
 

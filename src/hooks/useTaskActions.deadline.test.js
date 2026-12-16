@@ -17,7 +17,7 @@ const SCHEDULED = { id: 's1', title: 'Ship the report', date: '2026-09-20', star
 const INBOX_DEADLINE = { id: 'u1', title: 'Call the plumber', priority: 2, duration: 30, deadline: '2026-09-18' };
 const INBOX_PLAIN = { id: 'u2', title: 'Draft the outline', priority: 0, duration: 30 };
 
-function useActionsSetup({ tasks = [], unscheduledTasks = [], newTask = {}, frameScheduleModal = null, computeAvailableSlots = vi.fn(() => []) } = {}) {
+function useActionsSetup({ tasks = [], unscheduledTasks = [], newTask = {}, frameScheduleModal = null, computeAvailableSlots = vi.fn(() => []), swipeId = null } = {}) {
   const writes = { tasks: [], unscheduled: [] };
   const undo = [];
   const toasts = [];
@@ -43,7 +43,7 @@ function useActionsSetup({ tasks = [], unscheduledTasks = [], newTask = {}, fram
     recurringDeleteConfirm: null, setRecurringDeleteConfirm: vi.fn(),
     hoverPreviewTime: null, hoverPreviewDate: null,
     setHoverPreviewTime: vi.fn(), setHoverPreviewDate: vi.fn(),
-    swipeSchedulingInboxTaskId: { current: null },
+    swipeSchedulingInboxTaskId: { current: swipeId },
     syncTaskCompletionToCalDAV: vi.fn(), computeAvailableSlots,
     activeFrameNudgeKey: null, setFrameNudgeDismissedKey: vi.fn(),
     frameScheduleModal, setFrameScheduleModal: vi.fn(),
@@ -122,62 +122,97 @@ describe('creating an unscheduled project task carries its deadline', () => {
   });
 });
 
-describe('scheduling drops the deadline and says so', () => {
-  it('the SCHED deadline card labels the undo step and toasts the drop', () => {
+describe('scheduling keeps the deadline, hidden (#2553)', () => {
+  it('the SCHED deadline card schedules it with its deadline and toasts the step', () => {
     const { actions, writes, apply, undo, toasts } = useActionsSetup({ unscheduledTasks: [{ ...INBOX_DEADLINE }] });
     actions.scheduleDeadlineTaskAt('u1', '2026-09-21', '10:00');
 
     const scheduled = apply(writes.tasks, 'tasks')[0];
-    expect(scheduled).toMatchObject({ id: 'u1', date: '2026-09-21', startTime: '10:00' });
-    expect('deadline' in scheduled).toBe(false);
+    expect(scheduled).toMatchObject({ id: 'u1', date: '2026-09-21', startTime: '10:00', deadline: '2026-09-18' });
     expect('priority' in scheduled).toBe(false);
     expect(apply(writes.unscheduled, 'unscheduled')).toEqual([]);
-    expect(undo.map((u) => u.key)).toEqual(['scheduledDroppedDeadline']);
-    expect(toasts).toEqual([{ message: 'said:scheduledDroppedDeadline', actionable: true }]);
+    expect(undo.map((u) => u.key)).toEqual(['scheduled']);
+    expect(toasts).toEqual([{ message: 'said:scheduled', actionable: true }]);
   });
 
-  it('schedule for today (the overdue card) strips both and toasts the drop', () => {
+  it('schedule for today (the overdue card) keeps the deadline and drops the priority', () => {
     const { actions, writes, apply, undo, toasts } = useActionsSetup({ unscheduledTasks: [{ ...INBOX_DEADLINE }] });
     actions.scheduleTaskAtNextSlot('u1', true);
     const scheduled = apply(writes.tasks, 'tasks')[0];
-    expect('deadline' in scheduled).toBe(false);
+    expect(scheduled.deadline).toBe('2026-09-18');
     expect('priority' in scheduled).toBe(false);
-    expect(undo.map((u) => u.key)).toEqual(['scheduledDroppedDeadline']);
-    expect(toasts.map((t) => t.message)).toEqual(['said:scheduledDroppedDeadline']);
-  });
-
-  it('…and says nothing when there was no deadline (no undo step, no toast)', () => {
-    const { actions, undo, toasts } = useActionsSetup({ unscheduledTasks: [{ ...INBOX_PLAIN }] });
-    actions.scheduleTaskAtNextSlot('u2', true);
-    expect(undo).toEqual([]);
+    expect(undo.map((u) => u.key)).toEqual(['scheduled']);
     expect(toasts).toEqual([]);
   });
 
-  it('placing it in a Frame labels the same drop', () => {
+  it('…and a task with no deadline gains none', () => {
+    const { actions, writes, apply } = useActionsSetup({ unscheduledTasks: [{ ...INBOX_PLAIN }] });
+    actions.scheduleTaskAtNextSlot('u2', true);
+    expect('deadline' in apply(writes.tasks, 'tasks')[0]).toBe(false);
+  });
+
+  it('placing it in a Frame keeps it too', () => {
     const frameScheduleModal = {
       frameId: 'f1', dateStr: '2026-09-21',
       frame: { id: 'f1', label: 'Deep work', start: '09:00', end: '12:00' },
     };
-    const { actions, undo } = useActionsSetup({
+    const { actions, writes, apply, undo } = useActionsSetup({
       unscheduledTasks: [{ ...INBOX_DEADLINE }],
       frameScheduleModal,
       computeAvailableSlots: () => [{ start: '09:00', minutes: 120 }],
     });
     actions.manuallyScheduleTask('u1');
-    expect(undo.map((u) => u.key)).toEqual(['scheduledDroppedDeadline']);
+    expect(apply(writes.tasks, 'tasks')[0]).toMatchObject({ id: 'u1', date: '2026-09-21', deadline: '2026-09-18' });
+    expect(undo.map((u) => u.key)).toEqual(['scheduled']);
   });
 
-  it('a task with no deadline keeps the plain label', () => {
-    const frameScheduleModal = {
-      frameId: 'f1', dateStr: '2026-09-21',
-      frame: { id: 'f1', label: 'Deep work', start: '09:00', end: '12:00' },
-    };
-    const { actions, undo } = useActionsSetup({
-      unscheduledTasks: [{ ...INBOX_PLAIN }],
-      frameScheduleModal,
-      computeAvailableSlots: () => [{ start: '09:00', minutes: 120 }],
+  it('scheduling by swipe keeps it', () => {
+    const { actions, writes, apply, undo } = useActionsSetup({
+      unscheduledTasks: [{ ...INBOX_DEADLINE }],
+      newTask: { title: 'Call the plumber', duration: 30, startTime: '11:00', date: '2026-09-19', isAllDay: false, recurrence: null },
+      swipeId: 'u1',
     });
-    actions.manuallyScheduleTask('u2');
+    actions.addTask(false);
+    const scheduled = apply(writes.tasks, 'tasks')[0];
+    expect(scheduled).toMatchObject({ id: 'u1', date: '2026-09-19', startTime: '11:00', deadline: '2026-09-18' });
+    expect('priority' in scheduled).toBe(false);
     expect(undo.map((u) => u.key)).toEqual(['scheduled']);
+  });
+
+  it('back in the Inbox, the deadline is there again', () => {
+    const scheduledFirst = useActionsSetup({ unscheduledTasks: [{ ...INBOX_DEADLINE }] });
+    scheduledFirst.actions.scheduleDeadlineTaskAt('u1', '2026-09-21', '10:00');
+    const scheduled = scheduledFirst.apply(scheduledFirst.writes.tasks, 'tasks')[0];
+
+    const back = useActionsSetup({ tasks: [scheduled] });
+    back.actions.moveToInbox('u1');
+    const inbox = back.apply(back.writes.unscheduled, 'unscheduled');
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({ id: 'u1', date: null, startTime: null, deadline: '2026-09-18' });
+    expect(back.apply(back.writes.tasks, 'tasks')).toEqual([]);
+  });
+});
+
+describe('a new task put on the timeline (#2553)', () => {
+  const draft = (over = {}) => ({
+    title: 'Chase the quote', duration: 30, color: '', startTime: '14:00', date: '2026-09-19',
+    isAllDay: false, recurrence: null, openInInbox: false, ...over,
+  });
+
+  it('a follow-up keeps the deadline of the task it follows, hidden while scheduled', () => {
+    const { actions, writes, apply } = useActionsSetup({
+      newTask: draft({ followUp: true, deadline: '2026-09-30', keepsDeadline: true, priority: 0 }),
+    });
+    actions.addTask(false);
+    const saved = apply(writes.tasks, 'tasks')[0];
+    expect(saved).toMatchObject({ title: 'Chase the quote', date: '2026-09-19', deadline: '2026-09-30' });
+    expect('keepsDeadline' in saved).toBe(false);
+    expect('followUp' in saved).toBe(false);
+  });
+
+  it('any other draft gets none, whatever deadline it carries', () => {
+    const { actions, writes, apply } = useActionsSetup({ newTask: draft({ deadline: '2026-09-30' }) });
+    actions.addTask(false);
+    expect('deadline' in apply(writes.tasks, 'tasks')[0]).toBe(false);
   });
 });

@@ -46,6 +46,13 @@ describe('buildLauncherSnapshot', () => {
     expect(occurrence.recurringId).toBe('tpl');
   });
 
+  it("sends a scheduled row's deadline as none: it is hidden while the task is scheduled (#2553)", () => {
+    const snap = buildLauncherSnapshot(base({
+      tasks: [{ id: 't1', title: 'Send the invoice', date: TODAY, startTime: '10:00', duration: 30, deadline: '2026-10-25' }],
+    }));
+    expect(snap.tasks[0]).toMatchObject({ id: 't1', date: TODAY, deadline: null });
+  });
+
   it('marks imported events, derives energy, and drops archived, example and invisible rows', () => {
     const snap = buildLauncherSnapshot(base({
       tasks: [

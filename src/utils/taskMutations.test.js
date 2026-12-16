@@ -223,7 +223,7 @@ describe('applyScheduleTask', () => {
     unscheduledTasks: [{ id: 'u1', title: 'Inbox', priority: 2, deadline: '2026-09-01', duration: 45, notes: '', subtasks: [] }],
   };
 
-  it('moves inbox → calendar with the scheduleDeadlineTaskAt shape: priority/deadline stripped', () => {
+  it('moves inbox → calendar with the scheduleDeadlineTaskAt shape: priority stripped, deadline kept (#2553)', () => {
     const r = applyScheduleTask(state, {
       taskId: 'u1', date: '2026-08-11', startTime: '14:00', durationMinutes: 90, transitionId: 'k1', nowIso: NOW,
     });
@@ -233,7 +233,7 @@ describe('applyScheduleTask', () => {
       isAllDay: false, transitionId: 'k1', lastModified: NOW,
     });
     expect(r.task).not.toHaveProperty('priority');
-    expect(r.task).not.toHaveProperty('deadline');
+    expect(r.task.deadline).toBe('2026-09-01');
     expect(r.unscheduledTasks).toEqual([]);
     expect(r.tasks).toHaveLength(2);
   });
@@ -486,7 +486,7 @@ describe('applyUpdateTask — field edits with by-design guards', () => {
     state.tasks[0].projectId = 'p1';
     const r = applyUpdateTask(state, { taskId: 'b1', set: { deadline: '2026-09-01' }, clear: [] });
     expect(r).toMatchObject({ ok: false, error: { code: 'validation' } });
-    expect(r.error.message).toMatch(/Scheduled dayGLANCE tasks do not carry priority or deadline by design/);
+    expect(r.error.message).toMatch(/Scheduled dayGLANCE tasks do not take priority or deadline by design/);
   });
 
   it('rejects _native device calendar events', () => {

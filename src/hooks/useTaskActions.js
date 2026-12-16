@@ -172,14 +172,9 @@ export default function useTaskActions({
       // newTask. Dismissed chips are not in nlSpans, so their text survives.
       // cleanTitle then strips sigil shorthand as before.
       const savedTitle = cleanTitle(stripSpans(newTask.title, newTask.nlSpans));
-      // Scheduling an Inbox task by swipe goes through here too, and that path
-      // strips the deadline: the undo step has to say so, or a toast that
-      // offers Undo would look like it only moved the task.
-      const swipeInboxTask = swipeSchedulingInboxTaskId.current
-        ? unscheduledTasks.find(t => t.id === swipeSchedulingInboxTaskId.current)
-        : null;
+      // Scheduling an Inbox task by swipe goes through here too.
       pushUndo({
-        key: swipeInboxTask ? (swipeInboxTask.deadline ? 'scheduledDroppedDeadline' : 'scheduled') : 'added',
+        key: swipeSchedulingInboxTaskId.current ? 'scheduled' : 'added',
         title: savedTitle,
       });
 
@@ -281,7 +276,9 @@ export default function useTaskActions({
           const { conflicted, adjustedStartTime, conflictingEvent } = newTask.isAllDay
             ? { conflicted: false, adjustedStartTime: requestedStartTime, conflictingEvent: null }
             : getAdjustedTimeForImportedConflicts(inboxTask.id, requestedStartTime, newTask.duration, taskDate);
-          const { priority, deadline, ...preserved } = inboxTask;
+          // Priority is inbox-only; the deadline stays, hidden while the
+          // task is scheduled (#2553).
+          const { priority, ...preserved } = inboxTask;
           setTasks(prev => [...prev, {
             ...preserved,
             title: savedTitle,
@@ -311,6 +308,12 @@ export default function useTaskActions({
         createdId = taskId;
         setTasks(prev => [...prev, {
           ...task,
+          // A follow-up put on the timeline keeps the deadline its draft
+          // carries from the task it follows (jobo/carryForward.js
+          // followedDeadline), hidden while it is scheduled (#2553). Only
+          // that one: no other draft puts a task on the timeline with a
+          // deadline the form never showed.
+          ...(newTask.keepsDeadline && newTask.deadline ? { deadline: newTask.deadline } : {}),
           startTime: adjustedStartTime,
           date: taskDate
         }]);
@@ -876,16 +879,13 @@ export default function useTaskActions({
     if (isInbox) {
       const task = unscheduledTasks.find(t => t.id === taskId);
       if (!task) return;
-      // Both fields are inbox-only, so putting the task on the clock drops
-      // them — the same strip the drag paths do. A dropped deadline is named in
-      // the undo step, and the toast below shows it (the action is reachable
-      // from an overdue Inbox deadline card, where the deadline is the reason
-      // the card is on screen at all).
-      const said = task.deadline ? pushUndo({ key: 'scheduledDroppedDeadline', taskId }) : null;
-      const { priority, deadline, ...preserved } = stripBucketId(task);
+      // Priority is inbox-only, so putting the task on the clock drops it, as
+      // the drag paths do. The deadline stays, hidden while the task is
+      // scheduled, and is back if it returns to the Inbox (#2553).
+      pushUndo({ key: 'scheduled', taskId });
+      const { priority, ...preserved } = stripBucketId(task);
       setUnscheduledTasks(prev => prev.filter(t => t.id !== taskId));
       setTasks(prev => [...prev, { ...preserved, startTime: nextSlotTime, date: todayStr, isAllDay: false }]);
-      if (said) setUndoToast({ message: said, actionable: true });
     } else {
       setTasks(prev => prev.map(t => t.id === taskId ? { ...t, startTime: nextSlotTime, date: todayStr } : t));
     }
@@ -912,11 +912,11 @@ export default function useTaskActions({
     const slot = slots.find(s => s.minutes >= taskDuration);
     const startTime = slot ? slot.start : frame.start;
 
-    // Placing it in a Frame schedules it, so the inbox-only fields go and a
-    // dropped deadline is named in the undo step (the sync notification below
+    // Placing it in a Frame schedules it, so the priority goes; the deadline
+    // stays, hidden while it is scheduled (the sync notification below
     // reports the placement itself).
-    pushUndo(task.deadline ? { key: 'scheduledDroppedDeadline', taskId } : { key: 'scheduled', taskId });
-    const { priority, deadline, ...preserved } = task;
+    pushUndo({ key: 'scheduled', taskId });
+    const { priority, ...preserved } = task;
     setTasks(prev => [...prev, {
       ...preserved,
       date: dateStr,
@@ -936,15 +936,15 @@ export default function useTaskActions({
   };
 
   // SCHED: give a deadline task a concrete slot on a given day (deadline card
-  // → scheduled task). Deadline and priority are stripped, matching what
-  // dragging a deadline chip onto the time grid does — and because this button
-  // is the one-tap path for exactly the task the deadline is about, the toast
-  // says the deadline went, with an Undo that brings it back.
+  // → scheduled task). Priority is stripped, matching what dragging a deadline
+  // chip onto the time grid does; the deadline stays, hidden while the task is
+  // scheduled, and is back if it returns to the Inbox (#2553). The toast says
+  // where it went, with an Undo.
   const scheduleDeadlineTaskAt = (taskId, dateStr, startTime) => {
     const task = unscheduledTasks.find(t => t.id === taskId);
     if (!task) return;
-    const said = pushUndo(task.deadline ? { key: 'scheduledDroppedDeadline', taskId } : { key: 'scheduled', taskId });
-    const { priority, deadline, ...preserved } = task;
+    const said = pushUndo({ key: 'scheduled', taskId });
+    const { priority, ...preserved } = task;
     setUnscheduledTasks(prev => prev.filter(t => t.id !== taskId));
     setTasks(prev => [...prev, {
       ...preserved,

@@ -575,8 +575,8 @@ function recurringTaskInstanceFields(template, dateStr) {
 
 /**
  * SCHEDULE (inbox → day + time). Shape transcribed from useTaskActions.js
- * scheduleDeadlineTaskAt (:791-806): strip priority/deadline, remove from the
- * inbox, append to tasks with date/startTime/duration/isAllDay:false and a
+ * scheduleDeadlineTaskAt: strip priority (the deadline stays, hidden while the
+ * task is scheduled, #2553), remove from the inbox, append to tasks with date/startTime/duration/isAllDay:false and a
  * fresh lastModified. transitionId added on top (the drop path at
  * useDragDrop.js:468 stamps it; the deadline path predates it) so the
  * GLANCEintents emit correlates to the caller's idempotency key.
@@ -612,7 +612,7 @@ export function applyScheduleTask(state, { taskId, date, startTime, durationMinu
   });
   if (scheduleConflict) return scheduleConflict;
 
-  const { priority: _p, deadline: _d, ...preserved } = task;
+  const { priority: _p, ...preserved } = task;
   const scheduledTask = {
     ...preserved,
     date,
@@ -697,8 +697,9 @@ export function applyUpdateTask(state, { taskId, set = {}, clear = [], transitio
   if (touchesPressure && !inInbox) {
     return err(
       WRITE_ERROR_CODES.VALIDATION,
-      'Scheduled dayGLANCE tasks do not carry priority or deadline by design: those fields belong to inbox ' +
-      'tasks only. Edit the other fields, or work with the task before scheduling it.',
+      'Scheduled dayGLANCE tasks do not take priority or deadline by design: those fields are set on inbox ' +
+      'tasks only (a task scheduled from the inbox keeps its deadline, hidden until it returns there). Edit the ' +
+      'other fields, or work with the task before scheduling it.',
     );
   }
 

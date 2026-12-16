@@ -1429,10 +1429,11 @@ export function computeProjectProgress(project, allTasks) {
   const remaining = mine.filter((t) => !t.completed);
   // Dated work first, in date order; undated work keeps its own order after
   // it. A project's backlog is mostly undated, so sorting it by a field it
-  // does not have would shuffle it arbitrarily on every render.
+  // does not have would shuffle it arbitrarily on every render. A scheduled
+  // task goes by its day: its deadline is hidden while it is scheduled (#2553).
   remaining.sort((a, b) => {
-    const ad = a.deadline || a.date || '';
-    const bd = b.deadline || b.date || '';
+    const ad = a.date || a.deadline || '';
+    const bd = b.date || b.deadline || '';
     if (!ad && !bd) return 0;
     if (!ad) return 1;
     if (!bd) return -1;

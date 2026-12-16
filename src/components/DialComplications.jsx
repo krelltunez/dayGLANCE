@@ -459,7 +459,8 @@ const DialComplications = ({ items, dialPx, onOpenTask, onSetHabitCount, onIncre
                             {stripWikilinks(task.title)}
                           </span>
                           <span className="text-white/30 text-xs tabular-nums flex-shrink-0">
-                            {task.deadline || task.date || ''}
+                            {/* A scheduled task's own day; its deadline is hidden while it is scheduled (#2553). */}
+                            {task.date || task.deadline || ''}
                           </span>
                           <ExternalLink size={14} className="text-white/30 flex-shrink-0" aria-hidden="true" />
                         </button>

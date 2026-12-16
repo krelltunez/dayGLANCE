@@ -96,8 +96,14 @@ const openProject = (projects, id) => (Array.isArray(projects) ? projects : []).
 
 /**
  * The new-task form's pre-fill for a follow-up to `task`: its project (and so
- * its goal), its tags and its colour. Never its time, notes, subtasks or
- * priority, which belong to the finished work.
+ * its goal), its tags, its colour and its deadline. Never its time, notes,
+ * subtasks or priority, which belong to the finished work.
+ *
+ * The deadline is the same work's (#2553), whether the task showed it in the
+ * Inbox or kept it hidden while scheduled. `keepsDeadline` marks it as the
+ * followed task's: a follow-up the form puts on the timeline keeps it there,
+ * hidden as any scheduled task's is (useTaskActions addTask). The save never
+ * stores the mark.
  *
  * The tags sit after the cursor, so what the user types goes before them. The
  * follow-up starts unscheduled: in its project's list, or in the Inbox when
@@ -126,7 +132,13 @@ export function followUpDraft(task, { projects = [] } = {}) {
     ...(project
       ? { projectId: project.id, keepUnscheduled: true }
       : { openInInbox: true, followUp: true, deadline: null, priority: 0 }),
+    ...followedDeadline(task),
   };
+}
+
+/** The followed task's deadline for a follow-up's draft, marked as its; nothing without one. */
+export function followedDeadline(task) {
+  return validCivilDate(task?.deadline) ? { deadline: task.deadline, keepsDeadline: true } : {};
 }
 
 /**
