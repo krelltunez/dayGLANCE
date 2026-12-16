@@ -465,10 +465,12 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
             // task's real end (not clipped by the column's right edge).
             // When a task spans multiple columns the handle appears only
             // on its last visible slice, at the real bottom of the task.
-            const canResize = (!isImported || !!task.nativeEventId) && !isTablet && !clippedBottom;
+            // No handles on a rail (#2554): a strip ~20px wide cut them to a white
+            // dot, and the event keeps them wherever it is drawn as a card.
+            const canResize = (!isImported || !!task.nativeEventId) && !isTablet && !clippedBottom && !conflictPos.rail;
             // The top handle likewise sits on the slice that holds the task's
             // real start (#2273).
-            const canResizeTop = (!isImported || !!task.nativeEventId) && !isTablet && !clippedTop;
+            const canResizeTop = (!isImported || !!task.nativeEventId) && !isTablet && !clippedTop && !conflictPos.rail;
 
             // Same card rule as MULTI (TimeGrid): measure the rendered card
             // and switch to the compact layout under 300px; stay hidden

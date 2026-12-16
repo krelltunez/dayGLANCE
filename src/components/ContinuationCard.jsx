@@ -81,7 +81,7 @@ const ContinuationCard = ({
     openMobileEditTask(task, false);
   };
 
-  const resizeHandle = resizable && showResize && (
+  const resizeHandle = resizable && showResize && !rail && (
     <div
       data-no-card-dblclick
       data-resize-handle="bottom"

@@ -715,8 +715,9 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                 )}
                 {/* Touch resize handle at bottom (on the next date's piece
                     when the task runs past midnight) */}
-                {(!isImported || (isCalendarEvent && task.nativeEventId)) && !runsPastMidnight && (
+                {(!isImported || (isCalendarEvent && task.nativeEventId)) && !runsPastMidnight && !conflictPos.rail && (
                   <div
+                    data-resize-handle="bottom"
                     onTouchStart={(e) => handleTouchResizeStart(task, e)}
                     onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
                     className="absolute bottom-0 left-1/3 right-1/3 h-3 hover:bg-white/20 active:bg-white/20 flex items-center justify-center select-none"
