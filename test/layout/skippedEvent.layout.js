@@ -50,6 +50,21 @@ const measure = (page, id) => page.evaluate((taskId) => {
   };
 }, id);
 
+// One screen pixel as [r, g, b, a], read from a screenshot in the page.
+async function pixelAt(page, { x, y }) {
+  const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 } });
+  return page.evaluate(async (src) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = 1; c.height = 1;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    return [...g.getImageData(0, 0, 1, 1).data];
+  }, `data:image/png;base64,${png.toString('base64')}`);
+}
+
 const covers = (hatch, card) => {
   for (const side of ['left', 'right', 'top', 'bottom']) expect(Math.abs(hatch[side] - card[side]), side).toBeLessThanOrEqual(1);
 };
@@ -120,11 +135,28 @@ for (const { screen, storage, tab: tabButton } of TAB_CASES) {
         } : null;
         // The period, from the card hatch's last stop.
         const stops = [...getComputedStyle(card).backgroundImage.matchAll(/(\d+(?:\.\d+)?)px/g)].map((x) => Number(x[1]));
-        return { handle: box(handle), hatch: hatch ? box(hatch) : null, card: box(card), img, period: Math.max(...stops) };
+        // The card the hatch sits in, inside its border where it has one.
+        const cardBorder = parseFloat(getComputedStyle(card.offsetParent).borderLeftWidth) > 0;
+        return { handle: box(handle), hatch: hatch ? box(hatch) : null, card: box(card), cardBorder, img, period: Math.max(...stops) };
       });
       expect(m, 'the phone\'s own event has a drag tab').not.toBeNull();
       expect(m.hatch, 'the tab is hatched').not.toBeNull();
-      covers(m.hatch, m.handle);
+      // It leaves the tab's 1px border bare on the three sides the tab draws
+      // one, as the card's hatch leaves the card's.
+      for (const side of ['left', 'top']) expect(m.hatch[side] - m.handle[side], side).toBeCloseTo(1, 1);
+      expect(m.handle.bottom - m.hatch.bottom, 'bottom').toBeCloseTo(1, 1);
+      expect(m.hatch.right, 'right').toBeCloseTo(m.handle.right, 1);
+      // And the border looks it: the same with the hatch as without, and on the
+      // phone, whose card has a border, the same as the card's.
+      const border = { x: Math.floor(m.handle.left), y: Math.floor((m.handle.top + m.handle.bottom) / 2) };
+      const hatched = await pixelAt(page, border);
+      await page.evaluate(() => { document.querySelector('[data-skipped-tab]').style.visibility = 'hidden'; });
+      expect(hatched, 'the hatch does not cover the tab\'s border').toEqual(await pixelAt(page, border));
+      await page.evaluate(() => { document.querySelector('[data-skipped-tab]').style.visibility = ''; });
+      if (m.cardBorder) {
+        const card = await pixelAt(page, { x: Math.floor(m.card.left) - 1, y: Math.floor(m.handle.bottom) + 12 });
+        expect(hatched, 'the tab\'s border is the card\'s').toEqual(card);
+      }
       // The one image covers the tab, so no seam runs through it.
       expect(m.img.repeat).toBe('no-repeat');
       expect(m.img.x).toBeLessThanOrEqual(0);

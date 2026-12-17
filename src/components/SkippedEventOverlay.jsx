@@ -33,7 +33,13 @@ export function hatchOffset(from, to) {
 // corner its stripes are out of step with the card's, so it measures the
 // card's hatch and starts its own where the card's would run on. The offset
 // between the two comes from the markup, which differs between the phone's
-// grid and the tablet's, so it is measured, never written down.
+// grid and the tablet's, so it is measured, never written down. It also
+// leaves the tab's 1px border bare (the boxes with `border-white/20` in the
+// tab), as the card's hatch, drawn inside the card, leaves the card's.
+// Inside the tab's border: 1px on the three sides it draws, its 8px corners
+// (`rounded-l-lg`) less that 1px.
+const TAB_INSET = { top: 1, left: 1, bottom: 1, borderRadius: '7px 0 0 7px' };
+
 export default function SkippedEventOverlay({ task, neutral = false, style, tab = false }) {
   const { isEventSkipped } = useDayPlannerCtx();
   const skipped = !!isEventSkipped?.(task);
@@ -54,7 +60,7 @@ export default function SkippedEventOverlay({ task, neutral = false, style, tab 
       data-skipped-event
       data-skipped-tab={tab ? '' : undefined}
       aria-hidden="true"
-      style={style}
+      style={tab ? { ...TAB_INSET, ...style } : style}
       className={`skipped-event-overlay${neutral ? ' skipped-event-overlay--neutral' : ''}${tab ? ' skipped-event-overlay--tab' : ''} pointer-events-none absolute inset-0 rounded-[inherit]`}
     />
   );
