@@ -12,7 +12,7 @@
 // template, whichever scope is picked.
 
 import { recurringTaskInstance } from './expandRecurringTasks.js';
-import { editedSeriesStart } from './recurrenceEngine.js';
+import { editedSeriesStart, getOccurrencesInRange, movedRecurrence } from './recurrenceEngine.js';
 
 export const INSTANCE_FIELDS = ['title', 'startTime', 'duration', 'isAllDay', 'color'];
 
@@ -97,5 +97,55 @@ export function applyRecurringInstanceEdit(template, { dateStr, edit, scope, pro
     next.recurrence = { ...recurrence, startDate: editedSeriesStart(recurrence, template.recurrence?.startDate, dateStr) };
   }
   next.lastModified = now;
+  return next;
+}
+
+// What a recurrence repeats on, without its start and end: two recurrences
+// with the same pattern fire on the same days from the same start.
+const patternOf = (rec) => JSON.stringify([
+  rec?.type ?? null,
+  [...(rec?.daysOfWeek || [])].sort((a, b) => a - b),
+  rec?.monthDay ?? null,
+  rec?.monthWeekday ? [rec.monthWeekday.week, rec.monthWeekday.day] : null,
+]);
+
+/**
+ * The recurrence a series takes when the editor moves its occurrence on
+ * `fromDate` to `toDate` and the user picks "All occurrences": the pattern
+ * moved with the occurrence (movedRecurrence), or, when the same save also
+ * picked a new pattern, that pattern placed on `toDate` (editedSeriesStart).
+ * The editor's end conditions are kept.
+ *
+ * Null when there is no move to offer: a daily series (its date cannot be
+ * changed), or a move after which the series would not occur on `toDate`
+ * (past its end, or a date it skips). The editor then moves the one
+ * occurrence, as it always has.
+ *
+ * @param opts.recurrence  The editor's recurrence: the template's, with any
+ *                         change made in the same save.
+ * @returns {object|null}
+ */
+export function seriesMoveRecurrence(template, { fromDate, toDate, recurrence }) {
+  const current = template?.recurrence;
+  const picked = recurrence || current;
+  if (!current || !picked || picked.type === 'daily' || !fromDate || !toDate || fromDate === toDate) return null;
+  const moved = patternOf(picked) === patternOf(current)
+    ? movedRecurrence({ ...picked, startDate: current.startDate }, fromDate, toDate)
+    : { ...picked, startDate: editedSeriesStart(picked, current.startDate, toDate) };
+  return getOccurrencesInRange({ ...template, recurrence: moved }, toDate, toDate).length > 0 ? moved : null;
+}
+
+/**
+ * The template after "All occurrences" on a moved date: the edit's other
+ * changes go to the whole series, as for any "All occurrences" save, and the
+ * series takes `recurrence` (from seriesMoveRecurrence). The exception and
+ * completion stored on `fromDate` stay where they are: the per-date merge
+ * keeps a key, and they are history.
+ */
+export function applyRecurringSeriesMove(template, { fromDate, recurrence, edit, projectId, now, defaultColor }) {
+  const next = applyRecurringInstanceEdit(template, {
+    dateStr: fromDate, edit, scope: 'all', projectId, recurrence: null, now, defaultColor,
+  });
+  next.recurrence = recurrence;
   return next;
 }
