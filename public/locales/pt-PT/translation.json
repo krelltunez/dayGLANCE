@@ -2156,7 +2156,13 @@
     "orderByDeadlineLabel": "Ordenar tarefas por prazo",
     "orderByDeadlineHint": "As tarefas não agendadas com prazo aparecem primeiro, a mais próxima no topo. As restantes ficam na ordem em que as arrasta.",
     "todayProgress": "Hoje {{done}}/{{total}}",
-    "todayTime": "{{done}} de {{total}}"
+    "todayTime": "{{done}} de {{total}}",
+    "repeatLabel": "Repetir",
+    "repeatStart": "Primeiro dia",
+    "repeatHint": "As tarefas adicionadas a este projeto repetem-se com esta frequência, durante todo o dia. Alterá-la move as tarefas que a seguem; as que já cá estão ficam como estão.",
+    "quickAddRepeatLabel": "Repetir com o projeto",
+    "quickAddRepeats": "Repete: {{cadence}}. Toque para uma tarefa única",
+    "quickAddOnce": "Só desta vez. Toque para repetir com o projeto"
   },
   "colors": {
     "gray": "Cinzento",

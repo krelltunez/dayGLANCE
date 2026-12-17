@@ -351,15 +351,16 @@ const MobileNewTaskModal = () => {
                   </div>
                   {/* An unscheduled project task has a length like any Inbox
                       task's (#2367): the block it takes when it is dragged onto
-                      the timeline. All day is the one thing that takes it away,
-                      and that is a scheduled task's. */}
+                      the timeline. So does an all-day task: the time it takes
+                      some time that day, which a project's Today bar adds up
+                      (agenda-core projectDayProgress). The timeline never
+                      places an all-day task by it. */}
                   <div>
                     <label className={`block text-sm ${textSecondary} mb-1`}>{t('task.duration')}</label>
                     <DurationField
                       value={newTask.duration}
                       onChange={(duration) => setNewTask(prev => ({ ...prev, duration }))}
-                      disabled={!!newTask.isAllDay && !newTask.keepUnscheduled}
-                      className={`w-full px-3 py-2 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${darkMode ? 'bg-gray-700 text-white' : 'bg-white'} ${newTask.isAllDay && !newTask.keepUnscheduled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                      className={`w-full px-3 py-2 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${darkMode ? 'bg-gray-700 text-white' : 'bg-white'}`}
                     />
                   </div>
                   {/* Shows only when the task stays unscheduled (a project

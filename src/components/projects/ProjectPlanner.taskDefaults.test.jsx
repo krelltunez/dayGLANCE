@@ -24,7 +24,9 @@ async function mount(project) {
   const i18n = i18next.createInstance();
   await i18n.init({ lng: 'en', fallbackLng: false, resources: { en: { translation: bundle } }, interpolation: { escapeValue: false } });
   let rows = [];
+  let series = [];
   const setUnscheduledTasks = vi.fn((fn) => { rows = fn(rows); });
+  const setRecurringTasks = vi.fn((fn) => { series = fn(series); });
   let root;
   act(() => {
     root = create(
@@ -33,7 +35,7 @@ async function mount(project) {
           isMobile: false, isTablet: false, isLandscape: true, darkMode: false, use24HourClock: false,
           cardBg: '', borderClass: '', textPrimary: '', textSecondary: '', hoverBg: '',
           tasks: [], unscheduledTasks: [], recurringTasks: [],
-          setUnscheduledTasks, reorderUnscheduledTasks: noop,
+          setUnscheduledTasks, setRecurringTasks, reorderUnscheduledTasks: noop, getTodayStr: () => '2026-12-16',
           openMobileEditTask: noop, scheduleTaskAtNextSlot: noop,
           formatTime: (t) => t, toggleComplete: noop, currentTime: new Date(), postponeTask: noop,
           updateTaskNotes: noop, addSubtask: noop, toggleSubtask: noop, deleteSubtask: noop, updateSubtaskTitle: noop,
@@ -57,7 +59,8 @@ async function mount(project) {
     act(() => { form.find((n) => n.type === 'input').props.onChange({ target: { value: title } }); });
     act(() => { form.props.onSubmit({ preventDefault: noop }); });
   };
-  return { add, rows: () => rows };
+  const repeatSwitch = () => form.findAll((n) => n.type === 'button' && n.props['data-quick-add-repeat'])[0];
+  return { add, rows: () => rows, series: () => series, repeatSwitch };
 }
 
 describe('the planner quick-add', () => {
@@ -73,6 +76,29 @@ describe('the planner quick-add', () => {
       assignedUserSyncIds: ['u1'], projectId: 'p-fit', completed: false, priority: 0,
     });
     expect(rows()[0].subtasks.map((s) => s.title)).toEqual(['Warm up']);
+  });
+
+  it('a repeating project adds a series, or a one-off with the repeat switch tapped off', async () => {
+    const { add, rows, series, repeatSwitch } = await mount({
+      id: 'p-apps', title: 'Apps', color: 'bg-blue-500', recurrence: { type: 'daily', startDate: '2026-12-01' },
+    });
+    expect(repeatSwitch().props['data-quick-add-repeat']).toBe('on');
+    add('Duolingo');
+    expect(series()).toHaveLength(1);
+    expect(series()[0]).toMatchObject({ title: 'Duolingo', isAllDay: true, recurrence: { type: 'daily' } });
+    act(() => { repeatSwitch().props.onClick(); });
+    expect(repeatSwitch().props['data-quick-add-repeat']).toBe('off');
+    add('Extra practice');
+    expect(series()).toHaveLength(1);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toMatchObject({ title: 'Extra practice', projectId: 'p-apps', isAllDay: false });
+    // The switch is for the one task: the next one repeats again.
+    expect(repeatSwitch().props['data-quick-add-repeat']).toBe('on');
+  });
+
+  it('a project that does not repeat has no repeat switch', async () => {
+    const { repeatSwitch } = await mount({ id: 'p1', title: 'Plain', color: 'bg-orange-500' });
+    expect(repeatSwitch()).toBeUndefined();
   });
 
   it('a project without defaults adds what it always did', async () => {

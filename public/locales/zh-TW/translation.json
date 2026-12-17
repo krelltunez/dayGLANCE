@@ -2150,7 +2150,13 @@
     "orderByDeadlineLabel": "依期限排序待辦事項",
     "orderByDeadlineHint": "有期限但未排程的待辦事項會排在最前面，期限最近的優先。其餘維持您拖曳的順序。",
     "todayProgress": "今天 {{done}}/{{total}}",
-    "todayTime": "{{done}} / {{total}}"
+    "todayTime": "{{done}} / {{total}}",
+    "repeatLabel": "重複",
+    "repeatStart": "第一天",
+    "repeatHint": "新增到此專案的任務依此週期重複，全天。變更週期會移動遵循它的任務；既有任務維持不變。",
+    "quickAddRepeatLabel": "隨專案重複",
+    "quickAddRepeats": "重複：{{cadence}}。輕點改為一次性任務",
+    "quickAddOnce": "僅此一次。輕點隨專案重複"
   },
   "colors": {
     "gray": "灰色",

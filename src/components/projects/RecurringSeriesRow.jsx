@@ -3,6 +3,7 @@ import { CheckSquare, Repeat, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { renderTitle } from '../../utils/textFormatting.jsx';
+import { formatDuration } from '../../utils/formatDuration.js';
 import { getRecurrenceLabel } from '../../utils/taskUtils.js';
 import { seriesInstance } from '../../utils/seriesInstance.js';
 import { ROW_CHECK_SLOT, ROW_ICON_BOX, ROW_GRIP_SLOT } from './taskRowSlots.js';
@@ -34,8 +35,11 @@ const RecurringSeriesRow = ({ template, projectHex, notes = null, reserveGrip = 
   const { instance, occurs: occursToday } = seriesInstance(template, todayStr);
   const { completed } = instance;
 
+  // An all-day series has no start, but it has a length: the time it takes
+  // some time that day, which the project's Today bar adds up. Show it, so
+  // the bar's figure can be read back from the rows.
   const timeLabel = instance.isAllDay
-    ? null
+    ? (instance.duration > 0 ? formatDuration(instance.duration, t) : null)
     : instance.startTime
       ? `${formatTime(instance.startTime)}${instance.duration ? ` · ${instance.duration}m` : ''}`
       : null;

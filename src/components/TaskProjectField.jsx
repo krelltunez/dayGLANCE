@@ -9,6 +9,7 @@ import { draftWithProjectDefaults, seedTaskDefaultsFor } from '../utils/projectT
 import { findGoalGeneralProject, generalValue, goalIdOfGeneralValue } from '../utils/goalGeneralProject.js';
 import TaskProjectPicker from './TaskProjectPicker.jsx';
 import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
+import { dateToString } from '../utils/taskUtils.js';
 
 /**
  * The task modals' project field, desktop and phone: the active projects by
@@ -20,7 +21,7 @@ import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
  */
 export default function TaskProjectField({ newTask, setNewTask }) {
   const { t } = useTranslation();
-  const { darkMode, borderClass, textSecondary, hoverBg, mobileEditingTask } = useDayPlannerCtx();
+  const { darkMode, borderClass, textSecondary, hoverBg, mobileEditingTask, selectedDate } = useDayPlannerCtx();
   const { goals, projects, areas = [] } = useFeaturesCtx();
   const fieldClass = `w-full px-3 py-2 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${darkMode ? 'bg-gray-700 text-white placeholder-gray-400' : 'bg-white text-stone-900 placeholder-stone-400'}`;
   const activeGoals = goals.filter(g => g.status !== 'archived');
@@ -95,6 +96,9 @@ export default function TaskProjectField({ newTask, setNewTask }) {
   const previous = pendingGeneral
     ? generalTo(newTask.newProject.goalId)
     : (newTask.projectId ? projects.find(p => p.id === newTask.projectId) : null);
+  // The draft's date (else the day on screen) is where a repeating project's
+  // cadence starts looking for its first day (utils/repeatingProject.js).
+  const draftOpts = () => ({ defaultDuration: readDefaultTaskDuration(), dateStr: selectedDate ? dateToString(selectedDate) : undefined });
   const choose = (value) => {
     const generalGoalId = goalIdOfGeneralValue(value);
     if (generalGoalId !== null) {
@@ -103,7 +107,7 @@ export default function TaskProjectField({ newTask, setNewTask }) {
       if (existing) { choose(existing.id); return; }
       const goal = goals.find(g => String(g.id) === generalGoalId);
       if (!goal) return;
-      const base = creating ? draftWithProjectDefaults(newTask, previous, generalTo(goal.id), { defaultDuration: readDefaultTaskDuration() }) : newTask;
+      const base = creating ? draftWithProjectDefaults(newTask, previous, generalTo(goal.id), draftOpts()) : newTask;
       const pending = withPendingProject(base, { title: t('goals.generalProject'), goalId: goal.id, general: true }, goals);
       // Its colour is the goal's, as an existing project's is its own when picked.
       setNewTask({ ...pending, color: getProjectColor({}, goal) });
@@ -111,7 +115,7 @@ export default function TaskProjectField({ newTask, setNewTask }) {
     }
     if (value === NEW_PROJECT_ID) {
       // A project made here has no defaults yet: take back the last one's.
-      const base = creating ? draftWithProjectDefaults(newTask, previous, null, { defaultDuration: readDefaultTaskDuration() }) : newTask;
+      const base = creating ? draftWithProjectDefaults(newTask, previous, null, draftOpts()) : newTask;
       setNewTask(withPendingProject(base, { title: '', goalId: '' }, goals));
       return;
     }
@@ -121,7 +125,7 @@ export default function TaskProjectField({ newTask, setNewTask }) {
     // Copy-at-creation inheritance: adopting a project stamps its
     // effective color and assigned users onto the draft task
     // (deselecting clears the inherited users).
-    const base = creating ? draftWithProjectDefaults(newTask, previous, proj, { defaultDuration: readDefaultTaskDuration() }) : newTask;
+    const base = creating ? draftWithProjectDefaults(newTask, previous, proj, draftOpts()) : newTask;
     setNewTask({
       ...base,
       projectId: pid,

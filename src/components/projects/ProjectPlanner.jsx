@@ -3,7 +3,7 @@ import { ArrowDownNarrowWide, ArrowDownToLine, ArrowLeft, Eye, EyeOff, PanelRigh
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
 import { useTranslation } from 'react-i18next';
-import { dateToString, formatDeadlineDate } from '../../utils/taskUtils.js';
+import { dateToString, formatDeadlineDate, getRecurrenceLabel } from '../../utils/taskUtils.js';
 import { projectTargetDateInfo } from '../../utils/projectTargetDate.js';
 import { formatLocalizedDate } from '../../utils/localeFormatting.js';
 import { getNextOccurrence } from '../../utils/recurrenceEngine.js';
@@ -47,6 +47,8 @@ import { sortByProjectOrder, sortProjectInbox, draggableProjectTasks, dragReorde
 import { readRetiredTaskIds } from '../../utils/retiredTaskIds.js';
 import { keyboardSheet } from '../../utils/keyboardInset.js';
 import { projectTaskFields } from '../../utils/projectTaskDefaults.js';
+import { repeatingProjectSeries, projectRecurrenceOf } from '../../utils/repeatingProject.js';
+import QuickAddRepeatToggle from './QuickAddRepeatToggle.jsx';
 import { readDefaultTaskDuration } from '../../utils/defaultTaskDuration.js';
 
 /**
@@ -60,11 +62,11 @@ const ProjectPlanner = ({ project, onClose, initialHyperglanceOpen = false }) =>
     isMobile, isTablet, isLandscape,
     darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg,
     tasks, unscheduledTasks, setUnscheduledTasks, reorderUnscheduledTasks,
-    recurringTasks,
+    recurringTasks, setRecurringTasks, getTodayStr,
     openMobileEditTask, scheduleTaskAtNextSlot, showAddTask,
   } = useDayPlannerCtx();
   const { goals, updateProject, isVisibleForUser } = useFeaturesCtx();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const parentGoal = project.goalId ? goals.find(g => g.id === project.goalId) : null;
   const projectColor = getProjectColor(project, parentGoal);
@@ -81,6 +83,10 @@ const ProjectPlanner = ({ project, onClose, initialHyperglanceOpen = false }) =>
   });
   const saveNotes = notesState.save;
   const [quickAddTitle, setQuickAddTitle] = useState('');
+  // In a repeating project the quick-add makes a series unless this is
+  // switched off for the one task (QuickAddRepeatToggle); on again after it.
+  const [quickAddRepeats, setQuickAddRepeats] = useState(true);
+  const quickAddCadence = projectRecurrenceOf(project);
   // The task just quick-added (to the top), offering "Send to bottom" for a
   // short while after; cleared by the timer or a newer add.
   const [justAdded, setJustAdded] = useState(null);
@@ -402,6 +408,20 @@ const ProjectPlanner = ({ project, onClose, initialHyperglanceOpen = false }) =>
     e.preventDefault();
     const title = quickAddTitle.trim();
     if (!title) return;
+    // In a repeating project it is a series on the project's cadence
+    // (utils/repeatingProject.js), which the Repeating list shows, unless the
+    // switch made it a one-off.
+    setQuickAddRepeats(true);
+    const series = quickAddRepeats && repeatingProjectSeries(
+      project,
+      projectTaskFields(project, parentGoal, { title }, { defaultDuration: readDefaultTaskDuration() }),
+      { todayStr: getTodayStr ? getTodayStr() : dateToString(new Date()) },
+    );
+    if (series) {
+      setRecurringTasks(prev => [...prev, series]);
+      setQuickAddTitle('');
+      return;
+    }
     const id = crypto.randomUUID();
     const projectOrder = topProjectOrder(projectInbox());
     setUnscheduledTasks(prev => [...prev, {
@@ -607,6 +627,17 @@ const ProjectPlanner = ({ project, onClose, initialHyperglanceOpen = false }) =>
                   darkMode ? 'bg-gray-700 text-gray-100 placeholder-gray-500' : 'bg-white text-stone-900 placeholder-stone-400'
                 }`}
               />
+              {quickAddCadence && (
+                <QuickAddRepeatToggle
+                  on={quickAddRepeats}
+                  onToggle={() => setQuickAddRepeats(v => !v)}
+                  cadenceLabel={getRecurrenceLabel(quickAddCadence, t, i18n.resolvedLanguage || i18n.language)}
+                  iconSize={14}
+                  activeHex={projectHex}
+                  offClass={textSecondary}
+                  className={`px-2 py-1.5 border ${borderClass}`}
+                />
+              )}
               <button
                 type="submit"
                 disabled={!quickAddTitle.trim()}

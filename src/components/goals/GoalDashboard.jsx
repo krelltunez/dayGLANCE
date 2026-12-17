@@ -61,6 +61,8 @@ import { upcomingProjectDeadlines } from '../../utils/projectDeadlineStrip.js';
 import ProjectTaskDefaultsFields, { ApplyTaskDefaults, taskDefaultsForm, taskDefaultsFromForm } from '../projects/ProjectTaskDefaultsFields.jsx';
 import { applyTargets, seedTaskDefaultsFor } from '../../utils/projectTaskDefaults.js';
 import ConfirmDialog from '../ConfirmDialog.jsx';
+import ProjectRepeatField from '../projects/ProjectRepeatField.jsx';
+import { projectRecurrenceOf } from '../../utils/repeatingProject.js';
 import SidePanelFrame from '../SidePanelFrame.jsx';
 import ArchivedProjectReview from './ArchivedProjectReview.jsx';
 import { groupArchivedProjects, restoredStatus } from '../../utils/archiveCascade.js';
@@ -599,7 +601,7 @@ const CreateNoteCheckbox = ({ checked, onChange }) => {
 const sameTaskDefaultsForm = (a, b) => ['duration', 'tags', 'notes', 'subtasks', 'energy'].every((k) => (a?.[k] || '') === (b?.[k] || ''));
 
 export const ProjectForm = ({ initial, goals, defaultGoalId, onSave, onCancel, mobile }) => {
-  const { darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg, tasks, unscheduledTasks, use24HourClock, isMobile, isTablet } =
+  const { darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg, tasks, unscheduledTasks, use24HourClock, isMobile, isTablet, getTodayStr } =
     useDayPlannerCtx();
   const { multiUserEnabled, users, projects: allProjects, areas = [] } = useFeaturesCtx();
   const { t } = useTranslation();
@@ -619,6 +621,8 @@ export const ProjectForm = ({ initial, goals, defaultGoalId, onSave, onCancel, m
   // is not a task field: project tasks keep their own deadlines. The name and
   // wording follow goals, whose date is a targetDate.
   const [targetDate, setTargetDate] = useState(initial?.targetDate || '');
+  // A repeating project's cadence (utils/repeatingProject.js), null for none.
+  const [recurrence, setRecurrence] = useState(() => projectRecurrenceOf(initial));
   // Copy-at-creation inheritance: a new project defaults its color and assigned
   // users from the selected goal (standalone default: blue / nobody) and keeps
   // following the goal picker until the user explicitly overrides. Editing an
@@ -652,6 +656,8 @@ export const ProjectForm = ({ initial, goals, defaultGoalId, onSave, onCancel, m
     onSave({
       title: fromTitle ? fromTitle.title : title.trim(), goalId: goalId || undefined, status, color, assignedUserSyncIds,
       targetDate: targetDate || undefined,
+      // Undefined for none, as below.
+      recurrence: recurrence || undefined,
       // Undefined for none, so clearing them leaves no field (updateProject
       // spreads it over the row; JSON drops an undefined key).
       taskDefaults: taskDefaultsFromForm(taskDefaults),
@@ -736,6 +742,16 @@ export const ProjectForm = ({ initial, goals, defaultGoalId, onSave, onCancel, m
           )}
         </div>
       </div>
+
+      {/* Repeat: the cadence new tasks in the project take, as series */}
+      <ProjectRepeatField
+        value={recurrence}
+        onChange={setRecurrence}
+        todayStr={getTodayStr ? getTodayStr() : dateToString(new Date())}
+        darkMode={darkMode}
+        borderClass={borderClass}
+        textSecondary={textSecondary}
+      />
 
       {/* Obsidian note (companion §4.3): link an existing note, or create one with the project */}
       {initial ? <NoteLinkRow kind="project" id={initial.id} /> : <CreateNoteCheckbox checked={createNote} onChange={setCreateNote} />}
