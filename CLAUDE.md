@@ -666,7 +666,7 @@ every method looked up; extend it when the allowlist or the slices change.
 - **Widget snapshot** → `src/utils/widgetSnapshot.js` (with tests); the effect in App.jsx gathers inputs and owns the push
 - **TRMNL push and auto-sync** → `src/hooks/useTrmnlSync.js` (with tests)
 - **Overdue tasks** → `src/utils/getOverdueTasks.js` (with tests, #2023)
-- **Recurring occurrence edits** → `src/utils/recurringInstanceEdit.js` (with tests, #2042): what an edit changes on one occurrence, and writing it to the occurrence or the series
+- **Recurring occurrence edits** → `src/utils/recurringInstanceEdit.js` (with tests, #2042): what an edit changes on one occurrence, and writing it to the occurrence or the series; a changed date asks too, and "All occurrences" moves the series with it (`seriesMoveRecurrence`, over `movedRecurrence` in agenda-core)
 - **Focus orchestration** → `src/hooks/useFocusOrchestration.js` (#2015): entering, starting, advancing, skipping and exiting a session, and settling each work phase into JOBO Do (`src/jobo/focusSession.js`, with tests)
 - **Cloud sync after an edit** → `src/hooks/useCloudSyncAfterEdit.js` (with tests): the 5-second debounce runs a full cycle, never a bare upload (#2065)
 - **Text shared from another app** → `src/hooks/useSharedText.js` (with tests): the queue the share sheet fills, one surface at a time, and which surface (`src/brainDump/share.js`): the Add-task form, or the brain dump dialog for a long text

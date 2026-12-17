@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { instanceEditChanges, applyRecurringInstanceEdit } from './recurringInstanceEdit.js';
+import { instanceEditChanges, applyRecurringInstanceEdit, seriesMoveRecurrence, applyRecurringSeriesMove } from './recurringInstanceEdit.js';
 import { recurringTaskInstance } from './expandRecurringTasks.js';
 import { getOccurrencesInRange } from './recurrenceEngine.js';
 
@@ -184,5 +184,68 @@ describe('applyRecurringInstanceEdit', () => {
     });
     expect(next.recurrence.startDate).toBe('2024-02-29');
     expect(getOccurrencesInRange(next, '2024-01-01', '2024-12-31')).toEqual(['2024-02-29']);
+  });
+});
+
+// "All occurrences" on a changed date: the series moves with the occurrence.
+describe('seriesMoveRecurrence and applyRecurringSeriesMove', () => {
+  const yearly = {
+    id: 'y', title: 'Update the spreadsheet', isAllDay: true, startTime: '00:00', duration: 60, color: 'bg-pink-500',
+    recurrence: { type: 'yearly', startDate: '2026-01-01' }, completedDates: ['2026-01-01'], exceptions: {},
+    projectId: 'p', assignedUserSyncIds: ['jason'],
+  };
+  const edit = { title: 'Update the spreadsheet', startTime: '00:00', duration: 60, isAllDay: true, color: 'bg-pink-500', assignedUserSyncIds: ['jason'] };
+
+  it('moves the pattern with the occurrence', () => {
+    const rec = seriesMoveRecurrence(yearly, { fromDate: '2027-01-01', toDate: '2027-02-01', recurrence: { ...yearly.recurrence } });
+    expect(rec).toEqual({ type: 'yearly', startDate: '2026-02-01' });
+  });
+
+  // MUTATION: always move the old pattern (drop the picked branch) and this fails.
+  it('places a pattern picked in the same save on the new date', () => {
+    const picked = { type: 'monthly', monthDay: 3, monthWeekday: null, startDate: '2026-01-01' };
+    const rec = seriesMoveRecurrence(yearly, { fromDate: '2027-01-01', toDate: '2027-02-03', recurrence: picked });
+    expect(rec).toMatchObject({ type: 'monthly', monthDay: 3 });
+    expect(getOccurrencesInRange({ recurrence: rec }, '2027-02-01', '2027-03-31')).toEqual(['2027-02-03', '2027-03-03']);
+  });
+
+  // The picked pattern is the user's: it is placed on the new date, never
+  // moved again. On the 10th of each month, it does not fall on the 3rd, so
+  // there is no series move to offer (moving it would have made it the 3rd).
+  it('does not move a picked pattern again', () => {
+    const picked = { type: 'monthly', monthDay: 10, monthWeekday: null, startDate: '2026-01-01' };
+    expect(seriesMoveRecurrence(yearly, { fromDate: '2027-01-01', toDate: '2027-02-03', recurrence: picked })).toBeNull();
+  });
+
+  it('keeps the editor\'s end conditions', () => {
+    const rec = seriesMoveRecurrence(yearly, { fromDate: '2027-01-01', toDate: '2027-02-01', recurrence: { ...yearly.recurrence, maxOccurrences: 5 } });
+    expect(rec.maxOccurrences).toBe(5);
+  });
+
+  // MUTATION: drop the landing check and these fail.
+  it('offers no move the series could not make', () => {
+    const args = { fromDate: '2027-01-01', toDate: '2027-02-01' };
+    // Daily: its date cannot be changed.
+    expect(seriesMoveRecurrence({ ...yearly, recurrence: { type: 'daily', startDate: '2026-01-01' } }, args)).toBeNull();
+    // Past the series' end.
+    expect(seriesMoveRecurrence({ ...yearly, recurrence: { type: 'yearly', startDate: '2026-01-01', endDate: '2027-01-15' } }, args)).toBeNull();
+    // A date the series skips.
+    expect(seriesMoveRecurrence({ ...yearly, exceptions: { '2027-02-01': { skipped: true } } }, args)).toBeNull();
+    // The same date.
+    expect(seriesMoveRecurrence(yearly, { fromDate: '2027-01-01', toDate: '2027-01-01' })).toBeNull();
+  });
+
+  it('writes the move and the edit\'s other changes to the whole series, and leaves history alone', () => {
+    const recurrence = seriesMoveRecurrence(yearly, { fromDate: '2027-01-01', toDate: '2027-02-01' });
+    const next = applyRecurringSeriesMove({ ...yearly, exceptions: { '2026-06-01': { title: 'Old' } } }, {
+      fromDate: '2027-01-01', recurrence, edit: { ...edit, title: 'Update the planner' }, projectId: 'p', now: NOW, defaultColor: 'bg-blue-500',
+    });
+    expect(next.recurrence).toEqual({ type: 'yearly', startDate: '2026-02-01' });
+    expect(next.title).toBe('Update the planner');
+    expect(next.exceptions['2026-06-01']).toEqual({});
+    expect(next.completedDates).toEqual(['2026-01-01']);
+    expect(next.assignedUserSyncIds).toEqual(['jason']);
+    expect(next.projectId).toBe('p');
+    expect(next.lastModified).toBe(NOW);
   });
 });

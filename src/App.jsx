@@ -58,7 +58,7 @@ import { buildProjectedDay, projectionDates, guardSnapshotSize } from './utils/w
 import { computeRecurringExpansionRange } from './utils/recurringExpansionRange.js';
 import { parseRecurringId } from './utils/recurringId.js';
 import { expandRecurringTasks } from './utils/expandRecurringTasks.js';
-import { instanceEditChanges, applyRecurringInstanceEdit } from './utils/recurringInstanceEdit.js';
+import { instanceEditChanges, applyRecurringInstanceEdit, seriesMoveRecurrence, applyRecurringSeriesMove } from './utils/recurringInstanceEdit.js';
 import { buildWidgetMonthWindow } from './utils/widgetMonthWindow.js';
 import { resolveDayLink, decodeBridgeLink } from './utils/dayLink.js';
 import { widgetDayTasks } from './utils/widgetNativeEvents.js';
@@ -4153,7 +4153,11 @@ const DayPlanner = () => {
   const saveMobileEditTask = (scope) => {
     if (!mobileEditingTask || !newTask.title.trim()) return;
     if (!scope && recurringEditNeedsScope(newTask)) {
-      setRecurringEditConfirm({ dateStr: parseRecurringId(mobileEditingTask.id).dateStr });
+      const { dateStr } = parseRecurringId(mobileEditingTask.id);
+      const moved = recurringSeriesMoveFor(newTask);
+      // A changed date asks whether the series moves with it (its new pattern
+      // named in the dialog), or only this occurrence.
+      setRecurringEditConfirm(moved ? { dateStr, move: { toDate: newTask.date, recurrence: moved } } : { dateStr });
       return;
     }
     setRecurringEditConfirm(null);
@@ -4171,15 +4175,26 @@ const DayPlanner = () => {
     color: newTask.color || colors[0].class,
     assignedUserSyncIds: mobileEditingTask.assignedUserSyncIds,
   });
+  // The recurrence the series takes if a changed date moves it ("All
+  // occurrences"), or null where there is no such move to offer
+  // (seriesMoveRecurrence).
+  const recurringSeriesMoveFor = (newTask) => {
+    if (mobileEditIsInbox || !newTask.recurrence) return null;
+    const parsed = parseRecurringId(mobileEditingTask.id);
+    if (!parsed || !newTask.date || newTask.date === parsed.dateStr) return null;
+    const template = recurringTasks.find(t => t.id === parsed.templateId);
+    if (!template) return null;
+    return seriesMoveRecurrence(template, { fromDate: parsed.dateStr, toDate: newTask.date, recurrence: newTask.recurrence });
+  };
   // True when the save below would reach the occurrence-or-series branch with
-  // a changed occurrence field. Converting to a one-off (no recurrence) and
-  // moving a non-daily occurrence to another date are single-occurrence by
-  // nature and do not ask.
+  // a changed occurrence field, or would move an occurrence to another date
+  // that the series can move with. Converting to a one-off (no recurrence)
+  // does not ask.
   const recurringEditNeedsScope = (newTask) => {
     if (mobileEditIsInbox || !newTask.recurrence) return false;
     const parsed = parseRecurringId(mobileEditingTask.id);
     if (!parsed) return false;
-    if (newTask.date && newTask.date !== parsed.dateStr && newTask.recurrence.type !== 'daily') return false;
+    if (newTask.date && newTask.date !== parsed.dateStr && newTask.recurrence.type !== 'daily') return !!recurringSeriesMoveFor(newTask);
     const template = recurringTasks.find(t => t.id === parsed.templateId);
     if (!template) return false;
     return instanceEditChanges(template, parsed.dateStr, recurringInstanceEditFrom(newTask), { defaultColor: colors[0].class }).any;
@@ -4233,7 +4248,18 @@ const DayPlanner = () => {
         } else {
           const dateChanged = newTask.date && newTask.date !== parsed.dateStr;
           const isDaily = newTask.recurrence?.type === 'daily';
-          if (dateChanged && !isDaily) {
+          // "All occurrences" on a changed date: the series moves with it.
+          const seriesMove = dateChanged && !isDaily && scope === 'all' ? recurringSeriesMoveFor(newTask) : null;
+          if (seriesMove) {
+            setRecurringTasks(prev => prev.map(t => t.id !== parsed.templateId ? t : applyRecurringSeriesMove(t, {
+              fromDate: parsed.dateStr,
+              recurrence: seriesMove,
+              edit: recurringInstanceEditFrom(newTask),
+              projectId: newTask.projectId,
+              now: new Date().toISOString(),
+              defaultColor: colors[0].class,
+            })));
+          } else if (dateChanged && !isDaily) {
             // Date changed for a non-daily recurring instance:
             // skip the original occurrence and create a one-off task on the new date
             setRecurringTasks(prev => prev.map(t => {

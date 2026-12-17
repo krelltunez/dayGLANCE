@@ -8,6 +8,7 @@ export function toggleRecurrenceDay(recurrence: unknown, dow: number, dateStr: s
 export function setRecurrenceFrequency(recurrence: unknown, type: string, dateStr: string): unknown;
 export function weekdayOrder(weekStartDay?: number): number[];
 export function editedSeriesStart(recurrence: unknown, origStart: string | undefined, dateStr: string): string;
+export function movedRecurrence(recurrence: unknown, fromDate: string, toDate: string): unknown;
 
 export interface AgendaItem {
   id: string;

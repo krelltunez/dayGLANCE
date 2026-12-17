@@ -283,6 +283,47 @@ export const editedSeriesStart = (recurrence, origStart, dateStr) => {
 const WEEKLY_TYPES = new Set(['weekly', 'biweekly']);
 
 /**
+ * A recurring series moved so that its occurrence on `fromDate` falls on
+ * `toDate` instead: the task editor's "All occurrences" for a changed date.
+ * The pattern is moved first, by what each type takes from a date:
+ *
+ * - weekly and biweekly: `fromDate`'s weekday is swapped for `toDate`'s
+ *   among the days (a day already there is not doubled);
+ * - monthly on a day: the day becomes `toDate`'s;
+ * - monthly on a weekday: the week and weekday become `toDate`'s, counted as
+ *   the editor's presets count them (the 1st to 7th is the first week);
+ * - yearly: nothing in the pattern; its day is the start's.
+ *
+ * The start is then placed as any pattern edit places it (editedSeriesStart,
+ * anchored on `toDate`), so a yearly or biweekly series lands on `toDate`
+ * and the start never moves earlier, except to `toDate` itself when the move
+ * is to before the series began. End conditions are kept.
+ *
+ * A daily series has nothing to move and comes back unchanged.
+ * @returns {object} The new recurrence, startDate included.
+ */
+export const movedRecurrence = (recurrence, fromDate, toDate) => {
+  if (!recurrence || recurrence.type === 'daily') return recurrence;
+  const to = noon(toDate);
+  let pattern = { ...recurrence };
+  if (WEEKLY_TYPES.has(recurrence.type)) {
+    const fromDow = noon(fromDate).getDay();
+    const toDow = to.getDay();
+    const days = getSelectedWeekdays(recurrence, fromDate);
+    pattern.daysOfWeek = [...new Set(days.map((d) => (d === fromDow ? toDow : d)))].sort((a, b) => a - b);
+  } else if (recurrence.type === 'monthly') {
+    if (recurrence.monthWeekday) {
+      pattern.monthWeekday = { week: Math.ceil(to.getDate() / 7), day: to.getDay() };
+      pattern.monthDay = null;
+    } else {
+      pattern.monthDay = to.getDate();
+      pattern.monthWeekday = null;
+    }
+  }
+  return { ...pattern, startDate: editedSeriesStart(pattern, recurrence.startDate, toDate) };
+};
+
+/**
  * Which weekdays a recurrence currently fires on, ascending (0=Sunday).
  *
  * Empty for anything that isn't weekly or biweekly. A weekly recurrence with
