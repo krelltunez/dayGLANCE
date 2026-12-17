@@ -536,7 +536,9 @@ export default function useVoiceInput({
               // Move from inbox to scheduled
               setUnscheduledTasks(prev => prev.filter(t => t.id !== id));
               const movedTask = { ...edit.resolvedTask, date: edit.date, startTime: edit.time || '09:00' };
-              delete movedTask.priority; delete movedTask.deadline;
+              // Priority is inbox-only; the deadline stays, hidden while the
+              // task is scheduled (#2553).
+              delete movedTask.priority;
               setTasks(prev => [...prev, movedTask]);
             } else if (!isInbox) {
               setTasks(prev => prev.map(t => t.id === id ? {

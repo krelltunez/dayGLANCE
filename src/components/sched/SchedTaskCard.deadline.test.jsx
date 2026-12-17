@@ -78,6 +78,18 @@ describe('SchedTaskCard deadline button', () => {
     ))).toMatch(/Apr\s*2/);
   });
 
+  // A scheduled task keeps its deadline, hidden (#2553): its row says the day
+  // it was planned for, not the deadline it carries underneath.
+  it('the Overdue date of a scheduled row is its day even when it keeps a deadline', async () => {
+    const html = await render(
+      { ...base, date: '2030-04-02', startTime: '09:00', deadline: '2030-03-15' },
+      { isInbox: false, showOverdueDate: true },
+    );
+    expect(overdueDate(html)).toMatch(/Apr\s*2/);
+    expect(overdueDate(html)).not.toMatch(/Mar/);
+    expect(deadlineButton(html)).toBe('');
+  });
+
   // The PLANNER opens over the project card listing the same task, and the
   // picker state is one shared id: a card keyed on the bare id would open a
   // second menu from the card underneath.

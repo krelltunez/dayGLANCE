@@ -97,7 +97,7 @@ describe('describeUndoOp: field changes, as the read tools would show the values
     expect(changesOf({ kind: 'restore_block_fields', blockId: 't1', before: { duration: 45 } })).toEqual({ duration_minutes: 45 });
   });
 
-  it('schedule: it was unscheduled, and the priority and deadline the strip dropped', () => {
+  it('schedule: it was unscheduled, and the priority the strip dropped; the deadline is kept (#2553)', () => {
     const op: UndoOp = {
       kind: 'restore_unscheduled', taskId: 't1',
       beforeTask: { id: 't1', title: 'Call', priority: 3, deadline: '2026-10-09', duration: 30, lastModified: 'internal', transitionId: 'k' },
@@ -106,7 +106,6 @@ describe('describeUndoOp: field changes, as the read tools would show the values
       { field: 'date', before: null },
       { field: 'start_time', before: null },
       { field: 'priority', before: 3 },
-      { field: 'deadline', before: '2026-10-09' },
     ]);
     // Priority 0 is "no priority": nothing was dropped, so nothing is claimed.
     expect(changesOf({ kind: 'restore_unscheduled', taskId: 't1', beforeTask: { priority: 0 } })).toEqual({ date: null, start_time: null });

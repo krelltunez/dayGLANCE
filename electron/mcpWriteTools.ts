@@ -251,9 +251,9 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
         'Assign to one household member by their user id. Ids come from dayglance_list_users. Never guess from a name.'),
     } : {}),
     priority: z.number().int().optional().describe(
-      'Unscheduled tasks only (inbox or project): 0 none (default), 1 low, 2 medium, 3 high. Scheduled tasks do not carry priority by design.'),
+      'Unscheduled tasks only (inbox or project): 0 none (default), 1 low, 2 medium, 3 high. Scheduled tasks do not take priority by design.'),
     deadline: z.string().optional().describe(
-      'Unscheduled tasks only (inbox or project): local calendar date, strict YYYY-MM-DD. Scheduled tasks do not carry a deadline by design.'),
+      'Unscheduled tasks only (inbox or project): local calendar date, strict YYYY-MM-DD. Scheduled tasks do not take one by design; a task scheduled from the inbox keeps its deadline, hidden until it returns there.'),
     start: z.string().optional().describe(
       'Presence makes this a SCHEDULED create, placed directly on the calendar in one call. ' +
       'Timed: local "YYYY-MM-DD HH:MM" (DST gap/repeat times rejected). With all_day: a bare "YYYY-MM-DD".'),
@@ -311,9 +311,9 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
     title: z.string().optional().describe('New title. Required on every task, so it can be set but never cleared.'),
     notes: z.string().optional().describe('New notes text. To remove notes entirely, name "notes" in clear_fields instead.'),
     priority: z.number().int().optional().describe(
-      'Unscheduled tasks only (inbox or project): 0 none, 1 low, 2 medium, 3 high. Scheduled tasks do not carry priority by design.'),
+      'Unscheduled tasks only (inbox or project): 0 none, 1 low, 2 medium, 3 high. Scheduled tasks do not take priority by design.'),
     deadline: z.string().optional().describe(
-      'Unscheduled tasks only (inbox or project): local calendar date, strict YYYY-MM-DD. Scheduled tasks do not carry a deadline by design.'),
+      'Unscheduled tasks only (inbox or project): local calendar date, strict YYYY-MM-DD. Scheduled tasks do not take one by design; a task scheduled from the inbox keeps its deadline, hidden until it returns there.'),
     ...(multiUser ? {
       assignee_id: z.string().optional().describe(
         'Reassign to one household member by their user id. Ids come from dayglance_list_users. Never guess from a name.'),
@@ -405,8 +405,9 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
       description:
         'Schedule an unscheduled dayGLANCE inbox task onto a day and time. start is local: ' +
         '"YYYY-MM-DD HH:MM", no UTC, no offsets. Returns the resulting block. If the inbox task ' +
-        'carried a priority or deadline, scheduling drops them BY DESIGN and the response lists ' +
-        'them in dropped_fields. Tell the user rather than treating it as an error.' + CANNOT_MODIFY_NATIVE + ROUTINE_TIME_IS_OCCUPIED,
+        'carried a priority, scheduling drops it BY DESIGN and the response lists it in ' +
+        'dropped_fields. Tell the user rather than treating it as an error. A deadline is kept, hidden ' +
+        'while the task is scheduled, and is back if the task returns to the inbox.' + CANNOT_MODIFY_NATIVE + ROUTINE_TIME_IS_OCCUPIED,
       inputSchema: z.object({
         task_id: z.string(),
         start: z.string().describe('Local "YYYY-MM-DD HH:MM". Times inside a DST gap or repeat are rejected.'),

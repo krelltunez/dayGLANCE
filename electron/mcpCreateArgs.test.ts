@@ -136,7 +136,7 @@ describe('planCreateTask — by-design rejections (copy must say design, not uns
     for (const extra of [{ priority: 1 }, { deadline: '2026-09-01' }]) {
       const r = plan({ title: 'T', project_id: 'p1', start: '2026-08-14 09:00', ...extra });
       expect(r.ok).toBe(false);
-      if (!r.ok) expect(r.message).toMatch(/Scheduled dayGLANCE tasks do not carry priority or deadline by design/);
+      if (!r.ok) expect(r.message).toMatch(/Scheduled dayGLANCE tasks do not take priority or deadline by design/);
     }
   });
 

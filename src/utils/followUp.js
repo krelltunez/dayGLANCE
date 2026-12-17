@@ -6,7 +6,7 @@
 // The link is the app's own deep link, `dayglance://task?id=…`, so it needs
 // no new task field: inside the app a click shows the earlier task
 // (components/TaskPeek.jsx), and on a phone the OS link opens the app on it.
-import { followUpDraft } from '../jobo/carryForward.js';
+import { followUpDraft, followedDeadline } from '../jobo/carryForward.js';
 import { TAG_NAME, splitTitleNoteLinks, stripMarkdownLinks, stripTags, tagsIn } from './taskUtils.js';
 import { parseRecurringId } from './recurringId.js';
 import { withTags } from './projectTaskDefaults.js';
@@ -104,9 +104,11 @@ export function canFollowUp(task) {
  * - In a project, that project's New task defaults (#2336), as any task
  *   created there: their tags, duration, checklist and energy. `note` wins over
  *   their notes, which fill in only without one.
- * - The Inbox, with no deadline yet: the deadline is the follow-up date.
- *   `followUp` marks the form as a follow-up's, so it offers the switch to
- *   the timeline (withFollowUpDestination, #2422); the save never stores it.
+ * - The Inbox, with the task's deadline when it has one, shown there or kept
+ *   hidden while it was scheduled (#2553): the follow-up is the same work,
+ *   due on the same day. `followUp` marks the form as a follow-up's, so it
+ *   offers the switch to the timeline (withFollowUpDestination, #2422); the
+ *   save never stores it, nor `keepsDeadline` (followedDeadline).
  * - `note` as its notes: the line that links back.
  */
 export function completionFollowUpDraft(task, { projects = [], prefix = '', tag = '', note = '' } = {}) {
@@ -129,6 +131,7 @@ export function completionFollowUpDraft(task, { projects = [], prefix = '', tag 
     openInInbox: true,
     followUp: true,
     deadline: null,
+    ...followedDeadline(task),
     priority: 0,
     notes: note || base.notes || '',
   };
@@ -145,7 +148,8 @@ export function completionFollowUpDraft(task, { projects = [], prefix = '', tag 
  *   (a repeat left on the draft would also hide the deadline field).
  * - To the timeline: scheduled outright, so "Unscheduled" is off. The
  *   deadline and priority stay on the draft for a switch back; the scheduled
- *   save leaves them behind, as every path that schedules does.
+ *   save leaves the priority behind, as every path that schedules does, and
+ *   keeps the followed task's deadline, hidden while scheduled (#2553).
  */
 export function withFollowUpDestination(draft, toInbox) {
   if (!draft || !!draft.openInInbox === !!toInbox) return draft;

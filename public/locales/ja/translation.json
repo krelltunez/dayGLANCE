@@ -3079,7 +3079,6 @@
       "toInbox": "「{{title}}」をインボックスに移動",
       "toBucket": "「{{title}}」をやりたいことリストに移動",
       "scheduled": "「{{title}}」を予定に入れる",
-      "scheduledDroppedDeadline": "「{{title}}」を予定に入れる（期限を削除）",
       "postponed": "「{{title}}」を明日に延期",
       "deadlineSet": "「{{title}}」に期限を設定",
       "deadlinePostponed": "「{{title}}」の期限を{{date}}に変更",

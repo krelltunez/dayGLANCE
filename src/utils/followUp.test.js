@@ -91,13 +91,20 @@ describe('completionFollowUpDraft', () => {
     expect(draft.notes).toBe('line');
   });
 
-  it('in the Inbox with no deadline, priority, time, subtasks or old notes', () => {
+  it('in the Inbox with the same deadline (#2553), and no priority, time, subtasks or old notes', () => {
     const draft = completionFollowUpDraft(task, { projects, prefix: 'Follow up:' });
-    expect(draft).toMatchObject({ openInInbox: true, followUp: true, deadline: null, priority: 0, color: 'bg-rose-500', projectId: 'p1' });
+    expect(draft).toMatchObject({ openInInbox: true, followUp: true, deadline: '2026-10-01', keepsDeadline: true, priority: 0, color: 'bg-rose-500', projectId: 'p1' });
     expect(draft).not.toHaveProperty('startTime');
     expect(draft).not.toHaveProperty('subtasks');
     expect(draft).not.toHaveProperty('keepUnscheduled');
     expect(draft.notes).toBe('');
+  });
+
+  it('a task with no deadline gives a follow-up with none', () => {
+    const { deadline: _d, ...plain } = task;
+    const draft = completionFollowUpDraft(plain, { projects, prefix: 'Follow up:' });
+    expect(draft.deadline).toBeNull();
+    expect(draft).not.toHaveProperty('keepsDeadline');
   });
 
   it('never repeats a tag the task already has, whatever its case', () => {

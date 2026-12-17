@@ -3079,7 +3079,6 @@
       "toInbox": "Moved \"{{title}}\" to the Inbox",
       "toBucket": "Sent \"{{title}}\" to the Bucket List",
       "scheduled": "Scheduled \"{{title}}\"",
-      "scheduledDroppedDeadline": "Scheduled \"{{title}}\" (deadline removed)",
       "postponed": "Postponed \"{{title}}\" to tomorrow",
       "deadlineSet": "Set a deadline on \"{{title}}\"",
       "deadlinePostponed": "Moved the deadline of \"{{title}}\" to {{date}}",

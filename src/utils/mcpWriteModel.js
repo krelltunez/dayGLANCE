@@ -182,9 +182,10 @@ function dispatchWrite(state, setters, method, params) {
         summary: `Scheduled ${q(beforeTask.title)} at ${at(params.date, params.startTime)}`,
         op: { kind: 'restore_unscheduled', taskId: params.taskId, beforeTask },
       };
-      // Scheduling strips priority/deadline BY DESIGN (applyScheduleTask);
-      // the response must say so, so the model can tell the user instead of
-      // the loss being silent. Priority 0 is "no priority" — nothing dropped.
+      // Scheduling strips priority BY DESIGN (applyScheduleTask); the
+      // response must say so, so the model can tell the user instead of the
+      // loss being silent. Priority 0 is "no priority" — nothing dropped. The
+      // deadline is kept (#2553), so it is never listed.
       const dropped = r.replayed ? [] : scheduleDroppedFields(beforeTask);
       return {
         ok: true,
@@ -403,13 +404,13 @@ function dispatchWrite(state, setters, method, params) {
 
 /**
  * Which inbox-only fields applyScheduleTask's by-design strip will actually
- * lose for this task: priority only when it carries one (0 is "no priority"),
- * deadline only when set. Pure so the rule is testable on its own.
+ * lose for this task: priority, only when it carries one (0 is "no
+ * priority"). The deadline is not one: a scheduled task keeps it, hidden
+ * (#2553). Pure so the rule is testable on its own.
  */
 export function scheduleDroppedFields(beforeTask) {
   const dropped = [];
   if (typeof beforeTask?.priority === 'number' && beforeTask.priority > 0) dropped.push('priority');
-  if (beforeTask?.deadline) dropped.push('deadline');
   return dropped;
 }
 

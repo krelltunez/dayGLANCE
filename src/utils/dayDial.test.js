@@ -592,6 +592,14 @@ describe('computeProjectProgress', () => {
       .toEqual(['d', 'b', 'c']);
   });
 
+  it('places a scheduled task by its day, not by the deadline it keeps hidden (#2553)', () => {
+    const tasks = [
+      { id: 'late', projectId: 'p1', completed: false, date: '2026-07-20', deadline: '2026-07-01' },
+      { id: 'soon', projectId: 'p1', completed: false, date: '2026-07-05' },
+    ];
+    expect(computeProjectProgress({ id: 'p1' }, tasks).remaining.map((x) => x.id)).toEqual(['soon', 'late']);
+  });
+
   it('is empty rather than complete for a project with no tasks', () => {
     const p = computeProjectProgress({ id: 'empty' }, ALL);
     expect(p.total).toBe(0);
