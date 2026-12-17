@@ -87,32 +87,59 @@ for (const { name, screen, storage, tab } of CASES) {
 }
 
 // The drag tab sticks out of the card, so the card's hatch does not reach it:
-// a hatch of its own covers it.
-test('a skipped event\'s drag tab is hatched too · phone · phone375', async ({ browser }) => {
-  const { context, page } = await openApp(browser, {
-    viewport: VIEWPORTS.phone375, now: new Date(2026, 6, 2, 7, 0),
-    storage: { 'day-planner-mobile-default-view': '"grid"' }, after: seed,
-  });
-  await page.getByRole('button', { name: 'Timeline', exact: true }).click();
-  await expect(page.locator('[data-task-id="skip-native"]').first()).toBeAttached();
-  await settle(page);
-  const tab = await page.evaluate(() => {
-    const el = [...document.querySelectorAll('[data-task-id="skip-native"]')].find((e) => e.getClientRects().length);
-    el.scrollIntoView({ block: 'center' });
-    const handle = el.querySelector('[data-drag-handle]');
-    if (!handle) return null;
-    const r = handle.getBoundingClientRect();
-    const h = handle.querySelector('[data-skipped-event]')?.getBoundingClientRect();
-    return {
-      card: { left: r.left, right: r.right, top: r.top, bottom: r.bottom },
-      hatch: h ? { left: h.left, right: h.right, top: h.top, bottom: h.bottom } : null,
-    };
-  });
-  expect(tab, 'the phone\'s own event has a drag tab').not.toBeNull();
-  expect(tab.hatch, 'the tab is hatched').not.toBeNull();
-  covers(tab.hatch, tab.card);
-  await context.close();
-});
+// a hatch of its own covers it, with its stripes running on from the card's
+// (drawn from the tab's own corner, they stood out of step). The offset
+// between tab and card differs between the phone's grid and the tablet's.
+const TAB_CASES = [
+  { screen: 'phone375', storage: { 'day-planner-mobile-default-view': '"grid"' }, tab: 'Timeline' },
+  { screen: 'tablet1024', storage: { 'day-planner-default-view': '"day"' } },
+];
+for (const { screen, storage, tab: tabButton } of TAB_CASES) {
+  for (const dark of [true, false]) {
+    test(`a skipped event's drag tab is hatched in step with its card · ${dark ? 'dark' : 'light'} · ${screen}`, async ({ browser }) => {
+      const { context, page } = await openApp(browser, {
+        viewport: VIEWPORTS[screen], now: new Date(2026, 6, 2, 7, 0),
+        storage: { ...storage, 'day-planner-darkmode': String(dark) }, after: seed,
+      });
+      if (tabButton) await page.getByRole('button', { name: tabButton, exact: true }).click();
+      await expect(page.locator('[data-task-id="skip-native"]').first()).toBeAttached();
+      await settle(page);
+      const m = await page.evaluate(() => {
+        const el = [...document.querySelectorAll('[data-task-id="skip-native"]')].find((e) => e.getClientRects().length);
+        el.scrollIntoView({ block: 'center' });
+        const handle = el.querySelector('[data-drag-handle]');
+        if (!handle) return null;
+        const hatch = handle.querySelector('[data-skipped-event]');
+        const card = el.querySelector('[data-skipped-event]:not([data-skipped-tab])');
+        const box = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+        const cs = hatch && getComputedStyle(hatch);
+        // The image's own box, where its stripes start.
+        const img = cs ? {
+          x: parseFloat(cs.backgroundPosition), w: parseFloat(cs.backgroundSize), h: parseFloat(cs.backgroundSize.split(' ')[1]),
+          repeat: cs.backgroundRepeat,
+        } : null;
+        // The period, from the card hatch's last stop.
+        const stops = [...getComputedStyle(card).backgroundImage.matchAll(/(\d+(?:\.\d+)?)px/g)].map((x) => Number(x[1]));
+        return { handle: box(handle), hatch: hatch ? box(hatch) : null, card: box(card), img, period: Math.max(...stops) };
+      });
+      expect(m, 'the phone\'s own event has a drag tab').not.toBeNull();
+      expect(m.hatch, 'the tab is hatched').not.toBeNull();
+      covers(m.hatch, m.handle);
+      // The one image covers the tab, so no seam runs through it.
+      expect(m.img.repeat).toBe('no-repeat');
+      expect(m.img.x).toBeLessThanOrEqual(0);
+      expect(m.img.x + m.img.w).toBeGreaterThanOrEqual(m.handle.right - m.handle.left);
+      expect(m.img.h).toBeGreaterThanOrEqual(m.handle.bottom - m.handle.top);
+      // A 135° stripe's phase is (x + y) from its image's top-left corner,
+      // repeating every period · √2: the two origins differ by a whole number.
+      const xy = (m.card.left + m.card.top) - (m.hatch.left + m.img.x + m.hatch.top);
+      const P = m.period * Math.SQRT2;
+      const off = ((xy % P) + P) % P;
+      expect(Math.min(off, P - off), 'the tab\'s stripes run on from the card\'s').toBeLessThanOrEqual(0.5);
+      await context.close();
+    });
+  }
+}
 
 // LIST and SCHED draw the event as skipped, hatched whole, struck through and
 // labelled. LIST also counts its time as free: the task over Team review is

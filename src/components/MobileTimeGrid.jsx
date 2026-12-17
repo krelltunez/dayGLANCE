@@ -529,8 +529,8 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                     <div className="absolute top-0 border-t border-white/20 pointer-events-none" style={{ left: '12px', width: '2px' }} />
                     <GripVertical size={14} />
                     {/* The tab is drawn outside the card, so a skipped event's
-                        hatch is drawn on it too (#2554). */}
-                    {isCalendarEvent && <SkippedEventOverlay task={task} />}
+                        hatch is drawn on it too (#2554), in step with the card's. */}
+                    {isCalendarEvent && <SkippedEventOverlay task={task} tab />}
                   </div>
                 )}
                 <div className={`flex-1 min-w-0 h-full rounded-lg ${expandedTaskMenu === task.id ? 'overflow-visible z-30' : 'overflow-hidden'}`}>
