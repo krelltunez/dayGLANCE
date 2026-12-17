@@ -5,6 +5,10 @@
 // What it guards: the overlay is positioned by the card it is drawn in. Put
 // in a box that is itself positioned, it covers that box instead (a strip of
 // the card, or nothing), and the event no longer reads as skipped.
+//
+// The phone's other views draw it too: the drag tab a phone's own calendar
+// event carries on the timeline (drawn outside the card, so it needs a hatch
+// of its own), and the cards of LIST and SCHED.
 import { expect, test } from '@playwright/test';
 import { VIEWPORTS, openApp, settle } from './app.js';
 
@@ -17,6 +21,8 @@ function seed() {
     { id: 'skip-alone', title: 'Polnisch lesson', date: day, startTime: '08:00', duration: 90, imported: true, importSource: 'file', isAllDay: false, color: 'bg-gray-600', completed: false },
     { id: 'skip-under', title: 'Team review', date: day, startTime: '13:00', duration: 90, imported: true, importSource: 'file', isAllDay: false, color: 'bg-gray-600', completed: false },
     { id: 'skip-task', title: 'Write the report', date: day, startTime: '13:00', duration: 60, isAllDay: false, color: 'bg-blue-500', completed: false, notes: '', subtasks: [] },
+    // From the phone's own calendar: it carries the timeline's drag tab.
+    { id: 'skip-native', title: 'Hold', date: day, startTime: '10:00', duration: 60, imported: true, nativeEventId: 'native-hold', nativeCalendarColor: '#6b7280', calendarName: 'Personal', isAllDay: false, completed: false },
   );
   localStorage.setItem('day-planner-tasks', JSON.stringify(tasks));
   localStorage.setItem('day-planner-recurring-tasks', '[]');
@@ -24,6 +30,7 @@ function seed() {
   localStorage.setItem('day-planner-skipped-events', JSON.stringify({
     [`${day}|08:00|Polnisch lesson`]: { skipped: true, at: '2026-07-01T10:00:00.000Z' },
     [`${day}|13:00|Team review`]: { skipped: true, at: '2026-07-01T10:00:00.000Z' },
+    [`${day}|10:00|Hold`]: { skipped: true, at: '2026-07-01T10:00:00.000Z' },
   }));
 }
 
@@ -75,6 +82,77 @@ for (const { name, screen, storage, tab } of CASES) {
     expect(under.hatch).not.toBeNull();
     covers(under.hatch, under.card);
 
+    await context.close();
+  });
+}
+
+// The drag tab sticks out of the card, so the card's hatch does not reach it:
+// a hatch of its own covers it.
+test('a skipped event\'s drag tab is hatched too · phone · phone375', async ({ browser }) => {
+  const { context, page } = await openApp(browser, {
+    viewport: VIEWPORTS.phone375, now: new Date(2026, 6, 2, 7, 0),
+    storage: { 'day-planner-mobile-default-view': '"grid"' }, after: seed,
+  });
+  await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  await expect(page.locator('[data-task-id="skip-native"]').first()).toBeAttached();
+  await settle(page);
+  const tab = await page.evaluate(() => {
+    const el = [...document.querySelectorAll('[data-task-id="skip-native"]')].find((e) => e.getClientRects().length);
+    el.scrollIntoView({ block: 'center' });
+    const handle = el.querySelector('[data-drag-handle]');
+    if (!handle) return null;
+    const r = handle.getBoundingClientRect();
+    const h = handle.querySelector('[data-skipped-event]')?.getBoundingClientRect();
+    return {
+      card: { left: r.left, right: r.right, top: r.top, bottom: r.bottom },
+      hatch: h ? { left: h.left, right: h.right, top: h.top, bottom: h.bottom } : null,
+    };
+  });
+  expect(tab, 'the phone\'s own event has a drag tab').not.toBeNull();
+  expect(tab.hatch, 'the tab is hatched').not.toBeNull();
+  covers(tab.hatch, tab.card);
+  await context.close();
+});
+
+// LIST and SCHED draw the event as skipped, hatched whole, struck through and
+// labelled. LIST also counts its time as free: the task over Team review is
+// not an overlap.
+const CARD_VIEWS = [
+  { name: 'LIST', view: 'list', card: (id) => `[data-list-card="${id}"]` },
+  { name: 'SCHED', view: 'sched', card: (id) => `[data-sched-task="${id}"]` },
+];
+for (const { name, view, card } of CARD_VIEWS) {
+  test(`a skipped event is drawn as skipped · ${name} · phone375`, async ({ browser }) => {
+    const { context, page } = await openApp(browser, {
+      viewport: VIEWPORTS.phone375, now: new Date(2026, 6, 2, 7, 0),
+      storage: { 'day-planner-mobile-default-view': `"${view}"` }, after: seed,
+    });
+    await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+    await expect(page.locator(card('skip-alone')).first()).toBeAttached();
+    await settle(page);
+    for (const id of ['skip-alone', 'skip-under', 'skip-native']) {
+      const m = await page.evaluate((sel) => {
+        const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length);
+        if (!el) return null;
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect();
+        const h = el.querySelector('[data-skipped-event]')?.getBoundingClientRect();
+        return {
+          card: { left: r.left, right: r.right, top: r.top, bottom: r.bottom },
+          hatch: h ? { left: h.left, right: h.right, top: h.top, bottom: h.bottom } : null,
+          struck: [...el.querySelectorAll('*')].some((n) => n.children.length === 0 && getComputedStyle(n).textDecorationLine.includes('line-through')),
+          label: el.querySelector('[data-skipped-label]')?.textContent || null,
+        };
+      }, card(id));
+      expect(m, `${id} is drawn`).not.toBeNull();
+      expect(m.hatch, `${id} is hatched`).not.toBeNull();
+      covers(m.hatch, m.card);
+      expect(m.struck, `${id}'s title is struck through`).toBe(true);
+      expect(m.label).toBe('Skipped');
+    }
+    if (view === 'list') {
+      await expect(page.getByText(/overlap$/)).toHaveCount(0);
+    }
     await context.close();
   });
 }

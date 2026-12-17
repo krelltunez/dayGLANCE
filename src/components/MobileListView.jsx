@@ -11,6 +11,7 @@ import * as LucideIcons from 'lucide-react';
 import TaskPlanHistory from './TaskPlanHistory.jsx';
 import TaskStarButton from './TaskStarButton.jsx';
 import TimeRange from './TimeRange.jsx';
+import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import { renderTitle, isLinkOnlyTask, hasNotesOrSubtasks, isObsidianNoteOnlyTask, openNoteAction, noteIconFor } from '../utils/textFormatting.jsx';
 import { dateToString, stripWikilinksAndTags } from '../utils/taskUtils.js';
 import { taskColorToHex } from '../utils/colorUtils.js';
@@ -175,7 +176,7 @@ const TaskCard = React.memo(({
   item, accentHex, isCalendarEvent, isInProgress, isPast, darkMode, textPrimary, textSecondary,
   formatTime, minutesToTime, timeToMinutes,
   setExpandedNotesTaskId, postponeTask, moveToInbox, openMobileEditTask,
-  dateStr, continuation = null,
+  dateStr, continuation = null, isSkipped = false,
 }) => {
   const { t } = useTranslation();
   // A continuation (#2278) is labelled as its piece: from 00:00 for the
@@ -194,7 +195,7 @@ const TaskCard = React.memo(({
   const cardBg   = `${accentHex}30`;
   const barStyle = { width: 4, flexShrink: 0, background: accentHex, borderRadius: '6px 0 0 6px' };
   const cardStyle = {
-    display: 'flex', borderRadius: 6, overflow: 'hidden',
+    display: 'flex', borderRadius: 6, overflow: 'hidden', position: 'relative',
     border: `1px solid ${accentHex}44`,
     background: cardBg,
     minHeight: TASK_H,
@@ -204,7 +205,10 @@ const TaskCard = React.memo(({
   const hasNotes = hasNotesOrSubtasks(item) || isLinkOnlyTask(item) || isObsidianNoteOnlyTask(item);
 
   return (
-    <div style={cardStyle}>
+    <div style={cardStyle} data-list-card={item.id}>
+      {/* A skipped event (#2554): hatched and struck through, as on the
+          timelines. */}
+      {isSkipped && <SkippedEventOverlay task={item} />}
       {/* Left colour bar — pulses when item is currently in progress */}
       <div style={barStyle} className={isInProgress ? 'animate-pulse' : undefined} />
       {/* Text content */}
@@ -217,7 +221,7 @@ const TaskCard = React.memo(({
         <div className="flex items-start gap-1.5 min-w-0">
           {!isCalendarEvent && <TaskStarButton task={item} size={12} accent />}
           <div
-            className={`text-sm font-medium leading-snug min-w-0 ${textPrimary} ${item.completed ? 'line-through opacity-50' : (isCalendarEvent && isPast) ? 'line-through' : ''}`}
+            className={`text-sm font-medium leading-snug min-w-0 ${textPrimary} ${item.completed ? 'line-through opacity-50' : (isCalendarEvent && (isPast || isSkipped)) ? 'line-through' : ''}`}
             style={{ overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}
           >
             {renderTitle(item.title)}
@@ -227,6 +231,7 @@ const TaskCard = React.memo(({
             the time it is about, the way SCHED places it, rather than beside the
             title like the star. Absent unless the task has actually moved. */}
         <div className={`text-[10px] leading-none ${textSecondary} flex items-center gap-1`}>
+          {isSkipped && <span data-skipped-label className="font-bold uppercase tracking-wide mr-0.5">{t('timeline.skippedEvent')}</span>}
           {timeStr}
           {continuation && (
             <span data-continuation-from={continuation.fromDate || ''} className="flex items-center gap-0.5 flex-shrink-0 opacity-80">
@@ -780,6 +785,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
     pushUndo, playUISound,
     listEndOfDayTime,
     filteredUnscheduledTasks,
+    isEventSkipped,
   } = useDayPlannerCtx();
   const { t } = useTranslation();
 
@@ -919,6 +925,14 @@ const MobileListView = ({ hideInboxHandle = false }) => {
     return items.sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
   }, [continuationItems, frameItems, scheduledTasks, scheduledRoutines, hgBars, timeToMinutes]);
 
+  // A skipped event (#2554) stays in the list, drawn as skipped, but it is
+  // not busy time: it is never in progress or next, and the gaps and the
+  // overlap count step over it as over a frame.
+  const isSkippedItem = useCallback(
+    (item) => item._kind === 'calendar-event' && !!isEventSkipped?.(item),
+    [isEventSkipped],
+  );
+
   const isItemPast = useCallback((item) => {
     if (!isToday) return false;
     const endMin = timeToMinutes(item.startTime) + (item.duration || 30);
@@ -935,10 +949,11 @@ const MobileListView = ({ hideInboxHandle = false }) => {
     if (!isToday) return null;
     return allItems.find(item => {
       if (item._kind === 'frame') return false;
+      if (isSkippedItem(item)) return false;
       const s = timeToMinutes(item.startTime);
       return nowMin >= s && nowMin < s + (item.duration || 30);
     });
-  }, [allItems, isToday, nowMin, timeToMinutes]);
+  }, [allItems, isToday, nowMin, timeToMinutes, isSkippedItem]);
 
   // Next non-completed item starting after now
   const nextItem = useMemo(() => {
@@ -948,10 +963,10 @@ const MobileListView = ({ hideInboxHandle = false }) => {
       // Frames are blocks of time, not events — the Now marker counts down to
       // the next actionable item, so frame headers are skipped.
       if (i._kind === 'frame')          return false;
-      if (i._kind === 'calendar-event') return true;
+      if (i._kind === 'calendar-event') return !isSkippedItem(i);
       return !i.completed;
     });
-  }, [futureItems, routineCompletions, nowMin, timeToMinutes]);
+  }, [futureItems, routineCompletions, nowMin, timeToMinutes, isSkippedItem]);
 
   // Inbox tasks — mirror the same filtered/sorted list shown in the Inbox tab
   const inboxTasks = useMemo(() =>
@@ -1318,8 +1333,9 @@ const MobileListView = ({ hideInboxHandle = false }) => {
       // Frame header: emit at its start but advance the cursor only TO the
       // start, never past it. The frame's interior must stay "unoccupied" so
       // its free spans keep rendering as schedulable gap/drag targets. No
-      // overlap segment either — a frame doesn't occupy time.
-      if (item._kind === 'frame') {
+      // overlap segment either — a frame doesn't occupy time. Nor does a
+      // skipped event (#2554): its time reads as free, as on the timelines.
+      if (item._kind === 'frame' || isSkippedItem(item)) {
         if (startMin - cursor >= 5) {
           segs.push({ type: 'gap', id: `gap-${idx}`, fromMin: cursor, toMin: startMin });
         }
@@ -1354,7 +1370,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
       : cursor + 30;
     segs.push({ type: 'gap', id: 'gap-trail', fromMin: cursor, toMin: trailEnd });
     return segs;
-  }, [visibleItems, isToday, nowMin, timeToMinutes, listEndOfDayTime]);
+  }, [visibleItems, isToday, nowMin, timeToMinutes, listEndOfDayTime, isSkippedItem]);
 
   // Page background colour — used behind markers (checkbox fill) and long-gap dashed overlays
   const pageBg = darkMode ? '#1f2937' : '#ffffff';
@@ -1952,6 +1968,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
                     moveToInbox={moveToInbox}
                     openMobileEditTask={openMobileEditTask}
                     dateStr={dateStr}
+                    isSkipped={isCalendarEvent && isSkippedItem(item)}
                   />
                 </div>
               </Row>

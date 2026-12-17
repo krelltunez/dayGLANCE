@@ -29,6 +29,7 @@ import { dragBlockRange } from '../utils/dragUtils.js';
 import DragBlockPreview from './DragBlockPreview.jsx';
 import { NextDayMark } from './TimeRange.jsx';
 import ContinuationCard from './ContinuationCard.jsx';
+import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import { overnightSpillMinutes } from '@glance-apps/agenda-core';
 import { continuationLayoutRow, dragPreviewSpillFor, resizePreviewForDate } from '../utils/continuations.js';
 
@@ -602,6 +603,9 @@ const TimeGrid = () => {
                     <div className="absolute top-0 left-0 h-full rounded-l-lg border-l border-t border-b border-white/20 pointer-events-none" style={{ width: '12px' }} />
                     <div className="absolute top-0 border-t border-white/20 pointer-events-none" style={{ left: '12px', width: '2px' }} />
                     <GripVertical size={14} />
+                    {/* The tab is drawn outside the card, so a skipped event's
+                        hatch is drawn on it too (#2554). */}
+                    {isCalendarEvent && <SkippedEventOverlay task={task} />}
                   </div>
                 )}
                 <div className={`${isTablet ? 'flex-1 min-w-0 rounded-lg shadow-md' : ''} h-full ${isTablet && expandedNotesTaskId === task.id ? 'overflow-visible z-30' : ''}`}>
