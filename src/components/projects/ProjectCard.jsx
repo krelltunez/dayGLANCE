@@ -19,7 +19,7 @@ import ProjectProgress from './ProjectProgress.jsx';
 import RecurringSeriesRow from './RecurringSeriesRow.jsx';
 import QuickAddRepeatToggle from './QuickAddRepeatToggle.jsx';
 import { ROW_CHECK_SLOT, ROW_ICON_BOX, ROW_GRIP_SLOT } from './taskRowSlots.js';
-import { seriesInstance } from '../../utils/seriesInstance.js';
+import { seriesDate, seriesInstance } from '../../utils/seriesInstance.js';
 import NotesSubtasksPanel from '../NotesSubtasksPanel.jsx';
 import DeadlinePickerPopover from '../DeadlinePickerPopover.jsx';
 import AddFromInbox from './AddFromInbox.jsx';
@@ -275,9 +275,10 @@ const ProjectCard = forwardRef(({ project, onEditClick, compact, dragHandleProps
     : allProjectDisplayTasks;
   const hasMore = displayableTasks.length > VISIBLE_COUNT;
   const visibleTasks = tasksExpanded ? displayableTasks : displayableTasks.slice(0, VISIBLE_COUNT);
-  // Repeating rows open the same notes panel, on today's occurrence: its id
-  // routes the notes and checklist actions to the series.
-  const seriesInstances = projectRecurring.map(template => seriesInstance(template, todayStr).instance);
+  // Repeating rows open the same notes panel, on the occurrence the row
+  // shows (today's, or the next: seriesDate): its id routes the notes and
+  // checklist actions to the series, and a ticked subtask to that day.
+  const seriesInstances = projectRecurring.map(template => seriesInstance(template, seriesDate(template, todayStr)).instance);
   const expandedTask = allProjectDisplayTasks.find(t => t.id === expandedNotesTaskId)
     ?? seriesInstances.find(t => t.id === expandedNotesTaskId)
     ?? null;

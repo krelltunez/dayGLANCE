@@ -202,6 +202,19 @@ describe('getOverdueTasks', () => {
     }]);
   });
 
+  // Opened in the editor from Overdue, an occurrence without its assignment
+  // showed the series as nobody's. MUTATION: drop the field and this fails.
+  it('carries the series\' assignment, and an occurrence\'s own', () => {
+    const series = template('one', {
+      recurrence: { type: 'daily', startDate: '2026-10-08', endDate: '2026-10-09' },
+      assignedUserSyncIds: ['jason'],
+      exceptions: { '2026-10-08': { assignedUserSyncIds: [] } },
+    });
+    const [nine, eight] = getOverdueTasks(base({ recurringTasks: [series] }));
+    expect(nine.assignedUserSyncIds).toEqual(['jason']);
+    expect(eight.assignedUserSyncIds).toEqual([]);
+  });
+
   it('preserves empty and zero exception overrides, and falls back only for nullish fields', () => {
     const series = template('one', { exceptions: {
       '2026-10-09': { title: '', duration: 0, color: '' },

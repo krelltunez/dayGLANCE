@@ -1,35 +1,39 @@
 import { getOccurrencesInRange } from './recurrenceEngine.js';
-import { occurrenceSubtasks } from './recurringSubtasks.js';
+import { recurringTaskInstance } from './expandRecurringTasks.js';
+
+// How far ahead seriesDate looks for the next occurrence, as getNextOccurrence.
+const HORIZON_YEARS = 10;
+
+/**
+ * The day a list that shows a series once shows it on: today when it occurs
+ * today, otherwise the next day it occurs. The card's RecurringSeriesRow and
+ * its notes panel, and the Planner's card, open the editor on that
+ * occurrence. Opening on today when the series does not occur today handed
+ * the editor an occurrence that does not exist: a yearly series on 1 January
+ * showed today's date, and saving it moved the series to today
+ * (editedSeriesStart anchors a yearly series on the occurrence it is saved
+ * from). A series with no occurrence ahead (the card hides those) is today.
+ * @returns {string} 'YYYY-MM-DD'
+ */
+export function seriesDate(template, todayStr) {
+  const end = `${String(Number(todayStr.slice(0, 4)) + HORIZON_YEARS).padStart(4, '0')}${todayStr.slice(4)}`;
+  const [next] = getOccurrencesInRange(template, todayStr, end, 1);
+  return next ?? todayStr;
+}
 
 /**
  * A recurring series as the task it is on `dateStr`, for the lists that show a
- * series once (the card's RecurringSeriesRow and the notes panel it opens, on
- * today; the Planner's card, on the next day it occurs): the
- * exception-aware instance, in the expandedRecurringTasks shape App.jsx gives
- * the timeline, so the editor's and the notes actions' recurring-id routing
- * work unchanged. `occurs` (that day) is beside it, not on it: the instance goes to
- * the editor as it is.
+ * series once (on seriesDate): the exception-aware instance, in the
+ * expandedRecurringTasks shape App.jsx gives the timeline (one builder,
+ * recurringTaskInstance, so an occurrence opened here carries what one opened
+ * on the timeline does: its assignment, energy and creation), and the
+ * editor's and the notes actions' recurring-id routing work unchanged.
+ * `occurs` (that day) is beside it, not on it: the instance goes to the
+ * editor as it is.
  * @returns {{ instance: object, occurs: boolean }}
  */
 export function seriesInstance(template, dateStr) {
-  const exc = template.exceptions?.[dateStr] || {};
   const occurs = getOccurrencesInRange(template, dateStr, dateStr).length > 0;
-  const completed = occurs && (template.completedDates || []).includes(dateStr);
-  const instance = {
-    id: `recurring-${template.id}-${dateStr}`,
-    title: exc.title ?? template.title,
-    startTime: exc.startTime ?? template.startTime,
-    duration: exc.duration ?? template.duration,
-    color: exc.color ?? template.color,
-    isAllDay: exc.isAllDay ?? template.isAllDay ?? false,
-    notes: template.notes || '',
-    subtasks: occurrenceSubtasks(template, dateStr),
-    completed,
-    date: dateStr,
-    isRecurring: true,
-    recurringTemplateId: template.id,
-    recurrenceType: template.recurrence?.type,
-    projectId: template.projectId,
-  };
-  return { instance, occurs };
+  const instance = recurringTaskInstance(template, dateStr);
+  return { instance: { ...instance, completed: occurs && instance.completed }, occurs };
 }
