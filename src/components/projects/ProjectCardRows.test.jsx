@@ -44,7 +44,7 @@ const DAILY = series('daily', { notes: 'Streak: 40 days' });
 // Mondays: not today.
 const WEEKLY = series('weekly', { recurrence: { type: 'weekly', daysOfWeek: [1], startDate: '2026-12-07' } });
 
-async function mount(node, { setExpandedNotesTaskId = noop, expandedNotesTaskId = null, openMobileEditTask = noop } = {}) {
+async function mount(node, { setExpandedNotesTaskId = noop, expandedNotesTaskId = null, openMobileEditTask = noop, recurringTasks = [DAILY, WEEKLY] } = {}) {
   const bundle = await loaders.en();
   const i18n = i18next.createInstance();
   await i18n.init({ lng: 'en', fallbackLng: false, resources: { en: { translation: bundle } }, interpolation: { escapeValue: false } });
@@ -55,7 +55,7 @@ async function mount(node, { setExpandedNotesTaskId = noop, expandedNotesTaskId 
         <DayPlannerContext.Provider value={{
           isMobile: false, isTablet: false, isLandscape: true, darkMode: false, use24HourClock: false,
           cardBg: '', borderClass: '', textPrimary: '', textSecondary: '', hoverBg: '',
-          tasks: [], unscheduledTasks: [], recurringTasks: [DAILY, WEEKLY],
+          tasks: [], unscheduledTasks: [], recurringTasks,
           setTasks: noop, setUnscheduledTasks: noop, setRecurringTasks: noop, reorderUnscheduledTasks: noop,
           openMobileEditTask, scheduleTaskAtNextSlot: noop, postponeTask: noop, toggleComplete: noop, formatTime: (v) => v,
           getTodayStr: () => TODAY, currentTimeMinutes: 600, currentTime: new Date(2026, 11, 16, 10, 0),
@@ -115,6 +115,48 @@ describe('a repeating row on the project card', () => {
     // Not today: no checkbox, but its place stays.
     expect(seriesRow(root, 'weekly').findAll((n) => n.type === 'button' && /Mark/.test(n.props['aria-label'] || ''))).toHaveLength(0);
     expect(seriesRow(root, 'daily').findAll((n) => n.type === 'button' && /Mark/.test(n.props['aria-label'] || ''))).toHaveLength(1);
+  });
+});
+
+// The owner's case: a project task made to repeat every year on 1 January,
+// assigned to one member. On 16 December the card's row opened the editor on
+// today, a day the series does not occur: the form showed 16 December and no
+// one assigned, and saving it moved the series to 16 December. The row opens
+// the next occurrence, as the Planner's card does, and names its day.
+describe('a repeating row on a day it does not occur', () => {
+  const YEARLY = series('yearly', {
+    recurrence: { type: 'yearly', startDate: '2026-01-01' }, duration: 60, assignedUserSyncIds: ['jason'],
+  });
+
+  // MUTATION: open on today again (seriesDate → todayStr) and this fails.
+  it('opens the editor on the next occurrence, with its assignment', async () => {
+    const openMobileEditTask = vi.fn();
+    const root = await mount(<ProjectCard project={PROJECT} onEditClick={noop} />, { openMobileEditTask, recurringTasks: [YEARLY] });
+    const title = seriesRow(root, 'yearly').find((n) => n.type === 'button' && !n.props['data-row-notes'] && !/Mark/.test(n.props['aria-label'] || ''));
+    await act(async () => { title.props.onClick(); });
+    expect(openMobileEditTask.mock.calls[0][0]).toMatchObject({
+      id: 'recurring-yearly-2027-01-01', date: '2027-01-01', recurringTemplateId: 'yearly', assignedUserSyncIds: ['jason'],
+    });
+  });
+
+  // MUTATION: drop `nextLabel` and this fails.
+  it('names the day it next occurs where its checkbox would be', async () => {
+    const root = await mount(<ProjectCard project={PROJECT} onEditClick={noop} />, { recurringTasks: [YEARLY, DAILY] });
+    const next = seriesRow(root, 'yearly').find((n) => n.props['data-row-next']);
+    expect(next.props['data-row-next']).toBe('2027-01-01');
+    expect(next.children.join('')).toBe('Jan 1');
+    expect(seriesRow(root, 'yearly').findAll((n) => n.type === 'button' && /Mark/.test(n.props['aria-label'] || ''))).toHaveLength(0);
+    // Today: the checkbox, and no day named.
+    expect(seriesRow(root, 'daily').findAll((n) => n.props['data-row-next'])).toHaveLength(0);
+  });
+
+  // MUTATION: give the card's notes panel today's occurrence again and this fails.
+  it('its notes button opens that occurrence', async () => {
+    const setExpandedNotesTaskId = vi.fn();
+    const root = await mount(<ProjectCard project={PROJECT} onEditClick={noop} />, { setExpandedNotesTaskId });
+    const notes = seriesRow(root, 'weekly').find((n) => n.type === 'button' && n.props['data-row-notes']);
+    await act(async () => { notes.props.onClick({ stopPropagation: noop }); });
+    expect(setExpandedNotesTaskId.mock.calls[0][0](null)).toBe('recurring-weekly-2026-12-21');
   });
 });
 

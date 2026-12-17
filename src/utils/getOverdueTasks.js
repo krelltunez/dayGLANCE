@@ -72,6 +72,10 @@ export function getOverdueTasks({
         color: exception?.color ?? template.color,
         completed: false,
         isAllDay: true,
+        // The assignment as the timeline's instance carries it
+        // (recurringTaskInstance): opened in the editor from here, an
+        // occurrence without it saved the series as nobody's.
+        assignedUserSyncIds: exception?.assignedUserSyncIds ?? template.assignedUserSyncIds,
         notes: template.notes || '',
         subtasks: occurrenceSubtasks(template, dateStr),
         // Energy-axis override is series-level (see setTaskEnergy); the
