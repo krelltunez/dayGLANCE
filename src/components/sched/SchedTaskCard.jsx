@@ -6,6 +6,7 @@ import TaskPlanHistory from '../TaskPlanHistory.jsx';
 import DoSessionsBadge from '../jobo/DoSessionsBadge.jsx';
 import TaskStarButton from '../TaskStarButton.jsx';
 import LogMissedButton from '../LogMissedButton.jsx';
+import SkippedEventOverlay from '../SkippedEventOverlay.jsx';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
 import { useSyncCtx } from '../../context/SyncContext.jsx';
@@ -62,6 +63,7 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
     postponeTask, showDeadlinePicker, setShowDeadlinePicker,
     updateTaskNotes, addSubtask, toggleSubtask, deleteSubtask, updateSubtaskTitle,
     getDoSessionsForTask, setTaskContextMenu, recurringTasks, isMobile, isTablet,
+    isEventSkipped,
   } = useDayPlannerCtx();
   const { projects, goalsProjectsEnabled, generateAISubtasks, aiSubtasksLoadingForTask, aiConfig } = useFeaturesCtx();
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
@@ -85,6 +87,9 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
 
   const hex = taskColorToHex(task.color, task.nativeCalendarColor);
   const isEvent = task.imported && !task.isTaskCalendar;
+  // A skipped event (#2554): hatched, struck through and labelled, as on the
+  // timelines.
+  const eventSkipped = isEvent && !!isEventSkipped?.(task);
   // A finished task with a Do badge tells one story, planned then done, so
   // its plan history moves into the badge's panel and the separate icon goes
   // (components/jobo/DoSessionsBadge.jsx). Every other card keeps the icon.
@@ -127,7 +132,8 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
   const timed = !task.isAllDay && !!task.date && startMin !== null;
   const ended = timed && hasTaskEnded(task, { todayStr, nowMinutes: nowMin, defaultDuration: isEvent ? 0 : 30 });
   const started = timed && (task.date < todayStr || (task.date === todayStr && startMin <= nowMin));
-  const inProgress = started && !ended && !task.completed;
+  // A skipped event is not happening, so it carries no Now dot.
+  const inProgress = started && !ended && !task.completed && !eventSkipped;
   const isPastDueTask = ended && !isEvent && !task.completed;
   const isFinishedEvent = ended && isEvent;
 
@@ -202,7 +208,8 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
       onDragOver={dnd ? e => dnd.onDragOver(e, dnd.idx) : undefined}
       onDrop={dnd ? e => dnd.onDrop(e, dnd.idx) : undefined}
       onTouchStart={dnd?.onRowTouchStart ? e => dnd.onRowTouchStart(e, dnd.idx) : undefined}
-      className={`flex items-center gap-2 rounded-xl border ${borderClass} ${cardBg} px-3 py-2.5 ${
+      data-skipped={eventSkipped ? 'true' : undefined}
+      className={`relative flex items-center gap-2 rounded-xl border ${borderClass} ${cardBg} px-3 py-2.5 ${
         isEvent ? '' : 'cursor-pointer active:opacity-70'
       } ${task.completed || isFinishedEvent ? 'opacity-55' : ''} ${dnd ? 'select-none dnd-no-select' : ''} ${
         dnd?.isSource ? 'opacity-40' : ''
@@ -211,6 +218,8 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
       }`}
       style={{ borderLeft: `4px solid ${hex}` }}
     >
+      {/* Over the colour stripe too, which is the card's 4px left border. */}
+      {eventSkipped && <SkippedEventOverlay task={task} neutral style={{ left: -4 }} />}
       {dnd && (
         <div
           onTouchStart={dnd.onGripTouchStart ? e => dnd.onGripTouchStart(e, dnd.idx) : undefined}
@@ -242,7 +251,7 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
       )}
       <div className="flex flex-col min-w-0 flex-1 gap-1">
         <span className="flex items-center gap-1.5 min-w-0">
-          <span className={`text-base font-medium ${textPrimary} truncate ${task.completed ? 'line-through' : ''}`} title={cardTitleTooltip(task.title)}>
+          <span className={`text-base font-medium ${textPrimary} truncate ${task.completed || eventSkipped ? 'line-through' : ''}`} title={cardTitleTooltip(task.title)}>
             {renderTitleWithoutTags(task.title)}
           </span>
           {/* On a phone the Do badge is a dot here; elsewhere, the pill below. */}
@@ -273,6 +282,9 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
                   {t('sched.nowLabel', 'Now')}
                 </span>
               </span>
+            )}
+            {eventSkipped && (
+              <span data-skipped-label className="flex-shrink-0 text-xs font-bold uppercase tracking-wide">{t('timeline.skippedEvent')}</span>
             )}
             {timeLabel && (
               <span className={`flex-shrink-0 ${isPastDueTask ? 'text-red-400 font-medium' : ''}`}>{timeLabel}</span>
