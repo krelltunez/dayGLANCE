@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -29,6 +29,12 @@ globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null)
 
 const noop = () => {};
 const TODAY = '2026-12-16'; // a Wednesday
+
+// The Planner finds a series' next day from the clock (getNextOccurrence), not
+// from the context's getTodayStr, so the clock is pinned to TODAY as well:
+// left real, the test read tomorrow's date from 2026-12-17 on.
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 16, 10, 0)); });
+afterAll(() => { vi.useRealTimers(); });
 const PROJECT = { id: 'p1', title: 'Apps', color: 'bg-emerald-500', status: 'active' };
 const series = (id, over = {}) => ({
   id, title: id, projectId: 'p1', duration: 45, isAllDay: true, startTime: '00:00', color: 'bg-emerald-500',
