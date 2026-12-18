@@ -285,6 +285,15 @@ struct MonthGridCellView: View {
                 let lane = MonthGrid.laneSpan(bar, trackWidth: metrics.trackWidth)
                 RoundedRectangle(cornerRadius: MonthGridMetrics.barRadius)
                     .fill(Color(hex: bar.c))
+                    // Work recorded on a past day: striped as the app draws
+                    // a Do (white at 30 %, 45°), inside the bar's own shape.
+                    .overlay {
+                        if bar.isRecorded {
+                            MonthBarStripes()
+                                .fill(Color.white.opacity(0.3))
+                                .clipShape(RoundedRectangle(cornerRadius: MonthGridMetrics.barRadius))
+                        }
+                    }
                     .frame(width: lane.width, height: f.height)
                     .padding(.top, f.y)
                     .padding(.leading, lane.x)
@@ -368,5 +377,24 @@ struct MonthGridWidget: Widget {
         .description("Six weeks of your schedule at a glance.")
         .supportedFamilies([.systemLarge, .systemExtraLarge])
         .contentMarginsDisabled()
+    }
+}
+
+/// The 45° stripes over a recorded bar (MonthGrid.stripeStarts), each half
+/// the period wide, as the app's month cell stripes a Do.
+struct MonthBarStripes: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let h = rect.height
+        let half = MonthGrid.stripePeriod / 2
+        for x in MonthGrid.stripeStarts(width: rect.width, height: h) {
+            let x0 = rect.minX + x
+            p.move(to: CGPoint(x: x0, y: rect.maxY))
+            p.addLine(to: CGPoint(x: x0 + half, y: rect.maxY))
+            p.addLine(to: CGPoint(x: x0 + half + h, y: rect.minY))
+            p.addLine(to: CGPoint(x: x0 + h, y: rect.minY))
+            p.closeSubpath()
+        }
+        return p
     }
 }

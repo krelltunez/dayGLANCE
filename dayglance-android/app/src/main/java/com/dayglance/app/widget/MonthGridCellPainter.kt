@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
@@ -130,11 +131,42 @@ internal class MonthGridCellPainter(
             fill.color = safeColor(bar.c)
             val top = trackTop + px(f.y)
             val left = trackLeft + px(lane.x)
-            canvas.drawRoundRect(RectF(left, top, min(trackRight, left + px(lane.width)), top + px(f.height)), radius, radius, fill)
+            val rect = RectF(left, top, min(trackRight, left + px(lane.width)), top + px(f.height))
+            canvas.drawRoundRect(rect, radius, radius, fill)
+            // Work recorded on a past day: striped as the app draws a Do
+            // (white at 30 %, 45°), inside the bar's own rounded shape.
+            if (bar.isRecorded) drawStripes(canvas, rect, radius, metrics.scale)
         }
 
         drawHeader(canvas, cell, metrics, fill)
         return bitmap
+    }
+
+    private fun drawStripes(canvas: Canvas, rect: RectF, radius: Float, scale: Double) {
+        val period = MonthGrid.STRIPE_PERIOD * scale
+        val half = px(period / 2)
+        val h = rect.height()
+        val stripes = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb((0.30 * 255).toInt(), 255, 255, 255)
+        }
+        val clip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(clip)
+        val heightDp = h / density
+        val widthDp = rect.width() / density
+        for (x in MonthGrid.stripeStarts(widthDp.toDouble(), heightDp.toDouble(), period)) {
+            val x0 = rect.left + px(x)
+            val p = Path().apply {
+                moveTo(x0, rect.bottom)
+                lineTo(x0 + half, rect.bottom)
+                lineTo(x0 + half + h, rect.top)
+                lineTo(x0 + h, rect.top)
+                close()
+            }
+            canvas.drawPath(p, stripes)
+        }
+        canvas.restore()
     }
 
     /**

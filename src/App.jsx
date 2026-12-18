@@ -6626,10 +6626,17 @@ const DayPlanner = () => {
       routinesForDate: (dateStr) => (routinesEnabled && routinesDate === dateStr && widgetTodayKey === dateStr)
         ? todayRoutines.map(r => ({ ...r, completed: !!routineCompletions?.[r.id] }))
         : [],
+      // A past day's bars show its recorded work, as MONTH does (JOBO on:
+      // pastDayIndex is null otherwise). As the day holds it, no calendar
+      // filter; today is left as planned (no todayEnded), since the widget
+      // is not redrawn at each block's end.
+      displayForDate: (dateStr, dayTasks) => pastDayDisplay({
+        dateStr, todayStr: widgetTodayKey, dayTasks, index: pastDayIndex, isVisibleForUser,
+      }),
     });
   }, [
     dataLoaded, widgetTodayKey, weekStartDay, widgetTasksForDate, unscheduledTasks, isVisibleForUser,
-    routinesEnabled, routinesDate, todayRoutines, routineCompletions,
+    routinesEnabled, routinesDate, todayRoutines, routineCompletions, pastDayIndex,
   ]);
 
   // ── GLANCElauncher snapshot ──────────────────────────────────────────────
