@@ -489,7 +489,8 @@ shape, its `startDate` the project's anchor). The rules are one pure module,
   agenda, SCHED's rows and Overdue; its timed series and one-offs stay. With
   `summary`, every view that draws all-day items draws one
   `SeriesSummaryChip` per project per day in their place ("Herbs 0/2",
-  opening a checklist to tick or edit): DAY, MULTI, WEEK, the phone's
+  opening a list of them drawn with the project card's own row,
+  `SeriesTaskRow`, titles whole): DAY, MULTI, WEEK, the phone's
   timeline and LIST, SCHED on both, and a mark in MONTH. The chip sums the
   rows the device's filter lets through, and stays, dimmed, when all are
   done (SCHED drops it under "hide completed"). It is display-only (the day

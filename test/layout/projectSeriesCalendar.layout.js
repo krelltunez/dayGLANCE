@@ -3,8 +3,8 @@
 //   Plants, not shown: its all-day series is drawn nowhere, not in the
 //     calendar's all-day sections, the GLANCE agenda, its Overdue or SCHED;
 //   Herbs, one chip a day: its two series are one chip, "0/2", which lists
-//     them when pressed, kept on screen (SeriesSummaryChip), and nowhere one
-//     by one;
+//     them when pressed, kept on screen, as the project card's rows, long
+//     titles whole (SeriesSummaryChip), and nowhere one by one;
 //   Cat, each task: its series shows as itself.
 // A one-off of the not-shown project stays.
 //
@@ -13,6 +13,9 @@
 // the unit tests feed by hand, and where the chip's list lands on screen.
 import { expect, test } from '@playwright/test';
 import { VIEWPORTS, openApp, settle } from './app.js';
+
+// Longer than the list is wide, on a phone and on a desktop.
+const BASIL = 'Pinch the basil back above a pair of leaves so it grows bushier';
 
 function seed() {
   const day = '2026-07-02';
@@ -32,7 +35,8 @@ function seed() {
   });
   localStorage.setItem('day-planner-recurring-tasks', JSON.stringify([
     series('psc-water', 'Water the plants', 'psc-off'),
-    series('psc-basil', 'Pinch the basil', 'psc-sum'),
+    // BASIL, spelt out: this runs in the page.
+    series('psc-basil', 'Pinch the basil back above a pair of leaves so it grows bushier', 'psc-sum'),
     series('psc-mint', 'Cut the mint', 'psc-sum'),
     series('psc-feed', 'Feed the cat', 'psc-on'),
   ]));
@@ -76,7 +80,7 @@ for (const { name, screen, storage, tab, chip, oneOff = true } of CASES) {
     if (name !== 'WEEK') expect(await shown(page, 'Feed the cat'), 'a project set to each task shows its series').toBe(true);
     if (oneOff) expect(await shown(page, 'Repot the fern'), 'a one-off of the project shows').toBe(true);
     expect(await shown(page, 'Water the plants'), 'a series set to not shown is drawn nowhere, today or as overdue').toBe(false);
-    for (const title of ['Pinch the basil', 'Cut the mint']) {
+    for (const title of [BASIL, 'Cut the mint']) {
       expect(await shown(page, title), `${title} is in its chip, not drawn by itself`).toBe(false);
     }
 
@@ -104,6 +108,23 @@ for (const { name, screen, storage, tab, chip, oneOff = true } of CASES) {
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
     expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+    // Each task as its project card draws it (the card's row, its repeat
+    // icon), and every title whole: a long one runs onto a second line.
+    const titles = await list.locator('[data-series-summary-row]').evaluateAll((rows) => rows.map((row) => {
+      const title = row.querySelector('[data-row-title]');
+      return {
+        icon: !!row.querySelector('[data-row-status-icon]'),
+        text: title.textContent.trim(),
+        whole: title.scrollWidth <= title.clientWidth + 1,
+        lines: Math.round(title.getBoundingClientRect().height / parseFloat(getComputedStyle(title).lineHeight)),
+      };
+    }));
+    expect(titles.map((x) => x.text).sort()).toEqual([BASIL, 'Cut the mint'].sort());
+    for (const x of titles) {
+      expect(x.icon, `${x.text}: the card's row`).toBe(true);
+      expect(x.whole, `${x.text}: not cut off`).toBe(true);
+    }
+    expect(titles.find((x) => x.text === BASIL).lines, 'the long title wraps').toBeGreaterThan(1);
     await list.locator('[data-series-summary-row] button').first().click();
     await expect(page.locator('[data-series-summary="psc-sum"]').first()).toContainText('1/2');
     await page.keyboard.press('Escape');

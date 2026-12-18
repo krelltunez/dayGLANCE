@@ -2270,8 +2270,6 @@
     "seriesSummaryHint": "Jeden znacznik projektu na każdy dzień, z listą zadań tego dnia do odhaczenia. Nie w agendzie GLANCE ani w „Zaległe”.",
     "seriesHiddenHint": "Widać je tylko na karcie projektu, nie w sekcjach całodniowych kalendarza, agendzie GLANCE, „Zaległe” ani SCHED.",
     "seriesSummaryLabel": "{{title}}: {{done}} z {{total}} zrobione",
-    "seriesSummaryTick": "Oznacz „{{title}}” jako zrobione",
-    "seriesSummaryUntick": "Oznacz „{{title}}” jako niezrobione",
     "quickAddRepeatLabel": "Powtarzaj z projektem",
     "quickAddRepeats": "Powtarza się: {{cadence}}. Dotknij, aby dodać zadanie jednorazowe",
     "quickAddOnce": "Tylko ten raz. Dotknij, aby powtarzać z projektem"

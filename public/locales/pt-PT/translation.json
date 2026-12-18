@@ -2170,8 +2170,6 @@
     "seriesSummaryHint": "Um chip do projeto em cada dia, com as tarefas desse dia para assinalar. Não aparece na agenda do GLANCE nem em Atrasado.",
     "seriesHiddenHint": "Aparecem apenas no cartão do projeto: não nas secções de dia inteiro do calendário, na agenda do GLANCE, em Atrasado nem no SCHED.",
     "seriesSummaryLabel": "{{title}}: {{done}} de {{total}} feitas",
-    "seriesSummaryTick": "Marcar “{{title}}” como feita",
-    "seriesSummaryUntick": "Marcar “{{title}}” como não feita",
     "quickAddRepeatLabel": "Repetir com o projeto",
     "quickAddRepeats": "Repete: {{cadence}}. Toque para uma tarefa única",
     "quickAddOnce": "Só desta vez. Toque para repetir com o projeto"

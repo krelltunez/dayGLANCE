@@ -2172,8 +2172,6 @@
     "seriesSummaryHint": "Un chip per il progetto ogni giorno, con le attività di quel giorno da spuntare. Non nell'agenda GLANCE né in «In ritardo».",
     "seriesHiddenHint": "Compaiono solo sulla scheda del progetto: non nelle sezioni di tutto il giorno del calendario, nell'agenda GLANCE, in «In ritardo» né in SCHED.",
     "seriesSummaryLabel": "{{title}}: {{done}} di {{total}} fatte",
-    "seriesSummaryTick": "Segna «{{title}}» come fatta",
-    "seriesSummaryUntick": "Segna «{{title}}» come non fatta",
     "quickAddRepeatLabel": "Ripeti con il progetto",
     "quickAddRepeats": "Si ripete: {{cadence}}. Tocca per un'attività singola",
     "quickAddOnce": "Solo questa volta. Tocca per ripetere con il progetto"

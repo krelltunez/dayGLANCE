@@ -2170,8 +2170,6 @@
     "seriesSummaryHint": "One chip for the project on each day, listing that day's tasks to tick. Not in the GLANCE agenda or Overdue.",
     "seriesHiddenHint": "They appear only on the project card: not in the calendar's all-day sections, the GLANCE agenda, Overdue or SCHED.",
     "seriesSummaryLabel": "{{title}}: {{done}} of {{total}} done",
-    "seriesSummaryTick": "Mark “{{title}}” done",
-    "seriesSummaryUntick": "Mark “{{title}}” not done",
     "quickAddRepeatLabel": "Repeat with the project",
     "quickAddRepeats": "Repeats: {{cadence}}. Tap for a one-off task",
     "quickAddOnce": "Just this once. Tap to repeat with the project"

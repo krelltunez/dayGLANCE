@@ -2170,8 +2170,6 @@
     "seriesSummaryHint": "Ein Chip für das Projekt an jedem Tag, der die Aufgaben des Tages zum Abhaken auflistet. Nicht in der GLANCE-Agenda oder unter „Überfällig“.",
     "seriesHiddenHint": "Sie erscheinen nur auf der Projektkarte, nicht in den ganztägigen Bereichen des Kalenders, der GLANCE-Agenda, unter „Überfällig“ oder in SCHED.",
     "seriesSummaryLabel": "{{title}}: {{done}} von {{total}} erledigt",
-    "seriesSummaryTick": "„{{title}}“ als erledigt markieren",
-    "seriesSummaryUntick": "„{{title}}“ als nicht erledigt markieren",
     "quickAddRepeatLabel": "Mit dem Projekt wiederholen",
     "quickAddRepeats": "Wiederholt sich: {{cadence}}. Tippen für eine einmalige Aufgabe",
     "quickAddOnce": "Nur einmal. Tippen, um mit dem Projekt zu wiederholen"
