@@ -497,7 +497,15 @@ shape, its `startDate` the project's anchor). The rules are one pure module,
   still holds them): a `hidden` series is not counted in the filter's "N
   hidden", a summed-up one the filter hides is. A project that stops
   repeating, or is archived or completed, shows its series again.
-  `test/layout/projectSeriesCalendar.layout.js` holds each view.
+- **GLANCE lists today's series its agenda leaves out**, both modes
+  (`SERIES_OFF_AGENDA`, the summaries' `include`), under "Repeating
+  projects" (`GlanceRepeatingProjects`, drawn by `GlanceSidebar` and the
+  phone's `MobileGlanceSection`, one copy): one line per project with what
+  is done, opening to the card's rows. As the Routines row, a project done
+  for the day leaves (one open in place stays until it is closed), and once
+  all are done one quiet line stays. A project set to each task is in the
+  agenda, so never here. In the tray a tick tells the main window too.
+  `test/layout/projectSeriesCalendar.layout.js` holds each view and GLANCE.
 
 # Deadlines on scheduled tasks
 

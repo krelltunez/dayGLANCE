@@ -267,6 +267,11 @@ describe("a repeating project's series not drawn task by task", () => {
     expect(useChoresReads().getSeriesSummariesForDate(at(DAY))).toEqual([]);
   });
 
+  it("sums up a hidden series too when asked, for GLANCE's Repeating projects", () => {
+    const [summary] = useChoresReads().getSeriesSummariesForDate(at(DAY), true, { include: ['summary', 'hidden'] });
+    expect(summary).toMatchObject({ projectId: 'chores', mode: 'hidden', done: 1, total: 2 });
+  });
+
   it("lists in the chip what the device's filter leaves", () => {
     const useSummed = (extra) => useChoresReads({ seriesOnCalendar: 'summary' }, extra).getSeriesSummariesForDate(at(DAY));
     expect(ids(useSummed({ selectedTags: ['other'] })[0].tasks)).toEqual([sweep.id]);

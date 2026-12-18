@@ -2161,8 +2161,8 @@
     "seriesEach": "每個任務",
     "seriesSummary": "每天一個標籤",
     "seriesHidden": "不顯示",
-    "seriesSummaryHint": "每天為專案顯示一個標籤，列出當天的任務供勾選。不會出現在 GLANCE 議程或「已逾期」中。",
-    "seriesHiddenHint": "它們只會出現在專案卡片上，不會出現在行事曆的全天區域、GLANCE 議程、「已逾期」或 SCHED 中。",
+    "seriesSummaryHint": "每天為專案顯示一個標籤，列出當天的任務供勾選。在 GLANCE 中它們位於「重複專案」，而不在議程中，也不會出現在「已逾期」中。",
+    "seriesHiddenHint": "它們會出現在專案卡片上，以及 GLANCE 的「重複專案」中，不會出現在行事曆的全天區域、GLANCE 議程、「已逾期」或 SCHED 中。",
     "seriesSummaryLabel": "{{title}}：已完成 {{done}}/{{total}}",
     "quickAddRepeatLabel": "隨專案重複",
     "quickAddRepeats": "重複：{{cadence}}。輕點改為一次性任務",
@@ -2233,7 +2233,8 @@
     "committedDuration": "已安排 {{duration}}",
     "restForTomorrow": "好好休息，為明天做好準備！",
     "enjoyEvening": "享受這個夜晚吧！",
-    "relaxOrMoreTasks": "是時候放鬆，還是再處理更多待辦事項？"
+    "relaxOrMoreTasks": "是時候放鬆，還是再處理更多待辦事項？",
+    "repeatingProjects": "重複專案"
   },
   "mobileList": {
     "overlapDuration": "重疊 {{duration}}",

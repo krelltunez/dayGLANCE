@@ -102,8 +102,9 @@ export default function useComputedViews({
   const leaveOffCalendar = useCallback((list) => withoutSeriesOffCalendar(list, seriesModes), [seriesModes]);
   const leaveHiddenSeries = useCallback((list) => withoutSeriesOffCalendar(list, seriesModes, { mode: SERIES_HIDDEN }), [seriesModes]);
   const seriesOffCalendar = useCallback((task) => isSeriesOffCalendar(task, seriesModes), [seriesModes]);
-  // A day's rows summed up per project, for the chips.
-  const seriesSummariesOf = useCallback((list) => seriesSummaries(list, seriesModes, projects), [seriesModes, projects]);
+  // A day's rows summed up per project, for the chips (and, with `include`,
+  // GLANCE's Repeating projects).
+  const seriesSummariesOf = useCallback((list, options) => seriesSummaries(list, seriesModes, projects, options), [seriesModes, projects]);
 
   // Saved Inbox filters minus stale selections, and the Inbox itself: one
   // filter in utils/inboxFilter.js, shared with the launcher snapshot and the

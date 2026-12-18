@@ -2161,8 +2161,8 @@
     "seriesEach": "每个任务",
     "seriesSummary": "每天一个标签",
     "seriesHidden": "不显示",
-    "seriesSummaryHint": "每天为项目显示一个标签，列出当天的任务供勾选。不会出现在 GLANCE 日程或“逾期”中。",
-    "seriesHiddenHint": "它们只出现在项目卡片上，不会出现在日历的全天区域、GLANCE 日程、“逾期”或 SCHED 中。",
+    "seriesSummaryHint": "每天为项目显示一个标签，列出当天的任务供勾选。在 GLANCE 中它们位于“重复项目”，而不在日程中，也不会出现在“逾期”中。",
+    "seriesHiddenHint": "它们出现在项目卡片上，以及 GLANCE 的“重复项目”中，不会出现在日历的全天区域、GLANCE 日程、“逾期”或 SCHED 中。",
     "seriesSummaryLabel": "{{title}}：已完成 {{done}}/{{total}}",
     "quickAddRepeatLabel": "随项目重复",
     "quickAddRepeats": "重复：{{cadence}}。轻点改为一次性任务",
@@ -2233,7 +2233,8 @@
     "committedDuration": "已安排 {{duration}}",
     "restForTomorrow": "好好休息，为明天养精蓄锐！",
     "enjoyEvening": "享受晚间时光！",
-    "relaxOrMoreTasks": "休息一下，还是再完成几项任务？"
+    "relaxOrMoreTasks": "休息一下，还是再完成几项任务？",
+    "repeatingProjects": "重复项目"
   },
   "mobileList": {
     "overlapDuration": "{{duration}} 重叠",

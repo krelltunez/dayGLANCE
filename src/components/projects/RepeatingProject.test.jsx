@@ -230,7 +230,7 @@ describe("the project form's choice for its series on the calendar", () => {
     await choose(root, 'summary');
     expect(text(root)).toContain('One chip for the project on each day');
     await choose(root, 'hidden');
-    expect(text(root)).toContain('They appear only on the project card');
+    expect(text(root)).toContain('under Repeating projects in GLANCE');
   });
 
   it('saves the field only away from each task, and only on a repeating project', async () => {

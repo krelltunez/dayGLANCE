@@ -28,6 +28,8 @@ import { notBucketed } from '../utils/bucketList.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { aiFeatureOn } from '../ai.js';
 import { cardDoubleClickHandler } from '../utils/cardDoubleClick.js';
+import GlanceRepeatingProjects from './GlanceRepeatingProjects.jsx';
+import { SERIES_OFF_AGENDA } from '../utils/calendarFilter.js';
 
 const GlanceSidebar = ({ variant = 'desktop' }) => {
   const {
@@ -71,7 +73,7 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
     pushUndo,
     scheduleTaskAtNextSlot,
     setShowSpotlight,
-    filterByTags, filterForCalendar,
+    filterByTags, filterForCalendar, getSeriesSummariesForDate,
     getTodayStr, getOverdueTasks,
     getTaskCalendarStyle,
     timeToMinutes,
@@ -1352,6 +1354,23 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
       })()}
     </div>
   ); })()}
+
+  {/* Repeating projects: today's series the agenda leaves out, one line per
+      project (GlanceRepeatingProjects) */}
+  {goalsProjectsEnabled && getSeriesSummariesForDate && (
+    <GlanceRepeatingProjects
+      summaries={getSeriesSummariesForDate(currentTime, true, { include: SERIES_OFF_AGENDA })
+        .filter((s) => !projectFilter || s.projectId === String(projectFilter))}
+      isDesktop={isDesktop}
+      borderClass={borderClass}
+      textSecondary={textSecondary}
+      darkMode={darkMode}
+      goals={goals}
+      recurringTasks={recurringTasks}
+      onToggle={(taskId) => doToggleComplete(taskId)}
+      openTask={isTray ? (task) => openMainAt({ action: 'goto-task', taskId: task.id, date: task.date }) : undefined}
+    />
+  )}
 
   {/* hyperGLANCE sessions — today + overdue */}
   {goalsProjectsEnabled && (() => {

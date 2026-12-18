@@ -2167,8 +2167,8 @@
     "seriesEach": "タスクごと",
     "seriesSummary": "1日1つのチップ",
     "seriesHidden": "表示しない",
-    "seriesSummaryHint": "毎日、プロジェクトのチップを1つ表示し、その日のタスクをチェックできます。GLANCEアジェンダと「期限切れ」には表示されません。",
-    "seriesHiddenHint": "プロジェクトカードにのみ表示され、カレンダーの終日セクション、GLANCEアジェンダ、「期限切れ」、SCHEDには表示されません。",
+    "seriesSummaryHint": "毎日、プロジェクトのチップを1つ表示し、その日のタスクをチェックできます。GLANCEではアジェンダではなく「繰り返しプロジェクト」に表示され、「期限切れ」には表示されません。",
+    "seriesHiddenHint": "プロジェクトカードと、GLANCEの「繰り返しプロジェクト」に表示されます。カレンダーの終日セクション、GLANCEアジェンダ、「期限切れ」、SCHEDには表示されません。",
     "seriesSummaryLabel": "{{title}}：{{total}}件中{{done}}件完了",
     "quickAddRepeatLabel": "プロジェクトと一緒に繰り返す",
     "quickAddRepeats": "繰り返し: {{cadence}}。タップすると1回限りのタスクに",
@@ -2239,7 +2239,8 @@
     "committedDuration": "{{duration}}の予定",
     "restForTomorrow": "明日に備えて、ゆっくり休みましょう",
     "enjoyEvening": "夜のひとときをお楽しみください",
-    "relaxOrMoreTasks": "のんびりしますか、それともタスクをもう少し進めますか？"
+    "relaxOrMoreTasks": "のんびりしますか、それともタスクをもう少し進めますか？",
+    "repeatingProjects": "繰り返しプロジェクト"
   },
   "mobileList": {
     "overlapDuration": "{{duration}}重複",

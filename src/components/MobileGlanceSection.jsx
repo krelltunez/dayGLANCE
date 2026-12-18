@@ -4,6 +4,8 @@ import LogMissedButton from './LogMissedButton.jsx';
 import TimeRange from './TimeRange.jsx';
 import ContinuesFrom from './ContinuesFrom.jsx';
 import { agendaItemSpan } from '../utils/todayAgenda.js';
+import GlanceRepeatingProjects from './GlanceRepeatingProjects.jsx';
+import { SERIES_OFF_AGENDA } from '../utils/calendarFilter.js';
 import {
   AlarmClock, AlertCircle, AlertTriangle, BookOpen, BrainCircuit,
   Calendar, CalendarClock, CalendarDays, Check, CheckCircle, CheckSquare, ChevronDown,
@@ -92,7 +94,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
     pushUndo,
     scheduleTaskAtNextSlot,
     setShowSpotlight,
-    filterByTags, filterForCalendar,
+    filterByTags, filterForCalendar, getSeriesSummariesForDate,
     getTodayStr, getOverdueTasks,
     getTaskCalendarStyle,
     getTasksForDate,
@@ -1213,6 +1215,19 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
       })()}
     </div>
   ); })()}
+  {/* Repeating projects: today's series the agenda leaves out, one line per
+      project (GlanceRepeatingProjects; GlanceSidebar draws the same) */}
+  {goalsProjectsEnabled && getSeriesSummariesForDate && (
+    <GlanceRepeatingProjects
+      summaries={getSeriesSummariesForDate(currentTime, true, { include: SERIES_OFF_AGENDA })
+        .filter((s) => !projectFilter || s.projectId === String(projectFilter))}
+      borderClass={borderClass}
+      textSecondary={textSecondary}
+      darkMode={darkMode}
+      goals={goals}
+      recurringTasks={recurringTasks}
+    />
+  )}
   {/* GLANCEahead — tomorrow preview */}
   {(() => {
     const isDayDone = (todayAgenda.length > 0 && !agendaNowMarker.insideTask && agendaNowMarker.insertAfterIndex >= todayAgenda.length - 1) || todayAgenda.length === 0;

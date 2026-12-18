@@ -306,4 +306,14 @@ describe('a repeating project whose series are not drawn task by task', () => {
     const day = [recurringTaskInstance(water, DATE), recurringTaskInstance({ ...water, id: 'h', projectId: 'herbs' }, DATE)];
     expect(seriesSummaries(day, modes, [plants, herbs]).map((s) => s.projectId)).toEqual(['herbs', 'plants']);
   });
+
+  it("sums up the hidden ones too when asked, for GLANCE's Repeating projects", () => {
+    const modes = liveSeriesModes([chores, plants]);
+    const day = [recurringTaskInstance(series, DATE), recurringTaskInstance(water, DATE), task('a')];
+    const both = seriesSummaries(day, modes, [chores, plants], { include: [SERIES_SUMMARY, SERIES_HIDDEN] });
+    expect(both.map((s) => [s.projectId, s.mode, s.total])).toEqual([['chores', 'hidden', 1], ['plants', 'summary', 1]]);
+    expect(seriesSummaries(day, modes, [chores, plants]).map((s) => s.projectId)).toEqual(['plants']);
+    // A project set to each task is never summed up.
+    expect(seriesSummaries([recurringTaskInstance({ ...series, projectId: 'work' }, DATE)], modes, [chores], { include: [SERIES_SUMMARY, SERIES_HIDDEN] })).toEqual([]);
+  });
 });

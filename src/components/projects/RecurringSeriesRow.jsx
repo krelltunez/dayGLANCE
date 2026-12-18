@@ -51,12 +51,14 @@ const RecurringSeriesRow = ({ template, projectHex, notes = null, reserveGrip = 
  * the list a repeating project's day chip opens (SeriesSummaryChip), so the
  * two read alike. `canTick` false keeps the checkbox's place empty;
  * `nextDate` names the day it next occurs; `wrapTitle` lets a long title run
- * onto a second line where there is no card width to truncate to. Any other
- * prop (a data attribute) goes on the row.
+ * onto a second line where there is no card width to truncate to. `onToggle`
+ * and `openTask` stand in for ticking and opening where those go elsewhere
+ * (the tray tells the main window too). Any other prop (a data attribute)
+ * goes on the row.
  */
 export const SeriesTaskRow = ({
   instance, recurrence, projectHex, canTick = true, nextDate = null,
-  wrapTitle = false, notes = null, reserveGrip = false, onOpen, ...rest
+  wrapTitle = false, notes = null, reserveGrip = false, onOpen, onToggle, openTask, ...rest
 }) => {
   const {
     toggleComplete, openMobileEditTask, formatTime,
@@ -89,7 +91,7 @@ export const SeriesTaskRow = ({
     >
       {canTick ? (
         <button
-          onClick={() => toggleComplete(instance.id)}
+          onClick={() => (onToggle || toggleComplete)(instance.id)}
           className={ROW_CHECK_SLOT}
           aria-label={completed ? t('sched.markIncomplete') : t('sched.markComplete')}
           aria-pressed={!!completed}
@@ -102,14 +104,14 @@ export const SeriesTaskRow = ({
         <span className={ROW_CHECK_SLOT} aria-hidden="true"><span className="w-3 h-3" /></span>
       )}
       <button
-        onClick={() => { onOpen?.(); openMobileEditTask?.(instance, false); }}
+        onClick={() => { onOpen?.(); if (openTask) openTask(instance); else openMobileEditTask?.(instance, false); }}
         className="flex items-center gap-1 flex-1 min-w-0 py-1.5"
       >
         <span data-row-title className={`text-xs flex-1 min-w-0 text-left ${wrapTitle ? 'break-words' : 'truncate'} ${completed ? `line-through opacity-40 ${textSecondary}` : textSecondary}`}>
           {renderTitle(instance.title)}
         </span>
       </button>
-      <span data-row-status className={`flex items-center flex-shrink-0 text-[10px] ${textSecondary} opacity-60 ${wrapTitle ? 'py-1' : ''}`}>
+      <span data-row-status className={`flex items-center flex-shrink-0 text-[10px] ${textSecondary} opacity-60 ${wrapTitle ? 'py-1 pl-1.5' : ''}`}>
         {nextLabel && <span data-row-next={nextDate} className="whitespace-nowrap mr-1.5">{nextLabel}</span>}
         {timeLabel && <span className="whitespace-nowrap">{timeLabel}</span>}
         <span
