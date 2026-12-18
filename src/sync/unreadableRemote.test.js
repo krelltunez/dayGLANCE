@@ -24,6 +24,7 @@ const { createDayGlanceEngine } = await import('./adapter.js');
 const {
   REMOTE_UNREADABLE_CODE, isUnreadableRemoteError, isUnusablePayload,
   createUnreadableRemoteTracker, installUnreadableRemoteGuard,
+  describeRemoteBody, readRemoteBody, REMOTE_BODY_EXCERPT_CHARS,
 } = await import('./unreadableRemote.js');
 const { createVerifiedWriteGuard, CYCLE_READ_TTL_MS } = await import('./verifiedWriteGuard.js');
 const { createAbsentRemoteSeedGuard } = await import('./absentRemoteSeedGuard.js');
@@ -40,12 +41,12 @@ const REMOTE = { payload: { data: { tasks: [{ id: 'r1', title: 'theirs', lastMod
 const nonJson = () => new Error('Server returned non-JSON response (status 200)');
 const unreadable = () => { throw nonJson(); };
 
-function build({ download, localTasks = LOCAL_TASKS, payloadTasks = LOCAL_TASKS }) {
+function build({ download, readRaw, localTasks = LOCAL_TASKS, payloadTasks = LOCAL_TASKS }) {
   const calls = { status: [], lastSynced: [], errors: [], messages: [] };
   const script = { download };
   const downloadSpy = vi.fn(async () => (typeof script.download === 'function' ? script.download() : script.download));
   const uploadSpy = vi.fn(async () => true);
-  const provider = { name: 'fake', configFields: [], download: downloadSpy, upload: uploadSpy, test: vi.fn() };
+  const provider = { name: 'fake', configFields: [], download: downloadSpy, upload: uploadSpy, test: vi.fn(), ...(readRaw ? { readRaw } : {}) };
   const engine = createDayGlanceEngine({
     buildPayload: async () => ({ data: { tasks: payloadTasks, unscheduledTasks: [] }, lastModified: '2026-11-14T00:00:00.000Z' }),
     buildBackupPayload: async () => ({}),
@@ -371,5 +372,82 @@ describe('the tracker and the wrapper', () => {
     const failing = { download: async () => { throw new Error('Download failed: 500'); } };
     installUnreadableRemoteGuard({ failing });
     await expect(failing.download({})).rejects.toThrow('Download failed: 500');
+  });
+});
+
+// #2586: "damaged" was all the notice could say, and a user who knew the file
+// was fine read the button as one tap to destroy the server's copy. The file is
+// read once more as text and described instead.
+describe('what the server sent, described (#2586)', () => {
+  it('a sign-in or error page is a web page, with its title, not damage', () => {
+    const page = '<!DOCTYPE html>\n<html><head><title>  Nextcloud &amp; you \n</title></head><body>Log in</body></html>';
+    expect(describeRemoteBody({ text: page })).toEqual({ kind: 'webPage', status: 200, bytes: page.length, title: 'Nextcloud & you' });
+    expect(describeRemoteBody({ text: '<html><body>502 Bad Gateway</body></html>' })).toMatchObject({ kind: 'webPage' });
+    expect(describeRemoteBody({ text: '<p>x</p>', contentType: 'text/html; charset=utf-8' }).kind).toBe('webPage');
+    expect(describeRemoteBody({ text: '<html><title>' + 'T'.repeat(200) + '</title></html>' }).title).toHaveLength(80);
+  });
+
+  it('JSON that is not a sync file names its fields, and none of their values', () => {
+    const seen = describeRemoteBody({ text: '{"error":"unauthorized","message":"token secret-123","a":1,"b":2,"c":3,"d":4}' });
+    expect(seen).toMatchObject({ kind: 'notSyncFile', keys: ['error', 'message', 'a', 'b', 'c'] });
+    expect(JSON.stringify(seen)).not.toContain('secret-123');
+    expect(describeRemoteBody({ text: '[1,2]' })).toMatchObject({ kind: 'notSyncFile', keys: [] });
+    expect(describeRemoteBody({ text: 'null' })).toMatchObject({ kind: 'notSyncFile', keys: [] });
+  });
+
+  it('a sync file cut off partway is said to be one, with its size and none of its data', () => {
+    const text = '{"version":2,"data":{"tasks":[{"id":"t1","title":"Pay rent';
+    const seen = describeRemoteBody({ text });
+    expect(seen).toEqual({ kind: 'cutOff', status: 200, bytes: text.length });
+    expect(JSON.stringify(seen)).not.toContain('Pay rent');
+  });
+
+  it('a file that reads now, an empty one, and a read that was refused', () => {
+    expect(describeRemoteBody({ text: '{"data":{"tasks":[]}}' }).kind).toBe('readable');
+    expect(describeRemoteBody({ text: '  \n' })).toEqual({ kind: 'empty', status: 200, bytes: 3 });
+    expect(describeRemoteBody({ status: 401, text: '<html>login</html>' })).toEqual({ kind: 'httpStatus', status: 401, bytes: 18 });
+  });
+
+  it('anything else is quoted, short and on one line', () => {
+    const seen = describeRemoteBody({ text: 'Service\tunavailable\r\n' + 'x'.repeat(500) });
+    expect(seen.kind).toBe('other');
+    expect(seen.excerpt.startsWith('Service unavailable x')).toBe(true);
+    expect(seen.excerpt).toHaveLength(REMOTE_BODY_EXCERPT_CHARS);
+  });
+
+  it('counts the size in bytes, not characters', () => {
+    expect(describeRemoteBody({ text: '服务器错误' }).bytes).toBe(15);
+  });
+
+  it('reads through the provider\'s own transport, unconditionally', async () => {
+    const transport = vi.fn(async () => ({ status: 200, headers: { get: (h) => (h === 'content-type' ? 'text/html' : null) }, text: async () => '<p>hi</p>' }));
+    const provider = { getFileUrl: vi.fn(() => 'https://dav.example/dayglance-sync.json'), getAuthHeaders: vi.fn(() => ({ 'X-WebDAV-Auth': 'Basic x' })) };
+    expect(await readRemoteBody(provider, { id: 1 }, transport)).toEqual({ status: 200, contentType: 'text/html', text: '<p>hi</p>' });
+    expect(transport).toHaveBeenCalledWith('GET', 'https://dav.example/dayglance-sync.json', { 'X-WebDAV-Auth': 'Basic x' });
+    expect(provider.getFileUrl).toHaveBeenCalledWith({ id: 1 });
+  });
+
+  it('the package\'s Android transport carries the body through', async () => {
+    const wf = webdavFetch({ nativeHttpRequest: async () => ({ status: 200, ok: true, body: '<html><title>Sign in</title></html>' }) });
+    const provider = { getFileUrl: () => 'https://dav.example/f.json', getAuthHeaders: () => ({}) };
+    expect(describeRemoteBody(await readRemoteBody(provider, {}, wf))).toMatchObject({ kind: 'webPage', title: 'Sign in' });
+  });
+
+  it('the engine describes it, and writes nothing', async () => {
+    const readRaw = vi.fn(async () => ({ status: 200, contentType: null, text: '<html><title>Login</title></html>' }));
+    const { engine, uploadSpy, downloadSpy, calls } = build({ download: unreadable, readRaw });
+    expect(await engine.inspectUnreadableRemote()).toMatchObject({ kind: 'webPage', title: 'Login' });
+    expect(readRaw).toHaveBeenCalledTimes(1);
+    expect(uploadSpy).not.toHaveBeenCalled();
+    expect(downloadSpy).not.toHaveBeenCalled();
+    expect(calls.errors).toEqual([]);
+  });
+
+  it('answers nothing when sync is off or the read fails', async () => {
+    const failing = build({ download: unreadable, readRaw: async () => { throw new Error('Failed to fetch'); } });
+    expect(await failing.engine.inspectUnreadableRemote()).toBeNull();
+    const off = build({ download: unreadable, readRaw: vi.fn() });
+    localStorage.setItem('day-planner-cloud-sync-config', JSON.stringify({ enabled: false, provider: 'fake' }));
+    expect(await off.engine.inspectUnreadableRemote()).toBeNull();
   });
 });

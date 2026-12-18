@@ -21,7 +21,7 @@ export default function useSyncTopic() {
   const {
     cloudSyncConfig, setCloudSyncConfig, cloudSyncTest, cloudSyncLastSynced,
     cloudSyncStatus, cloudSyncError, cloudSyncNow, vaultSyncNow,
-    cloudSyncRemoteUnreadable, cloudSyncReplaceRemote,
+    cloudSyncRemoteUnreadable, cloudSyncReplaceRemote, cloudSyncInspectRemote,
     vaultBootstrapSync, vaultStatus, vaultError, vaultLastSynced, vaultSkipped,
     setSyncKeyReady, vaultEnabled,
   } = useSyncCtx();
@@ -60,6 +60,7 @@ export default function useSyncTopic() {
                 cloudSyncError={cloudSyncError}
                 cloudSyncRemoteUnreadable={cloudSyncRemoteUnreadable}
                 cloudSyncReplaceRemote={cloudSyncReplaceRemote}
+                cloudSyncInspectRemote={cloudSyncInspectRemote}
                 cloudSyncNow={cloudSyncNow}
                 vaultSyncNow={vaultSyncNow}
                 vaultBootstrapSync={vaultBootstrapSync}
