@@ -130,11 +130,13 @@ const SchedDashboard = () => {
                   <Plus size={14} />
                 </button>
               </div>
+              {/* A repeating project's chip sits right under the date, above the
+                  deadlines: it stands for the day's all-day tasks, read first. */}
+              <SchedSeriesChips summaries={day.seriesSummaries} />
               {day.deadlineTasks.map(task => (
                 <SchedDeadlineCard key={`deadline-${task.id}`} task={task} dateStr={day.dateStr} />
               ))}
               {day.dateStr === todayStr && <SchedRoutinePills />}
-              <SchedSeriesChips summaries={day.seriesSummaries} />
               {/* The day before's tasks still running past midnight (#2278): shown
                   first, as their piece from 00:00, and not counted as this day's. */}
               {day.continuations.map(c => (

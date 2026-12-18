@@ -44,6 +44,10 @@ function seed() {
   // A one-off of the not-shown project, all day: it stays.
   tasks.push({ id: 'psc-repot', title: 'Repot the fern', projectId: 'psc-off', date: day, isAllDay: true, startTime: null, duration: 30, color: 'bg-emerald-500', completed: false, notes: '', subtasks: [] });
   localStorage.setItem('day-planner-tasks', JSON.stringify(tasks));
+  // An Inbox task due that day: SCHED draws its deadline card for the day.
+  const inbox = JSON.parse(localStorage.getItem('day-planner-unscheduled') || '[]').filter((t) => t.id !== 'psc-due');
+  inbox.push({ id: 'psc-due', title: 'File the taxes', deadline: day, duration: 30, color: 'bg-blue-500', completed: false, notes: '', subtasks: [] });
+  localStorage.setItem('day-planner-unscheduled', JSON.stringify(inbox));
   localStorage.setItem('day-planner-routines-enabled', 'false');
 }
 
@@ -203,6 +207,32 @@ for (const { name, screen, storage, tab } of GLANCE_CASES) {
     const quiet = page.locator('[data-glance-repeating-all-done]').filter({ visible: true });
     await expect(quiet).toHaveCount(1);
     await expect(page.locator('[data-glance-repeating]').filter({ visible: true })).toHaveCount(0);
+    await context.close();
+  });
+}
+
+// SCHED's day, and MONTH's day panel (SCHED's day again): a repeating
+// project's chip sits right under the date, above the day's deadlines.
+const ORDER_CASES = [
+  { name: 'SCHED', screen: 'desktop1600', storage: { 'day-planner-default-view': '"sched"' } },
+  { name: 'phone SCHED', screen: 'phone375', storage: { 'day-planner-mobile-default-view': '"sched"' }, tab: 'timeline' },
+  { name: 'MONTH day panel', screen: 'desktop1600', storage: { 'day-planner-default-view': '"month"' }, within: '[data-month-panel]' },
+];
+
+for (const { name, screen, storage, tab, within } of ORDER_CASES) {
+  test(`a repeating project's chip comes before the deadlines · ${name}`, async ({ browser }) => {
+    const { context, page } = await openApp(browser, {
+      viewport: VIEWPORTS[screen], now: new Date(2026, 6, 2, 7, 0), storage, after: seed,
+    });
+    if (tab) await page.locator(`[data-mobile-tab="${tab}"]`).click();
+    const scope = within ? page.locator(within).first() : page;
+    const chip = scope.locator('[data-series-summary="psc-sum"]').filter({ visible: true }).first();
+    const deadline = scope.locator('[data-deadline-card="psc-due"]').filter({ visible: true }).first();
+    await expect(chip).toBeVisible();
+    await expect(deadline).toBeVisible();
+    await settle(page);
+    const [c, d] = [await chip.boundingBox(), await deadline.boundingBox()];
+    expect(c.y + c.height, 'the chip ends above the deadline card').toBeLessThanOrEqual(d.y + 1);
     await context.close();
   });
 }
