@@ -45,6 +45,11 @@ harness at that one: `LAYOUT_PORT=5173 npm run test:layout`.
   the row carries (`src/components/projects/taskRowSlots.js`). And the
   PLANNER must draw a repeating task as the SCHED card the tasks around it
   are, in their column and at their size.
+- **`dialSeriesChip.layout.js`**: the Day Dial on the phone and the desktop
+  with three repeating projects. A project not drawn task by task is one All
+  Day chip with its count; the count must be whole inside its chip while a
+  long title is cut, and the chip's sheet lists the day's tasks and stays
+  open as one is ticked (`dialSeriesChips` in `src/utils/dayDial.js`).
 
 The first two were found in a store screenshot pass, by looking at the renders, and
 neither is specific to the language that showed them: the axis overlapped in

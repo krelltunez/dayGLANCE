@@ -52,6 +52,8 @@ const timeToMinutes = (time) => {
  *                                   hasSeries)
  * @param {Array} input.projectsToday today's Project widget day, already shaped
  *                                   (widgetGoalsProjects.js buildWidgetProjectsDay)
+ * @param {Array} input.dialSeries today's repeating-project chips for the
+ *                                   dial (dayDial.js dialSeriesChips)
  * @param {Array} input.repeatingProjects today's "Repeating projects" rows,
  *                                   already shaped (widgetGoalsProjects.js
  *                                   buildWidgetRepeatingProjects)
@@ -75,7 +77,7 @@ export function buildWidgetSnapshot({
   habitsEnabled, activeHabits, getTodayHabitCount,
   todayRoutines, routineCompletions,
   hgVisibleProjects, glanceAhead, repeatingProjects = [],
-  recurringTasks = [], projectsToday = [],
+  recurringTasks = [], projectsToday = [], dialSeries = null,
   steps, use24Hour, liveActivityEnabled,
   projectedDays, monthWindow, weatherCoords, dialAlarm, timezone, updatedAt,
   listEndOfDayTime,
@@ -445,6 +447,8 @@ export function buildWidgetSnapshot({
         routines: todayRoutines,
         routineCompletions,
         frames: dialFramesForDate(today),
+        // A repeating project's series as one All Day chip, as in the app.
+        series: dialSeries,
       });
     })(),
     // ── The next three days, keyed by date ──────────────────────────────

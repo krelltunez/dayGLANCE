@@ -45,6 +45,7 @@ import {
   dialDateFits,
   DIAL_DATE_MAX_FRAC,
   monthDateLabels,
+  dialSeriesChips,
 } from './dayDial.js';
 
 const task = (over = {}) => ({
@@ -367,6 +368,59 @@ describe('computeDialModel', () => {
     const model = computeDialModel([]);
     expect(model.blocks).toEqual([]);
     expect(model.unblockedMinutes).toBeNull();
+  });
+});
+
+describe('repeating project chips (dialSeriesChips + computeDialModel series)', () => {
+  // The occurrences of a repeating project's all-day series are one chip,
+  // "Daily Habits 1/3", never a chip each (calendarFilter.js seriesSummaries).
+  const occ = (id, title, completed = false) => task({ id, title, isAllDay: true, projectId: 'p1', completed });
+  const day = [
+    occ('a', 'Stretch', true), occ('b', 'Read'), occ('c', 'Journal'),
+    task({ id: 'h', title: 'Holiday', isAllDay: true }),
+    task({ id: 't', startTime: '09:00' }),
+  ];
+  const summaries = [{
+    projectId: 'p1', project: { id: 'p1', title: 'Daily Habits [[Home]]', color: 'emerald' },
+    tasks: day.slice(0, 3), done: 1, total: 3,
+  }];
+
+  it('turns a summary into a chip with the project title, colour and count', () => {
+    const [chip] = dialSeriesChips(summaries, []);
+    expect(chip).toMatchObject({ projectId: 'p1', title: 'Daily Habits', done: 1, total: 3 });
+    expect(chip.colorHex).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(chip.tasks.map((x) => x.id)).toEqual(['a', 'b', 'c']);
+    expect(dialSeriesChips(null)).toEqual([]);
+  });
+
+  it('draws the series as one chip in place of its occurrences', () => {
+    const model = computeDialModel(day, null, null, { series: dialSeriesChips(summaries, []) });
+    expect(model.allDay.map((a) => a.title)).toEqual(['Holiday', 'Daily Habits']);
+    expect(model.allDay[1]).toMatchObject({
+      id: 'series-p1', series: true, done: 1, total: 3, completed: false, completable: false,
+    });
+    // Never on the ring, never in the totals.
+    expect(model.blocks.map((b) => b.id)).toEqual(['t']);
+  });
+
+  it('keeps a finished project, dimmed, after what is still open', () => {
+    const allDone = [{ ...summaries[0], done: 3, total: 3 }];
+    const model = computeDialModel(day, null, null, { series: dialSeriesChips(allDone, []) });
+    expect(model.allDay.map((a) => [a.title, a.completed])).toEqual([['Holiday', false], ['Daily Habits', true]]);
+  });
+
+  it('draws the occurrences as before without chips', () => {
+    expect(computeDialModel(day).allDay.map((a) => a.id)).toEqual(['b', 'c', 'h', 'a']);
+  });
+
+  it('hands the count to the widgets, and only on a chip', () => {
+    const snap = projectDialSnapshot({
+      date: '2026-09-16', dayTasks: day, series: dialSeriesChips(summaries, []),
+    });
+    expect(snap.allDay).toEqual([
+      { id: 'h', title: 'Holiday', completed: false, colorHex: expect.any(String) },
+      { id: 'series-p1', title: 'Daily Habits', completed: false, colorHex: expect.any(String), done: 1, total: 3 },
+    ]);
   });
 });
 

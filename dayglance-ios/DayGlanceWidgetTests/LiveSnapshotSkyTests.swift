@@ -88,7 +88,12 @@ final class LiveSnapshotSkyTests: XCTestCase {
         let snapshot = try loadFixture()
         let day = ResolvedWidgetDay.resolve(snapshot, at: try noon(0, of: snapshot), calendar: calendar)
         XCTAssertNotNil(day.dial?.totals, "the live push carries the legend's totals")
-        XCTAssertNotNil(day.dial?.allDay, "the live push carries the all-day list (empty on the fixture day)")
+        // The fixture day's all-day list is its two repeating projects, one
+        // chip each with its count (dayDial.js dialSeriesChips).
+        let allDay = try XCTUnwrap(day.dial?.allDay, "the live push carries the all-day list")
+        XCTAssertEqual(allDay.map { $0.title ?? "" }, ["Daily Habits", "Herbs"])
+        XCTAssertEqual(allDay.map(\.count), ["1/3", "2/2"])
+        XCTAssertEqual(allDay.map { $0.completed ?? false }, [false, true])
         let input = DialFaceInput(day: day)
         let cards = DialCards(day: day, blocks: input.blocks)
         XCTAssertEqual(Array(cards.legend.map(\.key).prefix(4)), [.effort, .restore, .sleep, .unblocked])

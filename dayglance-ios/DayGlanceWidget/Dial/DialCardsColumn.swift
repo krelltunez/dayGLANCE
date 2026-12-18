@@ -89,6 +89,17 @@ struct DialCardsColumn: View {
                         .foregroundStyle(Color.white.opacity((item.completed ?? false) ? 0.4 : 0.9))
                         .lineLimit(1)
                         .truncationMode(.tail)
+                    // A repeating project's count, never cut: the title
+                    // gives way first.
+                    if let count = item.count {
+                        Text(verbatim: count)
+                            .font(.system(size: 14, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.white.opacity((item.completed ?? false) ? 0.4 : 0.7))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .layoutPriority(1)
+                    }
                 }
                 .frame(height: X.allDayRow, alignment: .leading)
             }

@@ -16,7 +16,16 @@ import kotlin.math.min
 // nowhere when the face already fills it. Pure.
 // ─────────────────────────────────────────────────────────────────────────────
 
-data class DialAllDayItem(val id: String, val title: String, val completed: Boolean, val colorHex: String?)
+/**
+ * One All Day chip. A repeating project's series comes as one chip with its
+ * count, "Daily Habits 1/3" (dayDial.js dialSeriesChips): [done] and [total]
+ * are set only there, and the count is drawn whole, the title giving way.
+ */
+data class DialAllDayItem(val id: String, val title: String, val completed: Boolean, val colorHex: String?,
+                          val done: Int? = null, val total: Int? = null) {
+    /** "1/3" on a repeating project's chip, null on any other. */
+    val count: String? get() = if (done != null && total != null) "$done/$total" else null
+}
 
 enum class DialLegendKey { EFFORT, RESTORE, SLEEP, UNBLOCKED, ROUTINES, FRAMES }
 
@@ -30,7 +39,7 @@ data class DialCards(val allDay: List<DialAllDayItem>, val legend: List<DialLege
     /** What the cards draw, for the face key: a push that changes them redraws. */
     val key: String
         get() = buildList {
-            allDay.forEach { add("a:${it.id}|${it.title}|${it.completed}|${it.colorHex}") }
+            allDay.forEach { add("a:${it.id}|${it.title}|${it.completed}|${it.colorHex}|${it.count ?: ""}") }
             legend.forEach { add("l:${it.key}|${it.minutes}|${it.done}/${it.total}|${it.percent ?: ""}") }
         }.joinToString("\n")
 
@@ -51,7 +60,10 @@ data class DialCards(val allDay: List<DialAllDayItem>, val legend: List<DialLege
             for (i in 0 until (arr?.length() ?: 0)) {
                 val a = arr?.optJSONObject(i) ?: continue
                 val title = a.str("title") ?: continue
-                allDay += DialAllDayItem(a.str("id") ?: "allday-$i", title, a.optBoolean("completed", false), a.str("colorHex"))
+                // Both or neither: a count needs its total.
+                val counted = a.has("done") && a.has("total") && !a.isNull("done") && !a.isNull("total")
+                allDay += DialAllDayItem(a.str("id") ?: "allday-$i", title, a.optBoolean("completed", false), a.str("colorHex"),
+                    done = if (counted) a.optInt("done") else null, total = if (counted) a.optInt("total") else null)
             }
             val totals = dial.optJSONObject("totals")
             val legend = ArrayList<DialLegendItem>()
@@ -103,6 +115,8 @@ data class DialArrangement(val placement: DialPlacement, val dialWidthDp: Double
         /** A chip's room in the tall all-day row, beyond the card's icon and padding. */
         const val TALL_CHIP_DP = 104.0
         const val TALL_ALLDAY_CHROME_DP = 64.0
+        /** A chip's count, "12/12" at 13sp and the margin before it. */
+        const val TALL_COUNT_DP = 36.0
         /** The most chips / rows the layouts carry. */
         const val MAX_TALL_CHIPS = 3
         const val MAX_WIDE_ROWS = 5
@@ -188,11 +202,13 @@ data class DialArrangement(val placement: DialPlacement, val dialWidthDp: Double
         /**
          * The widest a tall chip's title may be, in dp, so the chips shown
          * share the row instead of each stopping at a fixed cap: one title
-         * alone gets nearly the whole card. [hidden] reserves the "+N".
+         * alone gets nearly the whole card. [hidden] reserves the "+N", and
+         * [counts] the shown chips that draw a count after the title.
          */
-        fun tallTitleMaxDp(widthDp: Double, scale: Double, shown: Int, hidden: Int): Double {
+        fun tallTitleMaxDp(widthDp: Double, scale: Double, shown: Int, hidden: Int, counts: Int = 0): Double {
             if (shown <= 0) return 0.0
-            val inner = widthDp - TALL_ALLDAY_CHROME_DP * scale - (if (hidden > 0) 32.0 * scale else 0.0)
+            val inner = widthDp - TALL_ALLDAY_CHROME_DP * scale - (if (hidden > 0) 32.0 * scale else 0.0) -
+                min(counts, shown) * TALL_COUNT_DP * scale
             // Each chip also spends its dot, the gap after it and its trailing margin.
             return max(24.0 * scale, inner / shown - 24.0 * scale)
         }
