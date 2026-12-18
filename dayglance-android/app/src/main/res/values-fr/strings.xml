@@ -25,6 +25,7 @@
     <string name="badge_due_today">POUR AUJOURD\'HUI</string>
     <string name="badge_in_progress">EN COURS</string>
     <string name="widget_all_caught_up">Tout est à jour ✓</string>
+    <string name="widget_project_today">↻ Aujourd\'hui %1$d/%2$d</string>
     <string name="widget_repeating_all_done">Tout est fait pour aujourd’hui ✓</string>
     <string name="widget_free">%1$s libres</string>
     <string name="widget_glanceahead_header">GLANCEahead — %1$s</string>

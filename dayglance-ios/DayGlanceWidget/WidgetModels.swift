@@ -19,6 +19,9 @@ struct WidgetSnapshot: Codable {
     /// background. Resolved against the entry's local day by
     /// `ResolvedWidgetDay` (WidgetFreshness.swift); never read directly.
     var days: [WidgetDay]?
+    /// The pushed day's Project widget entries (utils/widgetGoalsProjects.js
+    /// buildWidgetProjectsDay); read through `ResolvedWidgetDay`.
+    var projectsToday: [ProjectDayData]?
     var updatedAt: Double?
     /// The IANA zone the snapshot's clock minutes were computed in (the
     /// device's zone at push time). A device now in a zone with a different
@@ -41,6 +44,7 @@ struct WidgetDay: Codable {
     var upcomingTasks: [UpcomingTaskData]?
     var sky: SkySnapshot?
     var dial: DialSnapshot?
+    var projectsToday: [ProjectDayData]?
 }
 
 // The Day Dial widget's sky ring, derived on the JS side from the same solar
@@ -149,9 +153,35 @@ struct ProjectData: Codable {
     var targetDate: String?
     var daysUntilDue: Int?
     var progressPct: Int?
+    /// False when the card draws no main bar: nothing to measure (a project
+    /// of series alone). Absent from older pushes, which read as measured.
+    var measured: Bool?
+    /// The project has a live series, as its card lists them.
+    var hasSeries: Bool?
     var totalTasks: Int?
     var completedTasks: Int?
     var tasks: [TaskSummary]?
+}
+
+/// One project's day: the card's Today bar (its series that day, plus in a
+/// repeating project its one-off tasks dated that day) and the series'
+/// occurrences that day as rows. Rides each day's fields, because it starts
+/// again each day.
+struct ProjectDayData: Codable {
+    var id: String?
+    var done: Int?
+    var total: Int?
+    var doneMinutes: Int?
+    var totalMinutes: Int?
+    var progressPct: Int?
+    var tasks: [TaskSummary]?
+}
+
+extension ProjectData {
+    /// Whether the main bar is drawn, as on the card.
+    var showsMainBar: Bool { measured ?? true }
+    /// The card leaves "0/0 tasks" out above a list of series; so does the widget.
+    var hidesCount: Bool { !showsMainBar && (totalTasks ?? 0) == 0 && (hasSeries ?? false) }
 }
 
 extension ProjectData {

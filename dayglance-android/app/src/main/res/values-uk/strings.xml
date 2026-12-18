@@ -25,6 +25,7 @@
     <string name="badge_due_today">ДЕДЛАЙН СЬОГОДНІ</string>
     <string name="badge_in_progress">У ПРОЦЕСІ</string>
     <string name="widget_all_caught_up">Усе зроблено ✓</string>
+    <string name="widget_project_today">↻ Сьогодні %1$d/%2$d</string>
     <string name="widget_repeating_all_done">На сьогодні все зроблено ✓</string>
     <string name="widget_free">вільно %1$s</string>
     <string name="widget_glanceahead_header">GLANCEahead — %1$s</string>

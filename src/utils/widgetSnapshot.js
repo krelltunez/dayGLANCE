@@ -48,6 +48,10 @@ const timeToMinutes = (time) => {
  * @param {Function} input.getTodayHabitCount  habit id → today's count
  * @param {Array} input.todayRoutines @param {object} input.routineCompletions
  * @param {Array} input.hgVisibleProjects @param {object} input.glanceAhead
+ * @param {Array} input.recurringTasks the recurring series (the Project widget's
+ *                                   hasSeries)
+ * @param {Array} input.projectsToday today's Project widget day, already shaped
+ *                                   (widgetGoalsProjects.js buildWidgetProjectsDay)
  * @param {Array} input.repeatingProjects today's "Repeating projects" rows,
  *                                   already shaped (widgetGoalsProjects.js
  *                                   buildWidgetRepeatingProjects)
@@ -71,6 +75,7 @@ export function buildWidgetSnapshot({
   habitsEnabled, activeHabits, getTodayHabitCount,
   todayRoutines, routineCompletions,
   hgVisibleProjects, glanceAhead, repeatingProjects = [],
+  recurringTasks = [], projectsToday = [],
   steps, use24Hour, liveActivityEnabled,
   projectedDays, monthWindow, weatherCoords, dialAlarm, timezone, updatedAt,
   listEndOfDayTime,
@@ -251,6 +256,7 @@ export function buildWidgetSnapshot({
         scheduled: tasks.filter(isVisibleForUser),
         unscheduled: unscheduledTasks.filter(isVisibleForUser),
         todayStr,
+        recurringTasks: recurringTasks.filter(isVisibleForUser),
       })
     : { allGoals: [], allProjects: [] };
 
@@ -352,6 +358,9 @@ export function buildWidgetSnapshot({
     // "Repeating projects"): the Android day widget draws them under its own
     // heading. A projected day carries its own (widgetDayProjection.js).
     repeatingProjects,
+    // The Project widget's Today bar and the day's series rows, per project
+    // with repeating work today; a projected day carries its own.
+    projectsToday: goalsProjectsEnabled ? projectsToday : [],
     hyperGlance: hyperGlanceItems,
     glanceAhead: glanceAheadData,
     nextTask: nextTaskItem,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildWidgetGoalsProjects, buildWidgetDueOn, buildWidgetRepeatingProjects, WIDGET_PROJECT_TASK_LIMIT } from './widgetGoalsProjects.js';
+import { buildWidgetGoalsProjects, buildWidgetDueOn, buildWidgetProjectsDay, buildWidgetRepeatingProjects, WIDGET_PROJECT_TASK_LIMIT } from './widgetGoalsProjects.js';
 import { liveSeriesModes, seriesSummaries, SERIES_OFF_AGENDA } from './calendarFilter.js';
 
 const goal = { id: 'g1', title: 'Launch', status: 'active', color: 'bg-emerald-500' };
@@ -219,5 +219,66 @@ describe('buildWidgetRepeatingProjects: the day widget\'s Repeating projects', (
   it('a day with none is no rows', () => {
     expect(rows([occurrence('note', 'each')])).toEqual([]);
     expect(buildWidgetRepeatingProjects()).toEqual([]);
+  });
+});
+
+describe('the Project widget as the project card draws it', () => {
+  const daily = { type: 'daily', startDate: '2026-09-01' };
+  const series = (id, projectId, over = {}) => ({
+    id, title: id, projectId, isAllDay: true, duration: 10, recurrence: daily, completedDates: [], ...over,
+  });
+  const habits = { id: 'habits', title: 'Daily Habits', status: 'active', recurrence: daily };
+
+  it('a project of series alone: no main bar, a live series, nothing counted', () => {
+    const { allProjects } = build({
+      projects: [habits],
+      recurringTasks: [series('stretch', 'habits')],
+    });
+    expect(allProjects[0]).toMatchObject({ measured: false, hasSeries: true, progressPct: 0, totalTasks: 0 });
+  });
+
+  it('the main bar is the card\'s: weighted by duration, not by count', () => {
+    const { allProjects } = build({
+      projects: [{ id: 'p1', title: 'Site', status: 'active' }],
+      unscheduled: [
+        { id: 'long', projectId: 'p1', title: 'Long', duration: 90, completed: true },
+        { id: 'short', projectId: 'p1', title: 'Short', duration: 30 },
+      ],
+    });
+    // One of two by count, three quarters by time, as calculateProjectProgress.
+    expect(allProjects[0]).toMatchObject({ measured: true, hasSeries: false, progressPct: 75, completedTasks: 1, totalTasks: 2 });
+  });
+
+  it('the day: the card\'s Today bar and the series\' occurrences that day, open first', () => {
+    const recurringTasks = [
+      series('stretch', 'habits', { completedDates: ['2026-09-25'] }),
+      series('vitamins', 'habits', { duration: 20 }),
+    ];
+    const dayTasks = [
+      { id: 'recurring-stretch-2026-09-25', title: 'Stretch #health', projectId: 'habits', isRecurring: true, completed: true },
+      { id: 'recurring-vitamins-2026-09-25', title: 'Vitamins', projectId: 'habits', isRecurring: true, completed: false },
+      { id: 'other', title: 'Other', projectId: 'p2', isRecurring: true },
+    ];
+    // In a repeating project a one-off dated that day counts in the bar too;
+    // its row is the project's own, not the day's.
+    const tasks = [{ id: 'extra', projectId: 'habits', date: '2026-09-25', duration: 30 }];
+    expect(buildWidgetProjectsDay({
+      projects: [habits, { id: 'p2', title: 'No series', status: 'active' }],
+      recurringTasks, tasks, dayTasks, dateStr: '2026-09-25',
+    })).toEqual([{
+      id: 'habits', done: 1, total: 3, doneMinutes: 10, totalMinutes: 60, progressPct: 17,
+      tasks: [
+        { id: 'recurring-vitamins-2026-09-25', title: 'Vitamins', completed: false },
+        { id: 'recurring-stretch-2026-09-25', title: 'Stretch', completed: true },
+      ],
+    }]);
+  });
+
+  it('a day with no occurrence is no entry, and an archived project none', () => {
+    const recurringTasks = [series('stretch', 'habits', { recurrence: { type: 'daily', startDate: '2026-10-01' } })];
+    expect(buildWidgetProjectsDay({ projects: [habits], recurringTasks, dateStr: '2026-09-25' })).toEqual([]);
+    expect(buildWidgetProjectsDay({
+      projects: [{ ...habits, status: 'archived' }], recurringTasks: [series('stretch', 'habits')], dateStr: '2026-09-25',
+    })).toEqual([]);
   });
 });

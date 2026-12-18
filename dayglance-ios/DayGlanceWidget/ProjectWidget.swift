@@ -181,16 +181,44 @@ struct ProjectWidgetView: View {
                             WidgetDueBadge(days: days)
                         }
                     }
-                    HStack(spacing: 4) {
-                        ProgressView(value: Double(proj.progressPct ?? 0) / 100.0)
-                            .tint(progressColor(pct: proj.progressPct ?? 0))
-                        Text("\(proj.completedTasks ?? 0)/\(proj.totalTasks ?? 0)")
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
+                    // The main bar and its count, as the card draws them: no
+                    // bar with nothing to measure, and no "0/0" above a
+                    // project of series alone.
+                    if proj.showsMainBar || !proj.hidesCount {
+                        HStack(spacing: 4) {
+                            if proj.showsMainBar {
+                                ProgressView(value: Double(proj.progressPct ?? 0) / 100.0)
+                                    .tint(progressColor(pct: proj.progressPct ?? 0))
+                            }
+                            Text("\(proj.completedTasks ?? 0)/\(proj.totalTasks ?? 0)")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    // Today's repeating work: the card's Today bar, from the
+                    // resolved day's own entry (pushed or projected).
+                    if let today = todayOf(proj) {
+                        let done = today.done ?? 0
+                        let total = today.total ?? 0
+                        HStack(spacing: 4) {
+                            Image(systemName: "repeat")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                            ProgressView(value: Double(today.progressPct ?? 0) / 100.0)
+                                .tint(done >= total ? .green : .blue)
+                            Text("Today")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                            Text(verbatim: "\(done)/\(total)")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
                     }
                 }
             }
-            if let tasks = proj.tasks, !tasks.isEmpty {
+            // The project's tasks, then the day's occurrences of its series.
+            let tasks = (proj.tasks ?? []) + (todayOf(proj)?.tasks ?? [])
+            if !tasks.isEmpty {
                 Divider()
                 let incomplete = tasks.filter { !($0.completed ?? false) }
                 let complete = tasks.filter { $0.completed ?? false }
@@ -210,7 +238,8 @@ struct ProjectWidgetView: View {
                 // Against the project's total: the payload carries only the
                 // first few tasks (widgetGoalsProjects.js), so its length
                 // would hide how many more there are.
-                let overflow = max(proj.totalTasks ?? tasks.count, tasks.count) - visible.count
+                let seriesRows = todayOf(proj)?.tasks?.count ?? 0
+                let overflow = max(proj.totalTasks ?? 0, proj.tasks?.count ?? 0) + seriesRows - visible.count
                 if overflow > 0 {
                     Text("+\(overflow) more")
                         .font(.caption2)
@@ -218,6 +247,12 @@ struct ProjectWidgetView: View {
                 }
             }
         }
+    }
+
+    /// The project's day in the resolved day (none on a stale one).
+    private func todayOf(_ proj: ProjectData) -> ProjectDayData? {
+        guard !day.isStale, let id = proj.id else { return nil }
+        return day.projectsToday.first { $0.id == id && ($0.total ?? 0) > 0 }
     }
 
     private func progressColor(pct: Int) -> Color {

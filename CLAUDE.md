@@ -510,6 +510,13 @@ shape, its `startDate` the project's anchor). The rules are one pure module,
   (`repeatingProjects`, on the pushed day and each projected one, built by
   `buildWidgetRepeatingProjects`; `WidgetRepeating.kt` decides what shows),
   and a projected day's ALL DAY leaves the series out as today's does.
+- **The Project widget (Android and iOS) draws the project as its card
+  does**: the main bar is the card's (duration-weighted, none with nothing
+  to measure, `measured`; no "0/0" above a project of series alone,
+  `hasSeries`), and the card's Today bar and the day's series rows come
+  from each day's `projectsToday` (`buildWidgetProjectsDay`), the pushed
+  day's or a projected one's, since they start again each day
+  (`ProjectWidgetRules.kt`, `ProjectData.showsMainBar` in Swift).
 
 # Deadlines on scheduled tasks
 

@@ -95,6 +95,53 @@
       "total": 2
     }
   ],
+  "projectsToday": [
+    {
+      "id": "habits",
+      "done": 1,
+      "total": 3,
+      "doneMinutes": 10,
+      "totalMinutes": 30,
+      "progressPct": 33,
+      "tasks": [
+        {
+          "id": "recurring-habits-vitamins-2026-09-21",
+          "title": "Vitamins",
+          "completed": false
+        },
+        {
+          "id": "recurring-habits-journal-2026-09-21",
+          "title": "Journal",
+          "completed": false
+        },
+        {
+          "id": "recurring-habits-stretch-2026-09-21",
+          "title": "Stretch",
+          "completed": true
+        }
+      ]
+    },
+    {
+      "id": "herbs",
+      "done": 2,
+      "total": 2,
+      "doneMinutes": 20,
+      "totalMinutes": 20,
+      "progressPct": 100,
+      "tasks": [
+        {
+          "id": "recurring-herbs-water-basil-2026-09-21",
+          "title": "Water basil",
+          "completed": true
+        },
+        {
+          "id": "recurring-herbs-water-mint-2026-09-21",
+          "title": "Water mint",
+          "completed": true
+        }
+      ]
+    }
+  ],
   "nextTask": {
     "id": "2026-09-21-deep",
     "title": "Deep work",
@@ -439,7 +486,42 @@
   },
   "use24Hour": false,
   "allGoals": [],
-  "allProjects": [],
+  "allProjects": [
+    {
+      "id": "habits",
+      "title": "Daily Habits",
+      "status": "active",
+      "goalId": "",
+      "goalTitle": "",
+      "goalColorHex": "",
+      "colorHex": "#14b8a6",
+      "targetDate": "",
+      "daysUntilDue": null,
+      "progressPct": 0,
+      "measured": false,
+      "hasSeries": true,
+      "totalTasks": 0,
+      "completedTasks": 0,
+      "tasks": []
+    },
+    {
+      "id": "herbs",
+      "title": "Herbs",
+      "status": "active",
+      "goalId": "",
+      "goalTitle": "",
+      "goalColorHex": "",
+      "colorHex": "#22c55e",
+      "targetDate": "",
+      "daysUntilDue": null,
+      "progressPct": 0,
+      "measured": false,
+      "hasSeries": true,
+      "totalTasks": 0,
+      "completedTasks": 0,
+      "tasks": []
+    }
+  ],
   "days": [
     {
       "date": "2026-09-22",
@@ -551,6 +633,53 @@
           "colorHex": "#22c55e",
           "done": 0,
           "total": 2
+        }
+      ],
+      "projectsToday": [
+        {
+          "id": "habits",
+          "done": 0,
+          "total": 3,
+          "doneMinutes": 0,
+          "totalMinutes": 30,
+          "progressPct": 0,
+          "tasks": [
+            {
+              "id": "recurring-habits-stretch-2026-09-22",
+              "title": "Stretch",
+              "completed": false
+            },
+            {
+              "id": "recurring-habits-vitamins-2026-09-22",
+              "title": "Vitamins",
+              "completed": false
+            },
+            {
+              "id": "recurring-habits-journal-2026-09-22",
+              "title": "Journal",
+              "completed": false
+            }
+          ]
+        },
+        {
+          "id": "herbs",
+          "done": 0,
+          "total": 2,
+          "doneMinutes": 0,
+          "totalMinutes": 20,
+          "progressPct": 0,
+          "tasks": [
+            {
+              "id": "recurring-herbs-water-basil-2026-09-22",
+              "title": "Water basil",
+              "completed": false
+            },
+            {
+              "id": "recurring-herbs-water-mint-2026-09-22",
+              "title": "Water mint",
+              "completed": false
+            }
+          ]
         }
       ],
       "nextTask": {
@@ -993,6 +1122,53 @@
           "total": 2
         }
       ],
+      "projectsToday": [
+        {
+          "id": "habits",
+          "done": 0,
+          "total": 3,
+          "doneMinutes": 0,
+          "totalMinutes": 30,
+          "progressPct": 0,
+          "tasks": [
+            {
+              "id": "recurring-habits-stretch-2026-09-23",
+              "title": "Stretch",
+              "completed": false
+            },
+            {
+              "id": "recurring-habits-vitamins-2026-09-23",
+              "title": "Vitamins",
+              "completed": false
+            },
+            {
+              "id": "recurring-habits-journal-2026-09-23",
+              "title": "Journal",
+              "completed": false
+            }
+          ]
+        },
+        {
+          "id": "herbs",
+          "done": 0,
+          "total": 2,
+          "doneMinutes": 0,
+          "totalMinutes": 20,
+          "progressPct": 0,
+          "tasks": [
+            {
+              "id": "recurring-herbs-water-basil-2026-09-23",
+              "title": "Water basil",
+              "completed": false
+            },
+            {
+              "id": "recurring-herbs-water-mint-2026-09-23",
+              "title": "Water mint",
+              "completed": false
+            }
+          ]
+        }
+      ],
       "nextTask": {
         "id": "2026-09-23-deep",
         "title": "Deep work",
@@ -1431,6 +1607,53 @@
           "colorHex": "#22c55e",
           "done": 0,
           "total": 2
+        }
+      ],
+      "projectsToday": [
+        {
+          "id": "habits",
+          "done": 0,
+          "total": 3,
+          "doneMinutes": 0,
+          "totalMinutes": 30,
+          "progressPct": 0,
+          "tasks": [
+            {
+              "id": "recurring-habits-stretch-2026-09-24",
+              "title": "Stretch",
+              "completed": false
+            },
+            {
+              "id": "recurring-habits-vitamins-2026-09-24",
+              "title": "Vitamins",
+              "completed": false
+            },
+            {
+              "id": "recurring-habits-journal-2026-09-24",
+              "title": "Journal",
+              "completed": false
+            }
+          ]
+        },
+        {
+          "id": "herbs",
+          "done": 0,
+          "total": 2,
+          "doneMinutes": 0,
+          "totalMinutes": 20,
+          "progressPct": 0,
+          "tasks": [
+            {
+              "id": "recurring-herbs-water-basil-2026-09-24",
+              "title": "Water basil",
+              "completed": false
+            },
+            {
+              "id": "recurring-herbs-water-mint-2026-09-24",
+              "title": "Water mint",
+              "completed": false
+            }
+          ]
         }
       ],
       "nextTask": {
