@@ -269,16 +269,25 @@ struct MonthGridCellView: View {
         .accessibilityLabel(Text(verbatim: accessibilitySummary))
     }
 
-    /// No lanes: overlapping bars stack, later on top. At this width lanes
-    /// would be two 18pt slivers.
+    /// Today's routines first, as thin rules behind the bars (the app's month
+    /// cell draws them so, in no lane); then the bars in the lanes the payload
+    /// placed them in (widgetMonthWindow.js), as the app's month cell does.
     private var track: some View {
         ZStack(alignment: .topLeading) {
+            ForEach(Array(cell.routines.enumerated()), id: \.offset) { _, routine in
+                Capsule()
+                    .fill(Color(hex: routine.c))
+                    .frame(width: metrics.trackWidth, height: 1.5)
+                    .padding(.top, max(0, MonthGrid.ruleY(routine, trackHeight: metrics.trackHeight) - 0.75))
+            }
             ForEach(Array(cell.bars.enumerated()), id: \.offset) { _, bar in
                 let f = MonthGrid.barFrame(bar, trackHeight: metrics.trackHeight)
+                let lane = MonthGrid.laneSpan(bar, trackWidth: metrics.trackWidth)
                 RoundedRectangle(cornerRadius: MonthGridMetrics.barRadius)
                     .fill(Color(hex: bar.c))
-                    .frame(width: metrics.trackWidth, height: f.height)
+                    .frame(width: lane.width, height: f.height)
                     .padding(.top, f.y)
+                    .padding(.leading, lane.x)
             }
         }
         .frame(width: metrics.trackWidth, height: metrics.trackHeight, alignment: .topLeading)

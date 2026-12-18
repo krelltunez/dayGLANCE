@@ -63,13 +63,23 @@ data class MonthWindowBar(
     val d: Double,
     /** Resolved hex colour. */
     val c: String,
-)
+    /** Lane and the lanes its overlap needs: placed in the app's code
+     *  (widgetMonthWindow.js, the app month cell's packing), 0 of 1 when absent. */
+    val l: Int = 0,
+    val n: Int = 1,
+    /** "r" a routine: a thin rule at its start, in no lane and never counted. */
+    val k: String? = null,
+) {
+    val isRoutine: Boolean get() = k == "r"
+}
 
 data class MonthWindowDay(
     val date: String,
     /** Start-sorted, already clipped at midnight (an overnight block's
      *  remainder opens the next day at 0). */
     val bars: List<MonthWindowBar> = emptyList(),
+    /** Bars past the three lanes, not sent: drawn as `+N`. */
+    val barsHidden: Int = 0,
     /** One hex per all-day item / deadline. Only presence is drawn here. */
     val allDay: List<String> = emptyList(),
     val deadlines: List<String> = emptyList(),
@@ -134,6 +144,7 @@ object MonthWindowStore {
             days += MonthWindowDay(
                 date = date,
                 bars = decodeBars(day.optJSONArray("bars")),
+                barsHidden = day.optInt("barsHidden", 0).coerceAtLeast(0),
                 allDay = decodeStrings(day.optJSONArray("allDay")),
                 deadlines = decodeStrings(day.optJSONArray("deadlines")),
                 agenda = decodeAgenda(day.optJSONArray("agenda")),
@@ -155,7 +166,10 @@ object MonthWindowStore {
             val d = bar.optDouble("d", Double.NaN)
             val c = bar.optString("c", "")
             if (s.isNaN() || d.isNaN() || c.isEmpty()) return emptyList()
-            bars += MonthWindowBar(s, d, c)
+            // A lane past the count it claims would draw outside the cell: lane 0 of 1.
+            val n = bar.optInt("n", 1).coerceIn(1, MonthGrid.MAX_LANES)
+            val l = bar.optInt("l", 0).takeIf { it in 0 until n } ?: 0
+            bars += MonthWindowBar(s, d, c, l = l, n = n, k = bar.opt("k") as? String)
         }
         return bars
     }
@@ -204,8 +218,9 @@ object MonthGrid {
     const val WINDOW_START_MINUTES = 7.0 * 60
     const val WINDOW_END_MINUTES = 21.0 * 60
 
-    /** Bars drawn per day; the rest are reported as `+N`. */
-    const val BAR_CAP = 4
+    /** Lanes across a cell, as in the app's month cell (MONTH_CELL_MAX_LANES):
+     *  the payload sends no more, and counts the rest as `barsHidden`. */
+    const val MAX_LANES = 3
 
     /** A bar never draws thinner than this, in dp, at the reference cell size.
      *  iOS's 2pt: ~5.5% of a ~36pt track, the same share the in-app cell's 4px
@@ -256,6 +271,28 @@ object MonthGrid {
      * 21:00 keeps its in-window part; one wholly outside clamps to the nearest
      * edge at the minimum height. Never taller than the track, never out of it.
      */
+    /** The gap between side-by-side lanes, in dp (MONTH_CELL_LAYOUT.laneGap). */
+    const val LANE_GAP = 1.0
+
+    /**
+     * A bar's horizontal span in a track [trackWidth] wide: its lane of the
+     * [MonthWindowBar.n] its overlap needs, as the app's month cell divides
+     * the width (monthCellLayout.js). A bar alone in its time spans it all.
+     */
+    fun laneSpan(bar: MonthWindowBar, trackWidth: Double, gap: Double = LANE_GAP): MonthLaneSpan {
+        val n = bar.n.coerceIn(1, MAX_LANES)
+        val lane = bar.l.coerceIn(0, n - 1)
+        val width = max(0.0, (trackWidth - gap * (n - 1)) / n)
+        return MonthLaneSpan(lane * (width + gap), width)
+    }
+
+    /** A routine's rule: its start's height in the track, clamped to the window. */
+    fun ruleY(bar: MonthWindowBar, trackHeight: Double): Double {
+        val span = WINDOW_END_MINUTES - WINDOW_START_MINUTES
+        val start = min(max(bar.s, WINDOW_START_MINUTES), WINDOW_END_MINUTES)
+        return (start - WINDOW_START_MINUTES) / span * max(0.0, trackHeight)
+    }
+
     fun barFrame(bar: MonthWindowBar, trackHeight: Double, minHeight: Double = MIN_BAR_HEIGHT): MonthBarFrame {
         if (trackHeight <= 0) return MonthBarFrame(0.0, 0.0)
         val span = WINDOW_END_MINUTES - WINDOW_START_MINUTES
@@ -281,6 +318,9 @@ object MonthGrid {
 /** Top of the bar from the top of the track, and its height, in dp. */
 data class MonthBarFrame(val y: Double, val height: Double)
 
+/** A bar's lane, in dp from the track's leading edge. */
+data class MonthLaneSpan(val x: Double, val width: Double)
+
 // MARK: - Cells
 
 data class MonthGridCell(
@@ -296,15 +336,17 @@ data class MonthGridCell(
     val hasAllDay: Boolean,
     /** Anything in the day's `deadlines` list. */
     val hasDeadline: Boolean,
-    /** At most [MonthGrid.BAR_CAP], earliest first. */
+    /** The day's bars in their lanes, earliest first; no routine. */
     val bars: List<MonthWindowBar>,
-    /** Bars beyond the cap, drawn as `+N`. */
+    /** Bars past the three lanes, drawn as `+N`. */
     val overflow: Int,
     /** Every bar the day has, for the content description. */
     val totalBars: Int,
     /** The day's agenda rows and how many more there are (month agenda widget). */
     val agenda: List<MonthAgendaRow> = emptyList(),
     val agendaMore: Int = 0,
+    /** Today's placed routines: thin rules behind the bars, as the app draws them. */
+    val routines: List<MonthWindowBar> = emptyList(),
 ) {
     /** Anything in `allDay` or `deadlines`: the iOS rule, one pip whatever the
      *  count or kind. The label rule below reads this, never the split. */
@@ -322,7 +364,7 @@ data class MonthGridCell(
             val parsed = WidgetFreshnessRules.parseDay(day.date)
             val dom = parsed?.dayOfMonth ?: day.date.takeLast(2).toIntOrNull() ?: 0
             val label = parsed?.let(monthDayLabel) ?: dom.toString()
-            val shown = day.bars.sortedBy { it.s }.take(MonthGrid.BAR_CAP)
+            val sorted = day.bars.sortedWith(compareBy({ it.s }, { -it.d }, { it.l }))
             return MonthGridCell(
                 date = day.date,
                 dayOfMonth = dom,
@@ -332,11 +374,12 @@ data class MonthGridCell(
                 isWindowFirst = index == 0,
                 hasAllDay = day.allDay.isNotEmpty(),
                 hasDeadline = day.deadlines.isNotEmpty(),
-                bars = shown,
-                overflow = max(0, day.bars.size - MonthGrid.BAR_CAP),
-                totalBars = day.bars.size,
+                bars = sorted.filterNot { it.isRoutine },
+                overflow = day.barsHidden,
+                totalBars = day.bars.size + day.barsHidden,
                 agenda = day.agenda,
                 agendaMore = day.agendaMore,
+                routines = sorted.filter { it.isRoutine },
             )
         }
     }

@@ -151,7 +151,7 @@ describe('what a day carries', () => {
     expect(w.days[0].bars).toEqual([{ s: 0, d: 60, c: '#3b82f6' }]);
   });
 
-  it('routines are bars on the day the caller supplies them for, in the routine color', () => {
+  it('routines are bars on the day the caller supplies them for, in the routine color, marked as routines', () => {
     const routine = { id: 'r', name: 'Stretch', startTime: '07:00', duration: 15 };
     const w = buildWidgetMonthWindow({
       today: WED,
@@ -159,7 +159,46 @@ describe('what a day carries', () => {
     });
     const withBars = w.days.filter(x => x.bars.length);
     expect(withBars.map(x => x.date)).toEqual([str(WED)]);
-    expect(withBars[0].bars).toEqual([{ s: 420, d: 15, c: WIDGET_ROUTINE_HEX }]);
+    expect(withBars[0].bars).toEqual([{ s: 420, d: 15, c: WIDGET_ROUTINE_HEX, k: 'r' }]);
+  });
+});
+
+describe('lanes (the app month cell\'s packing)', () => {
+  const DAY = '2026-09-24';
+  const build = (over = {}) => buildMonthDay({ dateStr: DAY, ...over });
+  const at = (startTime, duration, color = 'bg-blue-500') => task({ startTime, duration, color });
+
+  it('puts overlapping bars side by side, and leaves a bar alone in its time as it was', () => {
+    const day = build({ dayTasks: [at('09:00', 60), at('09:30', 60, 'bg-rose-500'), at('14:00', 30)] });
+    expect(day.bars).toEqual([
+      { s: 540, d: 60, c: '#3b82f6', n: 2 },
+      { s: 570, d: 60, c: '#f43f5e', l: 1, n: 2 },
+      { s: 840, d: 30, c: '#3b82f6' },
+    ]);
+    expect(day.barsHidden).toBeUndefined();
+  });
+
+  it('back-to-back bars share a lane', () => {
+    expect(build({ dayTasks: [at('09:00', 60), at('10:00', 60)] }).bars.every((b) => !b.l && !b.n)).toBe(true);
+  });
+
+  it('sends three lanes at most and counts the bars past them', () => {
+    const day = build({ dayTasks: [at('09:00', 120), at('09:15', 60), at('09:30', 60), at('09:45', 30), at('13:00', 30)] });
+    expect(day.bars.map((b) => [b.s, b.l || 0, b.n || 1])).toEqual([[540, 0, 3], [555, 1, 3], [570, 2, 3], [780, 0, 1]]);
+    expect(day.barsHidden).toBe(1);
+  });
+
+  it('gives routines no lane and never hides one: the app draws them as a rule', () => {
+    const routines = [
+      { id: 'a', name: 'A', startTime: '07:00', duration: 30 },
+      { id: 'b', name: 'B', startTime: '07:10', duration: 30 },
+      { id: 'c', name: 'C', startTime: '07:20', duration: 30 },
+      { id: 'd', name: 'D', startTime: '07:25', duration: 30 },
+    ];
+    const day = build({ dayTasks: [at('07:00', 60), at('14:00', 60)], routines });
+    expect(day.bars.filter((b) => b.k === 'r')).toHaveLength(4);
+    expect(day.bars.filter((b) => b.k !== 'r').map((b) => [b.s, b.l || 0, b.n || 1])).toEqual([[420, 0, 1], [840, 0, 1]]);
+    expect(day.barsHidden).toBeUndefined();
   });
 });
 

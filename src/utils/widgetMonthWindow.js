@@ -31,9 +31,20 @@
 // bar is the day's shape, as on the dial), in start order. A block that runs
 // past midnight is clipped at 1440 and its remainder drawn at 0 on the next
 // day, so a late show still occupies the small hours it really occupies.
-// TODAY's placed routines are bars too: routines are a today-only construct
-// (useRoutines rolls them at midnight; see agenda-core's routineBlocks.js), so
-// no other day can have one. Zero-length and example tasks are not bars.
+// TODAY's placed routines are bars too, marked `k: 'r'`: routines are a
+// today-only construct (useRoutines rolls them at midnight; see agenda-core's
+// routineBlocks.js), so no other day can have one. The widgets draw a routine
+// as the app's month cell does, a thin rule at its start that takes no lane
+// and is never counted. Zero-length and example tasks are not bars.
+//
+// ── Lanes ─────────────────────────────────────────────────────────────────
+// The other bars are packed side by side the way the app's month cell packs
+// them (intervalLanes.js assignLanes, at most MONTH_CELL_MAX_LANES across):
+// `l` the lane, `n` the lanes its overlap needs, both left out for a bar
+// alone in its time (lane 0 of 1). A bar that needs a fourth lane is not
+// sent; the day's `barsHidden` counts it, and the widgets draw that as `+N`.
+// So the widgets place what they are given and decide nothing, and a day
+// packs the same in the app and on the home screen.
 //
 // ── What is not a bar ──────────────────────────────────────────────────────
 // All-day items and deadlines have no time, so they cannot be placed on a
@@ -47,6 +58,8 @@
 
 import { dateToString, stripWikilinksAndTags } from './taskUtils.js';
 import { taskColorToHex } from './colorUtils.js';
+import { assignLanes } from './intervalLanes.js';
+import { MONTH_CELL_MAX_LANES } from '../constants/monthView.js';
 
 /** Six grid rows of seven days. */
 export const WIDGET_MONTH_WINDOW_DAYS = 42;
@@ -101,7 +114,7 @@ export function monthWindowFetchDates(today, weekStartDay = 0) {
   return [dateToString(noonOf(dates[0], -1)), ...dates.map(dateToString)];
 }
 
-/** Raw [startMin, endMin, hex] spans for one day's items, unclipped. */
+/** Raw [startMin, endMin, hex, isRoutine] spans for one day's items, unclipped. */
 function spansFor(dayTasks, routines) {
   const spans = [];
   for (const t of dayTasks || []) {
@@ -116,7 +129,7 @@ function spansFor(dayTasks, routines) {
     const dur = Number(r.duration) || 0;
     if (dur <= 0) continue;
     const s = timeToMinutes(r.startTime);
-    spans.push([s, s + dur, WIDGET_ROUTINE_HEX]);
+    spans.push([s, s + dur, WIDGET_ROUTINE_HEX, true]);
   }
   return spans;
 }
@@ -171,22 +184,35 @@ function buildAgenda(dayTasks, deadlineTasks, routines) {
  *                           today only (the caller applies the date guard).
  * @param opts.prevRoutines  Routines of the day before (yesterday's are gone
  *                           by construction, so normally empty).
- * @returns {{date, bars: Array<{s, d, c}>, allDay: string[], deadlines: string[],
+ * @returns {{date, bars: Array<{s, d, c, l?, n?, k?}>, barsHidden?: number,
+ *            allDay: string[], deadlines: string[],
  *            agenda: Array<{t, c, s?, d?, k?, x?}>, agendaMore: number}}
  */
 export function buildMonthDay({
   dateStr, dayTasks = [], prevDayTasks = [], deadlineTasks = [], routines = [], prevRoutines = [],
 }) {
-  const bars = [];
+  const raw = [];
   // Carry-in first: the part of yesterday's late blocks that falls today.
-  for (const [s, e, c] of spansFor(prevDayTasks, prevRoutines)) {
-    if (e > DAY_MINUTES) bars.push({ s: 0, d: Math.min(e - DAY_MINUTES, DAY_MINUTES), c });
+  for (const [s, e, c, routine] of spansFor(prevDayTasks, prevRoutines)) {
+    if (e > DAY_MINUTES) raw.push({ s: 0, d: Math.min(e - DAY_MINUTES, DAY_MINUTES), c, routine });
   }
-  for (const [s, e, c] of spansFor(dayTasks, routines)) {
+  for (const [s, e, c, routine] of spansFor(dayTasks, routines)) {
     if (s >= DAY_MINUTES) continue;
-    bars.push({ s, d: Math.min(e, DAY_MINUTES) - s, c });
+    raw.push({ s, d: Math.min(e, DAY_MINUTES) - s, c, routine });
   }
-  bars.sort((a, b) => a.s - b.s || b.d - a.d);
+  // Start order; on a tie the longer first, as the app's cell packs them.
+  raw.sort((a, b) => a.s - b.s || b.d - a.d);
+
+  const bars = [];
+  let barsHidden = 0;
+  const packed = assignLanes(raw.filter((b) => !b.routine).map((b) => ({ ...b, startMin: b.s, endMin: b.s + b.d })));
+  for (const { s, d, c, lane, laneCount } of packed) {
+    if (lane >= MONTH_CELL_MAX_LANES) { barsHidden += 1; continue; }
+    const n = Math.min(laneCount, MONTH_CELL_MAX_LANES);
+    bars.push({ s, d, c, ...(lane ? { l: lane } : {}), ...(n > 1 ? { n } : {}) });
+  }
+  for (const { s, d, c } of raw.filter((b) => b.routine)) bars.push({ s, d, c, k: 'r' });
+  bars.sort((a, b) => a.s - b.s || b.d - a.d || (a.l || 0) - (b.l || 0));
 
   const allDay = (dayTasks || [])
     .filter(t => t && !t.isExample && t.isAllDay && !t.completed)
@@ -196,7 +222,7 @@ export function buildMonthDay({
     .map(t => taskColorToHex(t.color, t.nativeCalendarColor));
 
   const { agenda, more } = buildAgenda(dayTasks, deadlineTasks, routines);
-  return { date: dateStr, bars, allDay, deadlines, agenda, agendaMore: more };
+  return { date: dateStr, bars, ...(barsHidden ? { barsHidden } : {}), allDay, deadlines, agenda, agendaMore: more };
 }
 
 /**

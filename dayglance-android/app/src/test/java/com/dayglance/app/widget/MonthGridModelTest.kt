@@ -331,23 +331,26 @@ class MonthGridModelTest {
         val (_, window) = fixture()
         val cells = (resolveFixture(window, "2026-09-21") ?: error("drawn")).cells
 
-        // Sep 21: today AND the window's first day, six bars → capped, +2,
-        // so the label drops to the bare number and the weight carries it.
+        // Sep 21: today AND the window's first day: five tasks, none
+        // overlapping, all drawn, and today's placed routine as a rule. No
+        // pip and no +N, so it carries its month.
         val first = cells[0]
         assertTrue(first.isToday); assertTrue(first.isWindowFirst); assertTrue(first.isBold)
-        assertEquals(4, first.bars.size)
-        assertEquals("five tasks and today's placed routine", 2, first.overflow)
+        assertEquals(5, first.bars.size)
+        assertEquals(1, first.routines.size)
+        assertEquals(0, first.overflow)
         assertEquals(6, first.totalBars)
-        assertEquals("21", first.label)
-        assertFalse(first.showsMonthLabel)
+        assertEquals("Sep 21", first.label)
 
-        // Oct 1: the crowded first of the month — seven bars, an all-day item
-        // and a deadline. One pip (both kinds), +3, bare number, bold.
+        // Oct 1: the crowded first of the month — seven bars, four of them
+        // overlapping from 10:00, an all-day item and a deadline. Three lanes,
+        // the fourth counted: one pip (both kinds), +1, bare number, bold.
         val oct1 = cells.first { it.date == "2026-10-01" }
         assertTrue(oct1.isFirstOfMonth); assertTrue(oct1.isBold)
         assertTrue(oct1.hasPip); assertTrue(oct1.hasAllDay); assertTrue(oct1.hasDeadline)
-        assertEquals("the four earliest", listOf(510.0, 600.0, 690.0, 810.0), oct1.bars.map { it.s })
-        assertEquals(3, oct1.overflow)
+        assertEquals(listOf(510.0, 600.0, 615.0, 630.0, 1080.0, 1170.0), oct1.bars.map { it.s })
+        assertEquals(listOf(0 to 1, 0 to 3, 1 to 3, 2 to 3, 0 to 1, 0 to 1), oct1.bars.map { it.l to it.n })
+        assertEquals(1, oct1.overflow)
         assertEquals("1", oct1.label)
         assertEquals("dayglance://day?date=2026-10-01&view=month", oct1.url)
 
@@ -382,16 +385,42 @@ class MonthGridModelTest {
     }
 
     @Test
-    fun `bars are sorted before the cap`() {
-        val d = MonthWindowDay(date = "2026-09-22", bars = listOf(
-            MonthWindowBar(900.0, 30.0, "#1"), MonthWindowBar(480.0, 30.0, "#2"), MonthWindowBar(600.0, 30.0, "#3"),
-            MonthWindowBar(1200.0, 30.0, "#4"), MonthWindowBar(540.0, 30.0, "#5"),
+    fun `bars keep the lanes the payload placed them in, and the hidden count is the +N`() {
+        val d = MonthWindowDay(date = "2026-09-22", barsHidden = 2, bars = listOf(
+            MonthWindowBar(900.0, 30.0, "#1"), MonthWindowBar(600.0, 60.0, "#2", l = 1, n = 2),
+            MonthWindowBar(600.0, 90.0, "#3", n = 2), MonthWindowBar(420.0, 15.0, "#r", k = "r"),
         ))
         val cell = MonthGridCell.make(d, 3, "2026-09-22", label)
-        assertEquals(listOf(480.0, 540.0, 600.0, 900.0), cell.bars.map { it.s })
-        assertEquals(1, cell.overflow)
+        assertEquals("start order, the longer first on a tie", listOf("#3", "#2", "#1"), cell.bars.map { it.c })
+        assertEquals(listOf("#r"), cell.routines.map { it.c })
+        assertEquals(2, cell.overflow)
+        assertEquals(6, cell.totalBars)
         assertTrue(cell.isToday)
         assertFalse(cell.isBold)
+    }
+
+    @Test
+    fun `a lane is its share of the track, as the app's month cell divides it`() {
+        fun span(l: Int, n: Int) = MonthGrid.laneSpan(MonthWindowBar(600.0, 30.0, "#0", l = l, n = n), 37.0)
+        assertEquals(MonthLaneSpan(0.0, 37.0), span(0, 1))
+        assertEquals(MonthLaneSpan(0.0, 18.0), span(0, 2))
+        assertEquals(MonthLaneSpan(19.0, 18.0), span(1, 2))
+        assertEquals(2 * (35.0 / 3 + 1), span(2, 3).x, 1e-9)
+        assertEquals(35.0 / 3, span(2, 3).width, 1e-9)
+        // A routine's rule sits at its start, clamped to the 7–21 window.
+        assertEquals(70.0, MonthGrid.ruleY(MonthWindowBar(14.0 * 60, 15.0, "#0", k = "r"), 140.0), 1e-9)
+        assertEquals(0.0, MonthGrid.ruleY(MonthWindowBar(300.0, 15.0, "#0", k = "r"), 140.0), 0.0)
+    }
+
+    @Test
+    fun `a bar's lane decodes, and one out of range is lane 0 of 1`() {
+        val json = """{"monthWindow":{"weekStart":0,"days":[{"date":"2026-09-20","barsHidden":3,"bars":[
+            {"s":540,"d":30,"c":"#000001","l":1,"n":2},{"s":540,"d":30,"c":"#000002","l":5,"n":2},
+            {"s":420,"d":15,"c":"#000003","k":"r"},{"s":600,"d":30,"c":"#000004","n":9}]}]}}"""
+        val day = MonthWindowStore.decode(json)!!.days[0]
+        assertEquals(3, day.barsHidden)
+        assertEquals(listOf(1 to 2, 0 to 2, 0 to 1, 0 to 3), day.bars.map { it.l to it.n })
+        assertEquals(listOf(false, false, true, false), day.bars.map { it.isRoutine })
     }
 
     @Test

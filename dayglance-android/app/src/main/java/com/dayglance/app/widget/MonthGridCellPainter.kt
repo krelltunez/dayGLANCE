@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import android.os.Build
 import com.dayglance.app.R
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -102,17 +103,34 @@ internal class MonthGridCellPainter(
             )
         }
 
-        // The track. No lanes: overlapping bars stack, later on top.
+        // The track. Today's routines first, as thin rules behind the bars
+        // (the app's month cell draws them so, in no lane); then the bars in
+        // the lanes the payload placed them in (widgetMonthWindow.js).
         val trackLeft = px(MonthGridMetrics.CELL_INSET)
         val trackRight = trackLeft + px(metrics.trackWidth)
         val trackTop = px(metrics.trackTop)
         val radius = px(metrics.barRadius)
+        if (cell.routines.isNotEmpty()) {
+            val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = max(1f, px(metrics.minBarHeight * 0.75))
+            }
+            for (routine in cell.routines) {
+                rule.color = safeColor(routine.c)
+                val y = trackTop + px(MonthGrid.ruleY(routine, metrics.trackHeight))
+                canvas.drawLine(trackLeft, y, trackRight, y, rule)
+            }
+        }
         for (bar in cell.bars) {
             val f = MonthGrid.barFrame(bar, metrics.trackHeight, metrics.minBarHeight)
             if (f.height <= 0) continue
+            val lane = MonthGrid.laneSpan(bar, metrics.trackWidth)
+            if (lane.width <= 0) continue
             fill.color = safeColor(bar.c)
             val top = trackTop + px(f.y)
-            canvas.drawRoundRect(RectF(trackLeft, top, trackRight, top + px(f.height)), radius, radius, fill)
+            val left = trackLeft + px(lane.x)
+            canvas.drawRoundRect(RectF(left, top, min(trackRight, left + px(lane.width)), top + px(f.height)), radius, radius, fill)
         }
 
         drawHeader(canvas, cell, metrics, fill)

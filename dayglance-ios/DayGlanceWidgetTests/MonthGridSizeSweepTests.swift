@@ -31,7 +31,7 @@ final class MonthGridSizeSweepTests: XCTestCase {
     static let longCell = 9       // Tue 29 Sep: 09:00–13:00
     static let shortCell = 17     // Wed 7 Oct: 07:00–07:15, the minimum height
     static let lateCell = 25      // Thu 15 Oct: 22:00–23:00, clamped to the bottom
-    static let overlapCell = 33   // Fri 23 Oct: 10:00–12:00 under 11:00–11:30
+    static let overlapCell = 33   // Fri 23 Oct: 10:00–12:00 beside 11:00–11:30, two lanes
     static let todayCell = 3
     static let firstOfMonthCell = 11  // Thu 1 Oct
 
@@ -41,7 +41,8 @@ final class MonthGridSizeSweepTests: XCTestCase {
         window.days[Self.longCell].bars = [MonthWindowBar(s: 540, d: 240, c: Self.red)]
         window.days[Self.shortCell].bars = [MonthWindowBar(s: 420, d: 15, c: Self.green)]
         window.days[Self.lateCell].bars = [MonthWindowBar(s: 1320, d: 60, c: Self.blue)]
-        window.days[Self.overlapCell].bars = [MonthWindowBar(s: 600, d: 120, c: Self.yellow), MonthWindowBar(s: 660, d: 30, c: Self.magenta)]
+        window.days[Self.overlapCell].bars = [MonthWindowBar(s: 600, d: 120, c: Self.yellow, n: 2),
+                                              MonthWindowBar(s: 660, d: 30, c: Self.magenta, l: 1, n: 2)]
         let snapshot = MonthGridModelTests.snapshot(date: "2026-09-23", days: ["2026-09-24", "2026-09-25", "2026-09-26"])
         return MonthGridEntry(date: MonthGridModelTests.at("2026-09-23", 12), snapshot: snapshot, window: window)
     }
@@ -81,7 +82,8 @@ final class MonthGridSizeSweepTests: XCTestCase {
         let m = MonthGridMetrics(gridSize: MonthGridMetrics.gridSize(widget: size))
         let o = MonthGridMetrics.cellOrigin(index: cell, widget: size)
         let f = MonthGrid.barFrame(bar, trackHeight: m.trackHeight)
-        return CGPoint(x: o.x + MonthGridMetrics.cellInset + m.trackWidth / 2,
+        let lane = MonthGrid.laneSpan(bar, trackWidth: m.trackWidth)
+        return CGPoint(x: o.x + MonthGridMetrics.cellInset + lane.x + lane.width / 2,
                        y: o.y + MonthGridMetrics.trackTop + f.y + f.height / 2)
     }
 
@@ -106,16 +108,14 @@ final class MonthGridSizeSweepTests: XCTestCase {
             assertColour(image, late, Self.blue, "\(size.devices): 22:00 clamped to the bottom")
             // …and nothing above it: it is the edge, not a band.
             assertColour(image, CGPoint(x: late.x, y: late.y - 3), "#161b22", "\(size.devices): nothing above the clamped bar")
-            // The overlap: the later item on top, the earlier showing around it.
+            // The overlap: side by side, in the lanes the payload placed them
+            // in, as the app's month cell draws them; neither covers the other.
             let bars = days[Self.overlapCell].bars
             assertColour(image, barCentre(cell: Self.overlapCell, bar: bars[1], size: widget), Self.magenta,
-                         "\(size.devices): the later overlapping item is on top")
+                         "\(size.devices): the later overlapping item in its own lane")
+            assertColour(image, barCentre(cell: Self.overlapCell, bar: MonthWindowBar(s: 660, d: 30, c: Self.yellow, n: 2), size: widget),
+                         Self.yellow, "\(size.devices): the earlier item beside it, not under it")
             let m = MonthGridMetrics(gridSize: MonthGridMetrics.gridSize(widget: widget))
-            let under = MonthGrid.barFrame(bars[0], trackHeight: m.trackHeight)
-            let o = MonthGridMetrics.cellOrigin(index: Self.overlapCell, widget: widget)
-            assertColour(image, CGPoint(x: o.x + MonthGridMetrics.cellInset + m.trackWidth / 2,
-                                        y: o.y + MonthGridMetrics.trackTop + under.y + 1),
-                         Self.yellow, "\(size.devices): the earlier item shows above the overlap")
             // Full cell width: both edges of the long bar's track are drawn.
             let long = barCentre(cell: Self.longCell, bar: days[Self.longCell].bars[0], size: widget)
             let lo = MonthGridMetrics.cellOrigin(index: Self.longCell, widget: widget)
