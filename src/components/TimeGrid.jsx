@@ -628,8 +628,9 @@ const TimeGrid = () => {
                 >
                   <TimelineTaskCardContent task={task} height={height} width={taskWidth} isNarrowWidth={isNarrowWidth} zoom={z} rail={!!conflictPos.rail} />
                   {/* Resize handle at top - moves the start, keeps the end (#2273).
-                      Shown on hover on desktop so it stays off the title. */}
-                  {(!isImported || !!task.nativeEventId) && !conflictPos.rail && (
+                      Shown on hover on desktop so it stays off the title. Not on a
+                      skipped event, whose skip is keyed on its start. */}
+                  {(!isImported || !!task.nativeEventId) && !conflictPos.rail && !eventSkipped && (
                     <div
                       data-no-card-dblclick
                       data-resize-handle="top"

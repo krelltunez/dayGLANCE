@@ -86,6 +86,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
     isResizing, resizePreview,
     minutesToTime,
     setNewTask, setShowAddTask,
+    isEventSkipped,
   } = useDayPlannerCtx();
 
   const colContentRef = useRef(null);
@@ -470,7 +471,9 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
             const canResize = (!isImported || !!task.nativeEventId) && !isTablet && !clippedBottom && !conflictPos.rail;
             // The top handle likewise sits on the slice that holds the task's
             // real start (#2273).
-            const canResizeTop = (!isImported || !!task.nativeEventId) && !isTablet && !clippedTop && !conflictPos.rail;
+            // Not on a skipped event: the top edge moves its start, which its
+            // skip is keyed on (useDragDrop refuses it too).
+            const canResizeTop = (!isImported || !!task.nativeEventId) && !isTablet && !clippedTop && !conflictPos.rail && !isEventSkipped?.(task);
 
             // Same card rule as MULTI (TimeGrid): measure the rendered card
             // and switch to the compact layout under 300px; stay hidden

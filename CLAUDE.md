@@ -447,9 +447,12 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
   phone's LIST and SCHED (`neutral`, grey stripes on a
   card in the page's colour). LIST counts its time as free, as it does a
   frame's, and neither LIST nor SCHED shows it running or next.
-  `test/layout/skippedEvent.layout.js` measures each. On the timelines a
-  skipped event has no drag tab: a drag would move its start, which the key
-  holds, and the skip would be lost.
+  `test/layout/skippedEvent.layout.js` measures each.
+- **A skipped event is not moved by the timelines.** A move changes its
+  start, which the key holds, and the skip would be lost: un-skip it first.
+  `useDragDrop` refuses a drag of it (the desktop's card, the phone's long
+  press) and its top edge (`holdsStart`); the timelines draw it with no drag
+  tab and no top handle. Its bottom edge moves only the end, and stays.
 
 # Repeating projects
 

@@ -127,6 +127,27 @@ for (const { screen, storage, tab: tabButton } of TAB_CASES) {
   });
 }
 
+// On the desktop a skipped event has no top edge to pull either: it moves the
+// start, which the skip is keyed on (useDragDrop refuses it as well). MULTI
+// draws the timeline with TimeGrid, DAY with DayView.
+for (const view of ['multi', 'day']) {
+  test(`a skipped event has no top resize handle · ${view} · desktop1600`, async ({ browser }) => {
+    const { context, page } = await openApp(browser, {
+      viewport: VIEWPORTS.desktop1600, now: new Date(2026, 6, 2, 7, 0),
+      storage: { 'day-planner-default-view': `"${view}"` }, after: seedTabs,
+    });
+    await expect(page.locator('[data-task-id="tab-skipped"]').first()).toBeAttached();
+    await settle(page);
+    const top = await page.evaluate(() => Object.fromEntries(['tab-skipped', 'tab-kept'].map((id) => {
+      const el = [...document.querySelectorAll(`[data-task-id="${id}"]`)].find((e) => e.getClientRects().length);
+      return [id, el ? !!el.querySelector('[data-resize-handle="top"]') : null];
+    })));
+    expect(top['tab-kept'], 'an event not skipped keeps its top handle').toBe(true);
+    expect(top['tab-skipped'], 'a skipped event has none').toBe(false);
+    await context.close();
+  });
+}
+
 // LIST and SCHED draw the event as skipped, hatched whole, struck through and
 // labelled. LIST also counts its time as free: the task over Team review is
 // not an overlap.

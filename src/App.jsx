@@ -3680,6 +3680,7 @@ const DayPlanner = () => {
     expandedRecurringTasksRef, moveToInboxRef, openMobileEditTaskRef, openMobileEditNativeEventRef,
     // Declared further down; called only during a drag.
     getTasksForDate: (...args) => getTasksForDate(...args),
+    isEventSkipped,
     onRestoredFromBin: (entry) => reopenVaultLineRef.current?.(entry),
   });
 
