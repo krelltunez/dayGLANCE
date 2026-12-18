@@ -19,14 +19,14 @@ import com.dayglance.app.R
  * RemoteViews action on a view that is not there fails the whole widget.
  */
 internal object DayDialCardsBinder {
-    private class Chip(val row: Int, val dot: Int, val title: Int)
+    private class Chip(val row: Int, val dot: Int, val title: Int, val count: Int)
 
     private val CHIPS = listOf(
-        Chip(R.id.ll_day_dial_allday_chip_1, R.id.iv_day_dial_allday_dot_1, R.id.tv_day_dial_allday_title_1),
-        Chip(R.id.ll_day_dial_allday_chip_2, R.id.iv_day_dial_allday_dot_2, R.id.tv_day_dial_allday_title_2),
-        Chip(R.id.ll_day_dial_allday_chip_3, R.id.iv_day_dial_allday_dot_3, R.id.tv_day_dial_allday_title_3),
-        Chip(R.id.ll_day_dial_allday_chip_4, R.id.iv_day_dial_allday_dot_4, R.id.tv_day_dial_allday_title_4),
-        Chip(R.id.ll_day_dial_allday_chip_5, R.id.iv_day_dial_allday_dot_5, R.id.tv_day_dial_allday_title_5),
+        Chip(R.id.ll_day_dial_allday_chip_1, R.id.iv_day_dial_allday_dot_1, R.id.tv_day_dial_allday_title_1, R.id.tv_day_dial_allday_count_1),
+        Chip(R.id.ll_day_dial_allday_chip_2, R.id.iv_day_dial_allday_dot_2, R.id.tv_day_dial_allday_title_2, R.id.tv_day_dial_allday_count_2),
+        Chip(R.id.ll_day_dial_allday_chip_3, R.id.iv_day_dial_allday_dot_3, R.id.tv_day_dial_allday_title_3, R.id.tv_day_dial_allday_count_3),
+        Chip(R.id.ll_day_dial_allday_chip_4, R.id.iv_day_dial_allday_dot_4, R.id.tv_day_dial_allday_title_4, R.id.tv_day_dial_allday_count_4),
+        Chip(R.id.ll_day_dial_allday_chip_5, R.id.iv_day_dial_allday_dot_5, R.id.tv_day_dial_allday_title_5, R.id.tv_day_dial_allday_count_5),
     )
 
     private val LEGEND = mapOf(
@@ -43,6 +43,7 @@ internal object DayDialCardsBinder {
     // Color.argb here failed the whole object's initializer.
     private val TEXT_ON by lazy { Color.argb((0.90 * 255).toInt(), 255, 255, 255) }
     private val TEXT_DONE by lazy { Color.argb((0.40 * 255).toInt(), 255, 255, 255) }
+    private val TEXT_COUNT by lazy { Color.argb((0.70 * 255).toInt(), 255, 255, 255) }
 
     /** How many chips a placement's layout carries. */
     fun chipsIn(placement: DialPlacement): Int = when (placement) {
@@ -67,11 +68,20 @@ internal object DayDialCardsBinder {
             views.setViewVisibility(chip.row, View.VISIBLE)
             views.setTextViewText(chip.title, item.title)
             views.setTextColor(chip.title, if (item.completed) TEXT_DONE else TEXT_ON)
+            // A repeating project's "1/3", after the title and never cut.
+            val count = item.count
+            views.setViewVisibility(chip.count, if (count != null) View.VISIBLE else View.GONE)
+            if (count != null) {
+                views.setTextViewText(chip.count, count)
+                views.setTextColor(chip.count, if (item.completed) TEXT_DONE else TEXT_COUNT)
+            }
             views.setInt(chip.dot, "setColorFilter", runCatching { Color.parseColor(DialPalette.mute(item.colorHex)) }.getOrDefault(Color.WHITE))
             // Tall: the shown chips share the row (one title alone gets nearly
-            // all of it). Wide: each row is the column's width already.
+            // all of it). Wide: a row is at most the column's width, and its
+            // title gives way to the count (the row wraps, the title weighs 1).
             if (arrangement.placement == DialPlacement.TALL) {
-                val maxDp = DialArrangement.tallTitleMaxDp(arrangement.dialWidthDp, arrangement.scale, shown, hidden)
+                val counts = cards.allDay.take(shown).count { it.count != null }
+                val maxDp = DialArrangement.tallTitleMaxDp(arrangement.dialWidthDp, arrangement.scale, shown, hidden, counts)
                 views.setInt(chip.title, "setMaxWidth", px(maxDp, resources))
             }
         }

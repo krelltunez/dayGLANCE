@@ -260,6 +260,16 @@ struct DialAllDayItem: Codable {
     var title: String?
     var completed: Bool?
     var colorHex: String?
+    /// A repeating project's series comes as one chip with its count,
+    /// "Daily Habits 1/3" (dayDial.js dialSeriesChips); nil on any other.
+    var done: Int?
+    var total: Int?
+
+    /// "1/3" on a repeating project's chip, nil on any other.
+    var count: String? {
+        guard let done = done, let total = total else { return nil }
+        return "\(done)/\(total)"
+    }
 }
 
 /// Whole minutes (projectDialSnapshot rounds them). Sleep and unblocked are

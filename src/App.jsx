@@ -93,6 +93,7 @@ import { ICS_CALENDARS_KEY, loadIcsCalendars, hasActiveIcsCalendars, stripIcsCal
 import { nextPerUserCalendarEntry } from './utils/perUserCalendarEntry.js';
 import { TASK_COLORS, TAILWIND_TO_HEX, getProjectColor } from './utils/colorUtils.js';
 import { buildWidgetDueOn, buildWidgetRepeatingProjects, buildWidgetProjectsDay } from './utils/widgetGoalsProjects.js';
+import { dialSeriesChips } from './utils/dayDial.js';
 import { resolveGoalsLink } from './utils/goalsLink.js';
 import { goalRevealFilters } from './utils/goalFilters.js';
 import { HABIT_ICONS, HABIT_ICON_NAMES, HABIT_COLORS } from './constants/habits.js';
@@ -6545,6 +6546,13 @@ const DayPlanner = () => {
       dateStr,
     })
     : []), [goalsProjectsEnabled, projects, recurringTasks, tasks, isVisibleForUser]);
+  // The dial's All Day chips for a repeating project's series (one per
+  // project, dayDial.js), for a day's rows as it holds them, as the in-app
+  // dial draws them (DayDialModal).
+  const widgetDialSeriesFor = useCallback(
+    (dayTasks) => dialSeriesChips(seriesSummariesOf(dayTasks, { include: SERIES_OFF_AGENDA }), goals),
+    [seriesSummariesOf, goals],
+  );
   const projectedWidgetDays = useMemo(() => {
     if (!dataLoaded) return [];
     if (!isNativeAndroid() && !isNativeIOS()) return [];
@@ -6584,6 +6592,7 @@ const DayPlanner = () => {
         leavesOut: seriesOffCalendar,
         repeatingProjects: widgetRepeatingProjectsFor(widgetTasksForDate(date)),
         projectsToday: widgetProjectsDayFor(dateStr, widgetTasksForDate(date)),
+        dialSeries: widgetDialSeriesFor(widgetTasksForDate(date)),
       });
     });
     // `t` stands in for the locale, which formats dateLabel. `weather` stands
@@ -6594,7 +6603,7 @@ const DayPlanner = () => {
   }, [
     dataLoaded, widgetTodayKey, widgetTasksForDate, getFrameInstancesForDate, computeAvailableSlots, dialFramesForDate, getDayWindow,
     tasks, unscheduledTasks, goals, projects, goalsProjectsEnabled, isVisibleForUser, t, weather,
-    seriesOffCalendar, widgetRepeatingProjectsFor, widgetProjectsDayFor,
+    seriesOffCalendar, widgetRepeatingProjectsFor, widgetProjectsDayFor, widgetDialSeriesFor,
   ]);
 
   // ── Six-week month window for a month-grid widget ────────────────────────
@@ -6709,6 +6718,7 @@ const DayPlanner = () => {
       hgVisibleProjects, glanceAhead,
       repeatingProjects: widgetRepeatingProjectsFor(getTasksForDate(today)),
       recurringTasks, projectsToday: widgetProjectsDayFor(todayStr, getTasksForDate(today)),
+      dialSeries: widgetDialSeriesFor(getTasksForDate(today)),
       steps: readCachedSteps(localStorage.getItem('day-planner-steps-cache'), todayStr),
       use24Hour: use24HourClock, liveActivityEnabled,
       projectedDays: projectedWidgetDays, monthWindow: widgetMonthWindow,
@@ -6790,6 +6800,7 @@ const DayPlanner = () => {
     dialFramesForDate,
     widgetRepeatingProjectsFor,
     widgetProjectsDayFor,
+    widgetDialSeriesFor,
     recurringTasks,
     t,
   ]);

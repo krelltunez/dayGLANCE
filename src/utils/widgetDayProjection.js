@@ -195,6 +195,8 @@ export function buildScheduleSections({ scheduled, frames, frameAvailableMinutes
  *                         of the pushed day.
  * @param opts.repeatingProjects The day's "Repeating projects" rows, already
  *                         shaped (widgetGoalsProjects.js).
+ * @param opts.dialSeries  The day's repeating-project chips for the dial
+ *                         (dayDial.js dialSeriesChips), or null.
  * @param opts.projectsToday The day's Project widget entries, already shaped
  *                         (widgetGoalsProjects.js buildWidgetProjectsDay).
  */
@@ -204,7 +206,7 @@ export function buildProjectedDay({
   frames = [], frameAvailableMinutes = () => 0, dialFrames = null,
   dayWindow = null, coords = null, goalsDue = [], projectsDue = [],
   projectNameFor = () => '',
-  leavesOut = () => false, repeatingProjects = [], projectsToday = [],
+  leavesOut = () => false, repeatingProjects = [], projectsToday = [], dialSeries = null,
 }) {
   const serialize = (t) => serializeWidgetTask(t, projectNameFor);
   const live = dayTasks.filter(t => t && !t.isExample);
@@ -274,6 +276,7 @@ export function buildProjectedDay({
       routines: null,
       routineCompletions: null,
       frames: dialFrames,
+      series: dialSeries,
     }),
   };
 }

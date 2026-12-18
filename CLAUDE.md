@@ -510,6 +510,15 @@ shape, its `startDate` the project's anchor). The rules are one pure module,
   (`repeatingProjects`, on the pushed day and each projected one, built by
   `buildWidgetRepeatingProjects`; `WidgetRepeating.kt` decides what shows),
   and a projected day's ALL DAY leaves the series out as today's does.
+- **The Day Dial's All Day pill draws one chip per project, both modes**
+  ("Herbs 1/3", `dialSeriesChips` and `computeDialModel`'s `series` in
+  `src/utils/dayDial.js`), in place of its occurrences, grouped from the held
+  day as the ring is (never the calendar filter). The count is never cut: the
+  title gives way. A done project stays, dimmed, after what is open. Pressed,
+  its sheet lists the day's tasks, ticked in place. The dial widgets draw the
+  same chip from `projectDialSnapshot`'s `done`/`total` (Android
+  `DialAllDayItem.count`, iOS `DialAllDayItem.count`).
+  `test/layout/dialSeriesChip.layout.js` holds the pill and the sheet.
 - **The Project widget (Android and iOS) draws the project as its card
   does**: the main bar is the card's (duration-weighted, none with nothing
   to measure, `measured`; no "0/0" above a project of series alone,

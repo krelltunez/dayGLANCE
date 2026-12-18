@@ -27,7 +27,10 @@ class DialCardsTest {
         assertEquals(200.0, c.legend[0].minutes!!, 0.0)
         assertEquals(590.0, c.legend[3].minutes!!, 0.0)
         assertEquals(45, c.legend[4].percent)
-        assertTrue(c.allDay.isEmpty())
+        // The repeating projects' chips (dayDial.js dialSeriesChips): one per
+        // project with its count, the finished one after what is still open.
+        assertEquals(listOf("Daily Habits" to "1/3", "Herbs" to "2/2"), c.allDay.map { it.title to it.count })
+        assertEquals(listOf(false, true), c.allDay.map { it.completed })
         // Every projected day has its own.
         val day = root.getJSONArray("days").getJSONObject(0)
         assertEquals(5, DialCards.from(day, DialFaceInput.from(day, true).blocks).legend.size)
@@ -71,6 +74,17 @@ class DialCardsTest {
         assertEquals(listOf("Holiday", "Water plants"), c.allDay.map { it.title })
         assertFalse(c.allDay[0].completed); assertTrue(c.allDay[1].completed)
         assertEquals(null, c.allDay[1].colorHex)
+    }
+
+    @Test fun `a repeating project's chip carries its count, and no other chip does`() {
+        val c = cards(fields(allDay = """[{"id":"series-p1","title":"Daily Habits","completed":false,"colorHex":"#14b8a6","done":1,"total":3},
+            {"id":"h","title":"Holiday","completed":false,"colorHex":null},
+            {"id":"x","title":"Half","completed":false,"colorHex":null,"done":2}]"""))
+        assertEquals(listOf("1/3", null, null), c.allDay.map { it.count })
+        // A tick changes the count, and the count redraws the face.
+        val ticked = cards(fields(allDay = """[{"id":"series-p1","title":"Daily Habits","completed":false,"colorHex":"#14b8a6","done":2,"total":3}]"""))
+        val before = cards(fields(allDay = """[{"id":"series-p1","title":"Daily Habits","completed":false,"colorHex":"#14b8a6","done":1,"total":3}]"""))
+        assertFalse(ticked.key == before.key)
     }
 
     @Test fun `the card key changes with what the cards draw`() {
@@ -152,6 +166,8 @@ class DialCardsTest {
         assertEquals((300.0 - 64) / 2 - 24, two, 1e-9)
         assertTrue("room is kept for +N", DialArrangement.tallTitleMaxDp(300.0, 1.0, 2, 3) < two)
         assertEquals(0.0, DialArrangement.tallTitleMaxDp(300.0, 1.0, 0, 0), 0.0)
+        // A counted chip keeps room for its count: the title gives way.
+        assertEquals(two - DialArrangement.TALL_COUNT_DP / 2, DialArrangement.tallTitleMaxDp(300.0, 1.0, 2, 0, counts = 1), 1e-9)
     }
 
     @Test fun `a wide placement puts the cards beside`() {
@@ -206,7 +222,8 @@ class DialCardsTest {
             assertTrue(file, File("src/main/res/layout/$file.xml").readText().contains("@layout/widget_day_dial_box"))
             val chips = (1..10).count { "ll_day_dial_allday_chip_$it" in all }
             assertEquals(file, chipsExpected(placement), chips)
-            for (n in 1..chips) assertTrue("$file chip $n", "iv_day_dial_allday_dot_$n" in all && "tv_day_dial_allday_title_$n" in all)
+            for (n in 1..chips) assertTrue("$file chip $n",
+                "iv_day_dial_allday_dot_$n" in all && "tv_day_dial_allday_title_$n" in all && "tv_day_dial_allday_count_$n" in all)
             val cards = placement != DialPlacement.DIAL
             assertEquals(file, cards, "ll_day_dial_allday" in all && "tv_day_dial_allday_more" in all && "ll_day_dial_legend" in all)
             assertEquals("$file row2", placement == DialPlacement.TALL, "ll_day_dial_legend_row2" in all)

@@ -70,7 +70,10 @@ describe('App reads the calendar filter nowhere else', () => {
     // the GLANCE agenda's.
     /^\s*\? buildWidgetRepeatingProjects\(seriesSummariesOf\(dayTasks, \{ include: SERIES_OFF_AGENDA \}\), goals\)$/,
     /^\s*: \[\]\), \[goalsProjectsEnabled, seriesSummariesOf, goals\]\);$/,
-    /^\s*seriesOffCalendar, widgetRepeatingProjectsFor, widgetProjectsDayFor,$/,
+    /^\s*seriesOffCalendar, widgetRepeatingProjectsFor, widgetProjectsDayFor, widgetDialSeriesFor,$/,
+    // The dial widgets' All Day chip per repeating project, as the in-app dial's.
+    /^\s*\(dayTasks\) => dialSeriesChips\(seriesSummariesOf\(dayTasks, \{ include: SERIES_OFF_AGENDA \}\), goals\),$/,
+    /^\s*\[seriesSummariesOf, goals\],$/,
     // The past-day display and the continuations, for the views.
     /^\s*const getDayDisplayForDate = useCallback\(\(date, applyTagFilter = true\) => pastDayDisplay\(\{$/,
     /^\s*dayTasks: getCalendarTasksForDate\(date, applyTagFilter\),$/,

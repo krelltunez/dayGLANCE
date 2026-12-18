@@ -5,7 +5,8 @@ import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { dateToString } from '../utils/taskUtils.js';
 import { getStoredWeatherCoords, getSunTimes } from '../utils/solar.js';
-import { computeDayAlignment, computeDayCompletion, computeDaylightBand, computeFocusSpans, computeMoonBand, computeProjectProgress, dialPeakUv, assignComplicationSlot, normaliseComplicationSlots } from '../utils/dayDial.js';
+import { computeDayAlignment, computeDayCompletion, computeDaylightBand, computeFocusSpans, computeMoonBand, computeProjectProgress, dialPeakUv, assignComplicationSlot, normaliseComplicationSlots, dialSeriesChips } from '../utils/dayDial.js';
+import { liveSeriesModes, seriesSummaries, SERIES_OFF_AGENDA } from '../utils/calendarFilter.js';
 import { acquireWakeLock, releaseWakeLock } from '../utils/wakeLock.js';
 import { isNativeAndroid, isNativeApp, nativeGetNextAlarm, nativeSetImmersiveMode } from '../native.js';
 import {
@@ -530,6 +531,15 @@ const DayDialModal = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [getTasksForDate, selectedDate, layers.calendars]);
 
+  // A repeating project's all-day series (one chip a day, or off the
+  // calendar) is one All Day chip, "Daily Habits 1/3", in place of its
+  // occurrences (dayDial.js dialSeriesChips; the widgets draw the same).
+  // Grouped from the held day, as the ring is: the project's own setting,
+  // never this device's calendar filter.
+  const dialSeries = useMemo(() => dialSeriesChips(seriesSummaries(
+    dayTasks, liveSeriesModes(projects, { enabled: goalsProjectsEnabled }), projects, { include: SERIES_OFF_AGENDA },
+  ), goals), [dayTasks, projects, goalsProjectsEnabled, goals]);
+
   // Yesterday's list, for the one thing the dial takes from it: a block that
   // ran past midnight still occupies this morning. Filtered through the same
   // layer toggles, so hiding calendar events hides their overrun too.
@@ -753,6 +763,7 @@ const DayDialModal = () => {
       </div>
       <DayDial
         dayTasks={dayTasks}
+        series={dialSeries}
         prevDayTasks={prevDayTasks}
         frames={dialFrames}
         // Routines are a today-only construct (useRoutines rolls them at
