@@ -17,6 +17,7 @@
 
 import { buildProjectedDay, projectionDates, dateToString } from './widgetDayProjection.js';
 import { DEFAULT_ALARM_PREFS } from './dialPrefs.js';
+import { dialSeriesChips } from './dayDial.js';
 import { buildWidgetMonthWindow } from './widgetMonthWindow.js';
 import { frameInstancesForDate, computeAvailableSlots } from '@glance-apps/agenda-core';
 import { buildWidgetDueOn, buildWidgetGoalsProjects, buildWidgetProjectsDay, buildWidgetRepeatingProjects } from './widgetGoalsProjects.js';
@@ -143,8 +144,10 @@ const liveDueProjects = (dateStr) => [
 // Daily Habits 1/3 under "Repeating projects" and leaves Herbs out (done for
 // the day); a projected day has both, nothing done. Through the app's own
 // read (calendarFilter.js). Their rows feed only these summaries, not the
-// day's tasks, so the dial fixtures the native tests read are unchanged;
-// widgetDayProjection.test.js holds that they stay out of ALL DAY.
+// day's tasks, so the dial's ring and totals are unchanged; its All Day
+// pill gets one chip per project, "Daily Habits 1/3" and, done and after
+// it, "Herbs 2/2" (dayDial.js dialSeriesChips). widgetDayProjection.test.js
+// holds that the occurrences stay out of ALL DAY.
 const LIVE_REPEATING_PROJECTS = [
   { id: 'habits', title: 'Daily Habits', status: 'active', color: 'bg-teal-500', recurrence: { type: 'daily' }, seriesOnCalendar: 'hidden' },
   { id: 'herbs', title: 'Herbs', status: 'active', color: 'bg-green-500', recurrence: { type: 'daily' }, seriesOnCalendar: 'summary' },
@@ -180,14 +183,14 @@ export function buildLiveWidgetSnapshot() {
     prev.setDate(prev.getDate() - 1);
     const series = liveSeriesTasks(dateStr, dateStr === dateToString(today));
     const templates = LIVE_SERIES_TEMPLATES(dateToString(today));
+    const summaries = seriesSummaries(series, LIVE_SERIES_MODES, LIVE_REPEATING_PROJECTS, { include: SERIES_OFF_AGENDA });
     return buildProjectedDay({
       date,
       dateStr,
       dateLabel: date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
       dayTasks: liveFixtureTasks(dateStr),
-      repeatingProjects: buildWidgetRepeatingProjects(
-        seriesSummaries(series, LIVE_SERIES_MODES, LIVE_REPEATING_PROJECTS, { include: SERIES_OFF_AGENDA }),
-      ),
+      repeatingProjects: buildWidgetRepeatingProjects(summaries),
+      dialSeries: dialSeriesChips(summaries, []),
       projectsToday: buildWidgetProjectsDay({
         projects: LIVE_REPEATING_PROJECTS, recurringTasks: templates, dayTasks: series, dateStr,
       }),

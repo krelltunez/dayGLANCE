@@ -169,6 +169,22 @@ describe('DayDial keyboard/AT contract', () => {
     expect(inert).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*Labour Day/s);
   });
 
+  it("draws a repeating project's series as one chip with its count", async () => {
+    const i18n = await i18nFor('en');
+    const occ = (id, completed) => task({ id, title: `Habit ${id}`, isAllDay: true, projectId: 'p1', completed });
+    const dayTasks = [occ('a', true), occ('b', false), occ('c', false)];
+    const html = render(i18n, {
+      dayTasks,
+      series: [{ projectId: 'p1', title: 'Daily Habits', colorHex: '#10b981', done: 1, total: 3, tasks: dayTasks }],
+      onToggleComplete: () => {},
+    });
+    // The occurrences give way to the chip; its count is outside the
+    // truncating title, so a long name never cuts it.
+    expect(allDayChips(html)).toEqual(['Daily Habits']);
+    expect(html).toMatch(/<span data-dial-count="true" class="tabular-nums[^"]*">1\/3<\/span>/);
+    expect(html).toContain('aria-label="Daily Habits: 1 of 3 done"');
+  });
+
   it('leaves the bottom band alone on a day with no all-day items', async () => {
     const i18n = await i18nFor('en');
     const html = render(i18n, { dayTasks: [task()] });

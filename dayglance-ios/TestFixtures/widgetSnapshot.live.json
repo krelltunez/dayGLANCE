@@ -414,7 +414,24 @@
         "durationMin": 90
       }
     ],
-    "allDay": [],
+    "allDay": [
+      {
+        "id": "series-habits",
+        "title": "Daily Habits",
+        "completed": false,
+        "colorHex": "#14b8a6",
+        "done": 1,
+        "total": 3
+      },
+      {
+        "id": "series-herbs",
+        "title": "Herbs",
+        "completed": true,
+        "colorHex": "#22c55e",
+        "done": 2,
+        "total": 2
+      }
+    ],
     "frames": [
       {
         "name": "Deep work",
@@ -954,7 +971,24 @@
             "durationMin": 90
           }
         ],
-        "allDay": [],
+        "allDay": [
+          {
+            "id": "series-habits",
+            "title": "Daily Habits",
+            "completed": false,
+            "colorHex": "#14b8a6",
+            "done": 0,
+            "total": 3
+          },
+          {
+            "id": "series-herbs",
+            "title": "Herbs",
+            "completed": false,
+            "colorHex": "#22c55e",
+            "done": 0,
+            "total": 2
+          }
+        ],
         "frames": [
           {
             "name": "Deep work",
@@ -1441,7 +1475,24 @@
             "durationMin": 90
           }
         ],
-        "allDay": [],
+        "allDay": [
+          {
+            "id": "series-habits",
+            "title": "Daily Habits",
+            "completed": false,
+            "colorHex": "#14b8a6",
+            "done": 0,
+            "total": 3
+          },
+          {
+            "id": "series-herbs",
+            "title": "Herbs",
+            "completed": false,
+            "colorHex": "#22c55e",
+            "done": 0,
+            "total": 2
+          }
+        ],
         "frames": [
           {
             "name": "Deep work",
@@ -1928,7 +1979,24 @@
             "durationMin": 90
           }
         ],
-        "allDay": [],
+        "allDay": [
+          {
+            "id": "series-habits",
+            "title": "Daily Habits",
+            "completed": false,
+            "colorHex": "#14b8a6",
+            "done": 0,
+            "total": 3
+          },
+          {
+            "id": "series-herbs",
+            "title": "Herbs",
+            "completed": false,
+            "colorHex": "#22c55e",
+            "done": 0,
+            "total": 2
+          }
+        ],
         "frames": [
           {
             "name": "Deep work",

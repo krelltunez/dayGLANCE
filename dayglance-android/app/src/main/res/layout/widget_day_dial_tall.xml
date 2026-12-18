@@ -90,6 +90,16 @@
                                 android:singleLine="true"
                                 android:textColor="#e6ffffff"
                                 android:textSize="13sp" />
+                            <TextView
+                                android:id="@+id/tv_day_dial_allday_count_1"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="5dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:singleLine="true"
+                                android:textColor="#b3ffffff"
+                                android:textSize="13sp"
+                                android:visibility="gone" />
                         </LinearLayout>
                         <LinearLayout
                             android:id="@+id/ll_day_dial_allday_chip_2"
@@ -115,6 +125,16 @@
                                 android:singleLine="true"
                                 android:textColor="#e6ffffff"
                                 android:textSize="13sp" />
+                            <TextView
+                                android:id="@+id/tv_day_dial_allday_count_2"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="5dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:singleLine="true"
+                                android:textColor="#b3ffffff"
+                                android:textSize="13sp"
+                                android:visibility="gone" />
                         </LinearLayout>
                         <LinearLayout
                             android:id="@+id/ll_day_dial_allday_chip_3"
@@ -140,6 +160,16 @@
                                 android:singleLine="true"
                                 android:textColor="#e6ffffff"
                                 android:textSize="13sp" />
+                            <TextView
+                                android:id="@+id/tv_day_dial_allday_count_3"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="5dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:singleLine="true"
+                                android:textColor="#b3ffffff"
+                                android:textSize="13sp"
+                                android:visibility="gone" />
                         </LinearLayout>
                     <TextView
                         android:id="@+id/tv_day_dial_allday_more"

@@ -1,6 +1,6 @@
 import { computeDaySummary } from './daySummary.js';
 import { deriveBlockEnergy } from './energyAxis.js';
-import { frameColorToHex, taskColorToHex } from './colorUtils.js';
+import { frameColorToHex, taskColorToHex, getProjectColor, TAILWIND_TO_HEX } from './colorUtils.js';
 import { getMoonAltitude, getMoonIllumination } from './lunar.js';
 import { getPeakSunElevation, getSunElevation, getSunTimes, POLAR_DAY } from './solar.js';
 import { assignLanes } from './intervalLanes.js';
@@ -180,16 +180,23 @@ export function dialLaneBand(rInner, rOuter, lane = 0, laneCount = 1) {
  *                  completed: boolean, lane: number, laneCount: number,
  *                  endsNextDay?: boolean, endMinTrue?: number,
  *                  startedPrevDay?: boolean, startMinTrue?: number}>,
- *   allDay: Array<{id, title, completed, completable, colorHex}>,
- *                                       // no hour, so never on the ring
+ *   allDay: Array<{id, title, completed, completable, colorHex,
+ *                  series?: true, projectId?, done?, total?, tasks?}>,
+ *                                       // no hour, so never on the ring; a
+ *                                       // repeating project's series is ONE
+ *                                       // item (options.series)
  *   sleep: Array<{startMin, endMin}>,   // outside the day window; empty without full markers
  *   effortMinutes: number,
  *   restoreMinutes: number,
  *   sleepMinutes: number|null,          // null = no declared window, nothing honest to show
  *   unblockedMinutes: number|null,      // computeDaySummary semantics
  * }}
+ * @param options.series A repeating project's all-day series the agenda
+ *                  leaves out, as dialSeriesChips shapes them: each project
+ *                  is one all-day item ("Daily Habits 1/3") in place of its
+ *                  occurrences, which leave the list.
  */
-export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null) {
+export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null, { series = null } = {}) {
   // Shared shape for anything that becomes a wedge.
   const toBlock = (t) => ({
     id: t.id,
@@ -254,16 +261,38 @@ export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null
   //
   // Incomplete first, then completed, stable within each group: on a wall
   // panel the still-standing context is what earns the space.
-  const allDay = (dayTasks || [])
-    .filter((t) => t && t.isAllDay)
-    .map((t) => ({
-      id: t.id,
-      title: t.title || '',
-      completed: !!t.completed,
-      completable: !(t.imported && !t.isTaskCalendar),
-      colorHex: taskColorToHex(t.color, t.nativeCalendarColor),
-    }))
-    .sort((a, b) => Number(a.completed) - Number(b.completed));
+  //
+  // A repeating project's series set to one chip a day or off the calendar
+  // is one item for the project, with what is done, in place of its
+  // occurrences (dialSeriesChips): five daily habits would otherwise take
+  // the whole row from the day's other all-day items. Done, it stays,
+  // dimmed, after the open ones, as a done task does.
+  const chips = series || [];
+  const grouped = new Set(chips.flatMap((c) => (c.tasks || []).map((t) => String(t.id))));
+  const allDay = [
+    ...(dayTasks || [])
+      .filter((t) => t && t.isAllDay && !grouped.has(String(t.id)))
+      .map((t) => ({
+        id: t.id,
+        title: t.title || '',
+        completed: !!t.completed,
+        completable: !(t.imported && !t.isTaskCalendar),
+        colorHex: taskColorToHex(t.color, t.nativeCalendarColor),
+      })),
+    ...chips.map((c) => ({
+      id: `series-${c.projectId}`,
+      title: c.title,
+      completed: c.total > 0 && c.done >= c.total,
+      // Its tasks are ticked one by one, from its own list.
+      completable: false,
+      colorHex: c.colorHex,
+      series: true,
+      projectId: c.projectId,
+      done: c.done,
+      total: c.total,
+      tasks: c.tasks || [],
+    })),
+  ].sort((a, b) => Number(a.completed) - Number(b.completed));
 
   const startM = dayWindow?.start ? timeToMin(dayWindow.start) : null;
   const stopM = dayWindow?.stop ? timeToMin(dayWindow.stop) : null;
@@ -286,6 +315,29 @@ export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null
     sleepMinutes: hasWindow ? startM + (DIAL_DAY_MINUTES - stopM) : null,
     unblockedMinutes: summary.unblockedMinutes,
   };
+}
+
+/**
+ * The Day Dial's chip for each repeating project whose all-day series the
+ * agenda leaves out that day (one chip a day, or not on the calendar), from
+ * the summaries the app reads (utils/calendarFilter.js seriesSummaries with
+ * SERIES_OFF_AGENDA): the project's title and colour (its own, else its
+ * goal's, as its card draws it), what is done, and the occurrences it stands
+ * for. computeDialModel puts each in the All Day list in their place.
+ *
+ * @param {object[]} summaries seriesSummaries' entries for the day.
+ * @param {object[]} goals     Every goal (the colour falls back to the goal's).
+ * @returns {{projectId: string, title: string, colorHex: string, done: number, total: number, tasks: object[]}[]}
+ */
+export function dialSeriesChips(summaries = [], goals = []) {
+  return (summaries || []).map(({ projectId, project, done, total, tasks }) => ({
+    projectId: String(projectId),
+    title: stripWikilinks(project?.title || ''),
+    colorHex: TAILWIND_TO_HEX[getProjectColor(project, (goals || []).find((g) => g.id === project?.goalId))] || '#3b82f6',
+    done,
+    total,
+    tasks: tasks || [],
+  }));
 }
 
 // ── Frames ──────────────────────────────────────────────────────────────────
@@ -1221,13 +1273,17 @@ export function computeSkySnapshot(date, coords) {
  * @param opts.routineCompletions  {id: bool}.
  * @param opts.frames        The day's frame instances, each with its unfloored
  *                           `slots` (see computeDialFrames), or null.
+ * @param opts.series        The day's repeating-project chips (dialSeriesChips),
+ *                           or null: one all-day item each, carrying `done`
+ *                           and `total`, which the widgets draw beside the
+ *                           title so the count is never cut.
  * @returns {{date: string, blocks: Array<{
  *   type: 'task'|'event'|'routine'|'sleep',
  *   startMin: number, durationMin: number,   // durationMin is the DRAWN span, clipped at midnight
  *   id?, title?, tag?, kind?: 'effort'|'restore', completed?: boolean, colorHex?,
  *   lane?: number, laneCount?: number,
  *   endsNextDay?: true, endMinTrue?: number, startedPrevDay?: true,
- * }>, allDay: Array<{id, title, completed: boolean, colorHex}>,
+ * }>, allDay: Array<{id, title, completed: boolean, colorHex, done?: number, total?: number}>,
  *   frames: Array<{name, colorHex, startMin, endMin, depth, slots: Array<[startMin, endMin]>}>,
  *   totals: {effortMinutes: number, restoreMinutes: number,
  *            sleepMinutes: number|null, unblockedMinutes: number|null,
@@ -1235,9 +1291,9 @@ export function computeSkySnapshot(date, coords) {
  */
 export function projectDialSnapshot({
   date, dayTasks, prevDayTasks = null, dayWindow = null, routines = null, routineCompletions = null,
-  frames = null,
+  frames = null, series = null,
 }) {
-  const model = computeDialModel(dayTasks, dayWindow, prevDayTasks);
+  const model = computeDialModel(dayTasks, dayWindow, prevDayTasks, { series });
   const bars = computeDialRoutines(routines, routineCompletions);
   // Same cleaning the Up Next projection applies: wikilinks and #tags out of
   // the display title; the first tag kept separately for the hub's italic line.
@@ -1301,6 +1357,8 @@ export function projectDialSnapshot({
     title: cleanTitle(a.title),
     completed: a.completed,
     colorHex: a.colorHex,
+    // A repeating project's chip: its count, drawn apart from the title.
+    ...(a.series ? { done: a.done, total: a.total } : {}),
   }));
   const wholeOrNull = (n) => (n == null ? null : minute(n));
   const totals = {

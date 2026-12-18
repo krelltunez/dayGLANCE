@@ -708,13 +708,13 @@ function NowLine({ nowMin }) {
  * @param alarm           The next clock-app alarm's mark (dialAlarmMark in
  *                        utils/nextAlarm.js), or null: Android only, today only.
  */
-const DayDial = ({ dayTasks, prevDayTasks = null, frames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null }) => {
+const DayDial = ({ dayTasks, series = null, prevDayTasks = null, frames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null }) => {
   const { t, i18n } = useTranslation();
   const formatMinutes = (minutes) => formatDuration(minutes, t);
 
   const model = useMemo(
-    () => computeDialModel(dayTasks, dayWindow, prevDayTasks),
-    [dayTasks, dayWindow, prevDayTasks],
+    () => computeDialModel(dayTasks, dayWindow, prevDayTasks, { series }),
+    [dayTasks, dayWindow, prevDayTasks, series],
   );
 
   // Today's routines as bars for the outer track. Null on any other date —
@@ -1369,19 +1369,30 @@ const DayDial = ({ dayTasks, prevDayTasks = null, frames = null, routines = null
                     nothing and let a long title stretch the chip past
                     everything this pill is measured against. */}
                 <span className="truncate max-w-[8rem]">{renderHubTitle(item.title)}</span>
+                {/* A repeating project's chip: the count is never cut, the
+                    title gives way first (dayDial.js dialSeriesChips). */}
+                {item.series && (
+                  <span data-dial-count className="tabular-nums flex-shrink-0 opacity-70">{item.done}/{item.total}</span>
+                )}
               </>
             );
+            const label = item.series
+              ? t('goals.seriesSummaryLabel', { title: stripWikilinks(item.title), done: item.done, total: item.total })
+              : undefined;
             const tone = item.completed ? 'text-white/40' : 'text-white/90';
             return allDayActionable ? (
               <button
                 key={item.id}
                 onClick={() => openSheet(item)}
+                aria-label={label}
+                data-dial-allday={item.series ? undefined : item.id}
+                data-dial-series={item.series ? item.projectId : undefined}
                 className={`flex items-center gap-1.5 text-sm font-medium min-w-0 ${tone} hover:text-white transition-colors`}
               >
                 {body}
               </button>
             ) : (
-              <span key={item.id} className={`flex items-center gap-1.5 text-sm font-medium min-w-0 ${tone}`}>
+              <span key={item.id} aria-label={label} className={`flex items-center gap-1.5 text-sm font-medium min-w-0 ${tone}`}>
                 {body}
               </span>
             );
@@ -1789,13 +1800,50 @@ const DayDial = ({ dayTasks, prevDayTasks = null, frames = null, routines = null
                   </span>
                 </div>
                 <div className="text-white/40 text-xs mt-1 tabular-nums">
-                  {live.startMin === undefined
+                  {live.series
+                    ? <>{t('task.allDay', 'All Day')}{' · '}{live.done}/{live.total}</>
+                    : live.startMin === undefined
                     ? t('task.allDay', 'All Day')
                     : <>
                         {renderBlockRange(live)}
                         {' · '}{formatMinutes(blockMinutes(live))}
                       </>}
                 </div>
+                {live.series ? (
+                  // The project's occurrences today, each ticked in place:
+                  // the sheet stays open, and `live` is found again by id,
+                  // so the count above follows the ticks.
+                  <div className="mt-3.5 space-y-1" role="list" data-dial-series-list={live.projectId}>
+                    {live.tasks.map((task) => {
+                      const done = !!task.completed;
+                      const row = (
+                        <>
+                          {done
+                            ? <Check size={16} className="text-white/50 flex-shrink-0" />
+                            : <span className="w-4 h-4 rounded-full border border-white/35 flex-shrink-0" />}
+                          <span className={`min-w-0 break-words text-left ${done ? 'line-through text-white/40' : ''}`}>
+                            {renderHubTitle(task.title || '')}
+                          </span>
+                        </>
+                      );
+                      return onToggleComplete ? (
+                        <button
+                          key={task.id}
+                          role="listitem"
+                          aria-pressed={done}
+                          onClick={() => onToggleComplete(task)}
+                          className="w-full flex items-center gap-2.5 rounded-lg bg-white/5 hover:bg-white/10 active:bg-white/15 px-3.5 py-2.5 text-white/85 text-sm transition-colors"
+                        >
+                          {row}
+                        </button>
+                      ) : (
+                        <div key={task.id} role="listitem" className="flex items-center gap-2.5 px-3.5 py-2.5 text-white/85 text-sm">
+                          {row}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
                 <div className="mt-3.5 space-y-1.5">
                   {(live.completable || live.isRoutine) && onToggleComplete && (
                     <button
@@ -1827,6 +1875,7 @@ const DayDial = ({ dayTasks, prevDayTasks = null, frames = null, routines = null
                     </button>
                   )}
                 </div>
+                )}
               </div>
             </div>
           );
