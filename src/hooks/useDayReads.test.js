@@ -36,13 +36,15 @@ const tasksByDate = {
 const PROJECTS = [{ id: 'household', title: 'Household' }, { id: 'work', title: 'Work' }];
 
 function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY], byDate = tasksByDate, projects = PROJECTS } = {}) {
-  const { filterForCalendar, leaveOffCalendar } = useComputedViews({
+  const { filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf } = useComputedViews({
     tasks: [], unscheduledTasks: [], recurringTasks: [], selectedDate: at(DAY),
     selectedTags, hiddenProjects,
     inboxPriorityFilter: 0, hideCompletedInbox: false, hideProjectTasksInbox: true, hideStandaloneTasksInbox: false,
     inboxTagFilter: [], inboxProjectFilter: [], projects, goalsProjectsEnabled: true, isVisibleForUser: () => true,
   });
-  return useDayReads({ tasksByDate: byDate, filterForCalendar, leaveOffCalendar, routineOccupancy: {}, calendarFilterDateStrs: dates });
+  return useDayReads({
+    tasksByDate: byDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy: {}, calendarFilterDateStrs: dates,
+  });
 }
 
 const ids = (list) => list.map((t) => t.id);
@@ -219,36 +221,64 @@ describe('a task hidden by its tag still occupies its time', () => {
   });
 });
 
-// A repeating project with its switch off (Show its repeating tasks on the
-// calendar): its all-day series leave the calendar's all-day sections, still
-// held by the day, and the filter button does not count them: they are the
-// project's setting, not the device's filter.
-describe("a repeating project's series kept off the calendar", () => {
+// A repeating project set away from each task (its own setting, "On the
+// calendar"): its all-day series leave the calendar's list of tasks, still
+// held by the day. Not shown, the filter button does not count them: they are
+// the project's setting, not the device's filter. One chip a day, they are
+// summed up per date, over the rows the filter leaves.
+describe("a repeating project's series not drawn task by task", () => {
   const cadence = { type: 'daily', startDate: DAY };
-  const chores = { id: 'chores', title: 'Chores', recurrence: cadence, hideSeriesOnCalendar: true };
+  const chores = { id: 'chores', title: 'Chores', recurrence: cadence, seriesOnCalendar: 'hidden' };
   const sweep = { id: 'recurring-s-' + DAY, title: 'Sweep', date: DAY, isAllDay: true, isRecurring: true, recurringTemplateId: 's', projectId: 'chores' };
+  const dust = { id: 'recurring-d-' + DAY, title: 'Dust #deep', date: DAY, isAllDay: true, isRecurring: true, recurringTemplateId: 'd', projectId: 'chores', completed: true };
   const standup = { id: 'recurring-t-' + DAY, title: 'Stand-up', date: DAY, startTime: '09:00', duration: 15, isRecurring: true, recurringTemplateId: 't', projectId: 'chores' };
   const once = row('once', { projectId: 'chores', isAllDay: true, startTime: null });
-  const byDate = { [DAY]: [sweep, standup, once, row('meeting', { startTime: '13:00' })] };
-  const useChoresReads = (over = {}) => useReads({ byDate, selectedTags: [], projects: [...PROJECTS, { ...chores, ...over }] });
+  const byDate = { [DAY]: [sweep, dust, standup, once, row('meeting', { startTime: '13:00' })] };
+  // Its one tagged task shows with its tag selected.
+  const useChoresReads = (over = {}, extra = {}) => useReads({ byDate, selectedTags: ['deep'], projects: [...PROJECTS, { ...chores, ...over }], ...extra });
 
-  it('leaves the all-day occurrence off the calendar, and only it', () => {
-    expect(ids(useChoresReads().getCalendarTasksForDate(at(DAY)))).toEqual([standup.id, 'once', 'meeting']);
-    // Asked without the device's filter, it stays off too: it is not that filter.
-    expect(ids(useChoresReads().getCalendarTasksForDate(at(DAY), false))).toEqual([standup.id, 'once', 'meeting']);
+  it('leaves the all-day occurrences off the calendar, and only them', () => {
+    const hidden = useChoresReads({ seriesOnCalendar: 'hidden' });
+    const summed = useChoresReads({ seriesOnCalendar: 'summary' });
+    for (const reads of [hidden, summed]) {
+      expect(ids(reads.getCalendarTasksForDate(at(DAY)))).toEqual([standup.id, 'once', 'meeting']);
+      // Asked without the device's filter, they stay off too: it is not that filter.
+      expect(ids(reads.getCalendarTasksForDate(at(DAY), false))).toEqual([standup.id, 'once', 'meeting']);
+    }
+    // The switch the setting grew from still hides them.
+    expect(ids(useChoresReads({ seriesOnCalendar: undefined, hideSeriesOnCalendar: true }).getCalendarTasksForDate(at(DAY)))).not.toContain(sweep.id);
   });
 
-  it('shows it with the switch on, and once the project stops repeating', () => {
-    expect(ids(useChoresReads({ hideSeriesOnCalendar: undefined }).getCalendarTasksForDate(at(DAY)))).toContain(sweep.id);
+  it('shows them task by task, and once the project stops repeating', () => {
+    expect(ids(useChoresReads({ seriesOnCalendar: undefined }).getCalendarTasksForDate(at(DAY)))).toContain(sweep.id);
     expect(ids(useChoresReads({ recurrence: undefined }).getCalendarTasksForDate(at(DAY)))).toContain(sweep.id);
+    expect(useChoresReads({ seriesOnCalendar: undefined }).getSeriesSummariesForDate(at(DAY))).toEqual([]);
   });
 
   it('is still in the day the app holds', () => {
     expect(ids(useChoresReads().getTasksForDate(at(DAY)))).toContain(sweep.id);
   });
 
-  it('is not counted on the filter button', () => {
+  it('sums them up per project for one chip a day, and only then', () => {
+    const [summary, ...rest] = useChoresReads({ seriesOnCalendar: 'summary' }).getSeriesSummariesForDate(at(DAY));
+    expect(rest).toEqual([]);
+    expect(summary).toMatchObject({ projectId: 'chores', done: 1, total: 2 });
+    expect(ids(summary.tasks)).toEqual([sweep.id, dust.id]);
+    expect(useChoresReads().getSeriesSummariesForDate(at(DAY))).toEqual([]);
+  });
+
+  it("lists in the chip what the device's filter leaves", () => {
+    const useSummed = (extra) => useChoresReads({ seriesOnCalendar: 'summary' }, extra).getSeriesSummariesForDate(at(DAY));
+    expect(ids(useSummed({ selectedTags: ['other'] })[0].tasks)).toEqual([sweep.id]);
+    expect(useSummed({ hiddenProjects: ['chores'] })).toEqual([]);
+    // Unless asked for the day without it.
+    expect(useChoresReads({ seriesOnCalendar: 'summary' }, { hiddenProjects: ['chores'] }).getSeriesSummariesForDate(at(DAY), false)).toHaveLength(1);
+  });
+
+  it('counts on the filter button what the filter takes out of a chip, never a hidden series', () => {
     expect(useChoresReads().calendarHiddenCount).toBe(0);
-    expect(useReads({ byDate, selectedTags: [], hiddenProjects: ['household', 'chores'], projects: [...PROJECTS, chores] }).calendarHiddenCount).toBe(2);
+    expect(useChoresReads({}, { hiddenProjects: ['household', 'chores'] }).calendarHiddenCount).toBe(2);
+    expect(useChoresReads({ seriesOnCalendar: 'summary' }).calendarHiddenCount).toBe(0);
+    expect(useChoresReads({ seriesOnCalendar: 'summary' }, { hiddenProjects: ['chores'] }).calendarHiddenCount).toBe(4);
   });
 });

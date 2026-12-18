@@ -22,6 +22,7 @@ import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { getHGBarsForDate, isHGSessionReachable } from '../hooks/useHyperGlance.js';
 import { useTranslation } from 'react-i18next';
+import SeriesSummaryChip from './SeriesSummaryChip.jsx';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -779,7 +780,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
     calendarRef, mobileDateHeaderRef, use24HourClock,
     darkMode, cardBg, borderClass, textPrimary, textSecondary,
     formatTime, timeToMinutes, minutesToTime,
-    getTasksForDate, getCalendarTasksForDate, getContinuationsForDate, getTaskCalendarStyle,
+    getTasksForDate, getCalendarTasksForDate, getSeriesSummariesForDate, getContinuationsForDate, getTaskCalendarStyle,
     toggleComplete, postponeTask, moveToInbox, openMobileEditTask,
     setExpandedNotesTaskId,
     pushUndo, playUISound,
@@ -827,6 +828,13 @@ const MobileListView = ({ hideInboxHandle = false }) => {
     readDay(selectedDate).filter(t => t.isAllDay && !t.isExample),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [selectedDate, tasks, expandedRecurringTasks, readDay],
+  );
+
+  // A repeating project set to one chip a day (SeriesSummaryChip).
+  const allDaySeries = useMemo(() =>
+    getSeriesSummariesForDate?.(selectedDate) || [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectedDate, tasks, expandedRecurringTasks, getSeriesSummariesForDate],
   );
 
   const allDayRoutines = useMemo(() =>
@@ -1420,10 +1428,11 @@ const MobileListView = ({ hideInboxHandle = false }) => {
   return (
     <div style={{ WebkitUserSelect: 'none', userSelect: 'none' }}>
       {/* ── All-day section ── */}
-      {(allDayItems.length > 0 || allDayRoutines.length > 0 || listDragItem) && (() => {
+      {(allDayItems.length > 0 || allDaySeries.length > 0 || allDayRoutines.length > 0 || listDragItem) && (() => {
         const VISIBLE = 5;
         const allItems = [
           ...allDayItems.map(t => ({ kind: 'task', data: t })),
+          ...allDaySeries.map(s => ({ kind: 'series', data: s })),
           ...allDayRoutines.map(r => ({ kind: 'routine', data: r })),
         ];
         const visible = allDayExpanded ? allItems : allItems.slice(0, VISIBLE);
@@ -1468,6 +1477,9 @@ const MobileListView = ({ hideInboxHandle = false }) => {
                       />
                     </div>
                   );
+                }
+                if (kind === 'series') {
+                  return <SeriesSummaryChip key={`series-${data.projectId}`} summary={data} />;
                 }
                 // routine
                 const item = { ...data, _kind: 'routine', _routineId: data.id, _completed: routineCompletions[data.id], id: `allday-routine-${data.id}`, title: data.name, isAllDay: true };

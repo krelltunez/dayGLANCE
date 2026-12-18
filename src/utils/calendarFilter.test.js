@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   calendarFilterDates, countHiddenOnDates, hiddenGroupState, isHiddenByProject, liveHiddenProjectIds,
   makeCalendarFilter, passesTagFilter, readHiddenProjects, toggleHiddenGroup, HIDDEN_PROJECTS_KEY,
-  liveSeriesOffProjectIds, isSeriesOffCalendar, withoutSeriesOffCalendar, HIDE_SERIES_FIELD,
+  liveSeriesModes, seriesCalendarModeOf, seriesModeOfTask, isSeriesOffCalendar, withoutSeriesOffCalendar, seriesSummaries,
+  SERIES_HIDDEN, SERIES_SUMMARY,
 } from './calendarFilter.js';
 import { recurringTaskInstance } from './expandRecurringTasks.js';
 
@@ -229,44 +230,80 @@ describe('readHiddenProjects', () => {
   });
 });
 
-// A repeating project's switch (Show its repeating tasks on the calendar):
-// the project's own setting, synced, not the device's filter.
-describe('a repeating project whose series stay off the calendar', () => {
+// A repeating project's own setting for its all-day series on the calendar:
+// each task, one chip a day ('summary') or not shown ('hidden'). The
+// project's setting, synced, not the device's filter.
+describe('a repeating project whose series are not drawn task by task', () => {
   const cadence = { type: 'daily', startDate: '2026-11-01' };
-  const chores = { id: 'chores', title: 'Chores', recurrence: cadence, [HIDE_SERIES_FIELD]: true };
+  const chores = { id: 'chores', title: 'Chores', color: 'bg-emerald-500', recurrence: cadence, seriesOnCalendar: SERIES_HIDDEN };
+  const plants = { id: 'plants', title: 'Plants', color: 'bg-lime-500', recurrence: cadence, seriesOnCalendar: SERIES_SUMMARY };
   const series = { id: 's', title: 'Sweep', projectId: 'chores', isAllDay: true, recurrence: cadence };
   const timedSeries = { id: 't', title: 'Stand-up', projectId: 'chores', startTime: '09:00', duration: 15, recurrence: cadence };
+  const water = { id: 'w', title: 'Water', projectId: 'plants', isAllDay: true, recurrence: cadence };
+  const mist = { id: 'm', title: 'Mist', projectId: 'plants', isAllDay: true, recurrence: cadence, completedDates: [DATE] };
 
-  it('names only an active repeating project with the switch off', () => {
-    expect([...liveSeriesOffProjectIds([chores])]).toEqual(['chores']);
-    expect(liveSeriesOffProjectIds([{ ...chores, [HIDE_SERIES_FIELD]: undefined }]).size).toBe(0);
-    // Its repeat turned off: its series show again.
-    expect(liveSeriesOffProjectIds([{ ...chores, recurrence: undefined }]).size).toBe(0);
-    expect(liveSeriesOffProjectIds([{ ...chores, status: 'archived' }]).size).toBe(0);
-    expect(liveSeriesOffProjectIds([{ ...chores, status: 'completed' }]).size).toBe(0);
-    // Goals and projects off: nothing is left out.
-    expect(liveSeriesOffProjectIds([chores], { enabled: false }).size).toBe(0);
-    expect(liveSeriesOffProjectIds([{ ...chores, id: 7 }]).has('7')).toBe(true);
+  it('reads the mode, and the switch it grew from as hidden', () => {
+    expect(seriesCalendarModeOf(chores)).toBe('hidden');
+    expect(seriesCalendarModeOf(plants)).toBe('summary');
+    expect(seriesCalendarModeOf({ id: 'x' })).toBe('each');
+    expect(seriesCalendarModeOf({ id: 'x', seriesOnCalendar: 'sideways' })).toBe('each');
+    expect(seriesCalendarModeOf({ id: 'x', hideSeriesOnCalendar: true })).toBe('hidden');
+    // The new field speaks over the old one.
+    expect(seriesCalendarModeOf({ id: 'x', hideSeriesOnCalendar: true, seriesOnCalendar: 'summary' })).toBe('summary');
   });
 
-  it("leaves out the project's all-day occurrences, and nothing else", () => {
-    const off = liveSeriesOffProjectIds([chores]);
-    expect(isSeriesOffCalendar(recurringTaskInstance(series, DATE), off)).toBe(true);
+  it('names only active repeating projects set away from each task', () => {
+    expect([...liveSeriesModes([chores, plants])]).toEqual([['chores', 'hidden'], ['plants', 'summary']]);
+    expect(liveSeriesModes([{ ...chores, seriesOnCalendar: undefined }]).size).toBe(0);
+    // Its repeat turned off: its series show again.
+    expect(liveSeriesModes([{ ...chores, recurrence: undefined }]).size).toBe(0);
+    expect(liveSeriesModes([{ ...chores, status: 'archived' }]).size).toBe(0);
+    expect(liveSeriesModes([{ ...plants, status: 'completed' }]).size).toBe(0);
+    // Goals and projects off: nothing is left out.
+    expect(liveSeriesModes([chores], { enabled: false }).size).toBe(0);
+    expect(liveSeriesModes([{ ...chores, id: 7 }]).get('7')).toBe('hidden');
+  });
+
+  it("takes the project's all-day occurrences off the list, and nothing else", () => {
+    const modes = liveSeriesModes([chores, plants]);
+    expect(seriesModeOfTask(recurringTaskInstance(series, DATE), modes)).toBe('hidden');
+    expect(seriesModeOfTask(recurringTaskInstance(water, DATE), modes)).toBe('summary');
+    expect(isSeriesOffCalendar(recurringTaskInstance(water, DATE), modes)).toBe(true);
     // A timed occurrence, a one-off of the project and another project's series show.
-    expect(isSeriesOffCalendar(recurringTaskInstance(timedSeries, DATE), off)).toBe(false);
-    expect(isSeriesOffCalendar(task('once', { projectId: 'chores', isAllDay: true, startTime: null }), off)).toBe(false);
-    expect(isSeriesOffCalendar(recurringTaskInstance({ ...series, projectId: 'work' }, DATE), off)).toBe(false);
-    expect(isSeriesOffCalendar(recurringTaskInstance({ ...series, projectId: undefined }, DATE), off)).toBe(false);
+    expect(isSeriesOffCalendar(recurringTaskInstance(timedSeries, DATE), modes)).toBe(false);
+    expect(isSeriesOffCalendar(task('once', { projectId: 'chores', isAllDay: true, startTime: null }), modes)).toBe(false);
+    expect(isSeriesOffCalendar(recurringTaskInstance({ ...series, projectId: 'work' }, DATE), modes)).toBe(false);
+    expect(isSeriesOffCalendar(recurringTaskInstance({ ...series, projectId: undefined }, DATE), modes)).toBe(false);
     // An occurrence moved to a time is timed, and shows.
     const moved = { ...series, exceptions: { [DATE]: { isAllDay: false, startTime: '08:00' } } };
-    expect(isSeriesOffCalendar(recurringTaskInstance(moved, DATE), off)).toBe(false);
+    expect(isSeriesOffCalendar(recurringTaskInstance(moved, DATE), modes)).toBe(false);
   });
 
-  it('hands back the same list when nothing is left out', () => {
+  it('hands back the same list when nothing is left out, and one mode alone when asked', () => {
+    const modes = liveSeriesModes([chores, plants]);
     const list = [task('a'), recurringTaskInstance(timedSeries, DATE)];
-    expect(withoutSeriesOffCalendar(list, liveSeriesOffProjectIds([chores]))).toBe(list);
+    expect(withoutSeriesOffCalendar(list, modes)).toBe(list);
     expect(withoutSeriesOffCalendar(list)).toBe(list);
-    const withSeries = [...list, recurringTaskInstance(series, DATE)];
-    expect(ids(withoutSeriesOffCalendar(withSeries, liveSeriesOffProjectIds([chores])))).toEqual(ids(list));
+    const full = [...list, recurringTaskInstance(series, DATE), recurringTaskInstance(water, DATE)];
+    expect(ids(withoutSeriesOffCalendar(full, modes))).toEqual(ids(list));
+    expect(ids(withoutSeriesOffCalendar(full, modes, { mode: SERIES_HIDDEN }))).toEqual([...ids(list), 'recurring-w-' + DATE]);
+  });
+
+  it('sums up the summary projects alone, per project, with what is done', () => {
+    const modes = liveSeriesModes([chores, plants]);
+    const day = [recurringTaskInstance(series, DATE), recurringTaskInstance(water, DATE), recurringTaskInstance(mist, DATE), task('a')];
+    const [summary, ...rest] = seriesSummaries(day, modes, [chores, plants]);
+    expect(rest).toEqual([]);
+    expect(summary).toMatchObject({ projectId: 'plants', project: plants, done: 1, total: 2 });
+    expect(ids(summary.tasks)).toEqual(['recurring-w-' + DATE, 'recurring-m-' + DATE]);
+    expect(seriesSummaries(day, liveSeriesModes([chores]), [chores])).toEqual([]);
+    expect(seriesSummaries([task('a')], modes, [plants])).toEqual([]);
+  });
+
+  it('orders the summaries by the project title', () => {
+    const herbs = { ...plants, id: 'herbs', title: 'Herbs' };
+    const modes = liveSeriesModes([plants, herbs]);
+    const day = [recurringTaskInstance(water, DATE), recurringTaskInstance({ ...water, id: 'h', projectId: 'herbs' }, DATE)];
+    expect(seriesSummaries(day, modes, [plants, herbs]).map((s) => s.projectId)).toEqual(['herbs', 'plants']);
   });
 });

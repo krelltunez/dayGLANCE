@@ -1,11 +1,16 @@
-// A repeating project's switch "Show its repeating tasks on the calendar"
-// (utils/calendarFilter.js), in the app: off, the project's all-day series
-// are not drawn in the calendar's all-day sections nor listed in the GLANCE
-// agenda or its Overdue; a repeating project with the switch on still shows
-// its own.
+// A repeating project's setting "On the calendar" (utils/calendarFilter.js),
+// in the app. Three projects repeat daily:
+//   Plants, not shown: its all-day series is drawn nowhere, not in the
+//     calendar's all-day sections, the GLANCE agenda, its Overdue or SCHED;
+//   Herbs, one chip a day: its two series are one chip, "0/2", which lists
+//     them when pressed, kept on screen (SeriesSummaryChip), and nowhere one
+//     by one;
+//   Cat, each task: its series shows as itself.
+// A one-off of the not-shown project stays.
 //
-// What it guards is the wiring in App.jsx (the calendar read, the agenda and
-// the context SCHED reads, Overdue), which the unit tests feed by hand.
+// What it guards is the wiring in App.jsx and in every view (the calendar
+// read, the summaries, the agenda, the context SCHED reads, Overdue), which
+// the unit tests feed by hand, and where the chip's list lands on screen.
 import { expect, test } from '@playwright/test';
 import { VIEWPORTS, openApp, settle } from './app.js';
 
@@ -15,7 +20,8 @@ function seed() {
   const cadence = { type: 'daily', startDate: '2026-06-01' };
   const projects = JSON.parse(localStorage.getItem('day-planner-projects') || '[]');
   projects.unshift(
-    { id: 'psc-off', title: 'Plants', status: 'active', color: 'bg-emerald-500', recurrence: cadence, hideSeriesOnCalendar: true, createdAt: at, updatedAt: at },
+    { id: 'psc-off', title: 'Plants', status: 'active', color: 'bg-emerald-500', recurrence: cadence, seriesOnCalendar: 'hidden', createdAt: at, updatedAt: at },
+    { id: 'psc-sum', title: 'Herbs', status: 'active', color: 'bg-purple-500', recurrence: cadence, seriesOnCalendar: 'summary', createdAt: at, updatedAt: at },
     { id: 'psc-on', title: 'Cat', status: 'active', color: 'bg-amber-500', recurrence: cadence, createdAt: at, updatedAt: at },
   );
   localStorage.setItem('day-planner-projects', JSON.stringify(projects));
@@ -26,10 +32,12 @@ function seed() {
   });
   localStorage.setItem('day-planner-recurring-tasks', JSON.stringify([
     series('psc-water', 'Water the plants', 'psc-off'),
+    series('psc-basil', 'Pinch the basil', 'psc-sum'),
+    series('psc-mint', 'Cut the mint', 'psc-sum'),
     series('psc-feed', 'Feed the cat', 'psc-on'),
   ]));
   const tasks = JSON.parse(localStorage.getItem('day-planner-tasks') || '[]').filter((t) => t.date !== day);
-  // A one-off of the same project, all day: it stays.
+  // A one-off of the not-shown project, all day: it stays.
   tasks.push({ id: 'psc-repot', title: 'Repot the fern', projectId: 'psc-off', date: day, isAllDay: true, startTime: null, duration: 30, color: 'bg-emerald-500', completed: false, notes: '', subtasks: [] });
   localStorage.setItem('day-planner-tasks', JSON.stringify(tasks));
   localStorage.setItem('day-planner-routines-enabled', 'false');
@@ -38,26 +46,82 @@ function seed() {
 const shown = (page, title) => page.evaluate((text) => [...document.querySelectorAll('body *')]
   .some((n) => n.children.length === 0 && n.textContent.trim() === text && n.getClientRects().length > 0), title);
 
+const chips = (page) => page.evaluate(() => [...document.querySelectorAll('[data-series-summary]')]
+  .filter((n) => n.getClientRects().length > 0)
+  .map((n) => ({ id: n.dataset.seriesSummary, text: n.textContent.trim() })));
+
+// `chip`: the view draws one for the summed-up project. GLANCE reports on the
+// day and has none; there the summed-up tasks are simply not listed.
 const CASES = [
-  { name: 'DAY', screen: 'desktop1600', storage: { 'day-planner-default-view': '"day"' } },
-  { name: 'MULTI', screen: 'desktop1600', storage: { 'day-planner-default-view': '"multi"' } },
-  { name: 'phone timeline', screen: 'phone375', storage: { 'day-planner-mobile-default-view': '"grid"' }, tab: 'timeline' },
-  { name: 'phone GLANCE', screen: 'phone375', storage: {}, tab: 'dayglance' },
-  { name: 'phone LIST', screen: 'phone375', storage: { 'day-planner-mobile-default-view': '"list"' }, tab: 'timeline' },
-  { name: 'phone SCHED', screen: 'phone375', storage: { 'day-planner-mobile-default-view': '"sched"' }, tab: 'timeline' },
+  { name: 'DAY', screen: 'desktop1600', storage: { 'day-planner-default-view': '"day"' }, chip: true },
+  { name: 'MULTI', screen: 'desktop1600', storage: { 'day-planner-default-view': '"multi"' }, chip: true },
+  { name: 'WEEK', screen: 'desktop1600', storage: { 'day-planner-default-view': '"week"' }, chip: true, oneOff: false },
+  { name: 'SCHED', screen: 'desktop1600', storage: { 'day-planner-default-view': '"sched"' }, chip: true },
+  { name: 'phone timeline', screen: 'phone375', storage: { 'day-planner-mobile-default-view': '"grid"' }, tab: 'timeline', chip: true },
+  { name: 'phone GLANCE', screen: 'phone375', storage: {}, tab: 'dayglance', chip: false },
+  { name: 'phone LIST', screen: 'phone375', storage: { 'day-planner-mobile-default-view': '"list"' }, tab: 'timeline', chip: true },
+  { name: 'phone SCHED', screen: 'phone375', storage: { 'day-planner-mobile-default-view': '"sched"' }, tab: 'timeline', chip: true },
 ];
 
-for (const { name, screen, storage, tab } of CASES) {
-  test(`a repeating project's series kept off the calendar · ${name}`, async ({ browser }) => {
+for (const { name, screen, storage, tab, chip, oneOff = true } of CASES) {
+  test(`a repeating project's series on the calendar · ${name}`, async ({ browser }) => {
     const { context, page } = await openApp(browser, {
       viewport: VIEWPORTS[screen], now: new Date(2026, 6, 2, 7, 0), storage, after: seed,
     });
     if (tab) await page.locator(`[data-mobile-tab="${tab}"]`).click();
-    await expect.poll(() => shown(page, 'Feed the cat'), { message: 'the other repeating project shows its series' }).toBe(true);
+    if (chip) await expect(page.locator('[data-series-summary="psc-sum"]').first()).toBeVisible();
     await settle(page);
-    expect(await shown(page, 'Repot the fern'), 'a one-off of the project shows').toBe(true);
 
-    expect(await shown(page, 'Water the plants'), 'the series is kept off, today and as overdue').toBe(false);
+    // WEEK's all-day row draws counts, not titles: the chips are its test.
+    if (name !== 'WEEK') expect(await shown(page, 'Feed the cat'), 'a project set to each task shows its series').toBe(true);
+    if (oneOff) expect(await shown(page, 'Repot the fern'), 'a one-off of the project shows').toBe(true);
+    expect(await shown(page, 'Water the plants'), 'a series set to not shown is drawn nowhere, today or as overdue').toBe(false);
+    for (const title of ['Pinch the basil', 'Cut the mint']) {
+      expect(await shown(page, title), `${title} is in its chip, not drawn by itself`).toBe(false);
+    }
+
+    const drawn = await chips(page);
+    if (!chip) {
+      expect(drawn).toEqual([]);
+      await context.close();
+      return;
+    }
+    // One chip a day for the summed-up project (a view of several days has
+    // one on each), none for the others.
+    expect([...new Set(drawn.map((c) => c.id))], 'chips for the summed-up project alone').toEqual(['psc-sum']);
+    expect(drawn.length, 'one a day').toBeLessThanOrEqual(name.includes('SCHED') ? 14 : 7);
+    expect(drawn[0].text).toContain('Herbs');
+    expect(drawn[0].text).toContain('0/2');
+
+    // Pressed, it lists the day's tasks, on screen; ticking one counts it.
+    await page.locator('[data-series-summary="psc-sum"]').first().click();
+    const list = page.locator('[data-series-summary-list="psc-sum"]');
+    await expect(list).toBeVisible();
+    await expect(list.locator('[data-series-summary-row]')).toHaveCount(2);
+    const box = await list.boundingBox();
+    const vp = page.viewportSize();
+    expect(box.x, 'the list is inside the window').toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+    await list.locator('[data-series-summary-row] button').first().click();
+    await expect(page.locator('[data-series-summary="psc-sum"]').first()).toContainText('1/2');
+    await page.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
     await context.close();
   });
 }
+
+test("a repeating project's series on the calendar · MONTH", async ({ browser }) => {
+  const { context, page } = await openApp(browser, {
+    viewport: VIEWPORTS.desktop1600, now: new Date(2026, 6, 2, 7, 0),
+    storage: { 'day-planner-default-view': '"month"' }, after: seed,
+  });
+  // One mark for the summed-up project on its day, none per task.
+  await expect(page.locator('[data-allday-marker="series-psc-sum-2026-07-02"]').first()).toBeAttached();
+  await settle(page);
+  expect(await page.locator('[data-allday-marker="recurring-psc-basil-2026-07-02"]').count()).toBe(0);
+  expect(await page.locator('[data-allday-marker="recurring-psc-water-2026-07-02"]').count()).toBe(0);
+  expect(await page.locator('[data-allday-marker="recurring-psc-feed-2026-07-02"]').count()).toBeGreaterThan(0);
+  await context.close();
+});

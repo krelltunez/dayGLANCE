@@ -9,6 +9,7 @@ import { monthGridDates, monthOf, monthPanelWidth } from '../../utils/monthGrid.
 import { consumeMonthSheetRequest } from '../../utils/dayLink.js';
 import { MONTH_CELL_LAYOUT } from '../../constants/monthView.js';
 import { dateToString } from '../../utils/taskUtils.js';
+import { getProjectColor } from '../../utils/colorUtils.js';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
 
@@ -41,7 +42,8 @@ import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
  * The same sources the other views read: the day's display (scheduled tasks,
  * recurring instances, imported and device calendar events, tag filter
  * applied), the routine strip for the one day routines exist on, and the
- * planner's own deadline accessor (inbox tasks due that day).
+ * planner's own deadline accessor (inbox tasks due that day), and one mark per
+ * repeating project set to one chip a day.
  *
  * The day's display is getDayDisplayForDate, as in DAY and WEEK, so a past
  * day's bars follow the Do (JOBO slice 6, docs/jobo-past-days.md), on every
@@ -49,8 +51,8 @@ import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
  * slice 8 they show the Do as the desktop does.
  */
 export function useMonthItemsForDate() {
-  const { getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate } = useDayPlannerCtx();
-  const { routinesEnabled, todayRoutines, routinesDate, routineCompletions } = useFeaturesCtx();
+  const { getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate, getSeriesSummariesForDate } = useDayPlannerCtx();
+  const { routinesEnabled, todayRoutines, routinesDate, routineCompletions, goals } = useFeaturesCtx();
   const readDay = typeof getDayDisplayForDate === 'function' ? getDayDisplayForDate : getTasksForDate;
   return useMemo(() => (dateStr) => {
     const date = new Date(`${dateStr}T12:00:00`);
@@ -62,8 +64,16 @@ export function useMonthItemsForDate() {
     const deadlines = (getDeadlineTasksForDate?.(dateStr) || []).map((t) => ({
       id: `deadline-${t.id}`, kind: 'deadline', isAllDay: true, completed: !!t.completed, date: dateStr,
     }));
-    return [...tasks, ...routines, ...deadlines];
-  }, [readDay, getDeadlineTasksForDate, routinesEnabled, todayRoutines, routinesDate, routineCompletions]);
+    // A repeating project set to one chip a day is one all-day mark, in its
+    // colour, done once all its tasks of the day are (SeriesSummaryChip).
+    const series = (getSeriesSummariesForDate?.(date) || []).map((summary) => ({
+      id: `series-${summary.projectId}-${dateStr}`, isAllDay: true, date: dateStr,
+      title: summary.project?.title || '',
+      color: getProjectColor(summary.project, (goals || []).find((g) => g.id === summary.project?.goalId)),
+      completed: summary.total > 0 && summary.done === summary.total,
+    }));
+    return [...tasks, ...series, ...routines, ...deadlines];
+  }, [readDay, getDeadlineTasksForDate, getSeriesSummariesForDate, goals, routinesEnabled, todayRoutines, routinesDate, routineCompletions]);
 }
 
 /** The grid range for a month: first to last drawn cell, YYYY-MM-DD. */

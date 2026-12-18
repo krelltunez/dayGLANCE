@@ -97,50 +97,111 @@ export function isHiddenByProject(task, liveHidden = NONE) {
   return liveHidden.has(String(projectId));
 }
 
-// A repeating project's own switch (#2565 follow-up): "Show its repeating
-// tasks on the calendar", off as `project.hideSeriesOnCalendar: true` (absent
-// is on). Off, the project's all-day series are left out of the calendar
-// views, the GLANCE agenda, Overdue and SCHED, and are ticked on the project
-// card. It
-// is the PROJECT's setting, not this device's filter: it travels with the
-// project row to every device, and the filter button does not count it.
-// Like the filter it is display-only: nothing that schedules or measures the
-// day reads it, and an all-day task holds no time anyway.
-export const HIDE_SERIES_FIELD = 'hideSeriesOnCalendar';
+// A repeating project's own setting (#2565 follow-ups): how its all-day series
+// stand on the calendar. `project.seriesOnCalendar` is 'summary' (one chip
+// per project and day, its tasks ticked from the chip's list) or 'hidden'
+// (ticked on the project card alone); absent is each task as its own chip.
+// Either way the occurrences leave the calendar's list of tasks, the GLANCE
+// agenda, Overdue and SCHED's rows. It is the PROJECT's setting, not this
+// device's filter: it travels with the project row to every device, and the
+// filter button does not count it. Like the filter it is display-only:
+// nothing that schedules or measures the day reads it, and an all-day task
+// holds no time anyway.
+export const SERIES_MODE_FIELD = 'seriesOnCalendar';
+export const SERIES_EACH = 'each';
+export const SERIES_SUMMARY = 'summary';
+export const SERIES_HIDDEN = 'hidden';
+// The switch this setting grew from: true was what 'hidden' is now. Still
+// read, so a project saved with it keeps its series off.
+export const LEGACY_HIDE_SERIES_FIELD = 'hideSeriesOnCalendar';
+
+const NO_MODES = new Map();
+
+/** The project's own setting, whatever its state: 'each', 'summary' or 'hidden'. */
+export function seriesCalendarModeOf(project) {
+  const mode = project?.[SERIES_MODE_FIELD];
+  if (mode === SERIES_SUMMARY || mode === SERIES_HIDDEN) return mode;
+  if (project?.[LEGACY_HIDE_SERIES_FIELD] === true) return SERIES_HIDDEN;
+  return SERIES_EACH;
+}
 
 /**
- * The projects whose all-day series are off the calendar: active, still
- * repeating, with the switch off, and Goals & Projects on. A project whose
- * repeat was turned off shows its series again: its form no longer offers
- * the switch, so a setting it cannot show must not hide anything.
+ * The projects whose all-day series are not drawn task by task: active,
+ * still repeating, set to 'summary' or 'hidden', and Goals & Projects on. A
+ * project whose repeat was turned off shows its series again: its form no
+ * longer offers the setting, so a setting it cannot show must not hide
+ * anything.
  *
- * @returns {Set<string>} project ids as strings
+ * @returns {Map<string, 'summary'|'hidden'>} by project id as a string
  */
-export function liveSeriesOffProjectIds(projects = [], { enabled = true } = {}) {
-  if (!enabled || !Array.isArray(projects)) return NONE;
-  const off = new Set();
+export function liveSeriesModes(projects = [], { enabled = true } = {}) {
+  if (!enabled || !Array.isArray(projects)) return NO_MODES;
+  const modes = new Map();
   for (const p of projects) {
-    if (p?.[HIDE_SERIES_FIELD] === true && isActiveProject(p) && projectRecurrenceOf(p)) off.add(String(p.id));
+    const mode = seriesCalendarModeOf(p);
+    if (mode !== SERIES_EACH && isActiveProject(p) && projectRecurrenceOf(p)) modes.set(String(p.id), mode);
   }
-  return off.size ? off : NONE;
+  return modes.size ? modes : NO_MODES;
 }
 
 /**
- * Whether this row is an occurrence of an all-day series in a project whose
- * series are off the calendar. An occurrence given a time of its own (that
- * date's exception) is a timed row, and shows; so do the project's one-offs.
+ * How this row stands: 'summary' or 'hidden' for an occurrence of an all-day
+ * series in such a project, null otherwise. An occurrence given a time of its
+ * own (that date's exception) is a timed row, and shows; so do the project's
+ * one-offs.
  */
-export function isSeriesOffCalendar(task, liveSeriesOff = NONE) {
-  if (!liveSeriesOff.size || !task?.isRecurring || !task.isAllDay) return false;
+export function seriesModeOfTask(task, modes = NO_MODES) {
+  if (!modes.size || !task?.isRecurring || !task.isAllDay) return null;
   const { projectId } = task;
-  return projectId != null && projectId !== '' && liveSeriesOff.has(String(projectId));
+  if (projectId == null || projectId === '') return null;
+  return modes.get(String(projectId)) ?? null;
 }
 
-/** A list without those rows; the list itself when none is left out. */
-export function withoutSeriesOffCalendar(list, liveSeriesOff = NONE) {
-  if (!liveSeriesOff.size) return list;
-  const kept = list.filter((task) => !isSeriesOffCalendar(task, liveSeriesOff));
+/** Whether the row is left out of the calendar's tasks (summed up or hidden). */
+export function isSeriesOffCalendar(task, modes = NO_MODES) {
+  return seriesModeOfTask(task, modes) !== null;
+}
+
+/**
+ * A list without those rows (only those of one mode, given `mode`); the list
+ * itself when none is left out.
+ */
+export function withoutSeriesOffCalendar(list, modes = NO_MODES, { mode } = {}) {
+  if (!modes.size) return list;
+  const kept = list.filter((task) => {
+    const own = seriesModeOfTask(task, modes);
+    return own === null || (mode !== undefined && own !== mode);
+  });
   return kept.length === list.length ? list : kept;
+}
+
+/**
+ * One summary per project set to 'summary' that has an occurrence in the
+ * list: the project, its occurrences in the list's order, and how many are
+ * done. Ordered by the project's title.
+ *
+ * @returns {Array<{projectId: string, project: object, tasks: object[], done: number, total: number}>}
+ */
+export function seriesSummaries(list, modes = NO_MODES, projects = []) {
+  if (!modes.size || !Array.isArray(list)) return [];
+  const byId = new Map();
+  for (const task of list) {
+    if (seriesModeOfTask(task, modes) !== SERIES_SUMMARY) continue;
+    const id = String(task.projectId);
+    if (!byId.has(id)) byId.set(id, []);
+    byId.get(id).push(task);
+  }
+  if (!byId.size) return [];
+  const projectOf = new Map((projects || []).map((p) => [String(p?.id), p]));
+  return [...byId.entries()]
+    .map(([projectId, tasks]) => ({
+      projectId,
+      project: projectOf.get(projectId) || { id: projectId, title: '' },
+      tasks,
+      done: tasks.filter((t) => t.completed).length,
+      total: tasks.length,
+    }))
+    .sort((a, b) => String(a.project.title || '').localeCompare(String(b.project.title || '')));
 }
 
 /**

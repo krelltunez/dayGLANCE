@@ -12,6 +12,7 @@ import MobileJoboHeaderActions from './jobo/MobileJoboHeaderActions.jsx';
 import DayViewAllDaySection from './DayViewAllDaySection.jsx';
 import DaySkippedBlockChip from './DaySkippedBlockChip.jsx';
 import AllDayTaskCard from './AllDayTaskCard.jsx';
+import SeriesSummaryChip from './SeriesSummaryChip.jsx';
 import { WEEK_GUTTER_W } from './WeekView.jsx';
 import { isNativeAndroid, nativeUpdateEvent } from '../native.js';
 import { renderTitle, hasNotesOrSubtasks, isLinkOnlyTask, openNoteAction, NoteIcon, noteActionTarget } from '../utils/textFormatting.jsx';
@@ -73,7 +74,7 @@ const CalendarHeader = () => {
     moveToRecycleBin, moveToInbox,
     setInboxProjectFilter, setInboxPriorityFilter, setHideCompletedInbox,
     setHideProjectTasksInbox, setHideStandaloneTasksInbox,
-    getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate,
+    getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate, getSeriesSummariesForDate,
     getTaskCalendarStyle,
     setTaskRef,
     formatTime, minutesToTime,
@@ -91,6 +92,10 @@ const CalendarHeader = () => {
   // The WEEK and MULTI all-day rows read a past date as it was done (slice
   // 6): an all-day task whose Do was recorded that day steps aside.
   const readDay = getDayDisplayForDate || getTasksForDate;
+  // A repeating project set to one chip a day (SeriesSummaryChip), in WEEK's
+  // and MULTI's all-day rows.
+  const weekSeriesSummaries = (date) => (getSeriesSummariesForDate?.(date) || [])
+    .filter(s => !projectFilter || s.projectId === String(projectFilter));
   const { t } = useTranslation();
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
   const {
@@ -380,7 +385,7 @@ const CalendarHeader = () => {
 {effectiveViewMode === 'day' && <DayViewAllDaySection />}
 
 {/* Week view all-day count chips */}
-{effectiveViewMode === 'week' && (weekViewDates.some(d => readDay(d).some(t => t.isAllDay) || getDeadlineTasksForDate(dateToString(d)).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (
+{effectiveViewMode === 'week' && (weekViewDates.some(d => readDay(d).some(t => t.isAllDay) || getDeadlineTasksForDate(dateToString(d)).length > 0 || weekSeriesSummaries(d).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (
   <div className={`flex border-b ${borderClass} ${cardBg}`}>
     <div
       className={`flex-shrink-0 border-r ${borderClass} flex items-center justify-center`}
@@ -392,6 +397,7 @@ const CalendarHeader = () => {
       const dateStr = dateToString(date);
       const allDayTasks = readDay(date).filter(t => t.isAllDay && (!projectFilter || t.projectId === projectFilter));
       const weekDeadlineTasks = getDeadlineTasksForDate(dateStr).filter(t => !projectFilter || t.projectId === projectFilter);
+      const seriesSummaries = weekSeriesSummaries(date);
       const isDateToday = dateStr === dateToString(new Date());
       return (
         <div
@@ -435,6 +441,9 @@ const CalendarHeader = () => {
               {t('sched.deadlineCount', { count: weekDeadlineTasks.length })}
             </button>
           )}
+          {seriesSummaries.map(summary => (
+            <SeriesSummaryChip key={`series-${summary.projectId}`} summary={summary} compact />
+          ))}
           {routinesEnabled && isDateToday && todayRoutines.filter(r => r.isAllDay).map(routine => (
             <div
               key={`routine-${routine.id}`}
@@ -553,7 +562,7 @@ const CalendarHeader = () => {
 )}
 
 {/* Multi-mode all-day tasks section */}
-{effectiveViewMode === 'multi' && !(isTablet && !isLandscape && (mobileViewMode === 'list' || mobileViewMode === 'sched' || mobileViewMode === 'month')) && (visibleDates.some(date => readDay(date).some(t => t.isAllDay) || getDeadlineTasksForDate(dateToString(date)).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (
+{effectiveViewMode === 'multi' && !(isTablet && !isLandscape && (mobileViewMode === 'list' || mobileViewMode === 'sched' || mobileViewMode === 'month')) && (visibleDates.some(date => readDay(date).some(t => t.isAllDay) || getDeadlineTasksForDate(dateToString(date)).length > 0 || weekSeriesSummaries(date).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (
   <div ref={(el) => { if (isTablet) mobileAllDaySectionRef.current = el; }} className={`flex border-b ${borderClass} ${cardBg}`}>
     <div className={`w-16 flex-shrink-0 px-3 py-2 text-xs font-semibold ${textSecondary} border-r ${borderClass}`}>
       {t('task.allDay')}
@@ -846,6 +855,10 @@ const CalendarHeader = () => {
             </div>
             </div>{/* data-swipe-container / desktop wrapper */}
             </div>
+          ))}
+
+          {weekSeriesSummaries(date).map(summary => (
+            <SeriesSummaryChip key={`series-${summary.projectId}`} summary={summary} className="mr-1 mb-1" />
           ))}
 
           {/* Routine pills in all-day (today only) */}

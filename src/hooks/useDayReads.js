@@ -29,15 +29,25 @@ import { countHiddenOnDates } from '../utils/calendarFilter.js';
  * @param {Record<string, object[]>} deps.tasksByDate  the visible rows by date
  * @param {(list: object[]) => object[]} deps.filterForCalendar  tags and hidden projects
  * @param {(list: object[]) => object[]} [deps.leaveOffCalendar]  the rows a
- *   repeating project's own switch keeps off the calendar (its all-day series,
- *   utils/calendarFilter.js): left out of what the calendar shows, but not
- *   counted as the filter's, being the project's setting and not this device's
+ *   repeating project's own setting keeps from being drawn task by task (its
+ *   all-day series, summed up or hidden, utils/calendarFilter.js): left out of
+ *   what the calendar shows, but not counted as the filter's, being the
+ *   project's setting and not this device's
+ * @param {(list: object[]) => object[]} [deps.leaveHiddenSeries]  the hidden
+ *   ones alone, for the count: a summed-up task the filter hides leaves the
+ *   chip's list, so it is the filter's
+ * @param {(list: object[]) => object[]} [deps.seriesSummariesOf]  a day's rows
+ *   summed up per project set to one chip a day
  * @param {object} deps.routineOccupancy  dayOccupancy's routine state
  * @param {string[]} deps.calendarFilterDateStrs  the dates the view on screen draws
  */
 const KEEP_ALL = (list) => list;
+const NO_SUMMARIES = () => [];
 
-export default function useDayReads({ tasksByDate, filterForCalendar, leaveOffCalendar = KEEP_ALL, routineOccupancy, calendarFilterDateStrs = [] }) {
+export default function useDayReads({
+  tasksByDate, filterForCalendar, leaveOffCalendar = KEEP_ALL, leaveHiddenSeries = KEEP_ALL,
+  seriesSummariesOf = NO_SUMMARIES, routineOccupancy, calendarFilterDateStrs = [],
+}) {
   // A date's tasks as the day HOLDS them: every visible row, no filter. It
   // takes the date alone; there is no filtered variant of it to ask for.
   // Memoized so downstream useCallback/useMemo consumers stay stable; only
@@ -55,14 +65,22 @@ export default function useDayReads({ tasksByDate, filterForCalendar, leaveOffCa
     return applyViewFilter ? filterForCalendar(dayTasks) : dayTasks;
   }, [filterForCalendar, leaveOffCalendar, tasksByDate]);
 
+  // The chips of a date: one per repeating project set to one chip a day, over
+  // the same rows the calendar shows (the filter applies to what each lists).
+  const getSeriesSummariesForDate = useCallback((date, applyViewFilter = true) => {
+    const dayTasks = tasksByDate[dateToString(date)] || [];
+    return seriesSummariesOf(applyViewFilter ? filterForCalendar(dayTasks) : dayTasks);
+  }, [filterForCalendar, seriesSummariesOf, tasksByDate]);
+
   // How many tasks the calendar filter (tags and hidden projects together)
   // leaves off the dates the view on screen draws, for the filter button's
   // count. Over the date-grouped map the views already read, and recomputed
   // only when it, the filter or the dates change.
-  // A project's series kept off the calendar are not the filter's to count.
+  // A project's series it hides are not the filter's to count; a summed-up
+  // one the filter takes out of its chip is.
   const calendarHiddenCount = useMemo(
-    () => countHiddenOnDates(calendarFilterDateStrs, (dateStr) => leaveOffCalendar(tasksByDate[dateStr] || []), filterForCalendar),
-    [calendarFilterDateStrs, tasksByDate, filterForCalendar, leaveOffCalendar],
+    () => countHiddenOnDates(calendarFilterDateStrs, (dateStr) => leaveHiddenSeries(tasksByDate[dateStr] || []), filterForCalendar),
+    [calendarFilterDateStrs, tasksByDate, filterForCalendar, leaveHiddenSeries],
   );
 
   // The previous date's rows, for what they leave on `date` after midnight
@@ -116,7 +134,7 @@ export default function useDayReads({ tasksByDate, filterForCalendar, leaveOffCa
   }, [getTasksForDate, getPrevDayTasks, routineOccupancy]);
 
   return {
-    getTasksForDate, getCalendarTasksForDate, calendarHiddenCount,
+    getTasksForDate, getCalendarTasksForDate, getSeriesSummariesForDate, calendarHiddenCount,
     getPrevDayTasks, computeAvailableSlots, dialFrameSlots,
   };
 }

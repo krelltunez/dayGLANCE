@@ -10,6 +10,7 @@ import { cardTitleTooltip } from '../../utils/cardTitle.js';
 import { formatLocalizedDate } from '../../utils/localeFormatting.js';
 import { DEADLINE_URGENT_TEXT_CLASS, deadlineRelativeLabel } from '../../utils/projectDeadlineStrip.js';
 import ClockTimePicker from '../ClockTimePicker.jsx';
+import SeriesSummaryChip from '../SeriesSummaryChip.jsx';
 
 /**
  * Non-task rows in a SCHED day group: deadline tasks and (today only) routine
@@ -212,3 +213,11 @@ export const SchedRoutinePills = () => {
     </div>
   );
 };
+
+// A repeating project set to one chip a day: its tasks of the day, summed up
+// in one chip each (SeriesSummaryChip), in place of a card per task.
+export const SchedSeriesChips = ({ summaries = [] }) => (summaries.length === 0 ? null : (
+  <div className="flex flex-wrap gap-1" data-sched-series>
+    {summaries.map(summary => <SeriesSummaryChip key={`series-${summary.projectId}`} summary={summary} />)}
+  </div>
+));

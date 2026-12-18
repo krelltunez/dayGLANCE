@@ -12,6 +12,7 @@ import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { useSyncCtx } from '../context/SyncContext.jsx';
 import { useTranslation } from 'react-i18next';
+import SeriesSummaryChip from './SeriesSummaryChip.jsx';
 
 const MAX_ROWS = 2;
 
@@ -458,7 +459,7 @@ const DayViewAllDaySection = () => {
     darkMode,
     borderClass, textSecondary, cardBg,
     dayViewColumns,
-    getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate,
+    getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate, getSeriesSummariesForDate,
     isTablet,
     handleDragStart, handleDragEnd, handleDropOnDateHeader, updateDragAutoScroll,
     dragOverAllDay, setDragOverAllDay, setDragPreviewTime,
@@ -491,10 +492,12 @@ const DayViewAllDaySection = () => {
       .filter(t => t.isAllDay && (!projectFilter || t.projectId === projectFilter))
       .sort((a, b) => allDayOrder(a) - allDayOrder(b)),
     deadlineTasks: getDeadlineTasksForDate(group.dateStr).filter(t => !projectFilter || t.projectId === projectFilter),
+    // A repeating project set to one chip a day (SeriesSummaryChip).
+    seriesSummaries: (getSeriesSummariesForDate?.(group.date) || []).filter(s => !projectFilter || s.projectId === String(projectFilter)),
   }));
 
   const hasAllDayRoutines = routinesEnabled && todayRoutines.some(r => r.isAllDay);
-  if (!groupsWithTasks.some(g => g.tasks.length > 0 || g.deadlineTasks.length > 0) && !hasAllDayRoutines) return null;
+  if (!groupsWithTasks.some(g => g.tasks.length > 0 || g.deadlineTasks.length > 0 || g.seriesSummaries.length > 0) && !hasAllDayRoutines) return null;
 
   return (
     <div className={`border-b ${borderClass} ${cardBg}`} style={{ display: 'grid', gridTemplateColumns: `repeat(${dayViewColumns.length}, 1fr)` }}>
@@ -545,6 +548,15 @@ const DayViewAllDaySection = () => {
                 />
               </div>
             )}
+
+            {group.seriesSummaries.map(summary => (
+              <SeriesSummaryChip
+                key={`series-${summary.projectId}`}
+                summary={summary}
+                compact={collapsed}
+                className={collapsed ? '' : 'mr-1 mb-1'}
+              />
+            ))}
 
             {/* Routine pills (today only) */}
             {routinesEnabled && group.dateStr === todayStr && todayRoutines.filter(r => r.isAllDay).map(routine => (
