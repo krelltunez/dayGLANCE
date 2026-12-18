@@ -1271,12 +1271,18 @@ const MobileListView = ({ hideInboxHandle = false }) => {
   // just when a dedicated now row exists: without one (a block is in progress,
   // so the list STARTS with it — or another day, which starts at its first
   // item), the top of the list already is "now" and 0 is the right target.
+  // So it is while the earlier items are folded away: above the now row
+  // there is only the ALL DAY row and the "Show N earlier" row, which
+  // scrolling to now would tuck under the header. Read through a ref, so
+  // unfolding them does not scroll the list.
+  const showPastRef = useRef(showPast);
+  showPastRef.current = showPast;
   useEffect(() => {
     if (!calendarRef?.current) return;
     const timer = setTimeout(() => {
       const container = calendarRef.current;
       if (!container) return;
-      const nowEl = isToday ? nowRowRef.current : null;
+      const nowEl = isToday && showPastRef.current ? nowRowRef.current : null;
       if (!nowEl) {
         container.scrollTo({ top: 0, behavior: 'auto' });
         return;
