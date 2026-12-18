@@ -18,7 +18,7 @@
 //     the rule stays for any remaining bare `engine.upload()`. See
 //     `verifiedWriteGuard.js` and docs/sync-write-verification.md.
 
-import { createSyncEngine } from '@glance-apps/sync';
+import { createSyncEngine, webdavFetch } from '@glance-apps/sync';
 import { mergeSyncData } from '../mergeSync.js';
 import { nativeHttpRequest } from '../native.js';
 import { createAbsentRemoteSeedGuard } from './absentRemoteSeedGuard.js';
@@ -27,8 +27,10 @@ import {
   REMOTE_UNREADABLE_CODE,
   REMOTE_UNREADABLE_REASON,
   createUnreadableRemoteTracker,
+  describeRemoteBody,
   installUnreadableRemoteGuard,
   isUnreadableRemoteError,
+  readRemoteBody,
 } from './unreadableRemote.js';
 import {
   createVerifiedWriteGuard,
@@ -283,6 +285,25 @@ export const createDayGlanceEngine = (callbacks, { appFolderName = 'GLANCE/daygl
     // Readable, or absent: nothing to replace.
     await engine.download();
     return { outcome: 'not-needed' };
+  };
+
+  /**
+   * What the server sends for the sync file, described for the notice
+   * (#2586): read once more as plain text and classified by
+   * `describeRemoteBody`. Writes nothing and reports nothing; null when sync
+   * is off or the read itself fails.
+   *
+   * @returns {Promise<ReturnType<typeof describeRemoteBody>|null>}
+   */
+  engine.inspectUnreadableRemote = async () => {
+    const cfg = engine.getConfig();
+    const provider = cfg?.enabled ? engine.providers?.[cfg.provider] : null;
+    if (!provider) return null;
+    try {
+      return describeRemoteBody(await readRemoteBody(provider, cfg, webdavFetch(DAYGLANCE_CONFIG)));
+    } catch {
+      return null;
+    }
   };
   return engine;
 };

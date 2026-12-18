@@ -103,6 +103,17 @@ there, so nothing seeds, and it cannot be read, so nothing merges.
   unreadable read are both required, both fresh, and both one-shot. A file that
   reads normally, or is missing, is never replaced by it: that runs an ordinary
   cycle. The empty-payload refusal still applies.
+- **It says what the server sent, and asks before it replaces (#2586).** A
+  user who knew the file was fine (another device had just synced with it)
+  read "damaged" and the button as one tap to destroy the server's copy. Most
+  unreadable reads are not damage: a sign-in page after a password expired, a
+  proxy's error page. So the notice reads the file once more as text
+  (`inspectUnreadableRemote`, which writes nothing) and describes it
+  (`describeRemoteBody`): a web page with its title, JSON that is not a sync
+  file with its field names, a file cut off partway, an empty file, with the
+  size. A cut-off sync file is the user's own data, so of that only the size
+  is shown. The button then asks, and says to check that another device still
+  syncs first.
 - **The desktop read is not served from the HTTP cache.** `proxy-fetch` sends
   `cache: 'no-store'` and a `Cache-Control: no-cache` request header
   (`electron/proxyFetchInit.ts`). A truncated file was served from Chromium's

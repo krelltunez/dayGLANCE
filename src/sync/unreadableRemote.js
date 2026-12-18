@@ -142,3 +142,73 @@ export function installUnreadableRemoteGuard(providers, ...observers) {
   }
   return providers;
 }
+
+// ── What the server sent (#2586) ────────────────────────────────────────────
+// "Damaged" was all the notice could say, and a user who knew the file was
+// fine (another device had just synced with it) read the button beside it as
+// one tap to destroy the server's copy. Most unreadable reads are not a
+// damaged file at all: the server answered with a web page (a sign-in page
+// after a password expired, a proxy's error page) or with JSON that is not a
+// sync file. So when the notice is up, the file is read once more as plain
+// text and described: the kind of thing it is and its size, the title of a
+// page, the field names of a JSON reply. A truncated sync file is the user's
+// own data, so of that only the size is shown, and none of it is logged.
+
+/** Characters of an unrecognised body the notice quotes. */
+export const REMOTE_BODY_EXCERPT_CHARS = 120;
+
+const collapse = (s) => s.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
+const decodeEntities = (s) => s.replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (_, e) => ENTITIES[e]);
+const byteLength = (text) => (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(text).length : text.length);
+const looksLikeHtml = (text, contentType) =>
+  /html/i.test(contentType || '') || /^\s*(<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>])/i.test(text) || /<html[\s>]/i.test(text.slice(0, 2048));
+
+/**
+ * What a read of the sync file got back, in words the notice can show.
+ *
+ * kinds: 'readable' (a sync file after all), 'webPage' (with `title` when it
+ * has one), 'notSyncFile' (JSON, with its top-level `keys`), 'cutOff' (JSON
+ * that ends partway: an upload that was cut off), 'empty', 'httpStatus' (the
+ * read itself was refused, with `status`), 'other' (with an `excerpt`).
+ *
+ * @param {{status?: number, contentType?: string|null, text?: string}} read
+ */
+export function describeRemoteBody({ status = 200, contentType = null, text = '' } = {}) {
+  const body = typeof text === 'string' ? text : '';
+  const bytes = byteLength(body);
+  if (status && (status < 200 || status >= 300)) return { kind: 'httpStatus', status, bytes };
+  if (!body.trim()) return { kind: 'empty', status, bytes };
+  if (looksLikeHtml(body, contentType)) {
+    const match = body.match(/<title[^>]*>([^<]*)<\/title>/i);
+    const title = match ? collapse(decodeEntities(match[1])).slice(0, 80) : '';
+    return { kind: 'webPage', status, bytes, ...(title ? { title } : {}) };
+  }
+  let parsed;
+  let parsedOk = false;
+  try { parsed = JSON.parse(body); parsedOk = true; } catch { /* judged below */ }
+  if (parsedOk) {
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      if (parsed.data) return { kind: 'readable', status, bytes };
+      return { kind: 'notSyncFile', status, bytes, keys: Object.keys(parsed).slice(0, 5) };
+    }
+    return { kind: 'notSyncFile', status, bytes, keys: [] };
+  }
+  if (/^\s*[{[]/.test(body)) return { kind: 'cutOff', status, bytes };
+  return { kind: 'other', status, bytes, excerpt: collapse(body).slice(0, REMOTE_BODY_EXCERPT_CHARS) };
+}
+
+/**
+ * Read the sync file as text, unconditionally, through the transport the
+ * provider's own download uses. A provider may supply `readRaw(cfg)` (tests
+ * do); otherwise its file URL and auth headers go through `transport`
+ * (`webdavFetch(config)` from the package).
+ *
+ * @returns {Promise<{status: number, contentType: string|null, text: string}>}
+ */
+export async function readRemoteBody(provider, cfg, transport) {
+  if (typeof provider?.readRaw === 'function') return provider.readRaw(cfg);
+  const res = await transport('GET', provider.getFileUrl(cfg), provider.getAuthHeaders(cfg));
+  const text = typeof res?.text === 'function' ? await res.text() : '';
+  return { status: res?.status ?? 0, contentType: res?.headers?.get?.('content-type') ?? null, text: text ?? '' };
+}

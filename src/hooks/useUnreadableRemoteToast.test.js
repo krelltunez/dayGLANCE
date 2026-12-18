@@ -64,13 +64,16 @@ describe('where the unreadable state is wired', () => {
 
   it('App offers the replace action through the engine, never a bare upload', () => {
     expect(app).toContain('cloudSyncReplaceRemote: () => cloudSyncEngineRef.current.replaceUnreadableRemote(),');
+    // What the server sent, for the notice (#2586): a read, never a write.
+    expect(app).toContain('cloudSyncInspectRemote: () => cloudSyncEngineRef.current.inspectUnreadableRemote(),');
   });
 
   it('the settings page hands both to the form, which shows the notice', () => {
     const topic = read('../components/settings/topics/useSyncTopic.jsx');
     expect(topic).toContain('cloudSyncRemoteUnreadable={cloudSyncRemoteUnreadable}');
     expect(topic).toContain('cloudSyncReplaceRemote={cloudSyncReplaceRemote}');
+    expect(topic).toContain('cloudSyncInspectRemote={cloudSyncInspectRemote}');
     const form = read('../components/CloudSyncSettingsForm.jsx');
-    expect(form).toMatch(/\{cloudSyncRemoteUnreadable && cloudSyncReplaceRemote && \(\s+<SyncUnreadableRemoteNotice onReplace=\{cloudSyncReplaceRemote\}/);
+    expect(form).toMatch(/\{cloudSyncRemoteUnreadable && cloudSyncReplaceRemote && \(\s+<SyncUnreadableRemoteNotice onReplace=\{cloudSyncReplaceRemote\} onInspect=\{cloudSyncInspectRemote\}/);
   });
 });
