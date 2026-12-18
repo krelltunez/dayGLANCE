@@ -17,6 +17,7 @@ class LauncherSnapshotRowsTest {
          "routines":[{"id":"r1","name":"Stretch","completed":false}],
          "frames":[{"id":"f1:2026-10-19","frameId":"f1","date":"2026-10-19"}],
          "weather":[{"id":"2026-10-19","date":"2026-10-19","unit":"fahrenheit","hours":[{"hour":9,"temp":55,"code":0,"uv":2.3}]}],
+         "seriesGroups":[{"id":"herbs:2026-10-19","projectId":"herbs","date":"2026-10-19","title":"Herbs","colorHex":"#22c55e","mode":"summary","done":1,"total":2,"taskIds":["recurring-water-2026-10-19","recurring-prune-2026-10-19"]}],
          "dayShape":{"dayStartMin":420,"dayStopMin":1350,"sunriseMin":432,"sunsetMin":1104,"use24HourClock":false},
          "handledWrites":[{"clientId":"w-1","taskId":"t1","action":"create"}]}
     """.trimIndent()
@@ -31,6 +32,17 @@ class LauncherSnapshotRowsTest {
         val weather = LauncherSnapshotRows.rows(snapshot, "weather")!!.single()
         assertEquals("2026-10-19", weather.id)
         assertEquals(55, JSONObject(weather.json).getJSONArray("hours").getJSONObject(0).getInt("temp"))
+    }
+
+    @Test
+    fun `a repeating project's day is one seriesGroups row, empty from a web layer that sends none`() {
+        val group = LauncherSnapshotRows.rows(snapshot, "seriesGroups")!!.single()
+        assertEquals("herbs:2026-10-19", group.id)
+        val json = JSONObject(group.json)
+        assertEquals(2, json.getInt("total"))
+        assertEquals("recurring-prune-2026-10-19", json.getJSONArray("taskIds").getString(1))
+        val older = JSONObject(snapshot).apply { remove("seriesGroups") }.toString()
+        assertEquals(0, LauncherSnapshotRows.rows(older, "seriesGroups")!!.size)
     }
 
     @Test

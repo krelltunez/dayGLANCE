@@ -35,6 +35,8 @@ same trigger (every data change while the app runs), and pushes through
               dialLayers: { solar, weather, calendars, routines, frames } },   // the dial's layer toggles (below)
   weather:  [{ id: date, date, unit: "fahrenheit"|"celsius",
                hours: [{ hour, temp, code, uv }] }],      // one row per forecast date, as the dial's ring reads it
+  seriesGroups: [{ id: "<projectId>:<date>", projectId, date, title, colorHex,
+               mode: "summary"|"hidden", done, total, taskIds }],   // a repeating project's day, as one item (below)
   handledWrites: [{ clientId, taskId, action, at }],
   deviceCalendar: { filter, overrides, daysBefore, daysAfter },   // how the provider reads the calendar itself (below)
   carryDeviceEvents: true }                       // headless only: this snapshot could not read the calendar
@@ -115,6 +117,31 @@ against every case, as the Swift dial does with `dayDial.vectors.json`; a
 change to the rule regenerates the file, and the launcher picks up the new
 copy.
 
+**`seriesGroups`** are repeating projects' days (`CLAUDE.md`, "Repeating
+projects"). A project can repeat, and the tasks added to it are all-day series
+on its cadence; set to one chip a day (`mode: "summary"`) or off the calendar
+(`"hidden"`), the app never lists those occurrences one by one. The Day Dial's
+All Day pill, GLANCE's Repeating projects, the widgets and the month widgets
+each show one item per project and day, "Herbs 1/3", in their place. A group
+is that item, built by the same rule (`seriesSummaries` over
+`SERIES_OFF_AGENDA`, then `dialSeriesChips` for the title, wikilinks stripped,
+and the colour, the project's own or its goal's), from the held day: no
+calendar filter, as for the task rows. It is grouped over exactly the task
+rows the snapshot sends, so every such occurrence among them is in one group,
+and every id in `taskIds` is a row in `tasks`, in the series' order. The
+rows stay: the launcher ticks an occurrence by its id as before, and reads
+`completed` from the row. `done` and `total` are counted from the same rows.
+An occurrence moved to a time of its own that day is a timed row and in no
+group; so are a project's one-offs, its timed series, and every series of a
+project set to each task. Groups are ordered by date, then title; none while
+Goals & Projects is off, or for a project archived, completed or no longer
+repeating. What the launcher does with them: in place of the rows, one chip
+per group (the count never cut, the title gives way), and the rows left out
+of its Overdue list and any count of the day's tasks, as the app leaves them
+out. A launcher that reads no `seriesGroups` (or a shell that predates the
+collection, whose provider answers it with no cursor) draws the rows as
+before.
+
 **`inboxCount`** is the number the app's own Inbox badge and dial complication
 show: the Inbox through the user's filters (priority, project, tag, completed,
 standalone) and the multi-user lens, without Bucket List, archived or example
@@ -126,7 +153,7 @@ reads them from the same storage, so both paths send the same number.
 
 `LauncherProvider` (`dayglance-android/.../launcher/`) serves it read-only at
 `content://com.dayglance.app.launcher/<collection>` for `tasks`, `goals`,
-`projects`, `routines`, `frames`, `weather`, `dayShape` (one row) and `meta` (one row:
+`projects`, `routines`, `frames`, `weather`, `seriesGroups`, `dayShape` (one row) and `meta` (one row:
 version, updatedAt, timezone, today, inboxCount, handledWrites). Each cursor has `_id`,
 `id` and `json` columns, the row as JSON. Every push calls `notifyChange` on
 the authority, so a `ContentObserver` registered on any collection URI sees

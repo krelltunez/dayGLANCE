@@ -16,6 +16,8 @@ import { dateToString } from './taskUtils.js';
 import { computeAvailableSlots } from './dayOccupancy.js';
 import { shiftDateStr } from '@glance-apps/agenda-core';
 import { sortProjectsByOrder } from './projectOrder.js';
+import { liveSeriesModes, seriesSummaries, SERIES_OFF_AGENDA } from './calendarFilter.js';
+import { dialSeriesChips } from './dayDial.js';
 
 export const LAUNCHER_SNAPSHOT_VERSION = 1;
 
@@ -107,6 +109,51 @@ function taskRow(t, source) {
   };
 }
 
+/**
+ * A repeating project's day, as one row: the project's all-day occurrences
+ * that day which the app does not draw task by task (its "On the calendar"
+ * setting is one chip a day, `summary`, or not on the calendar, `hidden`;
+ * utils/calendarFilter.js). Built with the rule the app's Day Dial, GLANCE's
+ * Repeating projects and the widgets use (seriesSummaries over
+ * SERIES_OFF_AGENDA, then dialSeriesChips for the title and colour), from the
+ * held day, never the calendar filter: the launcher's rows are not filtered
+ * either.
+ *
+ * Grouped over exactly the task rows this snapshot sends, so every such
+ * occurrence among them is in one group, and every id a group names is a row.
+ * The rows stay in `tasks` (the launcher ticks an occurrence by its id); the
+ * group is how the launcher draws them, in place of the rows one by one.
+ * Ordered by date, then the project's title.
+ */
+function seriesGroupRows(kept, { projects, goals, enabled }) {
+  const modes = liveSeriesModes(projects, { enabled });
+  if (!modes.size) return [];
+  const byDate = new Map();
+  for (const t of kept) {
+    if (!t.date) continue;
+    if (!byDate.has(t.date)) byDate.set(t.date, []);
+    byDate.get(t.date).push(t);
+  }
+  const out = [];
+  for (const date of [...byDate.keys()].sort()) {
+    const summaries = seriesSummaries(byDate.get(date), modes, projects, { include: SERIES_OFF_AGENDA });
+    dialSeriesChips(summaries, goals).forEach((chip, i) => {
+      out.push({
+        id: `${chip.projectId}:${date}`,
+        projectId: chip.projectId,
+        date,
+        title: chip.title,
+        colorHex: chip.colorHex,
+        mode: summaries[i].mode,
+        done: chip.done,
+        total: chip.total,
+        taskIds: chip.tasks.map(t => String(t.id)),
+      });
+    });
+  }
+  return out;
+}
+
 const keep = (t, isVisibleForUser) => t && !t.archived && !t.isExample && isVisibleForUser(t);
 
 /**
@@ -163,12 +210,15 @@ export function buildLauncherSnapshot({
 }) {
   const seen = new Set();
   const rows = [];
+  // The tasks behind the dated rows, for the series groups.
+  const kept = [];
   const push = (t, source) => {
     if (!keep(t, isVisibleForUser)) return;
     const row = taskRow(t, source);
     if (seen.has(row.id)) return;
     seen.add(row.id);
     rows.push(row);
+    if (row.date) kept.push(t);
   };
   const eventDates = [];
   const noon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
@@ -311,6 +361,7 @@ export function buildLauncherSnapshot({
     frames: frameRows,
     dayShape,
     weather: weatherRows,
+    seriesGroups: seriesGroupRows(kept, { projects, goals, enabled: goalsProjectsEnabled }),
     ...(carryDeviceEvents ? { carryDeviceEvents: true } : {}),
     ...(deviceCalendar ? { deviceCalendar: launcherDeviceCalendar(deviceCalendar) } : {}),
     handledWrites: handledWrites.map(h => ({ clientId: h.clientId, taskId: h.taskId ?? null, action: h.action, at: h.at })),

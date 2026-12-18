@@ -524,6 +524,13 @@ shape, its `startDate` the project's anchor). The rules are one pure module,
   same chip from `projectDialSnapshot`'s `done`/`total` (Android
   `DialAllDayItem.count`, iOS `DialAllDayItem.count`).
   `test/layout/dialSeriesChip.layout.js` holds the pill and the sheet.
+- **The launcher snapshot sends the same groups** (`seriesGroups` in
+  `src/utils/launcherSnapshot.js`, both modes, from the held day): one per
+  project and day over exactly the task rows it sends, with the occurrences'
+  ids, which stay in `tasks` so the GLANCElauncher ticks them as before. The
+  Android provider serves the collection. The launcher draws each as one
+  chip and leaves its rows out of Overdue and its counts; with no
+  `seriesGroups` it draws the rows (`docs/launcher-integration.md`).
 - **The Project widget (Android and iOS) draws the project as its card
   does**: the main bar is the card's (duration-weighted, none with nothing
   to measure, `measured`; no "0/0" above a project of series alone,
