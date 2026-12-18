@@ -2164,8 +2164,6 @@
     "seriesSummaryHint": "每天為專案顯示一個標籤，列出當天的任務供勾選。不會出現在 GLANCE 議程或「已逾期」中。",
     "seriesHiddenHint": "它們只會出現在專案卡片上，不會出現在行事曆的全天區域、GLANCE 議程、「已逾期」或 SCHED 中。",
     "seriesSummaryLabel": "{{title}}：已完成 {{done}}/{{total}}",
-    "seriesSummaryTick": "將「{{title}}」標為已完成",
-    "seriesSummaryUntick": "將「{{title}}」標為未完成",
     "quickAddRepeatLabel": "隨專案重複",
     "quickAddRepeats": "重複：{{cadence}}。輕點改為一次性任務",
     "quickAddOnce": "僅此一次。輕點隨專案重複"

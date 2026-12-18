@@ -34,12 +34,17 @@ async function i18n() {
 }
 
 const project = { id: 'p', title: 'Plants', color: 'bg-emerald-500' };
-const water = { id: 'recurring-w-2026-12-18', title: 'Water', isAllDay: true, isRecurring: true, projectId: 'p', completed: false };
+const water = { id: 'recurring-w-2026-12-18', title: 'Water the plants on the windowsill #home', isAllDay: true, isRecurring: true, recurringTemplateId: 'w', projectId: 'p', completed: false, duration: 15 };
 const mist = { id: 'recurring-m-2026-12-18', title: 'Mist', isAllDay: true, isRecurring: true, projectId: 'p', completed: true };
 const summaryOf = (tasks) => ({ projectId: 'p', project, tasks, done: tasks.filter((t) => t.completed).length, total: tasks.length });
 
 async function mount(summary, ctx = {}, features = { goals: [] }) {
-  const value = { darkMode: true, toggleComplete: vi.fn(), openMobileEditTask: vi.fn(), ...ctx };
+  const value = {
+    darkMode: true, toggleComplete: vi.fn(), openMobileEditTask: vi.fn(),
+    formatTime: (x) => x, textSecondary: 'text-gray-300', hoverBg: 'hover:bg-gray-700',
+    recurringTasks: [{ id: 'w', title: 'Water', recurrence: { type: 'daily', interval: 1 } }],
+    ...ctx,
+  };
   let renderer;
   const inst = await i18n();
   await act(async () => {
@@ -58,7 +63,7 @@ async function mount(summary, ctx = {}, features = { goals: [] }) {
 
 const chip = (root) => root.find((n) => n.type === 'button' && n.props['data-series-summary'] === 'p');
 const list = (root) => root.findAll((n) => n.props?.['data-series-summary-list'] === 'p')[0];
-const rows = (root) => root.findAll((n) => n.type === 'li' && n.props['data-series-summary-row']);
+const rows = (root) => root.findAll((n) => n.type === 'div' && n.props['data-series-summary-row']);
 const press = async (root) => {
   await act(async () => { chip(root).props.onClick({ stopPropagation() {}, currentTarget: { getBoundingClientRect: () => ({ left: 20, top: 100, bottom: 124 }) } }); });
 };
@@ -94,10 +99,27 @@ describe('SeriesSummaryChip', () => {
     expect(list(root).props.style).toMatchObject({ top: 128, left: 20 });
     expect(rows(root).map((r) => r.props['data-series-summary-row'])).toEqual([water.id, mist.id]);
     const [box] = rows(root)[0].findAllByType('button');
-    expect(box.props['aria-label']).toBe('Mark “Water” done');
+    expect(box.props['aria-label']).toBe('Mark complete');
     await act(async () => { box.props.onClick(); });
     expect(ctx.toggleComplete).toHaveBeenCalledWith(water.id);
     expect(rows(root)[1].findAllByType('button')[0].props['aria-pressed']).toBe(true);
+  });
+
+  it("draws each task as the project card's row does, its whole title on view", async () => {
+    const { root } = await mount(summaryOf([water, mist]));
+    await press(root);
+    const row = rows(root)[0];
+    // The card's row: the project's colour down the left, its length and the
+    // series' cadence on the right.
+    expect(row.props.style.borderLeft).toBe('2px solid #10b98199');
+    const status = row.find((n) => n.props['data-row-status']);
+    expect(status.findAllByType('span').map((x) => x.children.join(''))).toContain('15m');
+    expect(status.find((n) => n.props['data-row-status-icon']).props.title).toBe('Every day');
+    // Not cut off: a long title runs onto a second line.
+    const title = row.find((n) => n.props['data-row-title']);
+    expect(title.props.className).toContain('break-words');
+    expect(title.props.className).not.toContain('truncate');
+    expect(rows(root)[1].find((n) => n.props['data-row-title']).props.className).toContain('line-through');
   });
 
   it('opens a task in the editor and closes', async () => {
@@ -111,8 +133,8 @@ describe('SeriesSummaryChip', () => {
   it('opens above a chip in the lower half of the screen', async () => {
     const { root } = await mount(summaryOf([water]));
     await act(async () => { chip(root).props.onClick({ stopPropagation() {}, currentTarget: { getBoundingClientRect: () => ({ left: 390, top: 600, bottom: 624 }) } }); });
-    // Kept on screen: 400 wide, a 260 list, 8 from the edge.
-    expect(list(root).props.style).toMatchObject({ bottom: 204, left: 132 });
+    // Kept on screen: 400 wide, a 360 list, 8 from the edge.
+    expect(list(root).props.style).toMatchObject({ bottom: 204, left: 32, width: 360 });
   });
 
   it('closes on Escape and on a press outside it, and when pressed again', async () => {

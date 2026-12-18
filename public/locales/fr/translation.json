@@ -2170,8 +2170,6 @@
     "seriesSummaryHint": "Une puce pour le projet chaque jour, qui liste les tâches du jour à cocher. Ni dans l'agenda GLANCE ni dans « En retard ».",
     "seriesHiddenHint": "Elles n'apparaissent que sur la carte du projet : ni dans les sections « toute la journée » du calendrier, ni dans l'agenda GLANCE, ni dans « En retard », ni dans SCHED.",
     "seriesSummaryLabel": "{{title}} : {{done}} sur {{total}} faites",
-    "seriesSummaryTick": "Marquer « {{title}} » comme faite",
-    "seriesSummaryUntick": "Marquer « {{title}} » comme non faite",
     "quickAddRepeatLabel": "Répéter avec le projet",
     "quickAddRepeats": "Se répète : {{cadence}}. Touchez pour une tâche ponctuelle",
     "quickAddOnce": "Une seule fois. Touchez pour répéter avec le projet"

@@ -27,20 +27,47 @@ import { ROW_CHECK_SLOT, ROW_ICON_BOX, ROW_GRIP_SLOT } from './taskRowSlots.js';
  * is; `notes`, the card's notes button, beside it; and the grip's width.
  */
 const RecurringSeriesRow = ({ template, projectHex, notes = null, reserveGrip = false }) => {
-  const {
-    toggleComplete, openMobileEditTask, getTodayStr, formatTime,
-    textSecondary, hoverBg,
-  } = useDayPlannerCtx();
-  const { t, i18n } = useTranslation();
-
+  const { getTodayStr } = useDayPlannerCtx();
   const todayStr = getTodayStr();
   const dateStr = seriesDate(template, todayStr);
   const { instance, occurs } = seriesInstance(template, dateStr);
   const occursToday = occurs && dateStr === todayStr;
+  return (
+    <SeriesTaskRow
+      instance={instance}
+      recurrence={template.recurrence}
+      projectHex={projectHex}
+      canTick={occursToday}
+      nextDate={occursToday ? null : dateStr}
+      notes={notes}
+      reserveGrip={reserveGrip}
+      data-project-series={template.id}
+    />
+  );
+};
+
+/**
+ * One occurrence of a series as a project card draws it: the row above, and
+ * the list a repeating project's day chip opens (SeriesSummaryChip), so the
+ * two read alike. `canTick` false keeps the checkbox's place empty;
+ * `nextDate` names the day it next occurs; `wrapTitle` lets a long title run
+ * onto a second line where there is no card width to truncate to. Any other
+ * prop (a data attribute) goes on the row.
+ */
+export const SeriesTaskRow = ({
+  instance, recurrence, projectHex, canTick = true, nextDate = null,
+  wrapTitle = false, notes = null, reserveGrip = false, onOpen, ...rest
+}) => {
+  const {
+    toggleComplete, openMobileEditTask, formatTime,
+    textSecondary, hoverBg,
+  } = useDayPlannerCtx();
+  const { t, i18n } = useTranslation();
   const { completed } = instance;
   // Not today: the day it next occurs, beside its length.
-  const nextLabel = occursToday ? null
-    : formatLocalizedDate(new Date(`${dateStr}T12:00:00`), { month: 'short', day: 'numeric' });
+  const nextLabel = nextDate
+    ? formatLocalizedDate(new Date(`${nextDate}T12:00:00`), { month: 'short', day: 'numeric' })
+    : null;
 
   // An all-day series has no start, but it has a length: the time it takes
   // some time that day, which the project's Today bar adds up. Show it, so
@@ -50,21 +77,22 @@ const RecurringSeriesRow = ({ template, projectHex, notes = null, reserveGrip = 
     : instance.startTime
       ? `${formatTime(instance.startTime)}${instance.duration ? ` · ${instance.duration}m` : ''}`
       : null;
-  const cadence = template.recurrence
-    ? getRecurrenceLabel(template.recurrence, t, i18n.resolvedLanguage || i18n.language)
+  const cadence = recurrence
+    ? getRecurrenceLabel(recurrence, t, i18n.resolvedLanguage || i18n.language)
     : t('sched.recurring');
 
   return (
     <div
-      data-project-series={template.id}
-      className={`flex items-center rounded-lg select-none transition-colors ${hoverBg}`}
+      {...rest}
+      className={`flex ${wrapTitle ? 'items-start' : 'items-center'} rounded-lg select-none transition-colors ${hoverBg}`}
       style={{ borderLeft: `2px solid ${projectHex}99` }}
     >
-      {occursToday ? (
+      {canTick ? (
         <button
           onClick={() => toggleComplete(instance.id)}
           className={ROW_CHECK_SLOT}
           aria-label={completed ? t('sched.markIncomplete') : t('sched.markComplete')}
+          aria-pressed={!!completed}
         >
           {completed
             ? <CheckSquare size={12} className="text-green-500" />
@@ -74,15 +102,15 @@ const RecurringSeriesRow = ({ template, projectHex, notes = null, reserveGrip = 
         <span className={ROW_CHECK_SLOT} aria-hidden="true"><span className="w-3 h-3" /></span>
       )}
       <button
-        onClick={() => openMobileEditTask?.(instance, false)}
+        onClick={() => { onOpen?.(); openMobileEditTask?.(instance, false); }}
         className="flex items-center gap-1 flex-1 min-w-0 py-1.5"
       >
-        <span data-row-title className={`text-xs flex-1 min-w-0 truncate text-left ${completed ? `line-through opacity-40 ${textSecondary}` : textSecondary}`}>
+        <span data-row-title className={`text-xs flex-1 min-w-0 text-left ${wrapTitle ? 'break-words' : 'truncate'} ${completed ? `line-through opacity-40 ${textSecondary}` : textSecondary}`}>
           {renderTitle(instance.title)}
         </span>
       </button>
-      <span data-row-status className={`flex items-center flex-shrink-0 text-[10px] ${textSecondary} opacity-60`}>
-        {nextLabel && <span data-row-next={dateStr} className="whitespace-nowrap mr-1.5">{nextLabel}</span>}
+      <span data-row-status className={`flex items-center flex-shrink-0 text-[10px] ${textSecondary} opacity-60 ${wrapTitle ? 'py-1' : ''}`}>
+        {nextLabel && <span data-row-next={nextDate} className="whitespace-nowrap mr-1.5">{nextLabel}</span>}
         {timeLabel && <span className="whitespace-nowrap">{timeLabel}</span>}
         <span
           data-row-status-icon

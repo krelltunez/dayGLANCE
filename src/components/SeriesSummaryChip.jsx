@@ -4,8 +4,8 @@ import { Check, Repeat } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
-import { getProjectColor } from '../utils/colorUtils.js';
-import { renderTitle } from '../utils/textFormatting.jsx';
+import { getProjectColor, TAILWIND_TO_HEX } from '../utils/colorUtils.js';
+import { SeriesTaskRow } from './projects/RecurringSeriesRow.jsx';
 import { stripWikilinks } from '../utils/taskUtils.js';
 
 // One chip for a repeating project's all-day tasks on one day, in place of a
@@ -15,13 +15,15 @@ import { stripWikilinks } from '../utils/taskUtils.js';
 // every one is done it stays, dimmed with a check, so the day reads as done.
 //
 // The list is drawn in a portal, fixed beside the chip, so the all-day strips
-// that clip their overflow do not cut it off.
+// that clip their overflow do not cut it off. Its rows are the project card's
+// (SeriesTaskRow), so a task reads the same in both, with the title let run
+// onto a second line: the list is narrower than a card.
 
-const POPOVER_W = 260;
+const POPOVER_W = 360;
 
 export default function SeriesSummaryChip({ summary, compact = false, className = '' }) {
   const { t } = useTranslation();
-  const { darkMode, toggleComplete, openMobileEditTask } = useDayPlannerCtx() ?? {};
+  const { darkMode, recurringTasks } = useDayPlannerCtx() ?? {};
   const { goals } = useFeaturesCtx() ?? {};
   const [anchor, setAnchor] = useState(null);
   const buttonRef = useRef(null);
@@ -31,6 +33,9 @@ export default function SeriesSummaryChip({ summary, compact = false, className 
   const title = stripWikilinks(project?.title || '');
   // The project's colour as its card has it: its own, else its goal's.
   const color = getProjectColor(project, (goals || []).find((g) => g.id === project?.goalId));
+  const hex = TAILWIND_TO_HEX[color] || '#3b82f6';
+  // A row's cadence, for its repeat icon's label, is its series'.
+  const recurrenceOf = (task) => (recurringTasks || []).find((x) => x.id === task.recurringTemplateId)?.recurrence;
 
   useEffect(() => {
     if (!anchor) return undefined;
@@ -105,29 +110,19 @@ export default function SeriesSummaryChip({ summary, compact = false, className 
             <span className={`text-xs font-semibold truncate flex-1 ${darkMode ? 'text-gray-200' : 'text-stone-800'}`}>{title}</span>
             <span className={`text-xs tabular-nums ${darkMode ? 'text-gray-400' : 'text-stone-500'}`}>{done}/{total}</span>
           </div>
-          <ul className="space-y-0.5">
+          <div className="space-y-0.5">
             {tasks.map((task) => (
-              <li key={task.id} data-series-summary-row={task.id} className={`flex items-center gap-2 rounded-lg px-1 py-1 ${darkMode ? 'hover:bg-gray-700/60' : 'hover:bg-stone-100'}`}>
-                <button
-                  type="button"
-                  aria-label={task.completed ? t('goals.seriesSummaryUntick', { title: stripWikilinks(task.title || '') }) : t('goals.seriesSummaryTick', { title: stripWikilinks(task.title || '') })}
-                  aria-pressed={!!task.completed}
-                  onClick={() => toggleComplete?.(task.id)}
-                  className={`w-4 h-4 rounded border-2 flex-shrink-0 flex items-center justify-center ${task.completed ? `${color} border-transparent text-white` : (darkMode ? 'border-gray-500' : 'border-stone-400')}`}
-                >
-                  {task.completed && <Check size={10} strokeWidth={3} />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setAnchor(null); openMobileEditTask?.(task, false); }}
-                  className={`flex-1 min-w-0 text-left text-sm truncate ${task.completed ? 'line-through opacity-60' : ''} ${darkMode ? 'text-gray-100' : 'text-stone-800'}`}
-                  title={stripWikilinks(task.title || '')}
-                >
-                  {renderTitle(task.title)}
-                </button>
-              </li>
+              <SeriesTaskRow
+                key={task.id}
+                data-series-summary-row={task.id}
+                instance={task}
+                recurrence={recurrenceOf(task)}
+                projectHex={hex}
+                wrapTitle
+                onOpen={() => setAnchor(null)}
+              />
             ))}
-          </ul>
+          </div>
         </div>,
         document.body,
       )}

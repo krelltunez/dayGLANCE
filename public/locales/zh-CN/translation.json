@@ -2164,8 +2164,6 @@
     "seriesSummaryHint": "每天为项目显示一个标签，列出当天的任务供勾选。不会出现在 GLANCE 日程或“逾期”中。",
     "seriesHiddenHint": "它们只出现在项目卡片上，不会出现在日历的全天区域、GLANCE 日程、“逾期”或 SCHED 中。",
     "seriesSummaryLabel": "{{title}}：已完成 {{done}}/{{total}}",
-    "seriesSummaryTick": "将“{{title}}”标为已完成",
-    "seriesSummaryUntick": "将“{{title}}”标为未完成",
     "quickAddRepeatLabel": "随项目重复",
     "quickAddRepeats": "重复：{{cadence}}。轻点改为一次性任务",
     "quickAddOnce": "仅此一次。轻点随项目重复"
