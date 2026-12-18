@@ -2263,6 +2263,8 @@
     "repeatLabel": "Powtarzaj",
     "repeatStart": "Pierwszy dzień",
     "repeatHint": "Zadania dodane do tego projektu powtarzają się w tym rytmie, przez cały dzień. Zmiana przesuwa zadania, które za nim podążają; zadania już tu obecne pozostają bez zmian.",
+    "repeatOnCalendar": "Pokazuj jego powtarzające się zadania w kalendarzu",
+    "repeatOnCalendarHint": "Wyłączone: widać je tylko na karcie projektu, nie w sekcjach całodniowych kalendarza, agendzie GLANCE, „Zaległe” ani SCHED.",
     "quickAddRepeatLabel": "Powtarzaj z projektem",
     "quickAddRepeats": "Powtarza się: {{cadence}}. Dotknij, aby dodać zadanie jednorazowe",
     "quickAddOnce": "Tylko ten raz. Dotknij, aby powtarzać z projektem"

@@ -1,7 +1,7 @@
 import { useMemo, useCallback } from 'react';
 import { dateToString, extractTags } from '../utils/taskUtils.js';
 import { notBucketed } from '../utils/bucketList.js';
-import { liveHiddenProjectIds, makeCalendarFilter, passesTagFilter } from '../utils/calendarFilter.js';
+import { liveHiddenProjectIds, liveSeriesOffProjectIds, makeCalendarFilter, passesTagFilter, withoutSeriesOffCalendar, isSeriesOffCalendar } from '../utils/calendarFilter.js';
 import { liveInboxProjectFilter as liveProjectFilterOf, liveInboxTagFilter as liveTagFilterOf, filterInboxTasks, knownProjectIdsOf } from '../utils/inboxFilter.js';
 
 export default function useComputedViews({
@@ -82,6 +82,22 @@ export default function useComputedViews({
     [selectedTags, liveHiddenProjects],
   );
 
+  // Repeating projects whose all-day series are off the calendar (the
+  // project's own switch, utils/calendarFilter.js liveSeriesOffProjectIds).
+  // Keyed on the ids, as above. Not part of filterForCalendar: it is the
+  // project's setting, not this device's filter, so the filter button does
+  // not count what it leaves out.
+  const liveSeriesOffKey = useMemo(
+    () => [...liveSeriesOffProjectIds(projects, { enabled: goalsProjectsEnabled })].sort().join('\u0000'),
+    [projects, goalsProjectsEnabled],
+  );
+  const liveSeriesOff = useMemo(
+    () => (liveSeriesOffKey ? new Set(liveSeriesOffKey.split('\u0000')) : new Set()),
+    [liveSeriesOffKey],
+  );
+  const leaveOffCalendar = useCallback((list) => withoutSeriesOffCalendar(list, liveSeriesOff), [liveSeriesOff]);
+  const seriesOffCalendar = useCallback((task) => isSeriesOffCalendar(task, liveSeriesOff), [liveSeriesOff]);
+
   // Saved Inbox filters minus stale selections, and the Inbox itself: one
   // filter in utils/inboxFilter.js, shared with the launcher snapshot and the
   // headless refresh so every surface counts the same tasks. The live values
@@ -126,6 +142,7 @@ export default function useComputedViews({
     incompleteTodayTasks,
     filterByTags,
     filterForCalendar,
+    leaveOffCalendar, seriesOffCalendar,
     liveHiddenProjects,
     filteredUnscheduledTasks,
     filteredTodayTasks,

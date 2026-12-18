@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   calendarFilterDates, countHiddenOnDates, hiddenGroupState, isHiddenByProject, liveHiddenProjectIds,
   makeCalendarFilter, passesTagFilter, readHiddenProjects, toggleHiddenGroup, HIDDEN_PROJECTS_KEY,
+  liveSeriesOffProjectIds, isSeriesOffCalendar, withoutSeriesOffCalendar, HIDE_SERIES_FIELD,
 } from './calendarFilter.js';
 import { recurringTaskInstance } from './expandRecurringTasks.js';
 
@@ -225,5 +226,47 @@ describe('readHiddenProjects', () => {
     expect(readHiddenProjects(storage('{oops'))).toEqual([]);
     expect(readHiddenProjects(storage('{"a":1}'))).toEqual([]);
     expect(readHiddenProjects({ getItem: () => { throw new Error('blocked'); } })).toEqual([]);
+  });
+});
+
+// A repeating project's switch (Show its repeating tasks on the calendar):
+// the project's own setting, synced, not the device's filter.
+describe('a repeating project whose series stay off the calendar', () => {
+  const cadence = { type: 'daily', startDate: '2026-11-01' };
+  const chores = { id: 'chores', title: 'Chores', recurrence: cadence, [HIDE_SERIES_FIELD]: true };
+  const series = { id: 's', title: 'Sweep', projectId: 'chores', isAllDay: true, recurrence: cadence };
+  const timedSeries = { id: 't', title: 'Stand-up', projectId: 'chores', startTime: '09:00', duration: 15, recurrence: cadence };
+
+  it('names only an active repeating project with the switch off', () => {
+    expect([...liveSeriesOffProjectIds([chores])]).toEqual(['chores']);
+    expect(liveSeriesOffProjectIds([{ ...chores, [HIDE_SERIES_FIELD]: undefined }]).size).toBe(0);
+    // Its repeat turned off: its series show again.
+    expect(liveSeriesOffProjectIds([{ ...chores, recurrence: undefined }]).size).toBe(0);
+    expect(liveSeriesOffProjectIds([{ ...chores, status: 'archived' }]).size).toBe(0);
+    expect(liveSeriesOffProjectIds([{ ...chores, status: 'completed' }]).size).toBe(0);
+    // Goals and projects off: nothing is left out.
+    expect(liveSeriesOffProjectIds([chores], { enabled: false }).size).toBe(0);
+    expect(liveSeriesOffProjectIds([{ ...chores, id: 7 }]).has('7')).toBe(true);
+  });
+
+  it("leaves out the project's all-day occurrences, and nothing else", () => {
+    const off = liveSeriesOffProjectIds([chores]);
+    expect(isSeriesOffCalendar(recurringTaskInstance(series, DATE), off)).toBe(true);
+    // A timed occurrence, a one-off of the project and another project's series show.
+    expect(isSeriesOffCalendar(recurringTaskInstance(timedSeries, DATE), off)).toBe(false);
+    expect(isSeriesOffCalendar(task('once', { projectId: 'chores', isAllDay: true, startTime: null }), off)).toBe(false);
+    expect(isSeriesOffCalendar(recurringTaskInstance({ ...series, projectId: 'work' }, DATE), off)).toBe(false);
+    expect(isSeriesOffCalendar(recurringTaskInstance({ ...series, projectId: undefined }, DATE), off)).toBe(false);
+    // An occurrence moved to a time is timed, and shows.
+    const moved = { ...series, exceptions: { [DATE]: { isAllDay: false, startTime: '08:00' } } };
+    expect(isSeriesOffCalendar(recurringTaskInstance(moved, DATE), off)).toBe(false);
+  });
+
+  it('hands back the same list when nothing is left out', () => {
+    const list = [task('a'), recurringTaskInstance(timedSeries, DATE)];
+    expect(withoutSeriesOffCalendar(list, liveSeriesOffProjectIds([chores]))).toBe(list);
+    expect(withoutSeriesOffCalendar(list)).toBe(list);
+    const withSeries = [...list, recurringTaskInstance(series, DATE)];
+    expect(ids(withoutSeriesOffCalendar(withSeries, liveSeriesOffProjectIds([chores])))).toEqual(ids(list));
   });
 });

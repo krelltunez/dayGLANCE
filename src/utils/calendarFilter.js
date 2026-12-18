@@ -17,6 +17,7 @@
 
 import { extractTags, dateToString } from './taskUtils.js';
 import { isActiveProject } from './inboxProjectGroups.js';
+import { projectRecurrenceOf } from './repeatingProject.js';
 
 export const HIDDEN_PROJECTS_KEY = 'day-planner-hidden-projects';
 
@@ -94,6 +95,52 @@ export function isHiddenByProject(task, liveHidden = NONE) {
   const { projectId } = task;
   if (projectId == null || projectId === '') return false;
   return liveHidden.has(String(projectId));
+}
+
+// A repeating project's own switch (#2565 follow-up): "Show its repeating
+// tasks on the calendar", off as `project.hideSeriesOnCalendar: true` (absent
+// is on). Off, the project's all-day series are left out of the calendar
+// views, the GLANCE agenda, Overdue and SCHED, and are ticked on the project
+// card. It
+// is the PROJECT's setting, not this device's filter: it travels with the
+// project row to every device, and the filter button does not count it.
+// Like the filter it is display-only: nothing that schedules or measures the
+// day reads it, and an all-day task holds no time anyway.
+export const HIDE_SERIES_FIELD = 'hideSeriesOnCalendar';
+
+/**
+ * The projects whose all-day series are off the calendar: active, still
+ * repeating, with the switch off, and Goals & Projects on. A project whose
+ * repeat was turned off shows its series again: its form no longer offers
+ * the switch, so a setting it cannot show must not hide anything.
+ *
+ * @returns {Set<string>} project ids as strings
+ */
+export function liveSeriesOffProjectIds(projects = [], { enabled = true } = {}) {
+  if (!enabled || !Array.isArray(projects)) return NONE;
+  const off = new Set();
+  for (const p of projects) {
+    if (p?.[HIDE_SERIES_FIELD] === true && isActiveProject(p) && projectRecurrenceOf(p)) off.add(String(p.id));
+  }
+  return off.size ? off : NONE;
+}
+
+/**
+ * Whether this row is an occurrence of an all-day series in a project whose
+ * series are off the calendar. An occurrence given a time of its own (that
+ * date's exception) is a timed row, and shows; so do the project's one-offs.
+ */
+export function isSeriesOffCalendar(task, liveSeriesOff = NONE) {
+  if (!liveSeriesOff.size || !task?.isRecurring || !task.isAllDay) return false;
+  const { projectId } = task;
+  return projectId != null && projectId !== '' && liveSeriesOff.has(String(projectId));
+}
+
+/** A list without those rows; the list itself when none is left out. */
+export function withoutSeriesOffCalendar(list, liveSeriesOff = NONE) {
+  if (!liveSeriesOff.size) return list;
+  const kept = list.filter((task) => !isSeriesOffCalendar(task, liveSeriesOff));
+  return kept.length === list.length ? list : kept;
 }
 
 /**

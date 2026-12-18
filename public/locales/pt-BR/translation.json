@@ -2163,6 +2163,8 @@
     "repeatLabel": "Repetir",
     "repeatStart": "Primeiro dia",
     "repeatHint": "As tarefas adicionadas a este projeto se repetem nesta frequência, o dia todo. Alterá-la move as tarefas que a seguem; as que já estão aqui ficam como estão.",
+    "repeatOnCalendar": "Mostrar suas tarefas repetidas no calendário",
+    "repeatOnCalendarHint": "Desativado, elas aparecem só no cartão do projeto: não nas seções de dia inteiro do calendário, na agenda do GLANCE, em Atrasado nem no SCHED.",
     "quickAddRepeatLabel": "Repetir com o projeto",
     "quickAddRepeats": "Repete: {{cadence}}. Toque para uma tarefa única",
     "quickAddOnce": "Só desta vez. Toque para repetir com o projeto"

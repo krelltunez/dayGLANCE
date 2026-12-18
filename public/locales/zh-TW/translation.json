@@ -2157,6 +2157,8 @@
     "repeatLabel": "重複",
     "repeatStart": "第一天",
     "repeatHint": "新增到此專案的任務依此週期重複，全天。變更週期會移動遵循它的任務；既有任務維持不變。",
+    "repeatOnCalendar": "在行事曆中顯示其重複任務",
+    "repeatOnCalendarHint": "關閉後，它們只會出現在專案卡片上，不會出現在行事曆的全天區域、GLANCE 議程、「已逾期」或 SCHED 中。",
     "quickAddRepeatLabel": "隨專案重複",
     "quickAddRepeats": "重複：{{cadence}}。輕點改為一次性任務",
     "quickAddOnce": "僅此一次。輕點隨專案重複"

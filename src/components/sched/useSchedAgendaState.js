@@ -33,6 +33,10 @@ export default function useSchedAgendaState({ dateRange } = {}) {
   const {
     selectedDate, tasks, unscheduledTasks, expandedRecurringTasks,
     getTasksForDate, getDeadlineTasksForDate,
+    // A repeating project's all-day series it keeps off the calendar
+    // (utils/calendarFilter.js): the project's setting, so SCHED, which has
+    // its own filter and not the calendar's, keeps them off too.
+    seriesOffCalendar,
     setNewTask, setShowAddTask,
     scheduleTaskAtNextSlot,
     currentTime,
@@ -146,7 +150,7 @@ export default function useSchedAgendaState({ dateRange } = {}) {
       // its own filter panel, and the invisible global filter made
       // freshly-tagged tasks vanish from the agenda.
       const dayTasks = getTasksForDate(date)
-        .filter(task => !task.isExample)
+        .filter(task => !task.isExample && !seriesOffCalendar?.(task))
         .sort((a, b) =>
           ((a.isAllDay ? 0 : 1) - (b.isAllDay ? 0 : 1)) ||
           (a.startTime || '').localeCompare(b.startTime || '')
@@ -165,7 +169,7 @@ export default function useSchedAgendaState({ dateRange } = {}) {
     // getTasksForDate reads tasks + expandedRecurringTasks internally;
     // getDeadlineTasksForDate reads unscheduledTasks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [windowDates, tasks, unscheduledTasks, expandedRecurringTasks]);
+  }, [windowDates, tasks, unscheduledTasks, expandedRecurringTasks, seriesOffCalendar]);
 
   // Filter options offered in the UI come from the visible window.
   const { availableColors, availableTags } = useMemo(() => {

@@ -28,10 +28,16 @@ import { countHiddenOnDates } from '../utils/calendarFilter.js';
  * @param {object} deps
  * @param {Record<string, object[]>} deps.tasksByDate  the visible rows by date
  * @param {(list: object[]) => object[]} deps.filterForCalendar  tags and hidden projects
+ * @param {(list: object[]) => object[]} [deps.leaveOffCalendar]  the rows a
+ *   repeating project's own switch keeps off the calendar (its all-day series,
+ *   utils/calendarFilter.js): left out of what the calendar shows, but not
+ *   counted as the filter's, being the project's setting and not this device's
  * @param {object} deps.routineOccupancy  dayOccupancy's routine state
  * @param {string[]} deps.calendarFilterDateStrs  the dates the view on screen draws
  */
-export default function useDayReads({ tasksByDate, filterForCalendar, routineOccupancy, calendarFilterDateStrs = [] }) {
+const KEEP_ALL = (list) => list;
+
+export default function useDayReads({ tasksByDate, filterForCalendar, leaveOffCalendar = KEEP_ALL, routineOccupancy, calendarFilterDateStrs = [] }) {
   // A date's tasks as the day HOLDS them: every visible row, no filter. It
   // takes the date alone; there is no filtered variant of it to ask for.
   // Memoized so downstream useCallback/useMemo consumers stay stable; only
@@ -42,19 +48,21 @@ export default function useDayReads({ tasksByDate, filterForCalendar, routineOcc
   );
 
   // A date's tasks as the CALENDAR shows them: the tag filter and the hidden
-  // projects together. View-only: see above.
+  // projects together, after the series a repeating project keeps off the
+  // calendar. View-only: see above.
   const getCalendarTasksForDate = useCallback((date, applyViewFilter = true) => {
-    const dayTasks = tasksByDate[dateToString(date)] || [];
+    const dayTasks = leaveOffCalendar(tasksByDate[dateToString(date)] || []);
     return applyViewFilter ? filterForCalendar(dayTasks) : dayTasks;
-  }, [filterForCalendar, tasksByDate]);
+  }, [filterForCalendar, leaveOffCalendar, tasksByDate]);
 
   // How many tasks the calendar filter (tags and hidden projects together)
   // leaves off the dates the view on screen draws, for the filter button's
   // count. Over the date-grouped map the views already read, and recomputed
   // only when it, the filter or the dates change.
+  // A project's series kept off the calendar are not the filter's to count.
   const calendarHiddenCount = useMemo(
-    () => countHiddenOnDates(calendarFilterDateStrs, (dateStr) => tasksByDate[dateStr], filterForCalendar),
-    [calendarFilterDateStrs, tasksByDate, filterForCalendar],
+    () => countHiddenOnDates(calendarFilterDateStrs, (dateStr) => leaveOffCalendar(tasksByDate[dateStr] || []), filterForCalendar),
+    [calendarFilterDateStrs, tasksByDate, filterForCalendar, leaveOffCalendar],
   );
 
   // The previous date's rows, for what they leave on `date` after midnight

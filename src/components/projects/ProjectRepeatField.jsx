@@ -14,6 +14,12 @@ import { normalizeProjectRecurrence } from '../../utils/repeatingProject.js';
 // day"), so the two fields can be set in either order. A stored cadence no
 // preset reads (a weekly one on several days, from the task editor's grid) is
 // kept as an option of its own until another is picked.
+//
+// Below it, while the project repeats, the project's own switch "Show its
+// repeating tasks on the calendar" (`showOnCalendar`, stored as
+// project.hideSeriesOnCalendar, utils/calendarFilter.js): off, the series stay
+// on the project card, off the calendar views, the GLANCE agenda, Overdue
+// and SCHED.
 
 const patternOf = (rec) => {
   if (!rec) return null;
@@ -21,7 +27,10 @@ const patternOf = (rec) => {
   return JSON.stringify(normalizeProjectRecurrence({ ...pattern }) || null);
 };
 
-export default function ProjectRepeatField({ value, onChange, todayStr, darkMode, borderClass, textSecondary }) {
+export default function ProjectRepeatField({
+  value, onChange, todayStr, darkMode, borderClass, textSecondary,
+  showOnCalendar = true, onShowOnCalendarChange,
+}) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language || 'en';
   const anchor = value?.startDate || todayStr;
@@ -72,6 +81,20 @@ export default function ProjectRepeatField({ value, onChange, todayStr, darkMode
         </div>
       )}
       {value && <p className={`text-xs ${textSecondary} opacity-60`}>{t('goals.repeatHint')}</p>}
+      {value && onShowOnCalendarChange && (
+        <label className="flex items-start gap-2 mt-1 cursor-pointer" data-project-series-calendar>
+          <input
+            type="checkbox"
+            checked={showOnCalendar}
+            onChange={(e) => onShowOnCalendarChange(e.target.checked)}
+            className="mt-0.5 rounded"
+          />
+          <span className="flex flex-col">
+            <span className={`text-sm ${darkMode ? 'text-gray-100' : 'text-stone-900'}`}>{t('goals.repeatOnCalendar')}</span>
+            <span className={`text-xs ${textSecondary} opacity-60`}>{t('goals.repeatOnCalendarHint')}</span>
+          </span>
+        </label>
+      )}
     </div>
   );
 }
