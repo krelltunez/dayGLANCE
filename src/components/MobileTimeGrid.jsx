@@ -379,6 +379,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
             const isRecurring = typeof task.id === 'string' && task.id.startsWith('recurring-');
             const isImported = task.imported;
             const isCalendarEvent = task.imported && !task.isTaskCalendar;
+            const eventSkipped = isCalendarEvent && !!isEventSkipped?.(task);
             const isPastEvent = isCalendarEvent && isDateToday && (timeToMinutes(task.startTime) + task.duration) <= (new Date().getHours() * 60 + new Date().getMinutes());
             const _nowMin = new Date().getHours() * 60 + new Date().getMinutes();
             const _taskStart = timeToMinutes(task.startTime || '0:00');
@@ -514,8 +515,9 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                 )}
                 <div data-swipe-container className="flex h-full items-start">
                 {/* Protruding drag tab — shown for own tasks, task-calendar items, and native calendar events
-                    (not on an event drawn as a rail, #2554: the strip is narrower than the tab) */}
-                {(!isImported || task.isTaskCalendar || !!task.nativeEventId) && !conflictPos.rail && (
+                    (not on an event drawn as a rail, #2554: the strip is narrower than the tab; nor on
+                    a skipped event: a drag would move its start, which its skip is keyed on) */}
+                {(!isImported || task.isTaskCalendar || !!task.nativeEventId) && !conflictPos.rail && !eventSkipped && (
                   <div
                     data-drag-handle
                     className={`${task.isTaskCalendar ? '' : task.color || ''} rounded-l-lg flex items-center pl-px cursor-grab active:opacity-70 text-white/70 flex-shrink-0 relative`}
@@ -528,9 +530,6 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                     <div className="absolute top-0 left-0 h-full rounded-l-lg border-l border-t border-b border-white/20 pointer-events-none" style={{ width: '12px' }} />
                     <div className="absolute top-0 border-t border-white/20 pointer-events-none" style={{ left: '12px', width: '2px' }} />
                     <GripVertical size={14} />
-                    {/* The tab is drawn outside the card, so a skipped event's
-                        hatch is drawn on it too (#2554), in step with the card's. */}
-                    {isCalendarEvent && <SkippedEventOverlay task={task} tab />}
                   </div>
                 )}
                 <div className={`flex-1 min-w-0 h-full rounded-lg ${expandedTaskMenu === task.id ? 'overflow-visible z-30' : 'overflow-hidden'}`}>

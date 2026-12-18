@@ -268,12 +268,6 @@ body.using-pointer a:focus-visible {
     rgba(17, 24, 39, 0.42) 6px 12px
   );
 }
-/* The drag tab's hatch: one image larger than the tab, placed by
-   SkippedEventOverlay so its stripes run on from the card's. */
-.skipped-event-overlay.skipped-event-overlay--tab {
-  background-size: 64px 64px;
-  background-repeat: no-repeat;
-}
 /* On a card in the page's own colour (SCHED), stripes of grey. */
 .skipped-event-overlay.skipped-event-overlay--neutral {
   background: repeating-linear-gradient(

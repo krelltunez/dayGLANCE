@@ -443,11 +443,13 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
   through the merge; per key the newer stamp wins, a skip on a tie. Every
   merge and write prunes at one fixed window (`SKIPPED_EVENT_RETENTION_DAYS`).
 - **Every view that draws the event draws the skip** with
-  `SkippedEventOverlay` (hatched, struck through): the timelines and their
-  drag tab, WEEK, the phone's LIST and SCHED (`neutral`, grey stripes on a
+  `SkippedEventOverlay` (hatched, struck through): the timelines, WEEK, the
+  phone's LIST and SCHED (`neutral`, grey stripes on a
   card in the page's colour). LIST counts its time as free, as it does a
   frame's, and neither LIST nor SCHED shows it running or next.
-  `test/layout/skippedEvent.layout.js` measures each.
+  `test/layout/skippedEvent.layout.js` measures each. On the timelines a
+  skipped event has no drag tab: a drag would move its start, which the key
+  holds, and the skip would be lost.
 
 # Repeating projects
 
