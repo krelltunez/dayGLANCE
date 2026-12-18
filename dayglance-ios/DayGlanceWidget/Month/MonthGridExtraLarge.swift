@@ -90,9 +90,10 @@ struct MonthDayPanel: View {
         .staleDimmed(state?.freshness ?? .unknown)
     }
 
-    /// "All day", "Due", or Up Next's "9:30AM · 15m".
+    /// "All day", "Due", a repeating project's "1/3", or Up Next's "9:30AM · 15m".
     private func timeText(_ row: MonthAgendaRow) -> String? {
         switch row.k {
+        case "p": return row.countText
         case "a": return String(localized: "All day")
         case "l": return String(localized: "Due")
         default:

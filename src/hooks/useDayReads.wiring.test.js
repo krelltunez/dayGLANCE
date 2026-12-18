@@ -74,6 +74,11 @@ describe('App reads the calendar filter nowhere else', () => {
     // The dial widgets' All Day chip per repeating project, as the in-app dial's.
     /^\s*\(dayTasks\) => dialSeriesChips\(seriesSummariesOf\(dayTasks, \{ include: SERIES_OFF_AGENDA \}\), goals\),$/,
     /^\s*\[seriesSummariesOf, goals\],$/,
+    // The month widgets' all-day colours and agenda: the same per-project rows,
+    // in place of the occurrences (widgetMonthWindow.js), from the day as it holds.
+    /^\s*seriesOff: seriesOffCalendar,$/,
+    /^\s*const summaries = seriesSummariesOf\(dayTasks, \{ include: SERIES_OFF_AGENDA \}\);$/,
+    /^\s*seriesOffCalendar, seriesSummariesOf, goals,$/,
     // The past-day display and the continuations, for the views.
     /^\s*const getDayDisplayForDate = useCallback\(\(date, applyTagFilter = true\) => pastDayDisplay\(\{$/,
     /^\s*dayTasks: getCalendarTasksForDate\(date, applyTagFilter\),$/,

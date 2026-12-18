@@ -178,6 +178,8 @@ object MonthAgendaContent {
     const val BADGE_DUE = "DUE"
     const val SECTION_ALL_DAY = "ALL DAY"
     const val SECTION_SCHEDULED = "SCHEDULED"
+    /** The Today widget's key for the same list (its step 6.5). */
+    const val SECTION_REPEATING = "REPEATING PROJECTS"
 
     /**
      * Today reads the Today widget's list; every other day the window's rows.
@@ -194,7 +196,9 @@ object MonthAgendaContent {
      * ALL DAY (section, then its items badged ALL DAY), deadlines (badged DUE —
      * the Today widget's "DUE TODAY" would be false on another day), then
      * SCHEDULED (section, then timed rows with the Today widget's time line).
-     * Completed rows stay, flagged. Routines never appear: the payload has
+     * Then REPEATING PROJECTS, where the Today widget puts it: one row per
+     * repeating project whose series the day sums up, badged with what is
+     * done ("1/3"). Completed rows stay, flagged. Routines never appear: the payload has
      * them for today only, and today is not read from here. The payload's
      * order within each group is kept (start time for timed rows).
      */
@@ -216,6 +220,11 @@ object MonthAgendaContent {
         if (timed.isNotEmpty()) {
             out += MonthAgendaLine.Section(SECTION_SCHEDULED)
             timed.forEach { out += item(it, "", timeLine(it.s!!, it.d ?: 0.0, use24Hour, locale)) }
+        }
+        val repeating = rows.filter { it.isRepeatingProject }
+        if (repeating.isNotEmpty()) {
+            out += MonthAgendaLine.Section(SECTION_REPEATING)
+            repeating.forEach { out += item(it, it.countText.orEmpty(), "") }
         }
         if (more > 0) out += MonthAgendaLine.More(more)
         if (out.isEmpty()) out += MonthAgendaLine.Nothing

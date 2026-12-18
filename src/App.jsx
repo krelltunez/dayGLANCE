@@ -6633,10 +6633,20 @@ const DayPlanner = () => {
       displayForDate: (dateStr, dayTasks) => pastDayDisplay({
         dateStr, todayStr: widgetTodayKey, dayTasks, index: pastDayIndex, isVisibleForUser,
       }),
+      // A repeating project's series, summed up as every other view sums it:
+      // its occurrences leave the all-day colours and the agenda, and each
+      // project is one row with what is done (the dial's and GLANCE's
+      // summaries, as the day holds them).
+      seriesOff: seriesOffCalendar,
+      seriesForDay: (dayTasks) => {
+        const summaries = seriesSummariesOf(dayTasks, { include: SERIES_OFF_AGENDA });
+        return dialSeriesChips(summaries, goals).map((chip, i) => ({ ...chip, mode: summaries[i].mode }));
+      },
     });
   }, [
     dataLoaded, widgetTodayKey, weekStartDay, widgetTasksForDate, unscheduledTasks, isVisibleForUser,
     routinesEnabled, routinesDate, todayRoutines, routineCompletions, pastDayIndex,
+    seriesOffCalendar, seriesSummariesOf, goals,
   ]);
 
   // ── GLANCElauncher snapshot ──────────────────────────────────────────────

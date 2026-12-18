@@ -107,12 +107,19 @@ data class MonthAgendaRow(
     val s: Double? = null,
     val d: Double? = null,
     /** Kind: null a timed task or event, "r" a routine (today only), "a" an
-     *  all-day item, "l" a deadline. */
+     *  all-day item, "l" a deadline, "p" a repeating project's series for the
+     *  day, summed up (widgetMonthWindow.js). */
     val k: String? = null,
     /** 1 when completed. */
     val x: Int? = null,
+    /** A "p" row's occurrences done, of [m]. */
+    val n: Int? = null,
+    val m: Int? = null,
 ) {
     val isCompleted: Boolean get() = x == 1
+    val isRepeatingProject: Boolean get() = k == "p"
+    /** "1/3" for a "p" row, the count it is drawn with; null otherwise. */
+    val countText: String? get() = if (isRepeatingProject) "${n ?: 0}/${m ?: 0}" else null
 }
 
 data class MonthWindowPayload(
@@ -191,6 +198,8 @@ object MonthWindowStore {
                 d = num("d"),
                 k = row.opt("k") as? String,
                 x = (row.opt("x") as? Number)?.toInt(),
+                n = (row.opt("n") as? Number)?.toInt(),
+                m = (row.opt("m") as? Number)?.toInt(),
             )
         }
         return rows

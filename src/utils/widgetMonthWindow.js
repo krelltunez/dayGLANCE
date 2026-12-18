@@ -55,6 +55,19 @@
 // the widgets draw striped as the app does. Only the bars read it; the
 // agenda's words stay the day as it holds. Today and later draw the plan.
 //
+// ── A repeating project's series ─────────────────────────────────────────
+// A repeating project set to one chip a day, or not on the calendar, has its
+// all-day series summed up per project everywhere else: the app's MONTH
+// draws one mark, SCHED and the day widget one row with what is done. So
+// here too: those occurrences (the caller's `seriesOff`) are left out of the
+// all-day colours and the agenda, and each project is one agenda row,
+// `k: 'p'` with `n` done of `m`, first in the list as SCHED puts its pill
+// under the date (the caller's `seriesForDay`: GLANCE's and the dial's
+// summaries, every series the agenda leaves out). A project summed up in a
+// chip adds its colour to `allDay` while any of it is open, as MONTH marks
+// it; a project not on the calendar adds none. A renderer that does not know
+// `k: 'p'` leaves the row out or draws its title alone.
+//
 // ── What is not a bar ──────────────────────────────────────────────────────
 // All-day items and deadlines have no time, so they cannot be placed on a
 // time axis; they get two per-day arrays of hex colors, `allDay` and
@@ -166,8 +179,12 @@ const agendaTitle = (title) => {
  * SCHED draws them, not dropped. Order: all-day, deadlines, then the timed
  * rows by start. At most WIDGET_AGENDA_MAX_ROWS; `more` counts the rest.
  */
-function buildAgenda(dayTasks, deadlineTasks, routines) {
+function buildAgenda(dayTasks, deadlineTasks, routines, series = []) {
   const rows = [];
+  for (const p of series || []) {
+    if (!p || !(p.total > 0)) continue;
+    rows.push({ t: agendaTitle(p.title), c: p.colorHex, k: 'p', n: p.done, m: p.total, ...(p.done >= p.total ? { x: 1 } : {}) });
+  }
   const live = (dayTasks || []).filter(t => t && !t.isExample);
   for (const t of live.filter(t => t.isAllDay)) {
     rows.push({ t: agendaTitle(t.title), c: taskColorToHex(t.color, t.nativeCalendarColor), k: 'a', ...(t.completed ? { x: 1 } : {}) });
@@ -200,6 +217,10 @@ function buildAgenda(dayTasks, deadlineTasks, routines) {
  *                           today only (the caller applies the date guard).
  * @param opts.prevRoutines  Routines of the day before (yesterday's are gone
  *                           by construction, so normally empty).
+ * @param opts.seriesOff     (task) => true for an occurrence of a repeating
+ *                           project's series summed up or not on the calendar.
+ * @param opts.series        The day's repeating-project rows, one per project:
+ *                           {title, colorHex, done, total, mode}.
  * @param opts.shownTasks    What the day's bars draw, when it differs from
  *                           dayTasks: a past day's display (recorded Do).
  * @param opts.prevShownTasks The same for the day before, for the carry.
@@ -210,6 +231,7 @@ function buildAgenda(dayTasks, deadlineTasks, routines) {
 export function buildMonthDay({
   dateStr, dayTasks = [], prevDayTasks = [], deadlineTasks = [], routines = [], prevRoutines = [],
   shownTasks = dayTasks, prevShownTasks = prevDayTasks,
+  seriesOff = () => false, series = [],
 }) {
   const raw = [];
   // Carry-in first: the part of yesterday's late blocks that falls today.
@@ -234,14 +256,18 @@ export function buildMonthDay({
   for (const { s, d, c } of raw.filter((b) => b.kind === 'r')) bars.push({ s, d, c, k: 'r' });
   bars.sort((a, b) => a.s - b.s || b.d - a.d || (a.l || 0) - (b.l || 0));
 
-  const allDay = (dayTasks || [])
-    .filter(t => t && !t.isExample && t.isAllDay && !t.completed)
+  const listed = (dayTasks || []).filter(t => t && !seriesOff(t));
+  const allDay = listed
+    .filter(t => !t.isExample && t.isAllDay && !t.completed)
     .map(t => taskColorToHex(t.color, t.nativeCalendarColor));
+  for (const p of series || []) {
+    if (p?.mode === 'summary' && p.done < p.total) allDay.push(p.colorHex);
+  }
   const deadlines = (deadlineTasks || [])
     .filter(t => t && !t.isExample && !t.completed)
     .map(t => taskColorToHex(t.color, t.nativeCalendarColor));
 
-  const { agenda, more } = buildAgenda(dayTasks, deadlineTasks, routines);
+  const { agenda, more } = buildAgenda(listed, deadlineTasks, routines, series);
   return { date: dateStr, bars, ...(barsHidden ? { barsHidden } : {}), allDay, deadlines, agenda, agendaMore: more };
 }
 
@@ -256,6 +282,10 @@ export function buildMonthDay({
  * @param opts.deadlinesForDate (dateStr) => inbox tasks due that day.
  * @param opts.routinesForDate  (dateStr) => placed routines for the day;
  *                            the caller returns [] for any day but today.
+ * @param opts.seriesOff     (task) => an occurrence summed up or not on the
+ *                            calendar (a repeating project's series).
+ * @param opts.seriesForDay   (dayTasks) => the day's repeating-project rows,
+ *                            {title, colorHex, done, total, mode}.
  * @param opts.displayForDate (dateStr, dayTasks) => what the day's bars
  *                            draw: a past day's display with JOBO on
  *                            (pastDayDisplay), else dayTasks unchanged.
@@ -265,6 +295,7 @@ export function buildWidgetMonthWindow({
   today, weekStartDay = 0,
   tasksForDate = () => [], deadlinesForDate = () => [], routinesForDate = () => [],
   displayForDate = (dateStr, dayTasks) => dayTasks,
+  seriesOff = () => false, seriesForDay = () => [],
 }) {
   const dates = monthWindowDates(today, weekStartDay);
   const first = dates[0];
@@ -280,6 +311,7 @@ export function buildWidgetMonthWindow({
     const day = buildMonthDay({
       dateStr, dayTasks, prevDayTasks: prevTasks, shownTasks, prevShownTasks: prevShown,
       deadlineTasks: deadlinesForDate(dateStr), routines, prevRoutines,
+      seriesOff, series: seriesForDay(dayTasks),
     });
     prevTasks = dayTasks;
     prevShown = shownTasks;
