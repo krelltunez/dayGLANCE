@@ -62,6 +62,8 @@ struct MonthWindowDay: Decodable, Equatable {
     /// Start-sorted, already clipped at midnight (an overnight block's
     /// remainder opens the next day at 0).
     var bars: [MonthWindowBar]
+    /// Bars past the three lanes, not sent: drawn as `+N`.
+    var barsHidden: Int
     /// One hex per all-day item / deadline. Only presence is drawn here.
     var allDay: [String]
     var deadlines: [String]
@@ -71,22 +73,24 @@ struct MonthWindowDay: Decodable, Equatable {
     /// Rows beyond the 12 carried.
     var agendaMore: Int
 
-    init(date: String, bars: [MonthWindowBar] = [], allDay: [String] = [], deadlines: [String] = [],
+    init(date: String, bars: [MonthWindowBar] = [], barsHidden: Int = 0, allDay: [String] = [], deadlines: [String] = [],
          agenda: [MonthAgendaRow] = [], agendaMore: Int = 0) {
         self.date = date
         self.bars = bars
+        self.barsHidden = barsHidden
         self.allDay = allDay
         self.deadlines = deadlines
         self.agenda = agenda
         self.agendaMore = agendaMore
     }
 
-    private enum CodingKeys: String, CodingKey { case date, bars, allDay, deadlines, agenda, agendaMore }
+    private enum CodingKeys: String, CodingKey { case date, bars, barsHidden, allDay, deadlines, agenda, agendaMore }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         date = try c.decode(String.self, forKey: .date)
         bars = (try? c.decodeIfPresent([MonthWindowBar].self, forKey: .bars)) ?? []
+        barsHidden = max(0, (try? c.decodeIfPresent(Int.self, forKey: .barsHidden)) ?? 0)
         allDay = (try? c.decodeIfPresent([String].self, forKey: .allDay)) ?? []
         deadlines = (try? c.decodeIfPresent([String].self, forKey: .deadlines)) ?? []
         agenda = (try? c.decodeIfPresent([MonthAgendaRow].self, forKey: .agenda)) ?? []
@@ -120,6 +124,33 @@ struct MonthWindowBar: Decodable, Equatable {
     var d: Double
     /// Resolved hex colour.
     var c: String
+    /// Lane and the lanes its overlap needs: placed in the app's code
+    /// (widgetMonthWindow.js, the app month cell's packing), 0 of 1 when absent.
+    var l: Int = 0
+    var n: Int = 1
+    /// "r" a routine: a thin rule at its start, in no lane and never counted.
+    var k: String?
+
+    var isRoutine: Bool { k == "r" }
+
+    init(s: Double, d: Double, c: String, l: Int = 0, n: Int = 1, k: String? = nil) {
+        self.s = s; self.d = d; self.c = c; self.l = l; self.n = n; self.k = k
+    }
+
+    private enum CodingKeys: String, CodingKey { case s, d, c, l, n, k }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        s = try c.decode(Double.self, forKey: .s)
+        d = try c.decode(Double.self, forKey: .d)
+        self.c = try c.decode(String.self, forKey: .c)
+        // A lane past the count it claims would draw outside the cell: lane 0 of 1.
+        let lanes = min(max((try? c.decodeIfPresent(Int.self, forKey: .n)) ?? 1, 1), MonthGrid.maxLanes)
+        let lane = (try? c.decodeIfPresent(Int.self, forKey: .l)) ?? 0
+        n = lanes
+        l = (0..<lanes).contains(lane) ? lane : 0
+        k = try? c.decodeIfPresent(String.self, forKey: .k)
+    }
 }
 
 enum MonthWindowStore {
@@ -157,7 +188,11 @@ enum MonthGrid {
     static let windowEndMinutes: Double = 21 * 60
 
     /// Bars drawn per day; the rest are reported as `+N`.
-    static let barCap = 4
+    /// Lanes across a cell, as in the app's month cell (MONTH_CELL_MAX_LANES):
+    /// the payload sends no more, and counts the rest as `barsHidden`.
+    static let maxLanes = 3
+    /// The gap between side-by-side lanes (MONTH_CELL_LAYOUT.laneGap).
+    static let laneGap: CGFloat = 1
 
     /// A bar never draws thinner than this, in points. The in-app cell's 4px
     /// minimum (MONTH_CELL_LAYOUT.minBandHeight) is ~4.4% of a ~90px phone
@@ -221,7 +256,30 @@ struct MonthBarFrame: Equatable {
     var height: CGFloat
 }
 
+/// A bar's lane, in points from the track's leading edge.
+struct MonthLaneSpan: Equatable {
+    var x: CGFloat
+    var width: CGFloat
+}
+
 extension MonthGrid {
+    /// A bar's horizontal span in a track `trackWidth` wide: its lane of the
+    /// `n` its overlap needs, as the app's month cell divides the width
+    /// (monthCellLayout.js). A bar alone in its time spans it all.
+    static func laneSpan(_ bar: MonthWindowBar, trackWidth: CGFloat, gap: CGFloat = laneGap) -> MonthLaneSpan {
+        let n = min(max(bar.n, 1), maxLanes)
+        let lane = min(max(bar.l, 0), n - 1)
+        let width = max(0, (trackWidth - gap * CGFloat(n - 1)) / CGFloat(n))
+        return MonthLaneSpan(x: CGFloat(lane) * (width + gap), width: width)
+    }
+
+    /// A routine's rule: its start's height in the track, clamped to the window.
+    static func ruleY(_ bar: MonthWindowBar, trackHeight: CGFloat) -> CGFloat {
+        let span = windowEndMinutes - windowStartMinutes
+        let start = min(max(bar.s, windowStartMinutes), windowEndMinutes)
+        return CGFloat((start - windowStartMinutes) / span) * max(0, trackHeight)
+    }
+
     /// A bar's vertical frame in a track `trackHeight` tall. The item is
     /// clipped to the hour window first, so one that starts before 7:00 or
     /// ends after 21:00 keeps its in-window part; one wholly outside clamps to
@@ -255,15 +313,17 @@ struct MonthGridCell: Equatable {
     let isWindowFirst: Bool
     /// Anything in `allDay` or `deadlines`: one pip whatever the count or kind.
     let hasPip: Bool
-    /// At most `MonthGrid.barCap`, earliest first.
+    /// The day's bars in their lanes, earliest first; no routine.
     let bars: [MonthWindowBar]
-    /// Bars beyond the cap, drawn as `+N`.
+    /// Bars past the three lanes, drawn as `+N`.
     let overflow: Int
     /// Every bar the day has, for the accessibility count.
     let totalBars: Int
     /// The day's agenda rows and how many more there are (extra-large only).
     var agenda: [MonthAgendaRow] = []
     var agendaMore: Int = 0
+    /// Today's placed routines: thin rules behind the bars, as the app draws them.
+    var routines: [MonthWindowBar] = []
 
     /// Bold weight: the first of a month and the grid's first day.
     var isBold: Bool { isFirstOfMonth || isWindowFirst }
@@ -280,7 +340,9 @@ struct MonthGridCell: Equatable {
         style.calendar = calendar
         style.timeZone = calendar.timeZone
         let label = parsed.map { $0.formatted(style.locale(locale)) } ?? String(dom)
-        let shown = Array(day.bars.sorted { $0.s < $1.s }.prefix(MonthGrid.barCap))
+        let sorted = day.bars.sorted { a, b in
+            a.s != b.s ? a.s < b.s : a.d != b.d ? a.d > b.d : a.l < b.l
+        }
         return MonthGridCell(
             date: day.date,
             dayOfMonth: dom,
@@ -289,11 +351,12 @@ struct MonthGridCell: Equatable {
             isFirstOfMonth: dom == 1,
             isWindowFirst: index == 0,
             hasPip: !day.allDay.isEmpty || !day.deadlines.isEmpty,
-            bars: shown,
-            overflow: max(0, day.bars.count - MonthGrid.barCap),
-            totalBars: day.bars.count,
+            bars: sorted.filter { !$0.isRoutine },
+            overflow: day.barsHidden,
+            totalBars: day.bars.count + day.barsHidden,
             agenda: day.agenda,
-            agendaMore: day.agendaMore
+            agendaMore: day.agendaMore,
+            routines: sorted.filter(\.isRoutine)
         )
     }
 }

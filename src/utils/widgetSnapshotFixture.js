@@ -84,14 +84,15 @@ const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String
 
 /**
  * Six weeks with a real month's texture, for the month grid widget: busy
- * weekdays (some past the four-bar cap), light weekends, an early block and
+ * weekdays (some with more bars than the old four), light weekends, an early block and
  * a late one that runs past midnight (both outside the 7–21 window the widget
  * clamps to), all-day items and deadlines on scattered days, and a crowded
- * first of the month. Deterministic: derived from the date alone.
+ * first of the month whose mid-morning needs more lanes than the three drawn. Deterministic: derived from the date alone.
  */
 export function liveMonthTasks(dateStr) {
   if (dateStr === LIVE_MONTH_CROWDED_DAY) {
-    return [510, 600, 690, 810, 960, 1080, 1170].map((s, i) => task(dateStr, {
+    // Four overlapping from 10:00: three lanes, and the fourth counted as +1.
+    return [510, 600, 615, 630, 645, 1080, 1170].map((s, i) => task(dateStr, {
       id: `${dateStr}-c${i}`, startTime: hhmm(s), duration: [30, 60, 45, 90, 30, 60, 30][i],
       color: MONTH_PALETTE[i % MONTH_PALETTE.length], title: MONTH_TITLES[i % MONTH_TITLES.length],
     })).concat(task(dateStr, { id: `${dateStr}-rent`, title: 'Rent due', isAllDay: true, startTime: '', duration: 0, color: 'bg-red-500' }));

@@ -308,27 +308,58 @@ final class MonthGridModelTests: XCTestCase {
         XCTAssertEqual(MonthGridTimeline.entryDates(now: late, window: nil, calendar: calendar), [late])
     }
 
+    // MARK: Lanes
+
+    func testALaneIsItsShareOfTheTrackAsTheAppDividesIt() {
+        func span(_ l: Int, _ n: Int) -> MonthLaneSpan {
+            MonthGrid.laneSpan(MonthWindowBar(s: 600, d: 30, c: "#000000", l: l, n: n), trackWidth: 37)
+        }
+        XCTAssertEqual(span(0, 1), MonthLaneSpan(x: 0, width: 37))
+        XCTAssertEqual(span(1, 2), MonthLaneSpan(x: 19, width: 18))
+        XCTAssertEqual(span(2, 3).width, 35.0 / 3, accuracy: 1e-9)
+        XCTAssertEqual(span(2, 3).x, 2 * (35.0 / 3 + 1), accuracy: 1e-9)
+        // A routine's rule sits at its start, clamped to the 7–21 window.
+        XCTAssertEqual(MonthGrid.ruleY(MonthWindowBar(s: 840, d: 15, c: "#0", k: "r"), trackHeight: 140), 70, accuracy: 1e-9)
+        XCTAssertEqual(MonthGrid.ruleY(MonthWindowBar(s: 300, d: 15, c: "#0", k: "r"), trackHeight: 140), 0)
+    }
+
+    func testABarsLaneDecodesAndOneOutOfRangeIsLaneZeroOfOne() throws {
+        // `##` delimiters: a colour's `"#` would close a one-hash raw string.
+        let json = ##"[{"s":540,"d":30,"c":"#000001","l":1,"n":2},{"s":540,"d":30,"c":"#000002","l":5,"n":2},"## +
+            ##"{"s":420,"d":15,"c":"#000003","k":"r"},{"s":600,"d":30,"c":"#000004","n":9}]"##
+        let bars = try JSONDecoder().decode([MonthWindowBar].self, from: Data(json.utf8))
+        XCTAssertEqual(bars.map(\.l), [1, 0, 0, 0])
+        XCTAssertEqual(bars.map(\.n), [2, 2, 1, 3])
+        XCTAssertEqual(bars.map(\.isRoutine), [false, false, true, false])
+    }
+
     // MARK: Cells
 
     func testTheFixturesCells() throws {
         let (snapshot, window) = try Self.fixture()
         let cells = try XCTUnwrap(resolve(snapshot, window, at: Self.at("2026-09-21", 10))).cells
 
-        // Sep 21: today AND the window's first day, six bars → capped, +2,
-        // so the label drops to the bare number and the weight carries it.
+        // Sep 21: today AND the window's first day: five tasks, none
+        // overlapping, all drawn, and today's placed routine as a rule. No
+        // pip and no +N, so it carries its month.
         let first = cells[0]
         XCTAssertTrue(first.isToday); XCTAssertTrue(first.isWindowFirst); XCTAssertTrue(first.isBold)
-        XCTAssertEqual(first.bars.count, 4)
-        XCTAssertEqual(first.overflow, 2, "five tasks and today's placed routine")
-        XCTAssertEqual(first.label, "21")
+        XCTAssertEqual(first.bars.count, 5)
+        XCTAssertEqual(first.routines.count, 1)
+        XCTAssertEqual(first.overflow, 0)
+        XCTAssertEqual(first.totalBars, 6)
+        XCTAssertEqual(first.label, "Sep 21")
 
-        // Oct 1: the crowded first of the month — seven bars, an all-day item
-        // and a deadline. One pip, +3, bare number, bold.
+        // Oct 1: the crowded first of the month — seven bars, four of them
+        // overlapping from 10:00, an all-day item and a deadline. Three lanes,
+        // the fourth counted: one pip, +1, bare number, bold.
         let oct1 = try XCTUnwrap(cells.first { $0.date == "2026-10-01" })
         XCTAssertTrue(oct1.isFirstOfMonth); XCTAssertTrue(oct1.isBold)
         XCTAssertTrue(oct1.hasPip)
-        XCTAssertEqual(oct1.bars.map(\.s), [510, 600, 690, 810], "the four earliest")
-        XCTAssertEqual(oct1.overflow, 3)
+        XCTAssertEqual(oct1.bars.map(\.s), [510, 600, 615, 630, 1080, 1170])
+        XCTAssertEqual(oct1.bars.map(\.l), [0, 0, 1, 2, 0, 0])
+        XCTAssertEqual(oct1.bars.map(\.n), [1, 3, 3, 3, 1, 1])
+        XCTAssertEqual(oct1.overflow, 1)
         XCTAssertEqual(oct1.label, "1")
 
         // Nov 1: a quiet first of the month keeps its month.
