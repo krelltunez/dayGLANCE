@@ -441,6 +441,27 @@ class DayGlanceWidgetListFactory(
             }
         }
 
+        // 6.5 Repeating projects — the day's series the agenda leaves out,
+        //     one row per project with what is done (GLANCE's list,
+        //     WidgetRepeating.kt). A project done for the day leaves; once
+        //     all are, one quiet line stays.
+        WidgetRepeatingRules.section(snapshot)?.let { section ->
+            items += AgendaItem.Section("REPEATING PROJECTS")
+            if (section.allDone) {
+                items += AgendaItem.RoutineGroup(listOf(context.getString(R.string.widget_repeating_all_done)))
+            } else {
+                for (row in section.rows) {
+                    items += AgendaItem.Task(
+                        title = row.title.ifEmpty { context.getString(R.string.widget_untitled) },
+                        colorHex = row.colorHex,
+                        badge = "${row.done}/${row.total}",
+                        timeStr = "",
+                        link = WidgetLinks.project(row.id.ifEmpty { null }),
+                    )
+                }
+            }
+        }
+
         // 7. GLANCEahead — tomorrow preview (when day is done or evening).
         //    "Tomorrow" was computed against the snapshot's day; on a stale
         //    snapshot it names today or an earlier day as a preview, so it is
@@ -937,6 +958,7 @@ class DayGlanceWidgetListFactory(
         "ALL DAY" -> context.getString(R.string.section_all_day)
         "SCHEDULED" -> context.getString(R.string.section_scheduled)
         "ROUTINES" -> context.getString(R.string.section_routines)
+        "REPEATING PROJECTS" -> context.getString(R.string.section_repeating_projects)
         else -> label
     }
 

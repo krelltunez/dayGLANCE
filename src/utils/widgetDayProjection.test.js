@@ -101,6 +101,22 @@ describe('buildProjectedDay', () => {
     expect(timedIds).not.toContain('ex');           // examples never ship
   });
 
+  it('leaves a repeating project\'s series off ALL DAY, as todayAgenda does, and carries the day\'s Repeating projects', () => {
+    const rows = [{ id: 'herbs', title: 'Herbs', colorHex: '#22c55e', done: 0, total: 1 }];
+    const day = build({
+      dayTasks: [
+        task({ id: 'a3', title: 'Birthday', isAllDay: true, startTime: '', duration: 0, tags: [] }),
+        task({ id: 'basil', title: 'Water basil', isAllDay: true, isRecurring: true, startTime: '', duration: 0, projectId: 'herbs' }),
+      ],
+      leavesOut: (t) => t.projectId === 'herbs',
+      repeatingProjects: rows,
+    });
+    expect(day.allDay.map(a => a.id)).toEqual(['a3']);
+    expect(day.repeatingProjects).toEqual(rows);
+    // Without a rule nothing is left out, and there are no rows.
+    expect(build().repeatingProjects).toEqual([]);
+  });
+
   it('Up Next is the whole incomplete timed list in order, uncapped, first split out', () => {
     const day = build();
     expect(day.nextTask.id).toBe('p0');                             // the night before's, still running

@@ -19,7 +19,8 @@ import { buildProjectedDay, projectionDates, dateToString } from './widgetDayPro
 import { DEFAULT_ALARM_PREFS } from './dialPrefs.js';
 import { buildWidgetMonthWindow } from './widgetMonthWindow.js';
 import { frameInstancesForDate, computeAvailableSlots } from '@glance-apps/agenda-core';
-import { buildWidgetDueOn } from './widgetGoalsProjects.js';
+import { buildWidgetDueOn, buildWidgetRepeatingProjects } from './widgetGoalsProjects.js';
+import { liveSeriesModes, seriesSummaries, SERIES_OFF_AGENDA } from './calendarFilter.js';
 
 export const LIVE_SNAPSHOT_TIMEZONE = 'America/Denver';
 export const LIVE_SNAPSHOT_PATH = 'dayglance-ios/TestFixtures/widgetSnapshot.live.json';
@@ -135,6 +136,27 @@ const liveDueProjects = (dateStr) => [
   { id: 'garden', title: 'Plan the garden', status: 'active', targetDate: dateStr },
 ];
 
+// Two repeating projects whose series the agenda leaves out (#2579, #2581):
+// Daily Habits not on the calendar, Herbs summed up in a chip. On the pushed
+// day one habit is done and both herbs are, so the Android day widget lists
+// Daily Habits 1/3 under "Repeating projects" and leaves Herbs out (done for
+// the day); a projected day has both, nothing done. Through the app's own
+// read (calendarFilter.js). Their rows feed only these summaries, not the
+// day's tasks, so the dial fixtures the native tests read are unchanged;
+// widgetDayProjection.test.js holds that they stay out of ALL DAY.
+const LIVE_REPEATING_PROJECTS = [
+  { id: 'habits', title: 'Daily Habits', status: 'active', color: 'bg-teal-500', recurrence: { type: 'daily' }, seriesOnCalendar: 'hidden' },
+  { id: 'herbs', title: 'Herbs', status: 'active', color: 'bg-green-500', recurrence: { type: 'daily' }, seriesOnCalendar: 'summary' },
+];
+const LIVE_SERIES_MODES = liveSeriesModes(LIVE_REPEATING_PROJECTS);
+const liveSeriesTasks = (dateStr, pushed) => [
+  ['habits', 'Stretch', pushed], ['habits', 'Vitamins', false], ['habits', 'Journal', false],
+  ['herbs', 'Water basil', pushed], ['herbs', 'Water mint', pushed],
+].map(([projectId, title, completed]) => task(dateStr, {
+  id: `recurring-${projectId}-${title.toLowerCase().replace(/ /g, '-')}-${dateStr}`,
+  title, projectId, completed, isRecurring: true, isAllDay: true, startTime: '', duration: 10,
+}));
+
 export function buildLiveWidgetSnapshot() {
   const today = LIVE_SNAPSHOT_TODAY();
   const dueProjectsDate = dateToString(projectionDates(today)[0]);
@@ -142,11 +164,15 @@ export function buildLiveWidgetSnapshot() {
     const dateStr = dateToString(date);
     const prev = new Date(date);
     prev.setDate(prev.getDate() - 1);
+    const series = liveSeriesTasks(dateStr, dateStr === dateToString(today));
     return buildProjectedDay({
       date,
       dateStr,
       dateLabel: date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
       dayTasks: liveFixtureTasks(dateStr),
+      repeatingProjects: buildWidgetRepeatingProjects(
+        seriesSummaries(series, LIVE_SERIES_MODES, LIVE_REPEATING_PROJECTS, { include: SERIES_OFF_AGENDA }),
+      ),
       prevDayTasks: liveFixtureTasks(dateToString(prev)),
       dialFrames: liveFixtureDialFrames(dateStr),
       dayWindow: { start: '06:30', stop: '22:30' },

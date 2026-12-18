@@ -506,6 +506,10 @@ shape, its `startDate` the project's anchor). The rules are one pure module,
   all are done one quiet line stays. A project set to each task is in the
   agenda, so never here. In the tray a tick tells the main window too.
   `test/layout/projectSeriesCalendar.layout.js` holds each view and GLANCE.
+  The Android day widget draws the same list under its own heading
+  (`repeatingProjects`, on the pushed day and each projected one, built by
+  `buildWidgetRepeatingProjects`; `WidgetRepeating.kt` decides what shows),
+  and a projected day's ALL DAY leaves the series out as today's does.
 
 # Deadlines on scheduled tasks
 

@@ -166,6 +166,14 @@ describe('buildWidgetSnapshot', () => {
 // #2278: the owner's scenario. A Friday 23:00 task of two hours, Saturday
 // 00:08: it is running until 01:00. The agenda is the real one
 // (utils/todayAgenda.js), as App builds it for the snapshot.
+describe('buildWidgetSnapshot: Repeating projects', () => {
+  it('carries the rows it is given, and none by default', () => {
+    const rows = [{ id: 'herbs', title: 'Herbs', colorHex: '#22c55e', done: 1, total: 2 }];
+    expect(buildWidgetSnapshot(base({ repeatingProjects: rows })).repeatingProjects).toEqual(rows);
+    expect(buildWidgetSnapshot(base()).repeatingProjects).toEqual([]);
+  });
+});
+
 describe('buildWidgetSnapshot: the night before’s task still running', () => {
   const FRI = '2026-11-06';
   const SAT = '2026-11-07';

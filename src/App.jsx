@@ -46,7 +46,7 @@ import { NANO_PROVIDER } from './geminiNano.js';
 import { evaluateSnapshotPush } from './utils/widgetSnapshotDedupe.js';
 import { buildLauncherSnapshot, launcherSnapshotFingerprint } from './utils/launcherSnapshot.js';
 import { readInboxFilterPrefs, inboxCountOf } from './utils/inboxFilter.js';
-import { HIDDEN_PROJECTS_KEY, readHiddenProjects, calendarFilterDates } from './utils/calendarFilter.js';
+import { HIDDEN_PROJECTS_KEY, readHiddenProjects, calendarFilterDates, SERIES_OFF_AGENDA } from './utils/calendarFilter.js';
 import useDayReads from './hooks/useDayReads.js';
 import { latestSyncedAt } from './utils/launcherHeartbeat.js';
 import { recordLauncherPromoFirstSeen } from './utils/launcherPromo.js';
@@ -92,7 +92,7 @@ import { absorbCalendarDays, readCalendarProjectionCache, writeCalendarProjectio
 import { ICS_CALENDARS_KEY, loadIcsCalendars, hasActiveIcsCalendars, stripIcsCalendarCredentials, applyRemoteIcsCalendars, PRIMARY_CAL_META_KEY, defaultPrimaryCalendarMeta, injectPrimaryStub, splitPrimaryStub } from './utils/icsFeedSync.js';
 import { nextPerUserCalendarEntry } from './utils/perUserCalendarEntry.js';
 import { TASK_COLORS, TAILWIND_TO_HEX, getProjectColor } from './utils/colorUtils.js';
-import { buildWidgetDueOn } from './utils/widgetGoalsProjects.js';
+import { buildWidgetDueOn, buildWidgetRepeatingProjects } from './utils/widgetGoalsProjects.js';
 import { resolveGoalsLink } from './utils/goalsLink.js';
 import { goalRevealFilters } from './utils/goalFilters.js';
 import { HABIT_ICONS, HABIT_ICON_NAMES, HABIT_COLORS } from './constants/habits.js';
@@ -6522,6 +6522,12 @@ const DayPlanner = () => {
     (date) => widgetDayTasks(dateToString(date), getTasksForDate(date), widgetNative),
     [getTasksForDate, widgetNative],
   );
+  // The day widget's "Repeating projects" for a day's rows: GLANCE's list
+  // (GlanceRepeatingProjects), shaped for the snapshot. As the day holds
+  // them, like the rest of the snapshot: no calendar filter.
+  const widgetRepeatingProjectsFor = useCallback((dayTasks) => (goalsProjectsEnabled
+    ? buildWidgetRepeatingProjects(seriesSummariesOf(dayTasks, { include: SERIES_OFF_AGENDA }), goals)
+    : []), [goalsProjectsEnabled, seriesSummariesOf, goals]);
   const projectedWidgetDays = useMemo(() => {
     if (!dataLoaded) return [];
     if (!isNativeAndroid() && !isNativeIOS()) return [];
@@ -6555,6 +6561,11 @@ const DayPlanner = () => {
         goalsDue: due.goals,
         projectsDue: due.projects,
         projectNameFor,
+        // A repeating project's series off the agenda: out of ALL DAY, and
+        // under the day's own "Repeating projects" instead, as on the pushed
+        // day.
+        leavesOut: seriesOffCalendar,
+        repeatingProjects: widgetRepeatingProjectsFor(widgetTasksForDate(date)),
       });
     });
     // `t` stands in for the locale, which formats dateLabel. `weather` stands
@@ -6565,6 +6576,7 @@ const DayPlanner = () => {
   }, [
     dataLoaded, widgetTodayKey, widgetTasksForDate, getFrameInstancesForDate, computeAvailableSlots, dialFramesForDate, getDayWindow,
     tasks, unscheduledTasks, goals, projects, goalsProjectsEnabled, isVisibleForUser, t, weather,
+    seriesOffCalendar, widgetRepeatingProjectsFor,
   ]);
 
   // ── Six-week month window for a month-grid widget ────────────────────────
@@ -6677,6 +6689,7 @@ const DayPlanner = () => {
       habitsEnabled, activeHabits, getTodayHabitCount,
       todayRoutines, routineCompletions,
       hgVisibleProjects, glanceAhead,
+      repeatingProjects: widgetRepeatingProjectsFor(getTasksForDate(today)),
       steps: readCachedSteps(localStorage.getItem('day-planner-steps-cache'), todayStr),
       use24Hour: use24HourClock, liveActivityEnabled,
       projectedDays: projectedWidgetDays, monthWindow: widgetMonthWindow,
@@ -6756,6 +6769,7 @@ const DayPlanner = () => {
     projectedWidgetDays,
     widgetMonthWindow,
     dialFramesForDate,
+    widgetRepeatingProjectsFor,
     t,
   ]);
 
