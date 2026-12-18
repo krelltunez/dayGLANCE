@@ -2167,8 +2167,8 @@
     "seriesEach": "Cada tarefa",
     "seriesSummary": "Um chip por dia",
     "seriesHidden": "Não mostrar",
-    "seriesSummaryHint": "Um chip do projeto em cada dia, com as tarefas daquele dia para marcar. Não aparece na agenda do GLANCE nem em Atrasado.",
-    "seriesHiddenHint": "Elas aparecem só no cartão do projeto: não nas seções de dia inteiro do calendário, na agenda do GLANCE, em Atrasado nem no SCHED.",
+    "seriesSummaryHint": "Um chip do projeto em cada dia, com as tarefas daquele dia para marcar. No GLANCE elas ficam em Projetos que se repetem, não na agenda, e não aparecem em Atrasado.",
+    "seriesHiddenHint": "Elas aparecem no cartão do projeto e no GLANCE, em Projetos que se repetem: não nas seções de dia inteiro do calendário, na agenda do GLANCE, em Atrasado nem no SCHED.",
     "seriesSummaryLabel": "{{title}}: {{done}} de {{total}} feitas",
     "quickAddRepeatLabel": "Repetir com o projeto",
     "quickAddRepeats": "Repete: {{cadence}}. Toque para uma tarefa única",
@@ -2239,7 +2239,8 @@
     "committedDuration": "Tempo agendado: {{duration}}",
     "restForTomorrow": "Descanse para começar bem o dia de amanhã!",
     "enjoyEvening": "Aproveite a noite!",
-    "relaxOrMoreTasks": "Hora de relaxar ou de concluir mais tarefas?"
+    "relaxOrMoreTasks": "Hora de relaxar ou de concluir mais tarefas?",
+    "repeatingProjects": "Projetos que se repetem"
   },
   "mobileList": {
     "overlapDuration": "{{duration}} de sobreposição",

@@ -2167,8 +2167,8 @@
     "seriesEach": "Each task",
     "seriesSummary": "One chip a day",
     "seriesHidden": "Not shown",
-    "seriesSummaryHint": "One chip for the project on each day, listing that day's tasks to tick. Not in the GLANCE agenda or Overdue.",
-    "seriesHiddenHint": "They appear only on the project card: not in the calendar's all-day sections, the GLANCE agenda, Overdue or SCHED.",
+    "seriesSummaryHint": "One chip for the project on each day, listing that day's tasks to tick. In GLANCE they are under Repeating projects, not in the agenda, and not in Overdue.",
+    "seriesHiddenHint": "They appear on the project card and under Repeating projects in GLANCE: not in the calendar's all-day sections, the GLANCE agenda, Overdue or SCHED.",
     "seriesSummaryLabel": "{{title}}: {{done}} of {{total}} done",
     "quickAddRepeatLabel": "Repeat with the project",
     "quickAddRepeats": "Repeats: {{cadence}}. Tap for a one-off task",
@@ -2239,7 +2239,8 @@
     "committedDuration": "{{duration}} committed",
     "restForTomorrow": "Get some rest so you're ready for tomorrow!",
     "enjoyEvening": "Enjoy the evening!",
-    "relaxOrMoreTasks": "Time to relax or tackle more tasks?"
+    "relaxOrMoreTasks": "Time to relax or tackle more tasks?",
+    "repeatingProjects": "Repeating projects"
   },
   "mobileList": {
     "overlapDuration": "{{duration}} overlap",

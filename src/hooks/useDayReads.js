@@ -36,8 +36,9 @@ import { countHiddenOnDates } from '../utils/calendarFilter.js';
  * @param {(list: object[]) => object[]} [deps.leaveHiddenSeries]  the hidden
  *   ones alone, for the count: a summed-up task the filter hides leaves the
  *   chip's list, so it is the filter's
- * @param {(list: object[]) => object[]} [deps.seriesSummariesOf]  a day's rows
- *   summed up per project set to one chip a day
+ * @param {(list: object[], options?: object) => object[]} [deps.seriesSummariesOf]
+ *   a day's rows summed up per project set to one chip a day (`options` as
+ *   seriesSummaries takes them)
  * @param {object} deps.routineOccupancy  dayOccupancy's routine state
  * @param {string[]} deps.calendarFilterDateStrs  the dates the view on screen draws
  */
@@ -67,9 +68,10 @@ export default function useDayReads({
 
   // The chips of a date: one per repeating project set to one chip a day, over
   // the same rows the calendar shows (the filter applies to what each lists).
-  const getSeriesSummariesForDate = useCallback((date, applyViewFilter = true) => {
+  // `options.include` widens it, for GLANCE's Repeating projects.
+  const getSeriesSummariesForDate = useCallback((date, applyViewFilter = true, options) => {
     const dayTasks = tasksByDate[dateToString(date)] || [];
-    return seriesSummariesOf(applyViewFilter ? filterForCalendar(dayTasks) : dayTasks);
+    return seriesSummariesOf(applyViewFilter ? filterForCalendar(dayTasks) : dayTasks, options);
   }, [filterForCalendar, seriesSummariesOf, tasksByDate]);
 
   // How many tasks the calendar filter (tags and hidden projects together)

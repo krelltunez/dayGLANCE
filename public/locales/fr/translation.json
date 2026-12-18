@@ -2167,8 +2167,8 @@
     "seriesEach": "Chaque tâche",
     "seriesSummary": "Une puce par jour",
     "seriesHidden": "Non affichées",
-    "seriesSummaryHint": "Une puce pour le projet chaque jour, qui liste les tâches du jour à cocher. Ni dans l'agenda GLANCE ni dans « En retard ».",
-    "seriesHiddenHint": "Elles n'apparaissent que sur la carte du projet : ni dans les sections « toute la journée » du calendrier, ni dans l'agenda GLANCE, ni dans « En retard », ni dans SCHED.",
+    "seriesSummaryHint": "Une puce pour le projet chaque jour, qui liste les tâches du jour à cocher. Dans GLANCE, elles sont sous « Projets répétitifs », pas dans l'agenda, et pas dans « En retard ».",
+    "seriesHiddenHint": "Elles apparaissent sur la carte du projet et dans GLANCE, sous « Projets répétitifs » : ni dans les sections « toute la journée » du calendrier, ni dans l'agenda GLANCE, ni dans « En retard », ni dans SCHED.",
     "seriesSummaryLabel": "{{title}} : {{done}} sur {{total}} faites",
     "quickAddRepeatLabel": "Répéter avec le projet",
     "quickAddRepeats": "Se répète : {{cadence}}. Touchez pour une tâche ponctuelle",
@@ -2239,7 +2239,8 @@
     "committedDuration": "Temps planifié : {{duration}}",
     "restForTomorrow": "Reposez-vous pour être en forme demain !",
     "enjoyEvening": "Profitez de la soirée !",
-    "relaxOrMoreTasks": "Le moment de vous détendre ou d'accomplir d'autres tâches ?"
+    "relaxOrMoreTasks": "Le moment de vous détendre ou d'accomplir d'autres tâches ?",
+    "repeatingProjects": "Projets répétitifs"
   },
   "mobileList": {
     "overlapDuration": "{{duration}} de chevauchement",

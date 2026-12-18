@@ -2167,8 +2167,8 @@
     "seriesEach": "Jede Aufgabe",
     "seriesSummary": "Ein Chip pro Tag",
     "seriesHidden": "Nicht angezeigt",
-    "seriesSummaryHint": "Ein Chip für das Projekt an jedem Tag, der die Aufgaben des Tages zum Abhaken auflistet. Nicht in der GLANCE-Agenda oder unter „Überfällig“.",
-    "seriesHiddenHint": "Sie erscheinen nur auf der Projektkarte, nicht in den ganztägigen Bereichen des Kalenders, der GLANCE-Agenda, unter „Überfällig“ oder in SCHED.",
+    "seriesSummaryHint": "Ein Chip für das Projekt an jedem Tag, der die Aufgaben des Tages zum Abhaken auflistet. In GLANCE stehen sie unter „Wiederkehrende Projekte“, nicht in der Agenda, und nicht unter „Überfällig“.",
+    "seriesHiddenHint": "Sie erscheinen auf der Projektkarte und in GLANCE unter „Wiederkehrende Projekte“, nicht in den ganztägigen Bereichen des Kalenders, der GLANCE-Agenda, unter „Überfällig“ oder in SCHED.",
     "seriesSummaryLabel": "{{title}}: {{done}} von {{total}} erledigt",
     "quickAddRepeatLabel": "Mit dem Projekt wiederholen",
     "quickAddRepeats": "Wiederholt sich: {{cadence}}. Tippen für eine einmalige Aufgabe",
@@ -2239,7 +2239,8 @@
     "committedDuration": "{{duration}} verplant",
     "restForTomorrow": "Ruh dich aus, damit du morgen wieder fit bist!",
     "enjoyEvening": "Genieß den Abend!",
-    "relaxOrMoreTasks": "Zeit zum Entspannen oder für weitere Aufgaben?"
+    "relaxOrMoreTasks": "Zeit zum Entspannen oder für weitere Aufgaben?",
+    "repeatingProjects": "Wiederkehrende Projekte"
   },
   "mobileList": {
     "overlapDuration": "{{duration}} Überschneidung",

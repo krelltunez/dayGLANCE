@@ -146,3 +146,63 @@ test("a repeating project's series on the calendar · MONTH", async ({ browser }
   expect(await page.locator('[data-allday-marker="recurring-psc-feed-2026-07-02"]').count()).toBeGreaterThan(0);
   await context.close();
 });
+
+// GLANCE's Repeating projects: the series its agenda leaves out (summed up or
+// not shown), one line per project, opening to the card's rows. A project done
+// for the day leaves once closed; with all done, one quiet line stays.
+const GLANCE_CASES = [
+  { name: 'desktop sidebar', screen: 'desktop1600', storage: { 'day-planner-default-view': '"day"' } },
+  { name: 'phone GLANCE', screen: 'phone375', storage: {}, tab: 'dayglance' },
+];
+
+for (const { name, screen, storage, tab } of GLANCE_CASES) {
+  test(`GLANCE's Repeating projects · ${name}`, async ({ browser }) => {
+    const { context, page } = await openApp(browser, {
+      viewport: VIEWPORTS[screen], now: new Date(2026, 6, 2, 7, 0), storage, after: seed,
+    });
+    if (tab) await page.locator(`[data-mobile-tab="${tab}"]`).click();
+    const section = page.locator('[data-glance-repeating]').filter({ visible: true }).first();
+    await expect(section).toBeVisible();
+    await settle(page);
+    const projectLines = () => section.locator('[data-glance-repeating-project]')
+      .evaluateAll((els) => els.map((el) => [el.dataset.glanceRepeatingProject, el.querySelector('button').textContent.trim()]));
+    // Herbs (one chip a day) and Plants (not shown), by title; never Cat
+    // (each task), whose series is in the agenda.
+    expect(await projectLines()).toEqual([['psc-sum', 'Herbs0/2'], ['psc-off', 'Plants0/1']]);
+    expect(await section.locator('[data-glance-repeating-row]').count(), 'closed').toBe(0);
+
+    // Opened: the card's rows, each title whole, on screen.
+    const herbs = section.locator('[data-glance-repeating-project="psc-sum"]');
+    await herbs.locator('button').first().click();
+    const rows = herbs.locator('[data-glance-repeating-row]');
+    await expect(rows).toHaveCount(2);
+    const vp = page.viewportSize();
+    for (const row of await rows.all()) {
+      const fit = await row.evaluate((el) => {
+        const title = el.querySelector('[data-row-title]');
+        const r = el.getBoundingClientRect();
+        return { icon: !!el.querySelector('[data-row-status-icon]'), whole: title.scrollWidth <= title.clientWidth + 1, right: r.right };
+      });
+      expect(fit.icon, "the card's row").toBe(true);
+      expect(fit.whole, 'not cut off').toBe(true);
+      expect(fit.right).toBeLessThanOrEqual(vp.width);
+    }
+
+    // Both ticked: it stays while open, then leaves.
+    for (const row of await rows.all()) await row.locator('button').first().click();
+    await expect(herbs.locator('button').first()).toContainText('2/2');
+    await herbs.locator('button').first().click();
+    await expect(herbs).toHaveCount(0);
+    expect(await projectLines()).toEqual([['psc-off', 'Plants0/1']]);
+
+    // The last one done: one quiet line.
+    const plants = section.locator('[data-glance-repeating-project="psc-off"]');
+    await plants.locator('button').first().click();
+    await plants.locator('[data-glance-repeating-row] button').first().click();
+    await plants.locator('button').first().click();
+    const quiet = page.locator('[data-glance-repeating-all-done]').filter({ visible: true });
+    await expect(quiet).toHaveCount(1);
+    await expect(page.locator('[data-glance-repeating]').filter({ visible: true })).toHaveCount(0);
+    await context.close();
+  });
+}

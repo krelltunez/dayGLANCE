@@ -2169,8 +2169,8 @@
     "seriesEach": "Ogni attività",
     "seriesSummary": "Un chip al giorno",
     "seriesHidden": "Non mostrate",
-    "seriesSummaryHint": "Un chip per il progetto ogni giorno, con le attività di quel giorno da spuntare. Non nell'agenda GLANCE né in «In ritardo».",
-    "seriesHiddenHint": "Compaiono solo sulla scheda del progetto: non nelle sezioni di tutto il giorno del calendario, nell'agenda GLANCE, in «In ritardo» né in SCHED.",
+    "seriesSummaryHint": "Un chip per il progetto ogni giorno, con le attività di quel giorno da spuntare. In GLANCE sono sotto «Progetti ricorrenti», non nell'agenda, e non in «In ritardo».",
+    "seriesHiddenHint": "Compaiono sulla scheda del progetto e in GLANCE, sotto «Progetti ricorrenti»: non nelle sezioni di tutto il giorno del calendario, nell'agenda GLANCE, in «In ritardo» né in SCHED.",
     "seriesSummaryLabel": "{{title}}: {{done}} di {{total}} fatte",
     "quickAddRepeatLabel": "Ripeti con il progetto",
     "quickAddRepeats": "Si ripete: {{cadence}}. Tocca per un'attività singola",
@@ -2241,7 +2241,8 @@
     "committedDuration": "Tempo pianificato: {{duration}}",
     "restForTomorrow": "Riposati per affrontare al meglio la giornata di domani!",
     "enjoyEvening": "Goditi la serata!",
-    "relaxOrMoreTasks": "È ora di rilassarti o di completare altre attività?"
+    "relaxOrMoreTasks": "È ora di rilassarti o di completare altre attività?",
+    "repeatingProjects": "Progetti ricorrenti"
   },
   "mobileList": {
     "overlapDuration": "{{duration}} di sovrapposizione",

@@ -175,18 +175,25 @@ export function withoutSeriesOffCalendar(list, modes = NO_MODES, { mode } = {}) 
   return kept.length === list.length ? list : kept;
 }
 
+const SUMMED = [SERIES_SUMMARY];
+// Every series the GLANCE agenda leaves out, which its Repeating projects
+// lists instead: summed up in a chip or not shown.
+export const SERIES_OFF_AGENDA = [SERIES_SUMMARY, SERIES_HIDDEN];
+
 /**
  * One summary per project set to 'summary' that has an occurrence in the
  * list: the project, its occurrences in the list's order, and how many are
- * done. Ordered by the project's title.
+ * done. Ordered by the project's title. `include` names the modes summed up:
+ * the calendar's chips are 'summary' alone; GLANCE's Repeating projects lists
+ * 'hidden' ones too, every series the agenda leaves out.
  *
- * @returns {Array<{projectId: string, project: object, tasks: object[], done: number, total: number}>}
+ * @returns {Array<{projectId: string, project: object, mode: string, tasks: object[], done: number, total: number}>}
  */
-export function seriesSummaries(list, modes = NO_MODES, projects = []) {
+export function seriesSummaries(list, modes = NO_MODES, projects = [], { include = SUMMED } = {}) {
   if (!modes.size || !Array.isArray(list)) return [];
   const byId = new Map();
   for (const task of list) {
-    if (seriesModeOfTask(task, modes) !== SERIES_SUMMARY) continue;
+    if (!include.includes(seriesModeOfTask(task, modes))) continue;
     const id = String(task.projectId);
     if (!byId.has(id)) byId.set(id, []);
     byId.get(id).push(task);
@@ -197,6 +204,7 @@ export function seriesSummaries(list, modes = NO_MODES, projects = []) {
     .map(([projectId, tasks]) => ({
       projectId,
       project: projectOf.get(projectId) || { id: projectId, title: '' },
+      mode: modes.get(projectId),
       tasks,
       done: tasks.filter((t) => t.completed).length,
       total: tasks.length,
