@@ -324,8 +324,9 @@ final class MonthGridModelTests: XCTestCase {
     }
 
     func testABarsLaneDecodesAndOneOutOfRangeIsLaneZeroOfOne() throws {
-        let json = #"[{"s":540,"d":30,"c":"#000001","l":1,"n":2},{"s":540,"d":30,"c":"#000002","l":5,"n":2},"# +
-            #"{"s":420,"d":15,"c":"#000003","k":"r"},{"s":600,"d":30,"c":"#000004","n":9}]"#
+        // `##` delimiters: a colour's `"#` would close a one-hash raw string.
+        let json = ##"[{"s":540,"d":30,"c":"#000001","l":1,"n":2},{"s":540,"d":30,"c":"#000002","l":5,"n":2},"## +
+            ##"{"s":420,"d":15,"c":"#000003","k":"r"},{"s":600,"d":30,"c":"#000004","n":9}]"##
         let bars = try JSONDecoder().decode([MonthWindowBar].self, from: Data(json.utf8))
         XCTAssertEqual(bars.map(\.l), [1, 0, 0, 0])
         XCTAssertEqual(bars.map(\.n), [2, 2, 1, 3])
