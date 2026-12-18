@@ -2083,6 +2083,7 @@ const DayPlanner = () => {
     incompleteTodayTasks,
     filterByTags,
     filterForCalendar,
+    leaveOffCalendar, seriesOffCalendar,
     liveHiddenProjects,
     filteredUnscheduledTasks,
     filteredTodayTasks,
@@ -3568,6 +3569,7 @@ const DayPlanner = () => {
     recurringTasks,
     unscheduledTasks,
     isVisibleForUser,
+    leavesOut: seriesOffCalendar,
   });
 
   // Refs for functions/values defined after the useDragDrop call (TDZ-safe pattern).
@@ -5739,7 +5741,8 @@ const DayPlanner = () => {
     todayStr: getTodayStr(),
     nowMinutes: currentTime.getHours() * 60 + currentTime.getMinutes(),
     tasks, expandedRecurringTasks, unscheduledTasks, isVisibleForUser,
-  }), [tasks, unscheduledTasks, currentTime, expandedRecurringTasks, isVisibleForUser]);
+    leavesOut: seriesOffCalendar,
+  }), [tasks, unscheduledTasks, currentTime, expandedRecurringTasks, isVisibleForUser, seriesOffCalendar]);
 
   // Compute "now" marker position and inbox gap nudge for DayGlance agenda
   const agendaNowMarker = useMemo(() => buildAgendaNowMarker({
@@ -5841,7 +5844,7 @@ const DayPlanner = () => {
   const {
     getTasksForDate, getCalendarTasksForDate, calendarHiddenCount,
     getPrevDayTasks, computeAvailableSlots, dialFrameSlots,
-  } = useDayReads({ tasksByDate, filterForCalendar, routineOccupancy, calendarFilterDateStrs });
+  } = useDayReads({ tasksByDate, filterForCalendar, leaveOffCalendar, routineOccupancy, calendarFilterDateStrs });
 
   // JOBO slice 6: a date before today shows what was done
   // (docs/jobo-past-days.md, src/jobo/pastDay.js). Only the views' own
@@ -7492,6 +7495,7 @@ const DayPlanner = () => {
     getAdjustedTimeForImportedConflicts,
     getConflictingTasks, calculateConflictPosition, wouldExceedMaxColumns,
     filterByTags, filterForCalendar,
+    seriesOffCalendar,
     getTasksForDate, getCalendarTasksForDate, getDayDisplayForDate, getDoSessionsForTask, getDateIndicators, hasTasksOnDate,
     getContinuationsForDate,
     getDayName, getMonthDays, getNextQuarterHour,

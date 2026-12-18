@@ -212,3 +212,44 @@ describe('the project form Repeat field', () => {
     expect(onSave.mock.calls[0][0].recurrence).toEqual(mwf.recurrence);
   });
 });
+
+describe("the project form's switch for its series on the calendar", () => {
+  const select = (root) => root.find((n) => n.type === 'select' && n.props.id === 'project-repeat');
+  const box = (root) => root.findAll((n) => n.type === 'label' && n.props['data-project-series-calendar'])[0]?.findByType('input');
+  const submit = async (root) => { await act(async () => { root.findByType('form').props.onSubmit({ preventDefault() {} }); }); };
+
+  it('is shown only while the project repeats, on by default', async () => {
+    const plainRoot = await mount(<ProjectForm initial={plain} goals={[]} onSave={noop} onCancel={noop} />, { projects: [plain] });
+    expect(box(plainRoot)).toBeUndefined();
+    const root = await mount(<ProjectForm initial={repeating} goals={[]} onSave={noop} onCancel={noop} />, { projects: [repeating] });
+    expect(box(root).props.checked).toBe(true);
+  });
+
+  it('saves the field only while off, and only on a repeating project', async () => {
+    const onSave = vi.fn();
+    const root = await mount(<ProjectForm initial={repeating} goals={[]} onSave={onSave} onCancel={noop} />, { projects: [repeating] });
+    await submit(root);
+    expect(onSave.mock.calls[0][0].hideSeriesOnCalendar).toBeUndefined();
+    await act(async () => { box(root).props.onChange({ target: { checked: false } }); });
+    await submit(root);
+    expect(onSave.mock.calls[1][0].hideSeriesOnCalendar).toBe(true);
+    // Repeat turned off: the switch goes, and so does the field.
+    await act(async () => { select(root).props.onChange({ target: { value: '0' } }); });
+    expect(box(root)).toBeUndefined();
+    await submit(root);
+    expect(onSave.mock.calls[2][0].hideSeriesOnCalendar).toBeUndefined();
+  });
+
+  it('prefills off for a project saved with it off, and turns back on', async () => {
+    const onSave = vi.fn();
+    const off = { ...repeating, hideSeriesOnCalendar: true };
+    const root = await mount(<ProjectForm initial={off} goals={[]} onSave={onSave} onCancel={noop} />, { projects: [off] });
+    expect(box(root).props.checked).toBe(false);
+    await act(async () => { box(root).props.onChange({ target: { checked: true } }); });
+    await submit(root);
+    const saved = onSave.mock.calls[0][0];
+    // Present and undefined, so updateProject's spread clears it.
+    expect('hideSeriesOnCalendar' in saved).toBe(true);
+    expect(saved.hideSeriesOnCalendar).toBeUndefined();
+  });
+});

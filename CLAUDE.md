@@ -479,6 +479,16 @@ shape, its `startDate` the project's anchor). The rules are one pure module,
   wraps around `updateProject`): the project's own, not archived, on the old
   pattern and phase. It is written as the task editor writes a pattern edit
   to a whole series (`editedSeriesStart`); a series keeps its own end.
+- **Its series can be kept off the calendar** (the project's switch "Show
+  its repeating tasks on the calendar", stored only while off as
+  `project.hideSeriesOnCalendar`; `liveSeriesOffProjectIds` and
+  `isSeriesOffCalendar` in `src/utils/calendarFilter.js`). Off, the
+  project's all-day occurrences leave the calendar's read, the GLANCE agenda,
+  SCHED and Overdue, and are ticked on the project card; its timed series and
+  one-offs stay. It is display-only (the day still holds them) and not the
+  device's filter: not counted in its "N hidden". A project that stops
+  repeating, or is archived or completed, shows its series again.
+  `test/layout/projectSeriesCalendar.layout.js` holds each view.
 
 # Deadlines on scheduled tasks
 

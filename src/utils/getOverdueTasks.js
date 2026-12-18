@@ -16,10 +16,13 @@ import { occurrenceSubtasks } from './recurringSubtasks.js';
  * @param {Array} input.recurringTasks
  * @param {Array} input.unscheduledTasks
  * @param {Function} input.isVisibleForUser
+ * @param {Function} [input.leavesOut] A past all-day occurrence it names is not
+ *   overdue: a repeating project's series kept off the calendar
+ *   (utils/calendarFilter.js), which live on the project card alone.
  */
 export function getOverdueTasks({
   todayStr, now, tasks, expandedRecurringTasks, recurringTasks, unscheduledTasks,
-  isVisibleForUser,
+  isVisibleForUser, leavesOut = () => false,
 }) {
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   // Judged by the REAL end, date + start + duration (#2278): a 23:00-01:00
@@ -64,7 +67,7 @@ export function getOverdueTasks({
       const instanceId = `recurring-${template.id}-${dateStr}`;
       // Skip if already covered by overdueScheduled (shouldn't happen for recurring, but be safe)
       if (overdueScheduled.some(t => t.id === instanceId)) continue;
-      overdueRecurringAllDay.push({
+      const occurrence = {
         id: instanceId,
         title: exception?.title ?? template.title,
         startTime: null,
@@ -90,7 +93,8 @@ export function getOverdueTasks({
         // instances inherit it so project-filtered views keep occurrences.
         projectId: template.projectId,
         _overdueType: 'scheduled',
-      });
+      };
+      if (!leavesOut(occurrence)) overdueRecurringAllDay.push(occurrence);
     }
   }
 

@@ -132,3 +132,24 @@ describe('the night before’s task still running (#2278)', () => {
     expect(later.next.task.id).toBe('breakfast');
   });
 });
+
+// A repeating project with its switch off (Show its repeating tasks on the
+// calendar) leaves its all-day series out of the agenda's all-day items, and
+// only them.
+describe('leavesOut', () => {
+  it('drops the all-day items it names and leaves the timed ones', () => {
+    const offCalendar = (t) => t.projectId === 'chores' && t.isAllDay;
+    const list = buildTodayAgenda({
+      todayStr: TODAY, nowMinutes: minutes('08:00'), isVisibleForUser: visible,
+      tasks: [task({ id: 'once', isAllDay: true })],
+      expandedRecurringTasks: [
+        task({ id: 'sweep', isAllDay: true, isRecurring: true, projectId: 'chores' }),
+        task({ id: 'standup', startTime: '09:00', isRecurring: true, projectId: 'chores', isAllDay: false }),
+      ],
+      unscheduledTasks: [],
+      leavesOut: offCalendar,
+    });
+    expect(list.map((t) => t.id)).toEqual(['once', 'standup']);
+    expect(agenda({ expandedRecurringTasks: [task({ id: 'sweep', isAllDay: true, projectId: 'chores' })] }).map((t) => t.id)).toEqual(['sweep']);
+  });
+});

@@ -125,3 +125,12 @@ describe('useSchedAgendaState overdue includes past-deadline inbox tasks', () =>
       .toEqual(['old', 'a', 'late']);
   });
 });
+
+// A repeating project with its switch off (Show its repeating tasks on the
+// calendar): SCHED leaves its all-day series out, as the calendar does.
+describe('a series kept off the calendar', () => {
+  it('is not among the days SCHED lists', () => {
+    expect(probe({ dateRange: { from: '2026-09-16', to: '2026-09-16' } }, { seriesOffCalendar: (t) => t.id === 'c' }).days).toEqual(['2026-09-16:b:dl']);
+    expect(probe({ dateRange: { from: '2026-09-16', to: '2026-09-16' } }).days).toEqual(['2026-09-16:cb:dl']);
+  });
+});

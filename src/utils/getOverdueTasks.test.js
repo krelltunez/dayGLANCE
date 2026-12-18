@@ -333,7 +333,7 @@ describe('App.jsx overdue wrapper', () => {
   const wrapper = app.match(/const getOverdueTasks = \(\) => collectOverdueTasks\(\{[\s\S]*?\n  \}\);/)[0];
   const getTodayStr = app.match(/const getTodayStr = \(\) => [^\n]+/)[0];
   const makeWrapper = new Function('collectOverdueTasks', 'dateToString', 'input', `
-    const { currentTime, tasks, recurringTasks, unscheduledTasks, isVisibleForUser } = input;
+    const { currentTime, tasks, recurringTasks, unscheduledTasks, isVisibleForUser, seriesOffCalendar } = input;
     ${getTodayStr}
     ${wrapper}
     const expandedRecurringTasks = input.expandedRecurringTasks;
@@ -344,7 +344,7 @@ describe('App.jsx overdue wrapper', () => {
     vi.useFakeTimers();
     vi.setSystemTime(at('23:59'));
     const collect = vi.fn(getOverdueTasks);
-    const input = base({ currentTime: at('23:59'), expandedRecurringTasks: [task('tomorrow', { date: '2026-10-11' })] });
+    const input = base({ currentTime: at('23:59'), expandedRecurringTasks: [task('tomorrow', { date: '2026-10-11' })], seriesOffCalendar: () => false });
     const getOverdue = makeWrapper(collect, dateToString, input);
     expect(getOverdue.length).toBe(0);
     expect(collect).not.toHaveBeenCalled();
@@ -354,16 +354,36 @@ describe('App.jsx overdue wrapper', () => {
       todayStr: '2026-10-11', now: input.currentTime,
       tasks: input.tasks, expandedRecurringTasks: input.expandedRecurringTasks,
       recurringTasks: input.recurringTasks, unscheduledTasks: input.unscheduledTasks,
-      isVisibleForUser: input.isVisibleForUser,
+      isVisibleForUser: input.isVisibleForUser, leavesOut: input.seriesOffCalendar,
     });
   });
 
   it.each([null, undefined])('falls back to the call-time clock when currentTime is %s', (currentTime) => {
     vi.useFakeTimers();
     vi.setSystemTime(at('09:59'));
-    const getOverdue = makeWrapper(getOverdueTasks, dateToString, base({ currentTime, tasks: [task('boundary')] }));
+    const getOverdue = makeWrapper(getOverdueTasks, dateToString, base({ currentTime, tasks: [task('boundary')], seriesOffCalendar: () => false }));
     expect(getOverdue()).toEqual([]);
     vi.setSystemTime(at('10:00'));
     expect(getOverdue().map(item => item.id)).toEqual(['boundary']);
+  });
+});
+
+// A repeating project with its switch off (Show its repeating tasks on the
+// calendar): its series live on the project card alone, so a day not ticked
+// there does not come back as overdue.
+describe('leavesOut', () => {
+  it('drops the past all-day occurrences it names, and only them', async () => {
+    const { isSeriesOffCalendar } = await import('./calendarFilter.js');
+    const off = new Set(['chores']);
+    const input = {
+      recurringTasks: [template('sweep', { projectId: 'chores' }), template('read', { projectId: 'books' })],
+      tasks: [task('once', { projectId: 'chores', date: '2026-10-09', isAllDay: true })],
+      leavesOut: (t) => isSeriesOffCalendar(t, off),
+    };
+    const kept = ids(input);
+    expect(kept.some((id) => id.startsWith('recurring-sweep-'))).toBe(false);
+    expect(kept.filter((id) => id.startsWith('recurring-read-'))).toHaveLength(7);
+    expect(kept).toContain('once');
+    expect(ids({ ...input, leavesOut: undefined }).filter((id) => id.startsWith('recurring-sweep-'))).toHaveLength(7);
   });
 });

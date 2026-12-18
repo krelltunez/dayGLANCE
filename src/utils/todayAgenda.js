@@ -34,17 +34,20 @@ const minutesOf = (time) => {
  * @param {number} input.nowMinutes minutes since today's midnight
  * @param {Array} input.tasks @param {Array} input.expandedRecurringTasks
  * @param {Array} input.unscheduledTasks @param {Function} input.isVisibleForUser
+ * @param {Function} [input.leavesOut] an all-day row the agenda leaves out
  * @returns {Array} deadlines, all-day items, then the timed ones in start
  *   order (the night before's first), each tagged `_agendaType`.
  */
-export function buildTodayAgenda({ todayStr, nowMinutes, tasks, expandedRecurringTasks, unscheduledTasks, isVisibleForUser }) {
+export function buildTodayAgenda({ todayStr, nowMinutes, tasks, expandedRecurringTasks, unscheduledTasks, isVisibleForUser, leavesOut = () => false }) {
   const today = todayStr;
 
   // Include recurring instances for today
   const todayRecurring = expandedRecurringTasks.filter(t => t.date === today);
   const allTodayTasks = [...tasks, ...todayRecurring];
 
-  const allDay = allTodayTasks.filter(t => t.date === today && t.isAllDay && !t.completed && isVisibleForUser(t));
+  // `leavesOut`: a repeating project's all-day series it keeps off the
+  // calendar (utils/calendarFilter.js isSeriesOffCalendar), ticked on its card.
+  const allDay = allTodayTasks.filter(t => t.date === today && t.isAllDay && !t.completed && isVisibleForUser(t) && !leavesOut(t));
   const deadlines = unscheduledTasks.filter(t => notBucketed(t) && t.deadline === today && t.deadline >= today && !t.completed && isVisibleForUser(t));
   const scheduled = allTodayTasks.filter(t => {
     if (t.date !== today || t.isAllDay || !isVisibleForUser(t)) return false;

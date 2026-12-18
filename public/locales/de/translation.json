@@ -2163,6 +2163,8 @@
     "repeatLabel": "Wiederholen",
     "repeatStart": "Erster Tag",
     "repeatHint": "Neue Aufgaben in diesem Projekt wiederholen sich in diesem Rhythmus, ganztägig. Eine Änderung verschiebt die Aufgaben, die ihm folgen; bestehende Aufgaben bleiben, wie sie sind.",
+    "repeatOnCalendar": "Wiederkehrende Aufgaben im Kalender anzeigen",
+    "repeatOnCalendarHint": "Aus: Sie erscheinen nur auf der Projektkarte, nicht in den ganztägigen Bereichen des Kalenders, der GLANCE-Agenda, unter „Überfällig“ oder in SCHED.",
     "quickAddRepeatLabel": "Mit dem Projekt wiederholen",
     "quickAddRepeats": "Wiederholt sich: {{cadence}}. Tippen für eine einmalige Aufgabe",
     "quickAddOnce": "Nur einmal. Tippen, um mit dem Projekt zu wiederholen"

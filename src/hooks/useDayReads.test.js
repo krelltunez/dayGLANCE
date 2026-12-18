@@ -33,16 +33,16 @@ const tasksByDate = {
     row('errand', { title: 'errand #errand', isAllDay: true, startTime: null }),
   ],
 };
-const projects = [{ id: 'household', title: 'Household' }, { id: 'work', title: 'Work' }];
+const PROJECTS = [{ id: 'household', title: 'Household' }, { id: 'work', title: 'Work' }];
 
-function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY], byDate = tasksByDate } = {}) {
-  const { filterForCalendar } = useComputedViews({
+function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY], byDate = tasksByDate, projects = PROJECTS } = {}) {
+  const { filterForCalendar, leaveOffCalendar } = useComputedViews({
     tasks: [], unscheduledTasks: [], recurringTasks: [], selectedDate: at(DAY),
     selectedTags, hiddenProjects,
     inboxPriorityFilter: 0, hideCompletedInbox: false, hideProjectTasksInbox: true, hideStandaloneTasksInbox: false,
     inboxTagFilter: [], inboxProjectFilter: [], projects, goalsProjectsEnabled: true, isVisibleForUser: () => true,
   });
-  return useDayReads({ tasksByDate: byDate, filterForCalendar, routineOccupancy: {}, calendarFilterDateStrs: dates });
+  return useDayReads({ tasksByDate: byDate, filterForCalendar, leaveOffCalendar, routineOccupancy: {}, calendarFilterDateStrs: dates });
 }
 
 const ids = (list) => list.map((t) => t.id);
@@ -216,5 +216,39 @@ describe('a task hidden by its tag still occupies its time', () => {
   it('keeps the dial\'s frame slots as they were', () => {
     expect(tagHidden.dialFrameSlots(frame, at(DAY))).toEqual(tagShown.dialFrameSlots(frame, at(DAY)));
     expect(slots(tagHidden.dialFrameSlots(frame, at(DAY)))).toEqual(['09:00-10:00', '11:00-13:00', '14:00-17:00']);
+  });
+});
+
+// A repeating project with its switch off (Show its repeating tasks on the
+// calendar): its all-day series leave the calendar's all-day sections, still
+// held by the day, and the filter button does not count them: they are the
+// project's setting, not the device's filter.
+describe("a repeating project's series kept off the calendar", () => {
+  const cadence = { type: 'daily', startDate: DAY };
+  const chores = { id: 'chores', title: 'Chores', recurrence: cadence, hideSeriesOnCalendar: true };
+  const sweep = { id: 'recurring-s-' + DAY, title: 'Sweep', date: DAY, isAllDay: true, isRecurring: true, recurringTemplateId: 's', projectId: 'chores' };
+  const standup = { id: 'recurring-t-' + DAY, title: 'Stand-up', date: DAY, startTime: '09:00', duration: 15, isRecurring: true, recurringTemplateId: 't', projectId: 'chores' };
+  const once = row('once', { projectId: 'chores', isAllDay: true, startTime: null });
+  const byDate = { [DAY]: [sweep, standup, once, row('meeting', { startTime: '13:00' })] };
+  const useChoresReads = (over = {}) => useReads({ byDate, selectedTags: [], projects: [...PROJECTS, { ...chores, ...over }] });
+
+  it('leaves the all-day occurrence off the calendar, and only it', () => {
+    expect(ids(useChoresReads().getCalendarTasksForDate(at(DAY)))).toEqual([standup.id, 'once', 'meeting']);
+    // Asked without the device's filter, it stays off too: it is not that filter.
+    expect(ids(useChoresReads().getCalendarTasksForDate(at(DAY), false))).toEqual([standup.id, 'once', 'meeting']);
+  });
+
+  it('shows it with the switch on, and once the project stops repeating', () => {
+    expect(ids(useChoresReads({ hideSeriesOnCalendar: undefined }).getCalendarTasksForDate(at(DAY)))).toContain(sweep.id);
+    expect(ids(useChoresReads({ recurrence: undefined }).getCalendarTasksForDate(at(DAY)))).toContain(sweep.id);
+  });
+
+  it('is still in the day the app holds', () => {
+    expect(ids(useChoresReads().getTasksForDate(at(DAY)))).toContain(sweep.id);
+  });
+
+  it('is not counted on the filter button', () => {
+    expect(useChoresReads().calendarHiddenCount).toBe(0);
+    expect(useReads({ byDate, selectedTags: [], hiddenProjects: ['household', 'chores'], projects: [...PROJECTS, chores] }).calendarHiddenCount).toBe(2);
   });
 });

@@ -2163,6 +2163,8 @@
     "repeatLabel": "Répéter",
     "repeatStart": "Premier jour",
     "repeatHint": "Les tâches ajoutées à ce projet se répètent à ce rythme, toute la journée. Le modifier déplace les tâches qui le suivent ; celles déjà présentes restent telles quelles.",
+    "repeatOnCalendar": "Afficher ses tâches répétées dans le calendrier",
+    "repeatOnCalendarHint": "Désactivé, elles n'apparaissent que sur la carte du projet : ni dans les sections « toute la journée » du calendrier, ni dans l'agenda GLANCE, ni dans « En retard », ni dans SCHED.",
     "quickAddRepeatLabel": "Répéter avec le projet",
     "quickAddRepeats": "Se répète : {{cadence}}. Touchez pour une tâche ponctuelle",
     "quickAddOnce": "Une seule fois. Touchez pour répéter avec le projet"

@@ -2157,6 +2157,8 @@
     "repeatLabel": "重复",
     "repeatStart": "第一天",
     "repeatHint": "添加到此项目的任务按此周期重复，全天。更改周期会移动遵循它的任务；已有任务保持不变。",
+    "repeatOnCalendar": "在日历中显示其重复任务",
+    "repeatOnCalendarHint": "关闭后，它们只出现在项目卡片上，不会出现在日历的全天区域、GLANCE 日程、“逾期”或 SCHED 中。",
     "quickAddRepeatLabel": "随项目重复",
     "quickAddRepeats": "重复：{{cadence}}。轻点改为一次性任务",
     "quickAddOnce": "仅此一次。轻点随项目重复"
