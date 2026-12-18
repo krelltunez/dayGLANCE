@@ -129,9 +129,11 @@ struct MonthWindowBar: Decodable, Equatable {
     var l: Int = 0
     var n: Int = 1
     /// "r" a routine: a thin rule at its start, in no lane and never counted.
+    /// "d" work recorded on a past day (JOBO): a bar in its lane, striped.
     var k: String?
 
     var isRoutine: Bool { k == "r" }
+    var isRecorded: Bool { k == "d" }
 
     init(s: Double, d: Double, c: String, l: Int = 0, n: Int = 1, k: String? = nil) {
         self.s = s; self.d = d; self.c = c; self.l = l; self.n = n; self.k = k
@@ -271,6 +273,22 @@ extension MonthGrid {
         let lane = min(max(bar.l, 0), n - 1)
         let width = max(0, (trackWidth - gap * CGFloat(n - 1)) / CGFloat(n))
         return MonthLaneSpan(x: CGFloat(lane) * (width + gap), width: width)
+    }
+
+    /// The stripes' period across a recorded bar, in points (the app cell's
+    /// 6px at its scale); each stripe is half of it.
+    static let stripePeriod: CGFloat = 4
+
+    /// Where each 45° stripe starts along a bar's bottom edge, from its left:
+    /// enough to cover a `width` × `height` bar, the first one starting a
+    /// height to the left so the corner is covered too. A stripe runs from
+    /// (x, height) to (x + height, 0) and is `period` / 2 wide.
+    static func stripeStarts(width: CGFloat, height: CGFloat, period: CGFloat = stripePeriod) -> [CGFloat] {
+        guard width > 0, height > 0, period > 0 else { return [] }
+        var out: [CGFloat] = []
+        var x = -height
+        while x < width { out.append(x); x += period }
+        return out
     }
 
     /// A routine's rule: its start's height in the track, clamped to the window.

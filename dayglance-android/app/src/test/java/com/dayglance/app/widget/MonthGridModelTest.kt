@@ -424,6 +424,31 @@ class MonthGridModelTest {
     }
 
     @Test
+    fun `a recorded bar decodes as one, keeps its lane and is not a routine`() {
+        val json = """{"monthWindow":{"weekStart":0,"days":[{"date":"2026-09-20","bars":[
+            {"s":570,"d":45,"c":"#6b7280","n":2,"k":"d"},{"s":585,"d":30,"c":"#f43f5e","l":1,"n":2},
+            {"s":420,"d":15,"c":"#000003","k":"r"}]}]}}"""
+        val day = MonthWindowStore.decode(json)!!.days[0]
+        assertEquals(listOf(true, false, false), day.bars.map { it.isRecorded })
+        val cell = MonthGridCell.make(day, 0, "2026-09-21", label)
+        assertEquals("a recorded bar is drawn in a lane, not as a rule", listOf("#6b7280", "#f43f5e"), cell.bars.map { it.c })
+        assertEquals(listOf(0 to 2, 1 to 2), cell.bars.map { it.l to it.n })
+        assertEquals(listOf("#000003"), cell.routines.map { it.c })
+    }
+
+    @Test
+    fun `stripes cover a recorded bar from its corner to its far edge`() {
+        assertEquals(listOf(-6.0, -2.0, 2.0, 6.0), MonthGrid.stripeStarts(8.0, 6.0, 4.0))
+        // The first stripe starts a height to the left, so the bottom-left
+        // corner is covered; the last starts before the right edge.
+        val s = MonthGrid.stripeStarts(37.0, 10.0)
+        assertEquals(-10.0, s.first(), 0.0)
+        assertTrue(s.last() < 37.0 && s.last() + MonthGrid.STRIPE_PERIOD >= 37.0)
+        assertEquals(emptyList<Double>(), MonthGrid.stripeStarts(0.0, 10.0))
+        assertEquals(emptyList<Double>(), MonthGrid.stripeStarts(10.0, 0.0))
+    }
+
+    @Test
     fun `an unparseable date still yields a cell`() {
         val cell = MonthGridCell.make(MonthWindowDay(date = "oops-07"), 0, null, label)
         assertEquals(7, cell.dayOfMonth)

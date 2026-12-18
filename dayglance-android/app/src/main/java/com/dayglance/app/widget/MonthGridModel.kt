@@ -67,10 +67,12 @@ data class MonthWindowBar(
      *  (widgetMonthWindow.js, the app month cell's packing), 0 of 1 when absent. */
     val l: Int = 0,
     val n: Int = 1,
-    /** "r" a routine: a thin rule at its start, in no lane and never counted. */
+    /** "r" a routine: a thin rule at its start, in no lane and never counted.
+     *  "d" work recorded on a past day (JOBO): a bar in its lane, striped. */
     val k: String? = null,
 ) {
     val isRoutine: Boolean get() = k == "r"
+    val isRecorded: Boolean get() = k == "d"
 }
 
 data class MonthWindowDay(
@@ -284,6 +286,24 @@ object MonthGrid {
         val lane = bar.l.coerceIn(0, n - 1)
         val width = max(0.0, (trackWidth - gap * (n - 1)) / n)
         return MonthLaneSpan(lane * (width + gap), width)
+    }
+
+    /** The stripes' period across a recorded bar, in dp at the reference size
+     *  (the app cell's 6px at its scale); each stripe is half of it. */
+    const val STRIPE_PERIOD = 4.0
+
+    /**
+     * Where each 45° stripe starts along a bar's bottom edge, from its left:
+     * enough to cover a [width] × [height] bar, the first one starting a
+     * height to the left so the corner is covered too. A stripe runs from
+     * (x, height) to (x + height, 0) and is [period] / 2 wide.
+     */
+    fun stripeStarts(width: Double, height: Double, period: Double = STRIPE_PERIOD): List<Double> {
+        if (width <= 0 || height <= 0 || period <= 0) return emptyList()
+        val out = ArrayList<Double>()
+        var x = -height
+        while (x < width) { out += x; x += period }
+        return out
     }
 
     /** A routine's rule: its start's height in the track, clamped to the window. */

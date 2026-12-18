@@ -2,8 +2,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import {
   buildWidgetMonthWindow, buildMonthDay, monthWindowStart, monthWindowDates, resolveMonthWindow,
   WIDGET_MONTH_WINDOW_DAYS, WIDGET_MONTH_PAYLOAD_DAYS, WIDGET_ROUTINE_HEX,
-  WIDGET_AGENDA_MAX_ROWS, WIDGET_AGENDA_MAX_TITLE,
+  WIDGET_AGENDA_MAX_ROWS, WIDGET_AGENDA_MAX_TITLE, WIDGET_DO_NEUTRAL_HEX,
 } from './widgetMonthWindow.js';
+import { buildPastDayIndex, pastDayDisplay } from '../jobo/pastDay.js';
+import { createDoRecord } from '../jobo/core.js';
 import { WIDGET_PROJECTION_DAYS, WIDGET_SNAPSHOT_CAP_BYTES, WIDGET_SNAPSHOT_WARN_BYTES, guardSnapshotSize } from './widgetDayProjection.js';
 import { computeRecurringExpansionRange } from './recurringExpansionRange.js';
 import { expandRecurringTasks } from './expandRecurringTasks.js';
@@ -498,5 +500,57 @@ describe('guardSnapshotSize with a month window', () => {
     const r = guardSnapshotSize(snap, { cap: 100, warn: 50, log: quiet });
     expect(r.droppedFields).toEqual(['monthWindow', 'days']);
     expect(JSON.parse(r.json)).toEqual({ date: 'x' });
+  });
+});
+
+describe("a past day's recorded work (JOBO on, the app's past-day rule)", () => {
+  // WED is today; Tuesday is a past day in the window's first week.
+  const TUE = str(plus(WED, -1));
+  const stamp = `${TUE}T18:00:00.000Z`;
+  const report = { id: 't1', title: 'Write the report', date: TUE, startTime: '09:00', duration: 60, color: 'bg-blue-500', completed: true };
+  const call = { id: 't2', title: 'Call the bank', date: TUE, startTime: '14:00', duration: 15, color: 'bg-rose-500', completed: false };
+  const record = (over = {}) => createDoRecord({
+    id: 'manual:1', taskId: 't1', title: 'Write the report', source: 'manual', progress: 'completed',
+    timing: 'timed', date: TUE, startTime: '09:30', endDate: TUE, endTime: '10:15',
+    planSnapshot: { date: TUE, startTime: '09:00', duration: 60 },
+    createdAt: stamp, updatedAt: stamp, observedAt: stamp, ...over,
+  });
+  const unlinked = record({ id: 'manual:u', taskId: null, title: 'Unplanned call', planSnapshot: null, startTime: '16:00', endTime: '16:30' });
+  const windowWith = (records, byDate) => {
+    const index = records ? buildPastDayIndex({ records, taskLookup: [report, call] }) : null;
+    return buildWidgetMonthWindow({
+      today: WED,
+      tasksForDate: (date) => byDate[str(date)] || [],
+      displayForDate: (dateStr, dayTasks) => pastDayDisplay({ dateStr, todayStr: str(WED), dayTasks, index }),
+    });
+  };
+  const day = (w, ds) => w.days.find((x) => x.date === ds);
+
+  it('draws the Do where it was recorded, striped (k: d), in place of the done task\'s plan', () => {
+    const w = windowWith([record(), unlinked], { [TUE]: [report, call] });
+    expect(day(w, TUE).bars).toEqual([
+      { s: 570, d: 45, c: '#3b82f6', k: 'd' },
+      { s: 840, d: 15, c: '#f43f5e' },
+      // Unlinked work: the app cell's neutral gray.
+      { s: 960, d: 30, c: WIDGET_DO_NEUTRAL_HEX, k: 'd' },
+    ]);
+    // The agenda keeps the day's words as it holds.
+    expect(day(w, TUE).agenda.map((r) => r.t)).toEqual(['Write the report', 'Call the bank']);
+  });
+
+  it('draws the plan as before with JOBO off, and on today and later days', () => {
+    expect(day(windowWith(null, { [TUE]: [report, call] }), TUE).bars.map((b) => b.s)).toEqual([540, 840]);
+    const todayRecord = record({ date: str(WED), endDate: str(WED) });
+    const onToday = { ...report, date: str(WED) };
+    expect(day(windowWith([todayRecord], { [str(WED)]: [onToday] }), str(WED)).bars).toEqual([{ s: 540, d: 60, c: '#3b82f6' }]);
+  });
+
+  it('packs a Do in the lanes with the rest, as the app cell does', () => {
+    const overlapping = { ...call, startTime: '09:45', duration: 30 };
+    const bars = day(windowWith([record()], { [TUE]: [report, overlapping] }), TUE).bars;
+    expect(bars).toEqual([
+      { s: 570, d: 45, c: '#3b82f6', n: 2, k: 'd' },
+      { s: 585, d: 30, c: '#f43f5e', l: 1, n: 2 },
+    ]);
   });
 });

@@ -333,6 +333,28 @@ final class MonthGridModelTests: XCTestCase {
         XCTAssertEqual(bars.map(\.isRoutine), [false, false, true, false])
     }
 
+    func testARecordedBarDecodesAsOneKeepsItsLaneAndIsNotARoutine() throws {
+        let json = ##"[{"s":570,"d":45,"c":"#6b7280","n":2,"k":"d"},{"s":585,"d":30,"c":"#f43f5e","l":1,"n":2},"## +
+            ##"{"s":420,"d":15,"c":"#000003","k":"r"}]"##
+        let bars = try JSONDecoder().decode([MonthWindowBar].self, from: Data(json.utf8))
+        XCTAssertEqual(bars.map(\.isRecorded), [true, false, false])
+        let cell = MonthGridCell.make(MonthWindowDay(date: "2026-09-20", bars: bars), index: 0, today: nil, calendar: calendar, locale: Self.locale)
+        XCTAssertEqual(cell.bars.map(\.c), ["#6b7280", "#f43f5e"], "a recorded bar is drawn in a lane, not as a rule")
+        XCTAssertEqual(cell.bars.map(\.l), [0, 1])
+        XCTAssertEqual(cell.routines.map(\.c), ["#000003"])
+    }
+
+    func testStripesCoverARecordedBarFromItsCornerToItsFarEdge() {
+        XCTAssertEqual(MonthGrid.stripeStarts(width: 8, height: 6, period: 4), [-6, -2, 2, 6])
+        // The first stripe starts a height to the left, so the bottom-left
+        // corner is covered; the last starts before the right edge.
+        let s = MonthGrid.stripeStarts(width: 37, height: 10)
+        XCTAssertEqual(s.first, -10)
+        XCTAssertTrue(s.last! < 37 && s.last! + MonthGrid.stripePeriod >= 37)
+        XCTAssertEqual(MonthGrid.stripeStarts(width: 0, height: 10), [])
+        XCTAssertEqual(MonthGrid.stripeStarts(width: 10, height: 0), [])
+    }
+
     // MARK: Cells
 
     func testTheFixturesCells() throws {

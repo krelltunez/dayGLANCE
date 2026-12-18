@@ -46,6 +46,15 @@
 // So the widgets place what they are given and decide nothing, and a day
 // packs the same in the app and on the home screen.
 //
+// ── A past day's recorded work ───────────────────────────────────────────
+// With JOBO on, a day before today draws what was DONE where any was
+// recorded, as the app's MONTH does (src/jobo/pastDay.js pastDayDisplay,
+// handed in by the caller as `displayForDate`): a completed task whose Do
+// was recorded gives way to it, and each timed Do slice is a bar marked
+// `k: 'd'`, in its task's colour or a neutral gray for unlinked work, that
+// the widgets draw striped as the app does. Only the bars read it; the
+// agenda's words stay the day as it holds. Today and later draw the plan.
+//
 // ── What is not a bar ──────────────────────────────────────────────────────
 // All-day items and deadlines have no time, so they cannot be placed on a
 // time axis; they get two per-day arrays of hex colors, `allDay` and
@@ -114,7 +123,10 @@ export function monthWindowFetchDates(today, weekStartDay = 0) {
   return [dateToString(noonOf(dates[0], -1)), ...dates.map(dateToString)];
 }
 
-/** Raw [startMin, endMin, hex, isRoutine] spans for one day's items, unclipped. */
+/** The app month cell's colour for unlinked recorded work (gray-500, DO_NEUTRAL_FILL). */
+export const WIDGET_DO_NEUTRAL_HEX = '#6b7280';
+
+/** Raw [startMin, endMin, hex, kind] spans for one day's items, unclipped; kind 'r' routine, 'd' recorded Do. */
 function spansFor(dayTasks, routines) {
   const spans = [];
   for (const t of dayTasks || []) {
@@ -122,6 +134,10 @@ function spansFor(dayTasks, routines) {
     const dur = Number(t.duration) || 0;
     if (dur <= 0) continue;
     const s = timeToMinutes(t.startTime);
+    if (t.joboDo) {
+      spans.push([s, s + dur, t.color ? taskColorToHex(t.color) : WIDGET_DO_NEUTRAL_HEX, 'd']);
+      continue;
+    }
     spans.push([s, s + dur, taskColorToHex(t.color, t.nativeCalendarColor)]);
   }
   for (const r of routines || []) {
@@ -129,7 +145,7 @@ function spansFor(dayTasks, routines) {
     const dur = Number(r.duration) || 0;
     if (dur <= 0) continue;
     const s = timeToMinutes(r.startTime);
-    spans.push([s, s + dur, WIDGET_ROUTINE_HEX, true]);
+    spans.push([s, s + dur, WIDGET_ROUTINE_HEX, 'r']);
   }
   return spans;
 }
@@ -184,34 +200,38 @@ function buildAgenda(dayTasks, deadlineTasks, routines) {
  *                           today only (the caller applies the date guard).
  * @param opts.prevRoutines  Routines of the day before (yesterday's are gone
  *                           by construction, so normally empty).
+ * @param opts.shownTasks    What the day's bars draw, when it differs from
+ *                           dayTasks: a past day's display (recorded Do).
+ * @param opts.prevShownTasks The same for the day before, for the carry.
  * @returns {{date, bars: Array<{s, d, c, l?, n?, k?}>, barsHidden?: number,
  *            allDay: string[], deadlines: string[],
  *            agenda: Array<{t, c, s?, d?, k?, x?}>, agendaMore: number}}
  */
 export function buildMonthDay({
   dateStr, dayTasks = [], prevDayTasks = [], deadlineTasks = [], routines = [], prevRoutines = [],
+  shownTasks = dayTasks, prevShownTasks = prevDayTasks,
 }) {
   const raw = [];
   // Carry-in first: the part of yesterday's late blocks that falls today.
-  for (const [s, e, c, routine] of spansFor(prevDayTasks, prevRoutines)) {
-    if (e > DAY_MINUTES) raw.push({ s: 0, d: Math.min(e - DAY_MINUTES, DAY_MINUTES), c, routine });
+  for (const [s, e, c, kind] of spansFor(prevShownTasks, prevRoutines)) {
+    if (e > DAY_MINUTES) raw.push({ s: 0, d: Math.min(e - DAY_MINUTES, DAY_MINUTES), c, kind });
   }
-  for (const [s, e, c, routine] of spansFor(dayTasks, routines)) {
+  for (const [s, e, c, kind] of spansFor(shownTasks, routines)) {
     if (s >= DAY_MINUTES) continue;
-    raw.push({ s, d: Math.min(e, DAY_MINUTES) - s, c, routine });
+    raw.push({ s, d: Math.min(e, DAY_MINUTES) - s, c, kind });
   }
   // Start order; on a tie the longer first, as the app's cell packs them.
   raw.sort((a, b) => a.s - b.s || b.d - a.d);
 
   const bars = [];
   let barsHidden = 0;
-  const packed = assignLanes(raw.filter((b) => !b.routine).map((b) => ({ ...b, startMin: b.s, endMin: b.s + b.d })));
-  for (const { s, d, c, lane, laneCount } of packed) {
+  const packed = assignLanes(raw.filter((b) => b.kind !== 'r').map((b) => ({ ...b, startMin: b.s, endMin: b.s + b.d })));
+  for (const { s, d, c, kind, lane, laneCount } of packed) {
     if (lane >= MONTH_CELL_MAX_LANES) { barsHidden += 1; continue; }
     const n = Math.min(laneCount, MONTH_CELL_MAX_LANES);
-    bars.push({ s, d, c, ...(lane ? { l: lane } : {}), ...(n > 1 ? { n } : {}) });
+    bars.push({ s, d, c, ...(lane ? { l: lane } : {}), ...(n > 1 ? { n } : {}), ...(kind === 'd' ? { k: 'd' } : {}) });
   }
-  for (const { s, d, c } of raw.filter((b) => b.routine)) bars.push({ s, d, c, k: 'r' });
+  for (const { s, d, c } of raw.filter((b) => b.kind === 'r')) bars.push({ s, d, c, k: 'r' });
   bars.sort((a, b) => a.s - b.s || b.d - a.d || (a.l || 0) - (b.l || 0));
 
   const allDay = (dayTasks || [])
@@ -236,26 +256,33 @@ export function buildMonthDay({
  * @param opts.deadlinesForDate (dateStr) => inbox tasks due that day.
  * @param opts.routinesForDate  (dateStr) => placed routines for the day;
  *                            the caller returns [] for any day but today.
+ * @param opts.displayForDate (dateStr, dayTasks) => what the day's bars
+ *                            draw: a past day's display with JOBO on
+ *                            (pastDayDisplay), else dayTasks unchanged.
  * @returns {{from: string, weekStart: number, days: Array}}
  */
 export function buildWidgetMonthWindow({
   today, weekStartDay = 0,
   tasksForDate = () => [], deadlinesForDate = () => [], routinesForDate = () => [],
+  displayForDate = (dateStr, dayTasks) => dayTasks,
 }) {
   const dates = monthWindowDates(today, weekStartDay);
   const first = dates[0];
   const prevOfFirst = noonOf(first, -1);
   let prevTasks = tasksForDate(prevOfFirst);
+  let prevShown = displayForDate(dateToString(prevOfFirst), prevTasks);
   let prevRoutines = routinesForDate(dateToString(prevOfFirst));
   const days = dates.map((date) => {
     const dateStr = dateToString(date);
     const dayTasks = tasksForDate(date);
+    const shownTasks = displayForDate(dateStr, dayTasks);
     const routines = routinesForDate(dateStr);
     const day = buildMonthDay({
-      dateStr, dayTasks, prevDayTasks: prevTasks,
+      dateStr, dayTasks, prevDayTasks: prevTasks, shownTasks, prevShownTasks: prevShown,
       deadlineTasks: deadlinesForDate(dateStr), routines, prevRoutines,
     });
     prevTasks = dayTasks;
+    prevShown = shownTasks;
     prevRoutines = routines;
     return day;
   });
