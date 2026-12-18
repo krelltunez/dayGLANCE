@@ -479,14 +479,22 @@ shape, its `startDate` the project's anchor). The rules are one pure module,
   wraps around `updateProject`): the project's own, not archived, on the old
   pattern and phase. It is written as the task editor writes a pattern edit
   to a whole series (`editedSeriesStart`); a series keeps its own end.
-- **Its series can be kept off the calendar** (the project's switch "Show
-  its repeating tasks on the calendar", stored only while off as
-  `project.hideSeriesOnCalendar`; `liveSeriesOffProjectIds` and
-  `isSeriesOffCalendar` in `src/utils/calendarFilter.js`). Off, the
-  project's all-day occurrences leave the calendar's read, the GLANCE agenda,
-  SCHED and Overdue, and are ticked on the project card; its timed series and
-  one-offs stay. It is display-only (the day still holds them) and not the
-  device's filter: not counted in its "N hidden". A project that stops
+- **Its series are drawn task by task, as one chip a day, or not at all**
+  (the project's "On the calendar" choice, stored only while not "Each
+  task" as `project.seriesOnCalendar`, `summary` or `hidden`; the earlier
+  `hideSeriesOnCalendar: true` reads as `hidden`, and a save writes the new
+  field and drops the old one. `liveSeriesModes`, `isSeriesOffCalendar` and
+  `seriesSummaries` in `src/utils/calendarFilter.js`). Either way the
+  project's all-day occurrences leave the calendar's read, the GLANCE
+  agenda, SCHED's rows and Overdue; its timed series and one-offs stay. With
+  `summary`, every view that draws all-day items draws one
+  `SeriesSummaryChip` per project per day in their place ("Herbs 0/2",
+  opening a checklist to tick or edit): DAY, MULTI, WEEK, the phone's
+  timeline and LIST, SCHED on both, and a mark in MONTH. The chip sums the
+  rows the device's filter lets through, and stays, dimmed, when all are
+  done (SCHED drops it under "hide completed"). It is display-only (the day
+  still holds them): a `hidden` series is not counted in the filter's "N
+  hidden", a summed-up one the filter hides is. A project that stops
   repeating, or is archived or completed, shows its series again.
   `test/layout/projectSeriesCalendar.layout.js` holds each view.
 

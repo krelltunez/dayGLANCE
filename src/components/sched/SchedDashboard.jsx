@@ -10,7 +10,7 @@ import { EMPTY_SCHED_FILTERS, toggleSchedFilter, groupProjectsForFilter } from '
 import useSchedAgendaState, { LOAD_MORE_DAYS } from './useSchedAgendaState.js';
 import SchedTaskCard from './SchedTaskCard.jsx';
 import SchedFilterPresets from './SchedFilterPresets.jsx';
-import { SchedDeadlineCard, SchedRoutinePills } from './SchedDayExtras.jsx';
+import { SchedDeadlineCard, SchedRoutinePills, SchedSeriesChips } from './SchedDayExtras.jsx';
 import { DayHeaderActions } from '../DayHeader.jsx';
 
 /** One collapsible section of the desktop filter rail. Collapsed state is
@@ -134,6 +134,7 @@ const SchedDashboard = () => {
                 <SchedDeadlineCard key={`deadline-${task.id}`} task={task} dateStr={day.dateStr} />
               ))}
               {day.dateStr === todayStr && <SchedRoutinePills />}
+              <SchedSeriesChips summaries={day.seriesSummaries} />
               {/* The day before's tasks still running past midnight (#2278): shown
                   first, as their piece from 00:00, and not counted as this day's. */}
               {day.continuations.map(c => (

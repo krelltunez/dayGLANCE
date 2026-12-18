@@ -213,42 +213,65 @@ describe('the project form Repeat field', () => {
   });
 });
 
-describe("the project form's switch for its series on the calendar", () => {
+describe("the project form's choice for its series on the calendar", () => {
   const select = (root) => root.find((n) => n.type === 'select' && n.props.id === 'project-repeat');
-  const box = (root) => root.findAll((n) => n.type === 'label' && n.props['data-project-series-calendar'])[0]?.findByType('input');
+  const mode = (root) => root.findAll((n) => n.type === 'select' && n.props.id === 'project-series-calendar')[0];
+  const choose = async (root, value) => { await act(async () => { mode(root).props.onChange({ target: { value } }); }); };
   const submit = async (root) => { await act(async () => { root.findByType('form').props.onSubmit({ preventDefault() {} }); }); };
+  const text = (root) => root.findAll((n) => n.type === 'div' && n.props['data-project-series-calendar'])[0]
+    .findAllByType('p').map((p) => p.children.join('')).join(' ');
 
-  it('is shown only while the project repeats, on by default', async () => {
+  it('is offered only while the project repeats, each task by default', async () => {
     const plainRoot = await mount(<ProjectForm initial={plain} goals={[]} onSave={noop} onCancel={noop} />, { projects: [plain] });
-    expect(box(plainRoot)).toBeUndefined();
+    expect(mode(plainRoot)).toBeUndefined();
     const root = await mount(<ProjectForm initial={repeating} goals={[]} onSave={noop} onCancel={noop} />, { projects: [repeating] });
-    expect(box(root).props.checked).toBe(true);
+    expect(mode(root).props.value).toBe('each');
+    expect(mode(root).findAllByType('option').map((o) => o.props.value)).toEqual(['each', 'summary', 'hidden']);
+    await choose(root, 'summary');
+    expect(text(root)).toContain('One chip for the project on each day');
+    await choose(root, 'hidden');
+    expect(text(root)).toContain('They appear only on the project card');
   });
 
-  it('saves the field only while off, and only on a repeating project', async () => {
+  it('saves the field only away from each task, and only on a repeating project', async () => {
     const onSave = vi.fn();
     const root = await mount(<ProjectForm initial={repeating} goals={[]} onSave={onSave} onCancel={noop} />, { projects: [repeating] });
     await submit(root);
-    expect(onSave.mock.calls[0][0].hideSeriesOnCalendar).toBeUndefined();
-    await act(async () => { box(root).props.onChange({ target: { checked: false } }); });
+    expect(onSave.mock.calls[0][0].seriesOnCalendar).toBeUndefined();
+    await choose(root, 'summary');
     await submit(root);
-    expect(onSave.mock.calls[1][0].hideSeriesOnCalendar).toBe(true);
-    // Repeat turned off: the switch goes, and so does the field.
+    expect(onSave.mock.calls[1][0].seriesOnCalendar).toBe('summary');
+    await choose(root, 'hidden');
+    await submit(root);
+    expect(onSave.mock.calls[2][0].seriesOnCalendar).toBe('hidden');
+    // Repeat turned off: the choice goes, and so does the field.
     await act(async () => { select(root).props.onChange({ target: { value: '0' } }); });
-    expect(box(root)).toBeUndefined();
+    expect(mode(root)).toBeUndefined();
     await submit(root);
-    expect(onSave.mock.calls[2][0].hideSeriesOnCalendar).toBeUndefined();
+    expect(onSave.mock.calls[3][0].seriesOnCalendar).toBeUndefined();
   });
 
-  it('prefills off for a project saved with it off, and turns back on', async () => {
+  it('prefills a saved choice, and back to each task clears it', async () => {
     const onSave = vi.fn();
-    const off = { ...repeating, hideSeriesOnCalendar: true };
-    const root = await mount(<ProjectForm initial={off} goals={[]} onSave={onSave} onCancel={noop} />, { projects: [off] });
-    expect(box(root).props.checked).toBe(false);
-    await act(async () => { box(root).props.onChange({ target: { checked: true } }); });
+    const summed = { ...repeating, seriesOnCalendar: 'summary' };
+    const root = await mount(<ProjectForm initial={summed} goals={[]} onSave={onSave} onCancel={noop} />, { projects: [summed] });
+    expect(mode(root).props.value).toBe('summary');
+    await choose(root, 'each');
     await submit(root);
     const saved = onSave.mock.calls[0][0];
     // Present and undefined, so updateProject's spread clears it.
+    expect('seriesOnCalendar' in saved).toBe(true);
+    expect(saved.seriesOnCalendar).toBeUndefined();
+  });
+
+  it('reads the switch it grew from as not shown, and saves it as the new field', async () => {
+    const onSave = vi.fn();
+    const old = { ...repeating, hideSeriesOnCalendar: true };
+    const root = await mount(<ProjectForm initial={old} goals={[]} onSave={onSave} onCancel={noop} />, { projects: [old] });
+    expect(mode(root).props.value).toBe('hidden');
+    await submit(root);
+    const saved = onSave.mock.calls[0][0];
+    expect(saved.seriesOnCalendar).toBe('hidden');
     expect('hideSeriesOnCalendar' in saved).toBe(true);
     expect(saved.hideSeriesOnCalendar).toBeUndefined();
   });

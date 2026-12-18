@@ -368,13 +368,13 @@ describe('App.jsx overdue wrapper', () => {
   });
 });
 
-// A repeating project with its switch off (Show its repeating tasks on the
-// calendar): its series live on the project card alone, so a day not ticked
-// there does not come back as overdue.
+// A repeating project set away from each task (its own setting, "On the
+// calendar": one chip a day, or not shown): a day not ticked does not come
+// back as overdue.
 describe('leavesOut', () => {
   it('drops the past all-day occurrences it names, and only them', async () => {
     const { isSeriesOffCalendar } = await import('./calendarFilter.js');
-    const off = new Set(['chores']);
+    const off = new Map([['chores', 'summary']]);
     const input = {
       recurringTasks: [template('sweep', { projectId: 'chores' }), template('read', { projectId: 'books' })],
       tasks: [task('once', { projectId: 'chores', date: '2026-10-09', isAllDay: true })],

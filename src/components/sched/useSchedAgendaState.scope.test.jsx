@@ -134,3 +134,44 @@ describe('a series kept off the calendar', () => {
     expect(probe({ dateRange: { from: '2026-09-16', to: '2026-09-16' } }).days).toEqual(['2026-09-16:cb:dl']);
   });
 });
+
+// One chip a day: SCHED sums the project's rows up per day under its own
+// filters, and "hide completed" drops a chip whose tasks are all done.
+describe('a series summed up in one chip a day', () => {
+  const SummaryProbe = ({ options }) => {
+    const s = useSchedAgendaState(options);
+    return <pre>{JSON.stringify(s.visibleDays.map((d) => [d.dateStr, d.tasks.map((t) => t.id).join(''), d.seriesSummaries.map((x) => `${x.projectId}:${x.done}/${x.total}`).join(',')]))}</pre>;
+  };
+  const sum = (overrides, options = { dateRange: { from: '2026-09-16', to: '2026-09-16' } }) => JSON.parse(renderToStaticMarkup(
+    <DayPlannerContext.Provider value={{ ...planner, ...overrides }}><FeaturesContext.Provider value={features}><SummaryProbe options={options} /></FeaturesContext.Provider></DayPlannerContext.Provider>,
+  ).replace(/<[^>]+>/g, '').replace(/&quot;/g, '"'));
+  const summed = {
+    seriesOffCalendar: (t) => t.id === 'c',
+    seriesSummariesOf: (rows) => (rows.length ? [{ projectId: 'p', tasks: rows, done: rows.filter((t) => t.completed).length, total: rows.length }] : []),
+  };
+
+  it('lists the chip in place of the rows', () => {
+    expect(sum(summed)).toEqual([['2026-09-16', 'b', 'p:0/1']]);
+    expect(sum({})).toEqual([['2026-09-16', 'cb', '']]);
+  });
+
+  it('shows a day that holds only a chip', () => {
+    const onlyChip = { ...summed, seriesOffCalendar: (t) => t.id === 'c' || t.id === 'b', getDeadlineTasksForDate: () => [] };
+    expect(sum(onlyChip, {})).toEqual([['2026-09-16', '', 'p:0/2']]);
+    // With nothing in it, the day is not listed (empty days hidden).
+    expect(sum({ ...onlyChip, seriesSummariesOf: () => [] }, {})).toEqual([]);
+  });
+
+  it('drops a chip whose tasks are all done under "hide completed", and keeps it otherwise', () => {
+    const done = { ...summed, seriesSummariesOf: (rows) => [{ projectId: 'p', tasks: rows, done: rows.length, total: rows.length }] };
+    const store = globalThis.localStorage;
+    globalThis.localStorage = { ...store, getItem: (k) => (k === 'day-planner-sched-hide-completed' ? 'true' : store.getItem(k)) };
+    try {
+      expect(sum(done)).toEqual([['2026-09-16', 'b', '']]);
+      expect(sum(summed)).toEqual([['2026-09-16', 'b', 'p:0/1']]);
+    } finally {
+      globalThis.localStorage = store;
+    }
+    expect(sum(done)).toEqual([['2026-09-16', 'b', 'p:1/1']]);
+  });
+});

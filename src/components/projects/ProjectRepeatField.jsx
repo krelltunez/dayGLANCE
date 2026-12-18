@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { getRecurrencePresets } from '../../utils/recurrenceEngine.js';
 import { getRecurrenceLabel } from '../../utils/taskUtils.js';
 import { normalizeProjectRecurrence } from '../../utils/repeatingProject.js';
+import { SERIES_EACH, SERIES_HIDDEN, SERIES_SUMMARY } from '../../utils/calendarFilter.js';
 
 // The project form's Repeat (utils/repeatingProject.js): the cadence a new
 // task in the project takes, as a series. Controlled: `value` is the cadence
@@ -15,11 +16,11 @@ import { normalizeProjectRecurrence } from '../../utils/repeatingProject.js';
 // preset reads (a weekly one on several days, from the task editor's grid) is
 // kept as an option of its own until another is picked.
 //
-// Below it, while the project repeats, the project's own switch "Show its
-// repeating tasks on the calendar" (`showOnCalendar`, stored as
-// project.hideSeriesOnCalendar, utils/calendarFilter.js): off, the series stay
-// on the project card, off the calendar views, the GLANCE agenda, Overdue
-// and SCHED.
+// Below it, while the project repeats, how its tasks stand on the calendar
+// (`calendarMode`, stored as project.seriesOnCalendar, utils/calendarFilter.js):
+// each task as its own chip, one chip a day for the project
+// (SeriesSummaryChip), or not shown (ticked on the project card alone). Either
+// of the last two keeps them out of the GLANCE agenda and Overdue.
 
 const patternOf = (rec) => {
   if (!rec) return null;
@@ -29,7 +30,7 @@ const patternOf = (rec) => {
 
 export default function ProjectRepeatField({
   value, onChange, todayStr, darkMode, borderClass, textSecondary,
-  showOnCalendar = true, onShowOnCalendarChange,
+  calendarMode = SERIES_EACH, onCalendarModeChange,
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language || 'en';
@@ -81,19 +82,25 @@ export default function ProjectRepeatField({
         </div>
       )}
       {value && <p className={`text-xs ${textSecondary} opacity-60`}>{t('goals.repeatHint')}</p>}
-      {value && onShowOnCalendarChange && (
-        <label className="flex items-start gap-2 mt-1 cursor-pointer" data-project-series-calendar>
-          <input
-            type="checkbox"
-            checked={showOnCalendar}
-            onChange={(e) => onShowOnCalendarChange(e.target.checked)}
-            className="mt-0.5 rounded"
-          />
-          <span className="flex flex-col">
-            <span className={`text-sm ${darkMode ? 'text-gray-100' : 'text-stone-900'}`}>{t('goals.repeatOnCalendar')}</span>
-            <span className={`text-xs ${textSecondary} opacity-60`}>{t('goals.repeatOnCalendarHint')}</span>
-          </span>
-        </label>
+      {value && onCalendarModeChange && (
+        <div className="flex flex-col gap-1 mt-1" data-project-series-calendar>
+          <label className={`text-xs font-medium ${textSecondary}`} htmlFor="project-series-calendar">{t('goals.seriesOnCalendar')}</label>
+          <select
+            id="project-series-calendar"
+            value={calendarMode}
+            onChange={(e) => onCalendarModeChange(e.target.value)}
+            className={`${field} w-full min-w-0`}
+          >
+            <option value={SERIES_EACH}>{t('goals.seriesEach')}</option>
+            <option value={SERIES_SUMMARY}>{t('goals.seriesSummary')}</option>
+            <option value={SERIES_HIDDEN}>{t('goals.seriesHidden')}</option>
+          </select>
+          {calendarMode !== SERIES_EACH && (
+            <p className={`text-xs ${textSecondary} opacity-60`}>
+              {t(calendarMode === SERIES_SUMMARY ? 'goals.seriesSummaryHint' : 'goals.seriesHiddenHint')}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

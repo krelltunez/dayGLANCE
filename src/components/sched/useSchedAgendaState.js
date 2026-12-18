@@ -33,10 +33,11 @@ export default function useSchedAgendaState({ dateRange } = {}) {
   const {
     selectedDate, tasks, unscheduledTasks, expandedRecurringTasks,
     getTasksForDate, getDeadlineTasksForDate,
-    // A repeating project's all-day series it keeps off the calendar
+    // A repeating project's all-day series it does not draw task by task
     // (utils/calendarFilter.js): the project's setting, so SCHED, which has
-    // its own filter and not the calendar's, keeps them off too.
-    seriesOffCalendar,
+    // its own filter and not the calendar's, keeps them off its rows too, and
+    // sums them up in a chip where the project says one chip a day.
+    seriesOffCalendar, seriesSummariesOf,
     setNewTask, setShowAddTask,
     scheduleTaskAtNextSlot,
     currentTime,
@@ -149,8 +150,10 @@ export default function useSchedAgendaState({ dateRange } = {}) {
       // The day as it holds, without the calendar's tag filter: SCHED has
       // its own filter panel, and the invisible global filter made
       // freshly-tagged tasks vanish from the agenda.
-      const dayTasks = getTasksForDate(date)
-        .filter(task => !task.isExample && !seriesOffCalendar?.(task))
+      const held = getTasksForDate(date).filter(task => !task.isExample);
+      const seriesRows = held.filter(task => seriesOffCalendar?.(task));
+      const dayTasks = held
+        .filter(task => !seriesOffCalendar?.(task))
         .sort((a, b) =>
           ((a.isAllDay ? 0 : 1) - (b.isAllDay ? 0 : 1)) ||
           (a.startTime || '').localeCompare(b.startTime || '')
@@ -163,7 +166,7 @@ export default function useSchedAgendaState({ dateRange } = {}) {
       prev.setDate(prev.getDate() - 1);
       const continuations = continuationsFromPreviousDay(getTasksForDate(prev))
         .filter(c => !c.task.isExample);
-      out.push({ date, dateStr, tasks: dayTasks, continuations, deadlineTasks: getDeadlineTasksForDate(dateStr) });
+      out.push({ date, dateStr, tasks: dayTasks, seriesRows, continuations, deadlineTasks: getDeadlineTasksForDate(dateStr) });
     }
     return out;
     // getTasksForDate reads tasks + expandedRecurringTasks internally;
@@ -241,15 +244,19 @@ export default function useSchedAgendaState({ dateRange } = {}) {
       deadlineTasks: d.deadlineTasks.filter(task =>
         taskMatchesSchedFilters(task, filters) &&
         (!hideCompleted || !task.completed)),
+      // Its filters choose what each chip lists; "hide completed" drops a chip
+      // whose tasks are all done.
+      seriesSummaries: (seriesSummariesOf?.((d.seriesRows || []).filter(task => taskMatchesSchedFilters(task, filters))) || [])
+        .filter(summary => !hideCompleted || summary.done < summary.total),
     }));
-  }, [rawDays, filters, nextInstanceOnly, hideCompleted, hidePastEvents, currentTime, overdueIds]);
+  }, [rawDays, filters, nextInstanceOnly, hideCompleted, hidePastEvents, currentTime, overdueIds, seriesSummariesOf]);
 
   const filtersActive = hasActiveSchedFilters(filters);
   // Today never counts as empty while routine pills are pending on it.
   const todayHasRoutines = routinesEnabled && todayRoutines.length > 0;
   const agendaTodayStr = dateToString(new Date());
   const visibleDays = days.filter(d =>
-    scoped || showEmptyDays || d.tasks.length > 0 || d.continuations.length > 0 || d.deadlineTasks.length > 0 ||
+    scoped || showEmptyDays || d.tasks.length > 0 || d.continuations.length > 0 || d.deadlineTasks.length > 0 || d.seriesSummaries.length > 0 ||
     (d.dateStr === agendaTodayStr && todayHasRoutines));
 
   // Moves an overdue/agenda task to today's next open quarter-hour slot. An

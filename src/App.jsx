@@ -2083,7 +2083,7 @@ const DayPlanner = () => {
     incompleteTodayTasks,
     filterByTags,
     filterForCalendar,
-    leaveOffCalendar, seriesOffCalendar,
+    leaveOffCalendar, leaveHiddenSeries, seriesOffCalendar, seriesSummariesOf,
     liveHiddenProjects,
     filteredUnscheduledTasks,
     filteredTodayTasks,
@@ -5842,9 +5842,11 @@ const DayPlanner = () => {
     mode: calendarFilterMode, selectedDate, visibleDates, weekViewDates, dayViewColumns, monthViewRange,
   }), [calendarFilterMode, selectedDate, visibleDates, weekViewDates, dayViewColumns, monthViewRange]);
   const {
-    getTasksForDate, getCalendarTasksForDate, calendarHiddenCount,
+    getTasksForDate, getCalendarTasksForDate, getSeriesSummariesForDate, calendarHiddenCount,
     getPrevDayTasks, computeAvailableSlots, dialFrameSlots,
-  } = useDayReads({ tasksByDate, filterForCalendar, leaveOffCalendar, routineOccupancy, calendarFilterDateStrs });
+  } = useDayReads({
+    tasksByDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy, calendarFilterDateStrs,
+  });
 
   // JOBO slice 6: a date before today shows what was done
   // (docs/jobo-past-days.md, src/jobo/pastDay.js). Only the views' own
@@ -7495,7 +7497,7 @@ const DayPlanner = () => {
     getAdjustedTimeForImportedConflicts,
     getConflictingTasks, calculateConflictPosition, wouldExceedMaxColumns,
     filterByTags, filterForCalendar,
-    seriesOffCalendar,
+    seriesOffCalendar, seriesSummariesOf, getSeriesSummariesForDate,
     getTasksForDate, getCalendarTasksForDate, getDayDisplayForDate, getDoSessionsForTask, getDateIndicators, hasTasksOnDate,
     getContinuationsForDate,
     getDayName, getMonthDays, getNextQuarterHour,

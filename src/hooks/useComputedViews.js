@@ -1,7 +1,7 @@
 import { useMemo, useCallback } from 'react';
 import { dateToString, extractTags } from '../utils/taskUtils.js';
 import { notBucketed } from '../utils/bucketList.js';
-import { liveHiddenProjectIds, liveSeriesOffProjectIds, makeCalendarFilter, passesTagFilter, withoutSeriesOffCalendar, isSeriesOffCalendar } from '../utils/calendarFilter.js';
+import { liveHiddenProjectIds, liveSeriesModes, makeCalendarFilter, passesTagFilter, withoutSeriesOffCalendar, isSeriesOffCalendar, seriesSummaries, SERIES_HIDDEN } from '../utils/calendarFilter.js';
 import { liveInboxProjectFilter as liveProjectFilterOf, liveInboxTagFilter as liveTagFilterOf, filterInboxTasks, knownProjectIdsOf } from '../utils/inboxFilter.js';
 
 export default function useComputedViews({
@@ -82,21 +82,28 @@ export default function useComputedViews({
     [selectedTags, liveHiddenProjects],
   );
 
-  // Repeating projects whose all-day series are off the calendar (the
-  // project's own switch, utils/calendarFilter.js liveSeriesOffProjectIds).
-  // Keyed on the ids, as above. Not part of filterForCalendar: it is the
-  // project's setting, not this device's filter, so the filter button does
-  // not count what it leaves out.
-  const liveSeriesOffKey = useMemo(
-    () => [...liveSeriesOffProjectIds(projects, { enabled: goalsProjectsEnabled })].sort().join('\u0000'),
+  // Repeating projects whose all-day series are not drawn task by task (the
+  // project's own setting, utils/calendarFilter.js liveSeriesModes): summed
+  // up in one chip per day, or hidden. Keyed on the ids and modes, as above.
+  // Not part of filterForCalendar: it is the project's setting, not this
+  // device's filter, so the filter button does not count what it leaves out.
+  const liveSeriesModesKey = useMemo(
+    () => [...liveSeriesModes(projects, { enabled: goalsProjectsEnabled })]
+      .map(([id, mode]) => `${id}\u0001${mode}`).sort().join('\u0000'),
     [projects, goalsProjectsEnabled],
   );
-  const liveSeriesOff = useMemo(
-    () => (liveSeriesOffKey ? new Set(liveSeriesOffKey.split('\u0000')) : new Set()),
-    [liveSeriesOffKey],
+  const seriesModes = useMemo(
+    () => new Map(liveSeriesModesKey ? liveSeriesModesKey.split('\u0000').map((entry) => entry.split('\u0001')) : []),
+    [liveSeriesModesKey],
   );
-  const leaveOffCalendar = useCallback((list) => withoutSeriesOffCalendar(list, liveSeriesOff), [liveSeriesOff]);
-  const seriesOffCalendar = useCallback((task) => isSeriesOffCalendar(task, liveSeriesOff), [liveSeriesOff]);
+  // The calendar's tasks without them; and without the hidden ones alone, for
+  // the filter button's count (a summed-up task the filter hides is one the
+  // chip no longer lists, so it counts).
+  const leaveOffCalendar = useCallback((list) => withoutSeriesOffCalendar(list, seriesModes), [seriesModes]);
+  const leaveHiddenSeries = useCallback((list) => withoutSeriesOffCalendar(list, seriesModes, { mode: SERIES_HIDDEN }), [seriesModes]);
+  const seriesOffCalendar = useCallback((task) => isSeriesOffCalendar(task, seriesModes), [seriesModes]);
+  // A day's rows summed up per project, for the chips.
+  const seriesSummariesOf = useCallback((list) => seriesSummaries(list, seriesModes, projects), [seriesModes, projects]);
 
   // Saved Inbox filters minus stale selections, and the Inbox itself: one
   // filter in utils/inboxFilter.js, shared with the launcher snapshot and the
@@ -142,7 +149,7 @@ export default function useComputedViews({
     incompleteTodayTasks,
     filterByTags,
     filterForCalendar,
-    leaveOffCalendar, seriesOffCalendar,
+    leaveOffCalendar, leaveHiddenSeries, seriesOffCalendar, seriesSummariesOf,
     liveHiddenProjects,
     filteredUnscheduledTasks,
     filteredTodayTasks,

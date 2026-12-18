@@ -63,6 +63,7 @@ import { applyTargets, seedTaskDefaultsFor } from '../../utils/projectTaskDefaul
 import ConfirmDialog from '../ConfirmDialog.jsx';
 import ProjectRepeatField from '../projects/ProjectRepeatField.jsx';
 import { projectRecurrenceOf } from '../../utils/repeatingProject.js';
+import { seriesCalendarModeOf, SERIES_EACH } from '../../utils/calendarFilter.js';
 import SidePanelFrame from '../SidePanelFrame.jsx';
 import ArchivedProjectReview from './ArchivedProjectReview.jsx';
 import { groupArchivedProjects, restoredStatus } from '../../utils/archiveCascade.js';
@@ -623,9 +624,9 @@ export const ProjectForm = ({ initial, goals, defaultGoalId, onSave, onCancel, m
   const [targetDate, setTargetDate] = useState(initial?.targetDate || '');
   // A repeating project's cadence (utils/repeatingProject.js), null for none.
   const [recurrence, setRecurrence] = useState(() => projectRecurrenceOf(initial));
-  // Its switch for the series on the calendar (utils/calendarFilter.js): on
-  // unless the project was saved with it off.
-  const [seriesOnCalendar, setSeriesOnCalendar] = useState(() => initial?.hideSeriesOnCalendar !== true);
+  // How its series stand on the calendar (utils/calendarFilter.js): each
+  // task, one chip a day, or not shown.
+  const [seriesCalendarMode, setSeriesCalendarMode] = useState(() => seriesCalendarModeOf(initial));
   // Copy-at-creation inheritance: a new project defaults its color and assigned
   // users from the selected goal (standalone default: blue / nobody) and keeps
   // following the goal picker until the user explicitly overrides. Editing an
@@ -661,9 +662,11 @@ export const ProjectForm = ({ initial, goals, defaultGoalId, onSave, onCancel, m
       targetDate: targetDate || undefined,
       // Undefined for none, as below.
       recurrence: recurrence || undefined,
-      // Stored only while off, and only on a repeating project: on, or with
-      // no repeat, the row carries no field.
-      hideSeriesOnCalendar: recurrence && !seriesOnCalendar ? true : undefined,
+      // Stored only away from each task, and only on a repeating project:
+      // otherwise the row carries no field. The switch it grew from is
+      // cleared, so the row says it once.
+      seriesOnCalendar: recurrence && seriesCalendarMode !== SERIES_EACH ? seriesCalendarMode : undefined,
+      hideSeriesOnCalendar: undefined,
       // Undefined for none, so clearing them leaves no field (updateProject
       // spreads it over the row; JSON drops an undefined key).
       taskDefaults: taskDefaultsFromForm(taskDefaults),
@@ -757,8 +760,8 @@ export const ProjectForm = ({ initial, goals, defaultGoalId, onSave, onCancel, m
         darkMode={darkMode}
         borderClass={borderClass}
         textSecondary={textSecondary}
-        showOnCalendar={seriesOnCalendar}
-        onShowOnCalendarChange={setSeriesOnCalendar}
+        calendarMode={seriesCalendarMode}
+        onCalendarModeChange={setSeriesCalendarMode}
       />
 
       {/* Obsidian note (companion §4.3): link an existing note, or create one with the project */}

@@ -20,7 +20,7 @@ const between = (from, to) => {
 // tag selection the filter is made from.
 // A repeating project's switch (leaveOffCalendar, seriesOffCalendar) is held
 // to the same line: display-only.
-const FILTERED = /\b(getCalendarTasksForDate|filterForCalendar|filterByTags|getDayDisplayForDate|getContinuationsForDate|filteredTodayTasks|selectedTags|passesTagFilter|makeCalendarFilter|leaveOffCalendar|seriesOffCalendar)\b/;
+const FILTERED = /\b(getCalendarTasksForDate|filterForCalendar|filterByTags|getDayDisplayForDate|getContinuationsForDate|filteredTodayTasks|selectedTags|passesTagFilter|makeCalendarFilter|leaveOffCalendar|leaveHiddenSeries|seriesOffCalendar|seriesSummariesOf|getSeriesSummariesForDate)\b/;
 const isComment = (line) => /^\s*(\/\/|\/?\*)/.test(line);
 
 describe('App hands the calendar filter to the views', () => {
@@ -53,14 +53,15 @@ describe('App reads the calendar filter nowhere else', () => {
     /^\s*filterForCalendar,$/,
     /^\s*filteredTodayTasks,$/,
     // useDayReads, which takes the calendar filter for the calendar read only.
-    /^\s*getTasksForDate, getCalendarTasksForDate, calendarHiddenCount,$/,
-    /^\s*\} = useDayReads\(\{ tasksByDate, filterForCalendar, leaveOffCalendar, routineOccupancy, calendarFilterDateStrs \}\);$/,
-    // A repeating project's switch: useComputedViews' result, the views'
+    /^\s*getTasksForDate, getCalendarTasksForDate, getSeriesSummariesForDate, calendarHiddenCount,$/,
+    /^\s*tasksByDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy, calendarFilterDateStrs,$/,
+    // A repeating project's series setting: useComputedViews' result, the views'
     // context, the GLANCE agenda's all-day items and the past all-day
     // occurrences Overdue lists (an all-day row holds no time, so the agenda's
     // timed blocks, which the tray, widget and now marker read, are untouched).
-    /^\s*leaveOffCalendar, seriesOffCalendar,$/,
-    /^\s*seriesOffCalendar,$/,
+    // The chips a project set to one a day draws come from the same reads.
+    /^\s*leaveOffCalendar, leaveHiddenSeries, seriesOffCalendar, seriesSummariesOf,$/,
+    /^\s*seriesOffCalendar, seriesSummariesOf, getSeriesSummariesForDate,$/,
     /^\s*leavesOut: seriesOffCalendar,$/,
     /^\s*\}\), \[tasks, unscheduledTasks, currentTime, expandedRecurringTasks, isVisibleForUser, seriesOffCalendar\]\);$/,
     // The past-day display and the continuations, for the views.
