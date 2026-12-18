@@ -57,6 +57,9 @@ export default function useDragDrop({
   unscheduledTasks, setMobileEditingTask,
   expandedRecurringTasksRef, moveToInboxRef, openMobileEditTaskRef, openMobileEditNativeEventRef,
   getTasksForDate,
+  // A calendar event marked as skipped (#2554, useSkippedEvents): its skip is
+  // keyed on its date, start and title, so moving its start would lose it.
+  isEventSkipped,
   // Told the bin entry a drag out of the Recycle Bin restored (see
   // useRecycleBin's onRestored).
   onRestoredFromBin,
@@ -264,7 +267,16 @@ export default function useDragDrop({
     setHoverPreviewDate(null);
   };
 
+  // A skipped calendar event cannot be moved, by a drag or by its top edge:
+  // the skip is keyed on its date and start, so a move would quietly drop it.
+  // Un-skip it first. Its bottom edge moves only the end, and stays.
+  const holdsStart = (task) => !!isEventSkipped?.(task);
+
   const handleDragStart = (task, source, e) => {
+    if (holdsStart(task)) {
+      e.preventDefault?.();
+      return;
+    }
     setDraggedTask(task);
     setDragSource(source);
     setDragPreviewTime(null);
@@ -938,6 +950,7 @@ export default function useDragDrop({
   const handleResizeStart = (task, e, options) => {
     e.stopPropagation();
     e.preventDefault();
+    if (options?.edge === 'top' && holdsStart(task)) return;
     const startY = e.clientY;
     const { move, finish } = beginTaskResize(task, options);
 
@@ -962,6 +975,7 @@ export default function useDragDrop({
 
   const handleTouchResizeStart = (task, e, options) => {
     e.stopPropagation();
+    if (options?.edge === 'top' && holdsStart(task)) return;
     const startY = e.touches[0].clientY;
     const { move, finish } = beginTaskResize(task, options);
 
@@ -1242,7 +1256,7 @@ export default function useDragDrop({
       swipedTaskId.current = null;
     }
     const isRoutine = task.isRoutineDrag;
-    if ((taskType === 'timeline' || taskType === 'allday' || taskType === 'deadline') && (!task.imported || task.nativeEventId || task.isTaskCalendar) && (isFromDragHandle || isRoutine)) {
+    if ((taskType === 'timeline' || taskType === 'allday' || taskType === 'deadline') && (!task.imported || task.nativeEventId || task.isTaskCalendar) && (isFromDragHandle || isRoutine) && !holdsStart(task)) {
       mobileDragTouchStartPos.current = { x: touch.clientX, y: touch.clientY };
       mobileDragTaskId.current = task.id;
       mobileDragOriginalTask.current = task;

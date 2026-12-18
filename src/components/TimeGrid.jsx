@@ -80,6 +80,7 @@ const TimeGrid = () => {
     updateTaskNotes, addSubtask, toggleSubtask, deleteSubtask, updateSubtaskTitle,
     setInboxProjectFilter, setInboxPriorityFilter, setHideCompletedInbox,
     setHideProjectTasksInbox, setHideStandaloneTasksInbox,
+    isEventSkipped,
   } = useDayPlannerCtx();
   const { t } = useTranslation();
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
@@ -402,6 +403,7 @@ const TimeGrid = () => {
             }
             const isImported = task.imported;
             const isCalendarEvent = isImported && !task.isTaskCalendar;
+            const eventSkipped = isCalendarEvent && !!isEventSkipped?.(task);
             const taskCalendarStyle = getTaskCalendarStyle(task, darkMode);
             const isPastEvent = isCalendarEvent && isDateToday && (timeToMinutes(task.startTime) + task.duration) <= (new Date().getHours() * 60 + new Date().getMinutes());
             const _nowMinT = new Date().getHours() * 60 + new Date().getMinutes();
@@ -589,8 +591,9 @@ const TimeGrid = () => {
                   </>
                 )}
                 <div className={`${isTablet ? 'flex h-full items-start' : 'h-full'}`} {...(isTablet ? { 'data-swipe-container': true } : {})}>
-                {/* Protruding drag tab (tablet only) */}
-                {isTablet && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !conflictPos.rail && (
+                {/* Protruding drag tab (tablet only). Not on a skipped event (#2554):
+                    a drag would move its start, which its skip is keyed on. */}
+                {isTablet && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !conflictPos.rail && !eventSkipped && (
                   <div
                     data-drag-handle
                     className={`${task.isTaskCalendar || task.nativeCalendarColor ? '' : task.color} rounded-l-lg flex items-center pl-px cursor-grab active:opacity-70 text-white/70 flex-shrink-0 relative`}
@@ -603,9 +606,6 @@ const TimeGrid = () => {
                     <div className="absolute top-0 left-0 h-full rounded-l-lg border-l border-t border-b border-white/20 pointer-events-none" style={{ width: '12px' }} />
                     <div className="absolute top-0 border-t border-white/20 pointer-events-none" style={{ left: '12px', width: '2px' }} />
                     <GripVertical size={14} />
-                    {/* The tab is drawn outside the card, so a skipped event's
-                        hatch is drawn on it too (#2554), in step with the card's. */}
-                    {isCalendarEvent && <SkippedEventOverlay task={task} tab />}
                   </div>
                 )}
                 <div className={`${isTablet ? 'flex-1 min-w-0 rounded-lg shadow-md' : ''} h-full ${isTablet && expandedNotesTaskId === task.id ? 'overflow-visible z-30' : ''}`}>
@@ -628,8 +628,9 @@ const TimeGrid = () => {
                 >
                   <TimelineTaskCardContent task={task} height={height} width={taskWidth} isNarrowWidth={isNarrowWidth} zoom={z} rail={!!conflictPos.rail} />
                   {/* Resize handle at top - moves the start, keeps the end (#2273).
-                      Shown on hover on desktop so it stays off the title. */}
-                  {(!isImported || !!task.nativeEventId) && !conflictPos.rail && (
+                      Shown on hover on desktop so it stays off the title. Not on a
+                      skipped event, whose skip is keyed on its start. */}
+                  {(!isImported || !!task.nativeEventId) && !conflictPos.rail && !eventSkipped && (
                     <div
                       data-no-card-dblclick
                       data-resize-handle="top"
