@@ -70,7 +70,7 @@ describe('App reads the calendar filter nowhere else', () => {
     // the GLANCE agenda's.
     /^\s*\? buildWidgetRepeatingProjects\(seriesSummariesOf\(dayTasks, \{ include: SERIES_OFF_AGENDA \}\), goals\)$/,
     /^\s*: \[\]\), \[goalsProjectsEnabled, seriesSummariesOf, goals\]\);$/,
-    /^\s*seriesOffCalendar, widgetRepeatingProjectsFor,$/,
+    /^\s*seriesOffCalendar, widgetRepeatingProjectsFor, widgetProjectsDayFor,$/,
     // The past-day display and the continuations, for the views.
     /^\s*const getDayDisplayForDate = useCallback\(\(date, applyTagFilter = true\) => pastDayDisplay\(\{$/,
     /^\s*dayTasks: getCalendarTasksForDate\(date, applyTagFilter\),$/,

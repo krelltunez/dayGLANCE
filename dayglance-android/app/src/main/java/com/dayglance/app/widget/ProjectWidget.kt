@@ -103,7 +103,11 @@ class ProjectWidget : AppWidgetProvider() {
             if (project == null) {
                 showEmpty(views, context.getString(R.string.widget_project_gone))
             } else {
-                bindProjectViews(views, project, context, showDueBadge = !freshness.isStale)
+                // The day's Today bar and series rows: the resolved day's own
+                // (pushed or projected); a stale day has none to claim.
+                val today = if (freshness.isStale) null
+                    else ProjectWidgetRules.today(resolved.fields, selectedProjectId)
+                bindProjectViews(views, project, context, showDueBadge = !freshness.isStale, today = today)
             }
         }
 
@@ -125,7 +129,10 @@ class ProjectWidget : AppWidgetProvider() {
         return null
     }
 
-    private fun bindProjectViews(views: RemoteViews, project: JSONObject, context: Context, showDueBadge: Boolean) {
+    private fun bindProjectViews(
+        views: RemoteViews, project: JSONObject, context: Context, showDueBadge: Boolean,
+        today: ProjectWidgetRules.Today?,
+    ) {
         views.setViewVisibility(R.id.layout_project_content, View.VISIBLE)
         views.setViewVisibility(R.id.layout_project_empty, View.GONE)
 
@@ -167,7 +174,6 @@ class ProjectWidget : AppWidgetProvider() {
         // Progress + stats
         val pct   = project.optInt("progressPct", 0)
         val total = project.optInt("totalTasks", 0)
-        val done  = project.optInt("completedTasks", 0)
 
         // "Done" badge when fully complete
         if (pct >= 100 && total > 0) {
@@ -176,15 +182,37 @@ class ProjectWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.tv_pw_done_badge, View.GONE)
         }
 
-        bindThresholdProgress(views, pct, R.id.pb_pw_red, R.id.pb_pw_amber, R.id.pb_pw_green)
-        views.setTextViewText(
-            R.id.tv_pw_stats,
-            if (total > 0) "$done/$total  ·  $pct%" else "$pct%",
-        )
+        // The main bar and its count, as the card draws them
+        // (ProjectWidgetRules): no bar with nothing to measure, and no "0/0"
+        // above a project of series alone.
+        val mainBar = ProjectWidgetRules.showsMainBar(project)
+        views.setViewVisibility(R.id.row_pw_progress,
+            if (ProjectWidgetRules.showsProgressRow(project)) View.VISIBLE else View.GONE)
+        if (mainBar) {
+            bindThresholdProgress(views, pct, R.id.pb_pw_red, R.id.pb_pw_amber, R.id.pb_pw_green)
+        } else {
+            views.setViewVisibility(R.id.pb_pw_red, View.GONE)
+            views.setViewVisibility(R.id.pb_pw_amber, View.GONE)
+            views.setViewVisibility(R.id.pb_pw_green, View.GONE)
+        }
+        views.setTextViewText(R.id.tv_pw_stats, ProjectWidgetRules.stats(project))
 
-        // Task rows
-        val tasks = project.optJSONArray("tasks")
-        val taskCount = tasks?.length() ?: 0
+        // Today's repeating work: the card's Today bar, blue, green when done.
+        if (today != null) {
+            views.setViewVisibility(R.id.row_pw_today, View.VISIBLE)
+            val complete = today.done >= today.total
+            views.setViewVisibility(R.id.pb_pw_today, if (complete) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.pb_pw_today_done, if (complete) View.VISIBLE else View.GONE)
+            views.setProgressBar(R.id.pb_pw_today, 100, today.progressPct, false)
+            views.setTextViewText(R.id.tv_pw_today,
+                context.getString(R.string.widget_project_today, today.done, today.total))
+        } else {
+            views.setViewVisibility(R.id.row_pw_today, View.GONE)
+        }
+
+        // Task rows: the project's tasks, then the day's series occurrences,
+        // open ones first.
+        val rows = ProjectWidgetRules.rows(project, today)
 
         val taskRows = listOf(
             Pair(R.id.row_wt1, Pair(R.id.tv_wt1_check, R.id.tv_wt1_title)),
@@ -195,28 +223,27 @@ class ProjectWidget : AppWidgetProvider() {
             Pair(R.id.row_wt6, Pair(R.id.tv_wt6_check, R.id.tv_wt6_title)),
         )
 
-        views.setViewVisibility(R.id.tv_pw_tasks_divider, if (taskCount > 0) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.tv_pw_tasks_divider, if (rows.isNotEmpty()) View.VISIBLE else View.GONE)
 
         for ((idx, row) in taskRows.withIndex()) {
             val (rowId, checkTitle) = row
             val (checkId, titleId) = checkTitle
-            val task = tasks?.optJSONObject(idx)
+            val task = rows.getOrNull(idx)
             if (task != null) {
-                val completed = task.optBoolean("completed", false)
                 views.setViewVisibility(rowId, View.VISIBLE)
-                val title = task.optString("title", "")
-                views.setTextViewText(checkId, if (completed) "✓" else "○")
+                views.setTextViewText(checkId, if (task.completed) "✓" else "○")
                 // The glyph is read literally otherwise ("check mark", "white circle").
                 views.setContentDescription(checkId, context.getString(
-                    if (completed) R.string.a11y_item_done else R.string.a11y_item_not_done, title))
-                views.setTextViewText(titleId, title)
+                    if (task.completed) R.string.a11y_item_done else R.string.a11y_item_not_done, task.title))
+                views.setTextViewText(titleId, task.title)
             } else {
                 views.setViewVisibility(rowId, View.GONE)
             }
         }
 
-        // Overflow
-        val overflow = total - taskRows.size
+        // Overflow, against every row there is (the payload carries the
+        // first few of each list).
+        val overflow = ProjectWidgetRules.rowCount(project, today) - taskRows.size
         if (overflow > 0) {
             views.setTextViewText(
                 R.id.tv_pw_more_tasks,

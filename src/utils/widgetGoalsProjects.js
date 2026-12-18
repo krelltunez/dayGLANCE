@@ -14,7 +14,9 @@
 
 import { TAILWIND_TO_HEX, getProjectColor } from './colorUtils.js';
 import { calculateGoalProgress } from './goalProgress.js';
-import { calculateProjectProgress } from './projectProgress.js';
+import { calculateProjectProgress, projectDayProgress } from './projectProgress.js';
+import { getNextOccurrence } from './recurrenceEngine.js';
+import { projectRecurrenceOf } from './repeatingProject.js';
 import { stripWikilinks, stripWikilinksAndTags } from './taskUtils.js';
 import { orderProjectTasks, sortProjectsByOrder } from './projectOrder.js';
 import { pausedLast } from './projectStatus.js';
@@ -42,9 +44,12 @@ const openFirst = (list) => [
  * @param {object[]} input.scheduled    Visible scheduled tasks.
  * @param {object[]} input.unscheduled  Visible unscheduled (inbox) tasks.
  * @param {string}   input.todayStr     Local today, 'YYYY-MM-DD'.
+ * @param {object[]} input.recurringTasks Visible recurring series (whether a
+ *                                       project has a live one, as its card
+ *                                       lists them).
  * @returns {{ allGoals: object[], allProjects: object[] }}
  */
-export function buildWidgetGoalsProjects({ goals = [], allGoals = goals, projects = [], scheduled = [], unscheduled = [], todayStr }) {
+export function buildWidgetGoalsProjects({ goals = [], allGoals = goals, projects = [], scheduled = [], unscheduled = [], todayStr, recurringTasks = [] }) {
   const allTasks = [...scheduled, ...unscheduled];
   const live = (t) => !t.archived;
   const tasksOf = (projectId) => allTasks.filter((t) => t.projectId === projectId && live(t));
@@ -96,6 +101,10 @@ export function buildWidgetGoalsProjects({ goals = [], allGoals = goals, project
       const ordered = orderProjectTasks(scheduled.filter(isMine), unscheduled.filter(isMine), p.taskSort);
       const done = ordered.filter((t) => t.completed).length;
       const parentGoal = allGoals.find((g) => g.id === p.goalId);
+      // The card's main bar (ProjectCard.jsx): duration-weighted, and none
+      // at all when there is nothing to measure. A series is not in it (it
+      // never finishes); the day's bar is `projectsToday`.
+      const progress = calculateProjectProgress(p.id, ordered);
       return {
         id: p.id,
         title: p.title,
@@ -111,7 +120,13 @@ export function buildWidgetGoalsProjects({ goals = [], allGoals = goals, project
         // daysUntilDue is the fallback for one that does not parse.
         targetDate: p.targetDate || '',
         daysUntilDue: daysUntil(p.targetDate, todayStr),
-        progressPct: pct(done, ordered.length),
+        progressPct: progress === null ? 0 : Math.round(progress * 100),
+        // False: no main bar and no percentage, as on the card.
+        measured: progress !== null,
+        // A series the card lists (not archived, not ended). With no one-off
+        // task the card leaves out its "0/0 tasks", which reads as wrong
+        // above them; so does the widget.
+        hasSeries: recurringTasks.some((r) => r.projectId === p.id && !r.archived && getNextOccurrence(r) !== null),
         totalTasks: ordered.length,
         completedTasks: done,
         tasks: ordered
@@ -189,4 +204,46 @@ export function buildWidgetRepeatingProjects(summaries = [], goals = []) {
     done,
     total,
   }));
+}
+
+/**
+ * The Project widget's day: for each project with repeating work on
+ * `dateStr`, the card's Today bar (agenda-core projectDayProgress: its series
+ * occurring that day, duration-weighted, plus in a repeating project its
+ * one-off tasks dated that day) and the series' occurrences that day as rows
+ * (a one-off is already in the project's own `tasks`). Rides each day's
+ * fields, the pushed day's and every projected day's, because it starts
+ * again each day; the project rows themselves are day-invariant.
+ *
+ * @param {object}   input
+ * @param {object[]} input.projects        The projects the widget lists (allProjects' source).
+ * @param {object[]} input.recurringTasks  Visible recurring series.
+ * @param {object[]} input.tasks           Visible scheduled tasks.
+ * @param {object[]} input.dayTasks        The day's rows as it holds them (getTasksForDate).
+ * @param {string}   input.dateStr         'YYYY-MM-DD'.
+ * @returns {{id: string, done: number, total: number, doneMinutes: number, totalMinutes: number,
+ *            progressPct: number, tasks: {id: string, title: string, completed: boolean}[]}[]}
+ */
+export function buildWidgetProjectsDay({ projects = [], recurringTasks = [], tasks = [], dayTasks = [], dateStr }) {
+  return projects
+    .filter((p) => p && p.status !== 'archived')
+    .flatMap((p) => {
+      const day = projectDayProgress(p.id, recurringTasks, dateStr, () => true,
+        projectRecurrenceOf(p) ? { tasks } : undefined);
+      if (!day) return [];
+      const occurrences = dayTasks.filter((t) => t && t.isRecurring && t.projectId === p.id && !t.archived);
+      const open = occurrences.filter((t) => !t.completed);
+      const closed = occurrences.filter((t) => t.completed);
+      return [{
+        id: String(p.id),
+        done: day.done,
+        total: day.total,
+        doneMinutes: day.doneMinutes,
+        totalMinutes: day.totalMinutes,
+        progressPct: Math.round(day.progress * 100),
+        tasks: [...open, ...closed]
+          .slice(0, WIDGET_PROJECT_TASK_LIMIT)
+          .map((t) => ({ id: t.id, title: stripWikilinksAndTags(t.title), completed: !!t.completed })),
+      }];
+    });
 }

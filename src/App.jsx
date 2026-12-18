@@ -92,7 +92,7 @@ import { absorbCalendarDays, readCalendarProjectionCache, writeCalendarProjectio
 import { ICS_CALENDARS_KEY, loadIcsCalendars, hasActiveIcsCalendars, stripIcsCalendarCredentials, applyRemoteIcsCalendars, PRIMARY_CAL_META_KEY, defaultPrimaryCalendarMeta, injectPrimaryStub, splitPrimaryStub } from './utils/icsFeedSync.js';
 import { nextPerUserCalendarEntry } from './utils/perUserCalendarEntry.js';
 import { TASK_COLORS, TAILWIND_TO_HEX, getProjectColor } from './utils/colorUtils.js';
-import { buildWidgetDueOn, buildWidgetRepeatingProjects } from './utils/widgetGoalsProjects.js';
+import { buildWidgetDueOn, buildWidgetRepeatingProjects, buildWidgetProjectsDay } from './utils/widgetGoalsProjects.js';
 import { resolveGoalsLink } from './utils/goalsLink.js';
 import { goalRevealFilters } from './utils/goalFilters.js';
 import { HABIT_ICONS, HABIT_ICON_NAMES, HABIT_COLORS } from './constants/habits.js';
@@ -6528,6 +6528,17 @@ const DayPlanner = () => {
   const widgetRepeatingProjectsFor = useCallback((dayTasks) => (goalsProjectsEnabled
     ? buildWidgetRepeatingProjects(seriesSummariesOf(dayTasks, { include: SERIES_OFF_AGENDA }), goals)
     : []), [goalsProjectsEnabled, seriesSummariesOf, goals]);
+  // The Project widget's day (its Today bar and the day's series rows), for
+  // a date and its rows as the day holds them.
+  const widgetProjectsDayFor = useCallback((dateStr, dayTasks) => (goalsProjectsEnabled
+    ? buildWidgetProjectsDay({
+      projects: projects.filter(isVisibleForUser),
+      recurringTasks: recurringTasks.filter(isVisibleForUser),
+      tasks: tasks.filter(isVisibleForUser),
+      dayTasks,
+      dateStr,
+    })
+    : []), [goalsProjectsEnabled, projects, recurringTasks, tasks, isVisibleForUser]);
   const projectedWidgetDays = useMemo(() => {
     if (!dataLoaded) return [];
     if (!isNativeAndroid() && !isNativeIOS()) return [];
@@ -6566,6 +6577,7 @@ const DayPlanner = () => {
         // day.
         leavesOut: seriesOffCalendar,
         repeatingProjects: widgetRepeatingProjectsFor(widgetTasksForDate(date)),
+        projectsToday: widgetProjectsDayFor(dateStr, widgetTasksForDate(date)),
       });
     });
     // `t` stands in for the locale, which formats dateLabel. `weather` stands
@@ -6576,7 +6588,7 @@ const DayPlanner = () => {
   }, [
     dataLoaded, widgetTodayKey, widgetTasksForDate, getFrameInstancesForDate, computeAvailableSlots, dialFramesForDate, getDayWindow,
     tasks, unscheduledTasks, goals, projects, goalsProjectsEnabled, isVisibleForUser, t, weather,
-    seriesOffCalendar, widgetRepeatingProjectsFor,
+    seriesOffCalendar, widgetRepeatingProjectsFor, widgetProjectsDayFor,
   ]);
 
   // ── Six-week month window for a month-grid widget ────────────────────────
@@ -6690,6 +6702,7 @@ const DayPlanner = () => {
       todayRoutines, routineCompletions,
       hgVisibleProjects, glanceAhead,
       repeatingProjects: widgetRepeatingProjectsFor(getTasksForDate(today)),
+      recurringTasks, projectsToday: widgetProjectsDayFor(todayStr, getTasksForDate(today)),
       steps: readCachedSteps(localStorage.getItem('day-planner-steps-cache'), todayStr),
       use24Hour: use24HourClock, liveActivityEnabled,
       projectedDays: projectedWidgetDays, monthWindow: widgetMonthWindow,
@@ -6770,6 +6783,8 @@ const DayPlanner = () => {
     widgetMonthWindow,
     dialFramesForDate,
     widgetRepeatingProjectsFor,
+    widgetProjectsDayFor,
+    recurringTasks,
     t,
   ]);
 

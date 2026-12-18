@@ -182,8 +182,10 @@
 
                     </LinearLayout>
 
-                    <!-- Progress bar row + stats -->
+                    <!-- Progress bar row + stats. Gone when the card has neither
+                         (a project of series alone: ProjectWidgetRules). -->
                     <LinearLayout
+                        android:id="@+id/row_pw_progress"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
@@ -236,6 +238,53 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0%"
+                            android:textColor="@color/widget_text_secondary"
+                            android:textSize="11sp" />
+
+                    </LinearLayout>
+
+                    <!-- Today's repeating work: the card's Today bar (count and
+                         bar, blue, green when done), from the day's
+                         projectsToday. Gone on a day with none. -->
+                    <LinearLayout
+                        android:id="@+id/row_pw_today"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginTop="4dp"
+                        android:visibility="gone">
+
+                        <ProgressBar
+                            android:id="@+id/pb_pw_today"
+                            style="@android:style/Widget.ProgressBar.Horizontal"
+                            android:layout_width="0dp"
+                            android:layout_height="6dp"
+                            android:layout_weight="1"
+                            android:max="100"
+                            android:progress="0"
+                            android:progressTint="#3b82f6"
+                            android:progressBackgroundTint="#333b82f6"
+                            android:layout_marginEnd="6dp" />
+
+                        <ProgressBar
+                            android:id="@+id/pb_pw_today_done"
+                            style="@android:style/Widget.ProgressBar.Horizontal"
+                            android:layout_width="0dp"
+                            android:layout_height="6dp"
+                            android:layout_weight="1"
+                            android:max="100"
+                            android:progress="100"
+                            android:progressTint="#22c55e"
+                            android:progressBackgroundTint="#3322c55e"
+                            android:layout_marginEnd="6dp"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/tv_pw_today"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text=""
                             android:textColor="@color/widget_text_secondary"
                             android:textSize="11sp" />
 

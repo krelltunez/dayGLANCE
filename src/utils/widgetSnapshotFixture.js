@@ -19,7 +19,7 @@ import { buildProjectedDay, projectionDates, dateToString } from './widgetDayPro
 import { DEFAULT_ALARM_PREFS } from './dialPrefs.js';
 import { buildWidgetMonthWindow } from './widgetMonthWindow.js';
 import { frameInstancesForDate, computeAvailableSlots } from '@glance-apps/agenda-core';
-import { buildWidgetDueOn, buildWidgetRepeatingProjects } from './widgetGoalsProjects.js';
+import { buildWidgetDueOn, buildWidgetGoalsProjects, buildWidgetProjectsDay, buildWidgetRepeatingProjects } from './widgetGoalsProjects.js';
 import { liveSeriesModes, seriesSummaries, SERIES_OFF_AGENDA } from './calendarFilter.js';
 
 export const LIVE_SNAPSHOT_TIMEZONE = 'America/Denver';
@@ -157,6 +157,19 @@ const liveSeriesTasks = (dateStr, pushed) => [
   title, projectId, completed, isRecurring: true, isAllDay: true, startTime: '', duration: 10,
 }));
 
+// The same projects' series, as templates, for the Project widget: its rows
+// (allProjects) and each day's Today bar and rows (projectsToday). Ten
+// minutes each, done on the pushed day where the occurrences above are.
+const LIVE_SERIES_TEMPLATES = (pushedStr) => [
+  ['habits', 'Stretch', true], ['habits', 'Vitamins', false], ['habits', 'Journal', false],
+  ['herbs', 'Water basil', true], ['herbs', 'Water mint', true],
+].map(([projectId, title, done]) => ({
+  id: `${projectId}-${title.toLowerCase().replace(/ /g, '-')}`,
+  title, projectId, isAllDay: true, duration: 10, color: 'bg-blue-500',
+  recurrence: { type: 'daily', startDate: '2026-09-01' },
+  completedDates: done ? [pushedStr] : [],
+}));
+
 export function buildLiveWidgetSnapshot() {
   const today = LIVE_SNAPSHOT_TODAY();
   const dueProjectsDate = dateToString(projectionDates(today)[0]);
@@ -165,6 +178,7 @@ export function buildLiveWidgetSnapshot() {
     const prev = new Date(date);
     prev.setDate(prev.getDate() - 1);
     const series = liveSeriesTasks(dateStr, dateStr === dateToString(today));
+    const templates = LIVE_SERIES_TEMPLATES(dateToString(today));
     return buildProjectedDay({
       date,
       dateStr,
@@ -173,6 +187,9 @@ export function buildLiveWidgetSnapshot() {
       repeatingProjects: buildWidgetRepeatingProjects(
         seriesSummaries(series, LIVE_SERIES_MODES, LIVE_REPEATING_PROJECTS, { include: SERIES_OFF_AGENDA }),
       ),
+      projectsToday: buildWidgetProjectsDay({
+        projects: LIVE_REPEATING_PROJECTS, recurringTasks: templates, dayTasks: series, dateStr,
+      }),
       prevDayTasks: liveFixtureTasks(dateToString(prev)),
       dialFrames: liveFixtureDialFrames(dateStr),
       dayWindow: { start: '06:30', stop: '22:30' },
@@ -188,7 +205,13 @@ export function buildLiveWidgetSnapshot() {
     ...day(today),
     use24Hour: false,
     allGoals: [],
-    allProjects: [],
+    // The repeating projects as the Project widget lists them: no one-off
+    // task, so no main bar (measured false) and a live series (hasSeries).
+    allProjects: buildWidgetGoalsProjects({
+      projects: LIVE_REPEATING_PROJECTS,
+      recurringTasks: LIVE_SERIES_TEMPLATES(dateToString(today)),
+      todayStr: dateToString(today),
+    }).allProjects,
     days: projectionDates(today).map(day),
     // The month grid's six weeks (+ rollover tail), from the same producer
     // App.jsx uses. A placed routine on the pushed day only, as in the app.

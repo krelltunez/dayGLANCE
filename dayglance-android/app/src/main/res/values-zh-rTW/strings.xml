@@ -29,6 +29,7 @@
     <string name="badge_due_today">今天到期</string>
     <string name="badge_in_progress">進行中</string>
     <string name="widget_all_caught_up">全部完成 ✓</string>
+    <string name="widget_project_today">↻ 今天 %1$d/%2$d</string>
     <string name="widget_repeating_all_done">今天全部完成 ✓</string>
     <string name="widget_free">空閒 %1$s</string>
     <string name="widget_glanceahead_header">GLANCEahead：%1$s</string>

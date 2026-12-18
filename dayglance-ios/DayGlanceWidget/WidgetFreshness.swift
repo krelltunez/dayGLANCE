@@ -182,6 +182,9 @@ struct ResolvedWidgetDay {
     let upcomingTasks: [UpcomingTaskData]
     let sky: SkySnapshot?
     let dial: DialSnapshot?
+    /// The Project widget's day (its Today bar and series rows): the pushed
+    /// day's or the projected day's; none on a stale or unknown one.
+    var projectsToday: [ProjectDayData] = []
 
     var isStale: Bool { tier == .stale }
     var isProjected: Bool { tier == .projected }
@@ -209,7 +212,8 @@ struct ResolvedWidgetDay {
             return ResolvedWidgetDay(tier: .pushed, freshness: pushed, capturedAt: pushed.capturedAt,
                                      date: snapshot.date, dateLabel: snapshot.dateLabel,
                                      nextTask: next, upcomingTasks: rest,
-                                     sky: snapshot.sky, dial: snapshot.dial)
+                                     sky: snapshot.sky, dial: snapshot.dial,
+                                     projectsToday: snapshot.projectsToday ?? [])
         }
 
         let entryDay = calendar.startOfDay(for: now)
@@ -219,7 +223,8 @@ struct ResolvedWidgetDay {
             return ResolvedWidgetDay(tier: .projected, freshness: fresh, capturedAt: pushed.capturedAt,
                                      date: day.date, dateLabel: day.dateLabel,
                                      nextTask: next, upcomingTasks: rest,
-                                     sky: day.sky, dial: day.dial)
+                                     sky: day.sky, dial: day.dial,
+                                     projectsToday: day.projectsToday ?? [])
         }
         return fromPushed(.stale, pushed)
     }

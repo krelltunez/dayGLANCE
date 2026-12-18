@@ -63,4 +63,29 @@ final class ProjectDueBadgeTests: XCTestCase {
         let snapshot = try XCTUnwrap(decodeSnapshot(try Data(contentsOf: url)))
         XCTAssertNotNil(snapshot.allProjects)
     }
+
+    // A repeating project as its card draws it (#2579): Daily Habits has
+    // three daily series and no one-off task, one series done on the pushed
+    // day. No main bar and no "0/0"; the Today bar is the resolved day's.
+    func testARepeatingProjectHasTheCardsTodayBarAndNoMainBar() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "widgetSnapshot.live", withExtension: "json"))
+        let snapshot = try XCTUnwrap(decodeSnapshot(try Data(contentsOf: url)))
+        let habits = try XCTUnwrap(snapshot.allProjects?.first { $0.id == "habits" })
+        XCTAssertFalse(habits.showsMainBar)
+        XCTAssertTrue(habits.hidesCount)
+
+        let pushed = ResolvedWidgetDay.resolve(snapshot, at: day(2026, 9, 21), calendar: calendar)
+        let today = try XCTUnwrap(pushed.projectsToday.first { $0.id == "habits" })
+        XCTAssertEqual(today.done, 1)
+        XCTAssertEqual(today.total, 3)
+        XCTAssertEqual(today.tasks?.count, 3)
+
+        let projected = ResolvedWidgetDay.resolve(snapshot, at: day(2026, 9, 22), calendar: calendar)
+        XCTAssertTrue(projected.isProjected)
+        XCTAssertEqual(projected.projectsToday.first { $0.id == "habits" }?.done, 0)
+
+        let older = try project(#"{"id":"p","status":"active","progressPct":40,"totalTasks":5,"completedTasks":2}"#)
+        XCTAssertTrue(older.showsMainBar)
+        XCTAssertFalse(older.hidesCount)
+    }
 }
