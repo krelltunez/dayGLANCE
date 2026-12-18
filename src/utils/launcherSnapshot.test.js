@@ -299,4 +299,90 @@ describe('buildLauncherSnapshot', () => {
     // And today's frame is already net of them.
     expect(snap.frames.find((f) => f.date === TODAY).slots).toEqual([{ start: '01:00', end: '03:00' }]);
   });
+
+  // A repeating project set to one chip a day, or not on the calendar, is one
+  // item per project and day everywhere in the app; the launcher got each
+  // occurrence and listed them one by one. The snapshot names the groups,
+  // over the same expansion the app hands it, so the launcher draws them.
+  describe("a repeating project's series", () => {
+    const recurrence = { type: 'daily', startDate: '2026-09-01' };
+    const projects = [
+      { id: 'herbs', title: 'Herbs', color: 'bg-green-500', recurrence, seriesOnCalendar: 'summary' },
+      { id: 'habits', title: '[[Daily Habits]]', goalId: 'g1', recurrence, seriesOnCalendar: 'hidden' },
+      { id: 'each', title: 'Each one', color: 'bg-blue-500', recurrence },
+    ];
+    const goals = [{ id: 'g1', title: 'Health', color: 'bg-amber-500' }];
+    const YESTERDAY = '2026-10-18';
+    const allDay = (id, projectId, patch = {}) => ({
+      id, title: `${id} task`, isAllDay: true, duration: 0, projectId, recurrence, ...patch,
+    });
+    const templates = [
+      allDay('water', 'herbs', { completedDates: [TODAY] }),
+      allDay('prune', 'herbs'),
+      allDay('stretch', 'habits'),
+      allDay('read', 'habits', { completedDates: [YESTERDAY] }),
+      allDay('own', 'each'),
+      // A timed series in the same project shows as itself.
+      { id: 'walk', title: 'Walk', startTime: '07:00', duration: 30, projectId: 'herbs', recurrence },
+    ];
+    const snapshot = (patch = {}) => buildLauncherSnapshot(base({
+      projects, goals,
+      expandedRecurringTasks: expandRecurringTasks(templates, { rangeStart: YESTERDAY, rangeEnd: TODAY, today: TODAY }),
+      tasks: [{ id: 't1', title: 'One-off in Herbs', date: TODAY, isAllDay: true, projectId: 'herbs' }],
+      ...patch,
+    }));
+
+    it('one group per project and day, by date then title, with what is done and the ids it stands for', () => {
+      expect(snapshot().seriesGroups).toEqual([
+        { id: `habits:${YESTERDAY}`, projectId: 'habits', date: YESTERDAY, title: 'Daily Habits', colorHex: '#f59e0b', mode: 'hidden', done: 1, total: 2,
+          taskIds: [`recurring-stretch-${YESTERDAY}`, `recurring-read-${YESTERDAY}`] },
+        { id: `herbs:${YESTERDAY}`, projectId: 'herbs', date: YESTERDAY, title: 'Herbs', colorHex: '#22c55e', mode: 'summary', done: 0, total: 2,
+          taskIds: [`recurring-water-${YESTERDAY}`, `recurring-prune-${YESTERDAY}`] },
+        { id: `habits:${TODAY}`, projectId: 'habits', date: TODAY, title: 'Daily Habits', colorHex: '#f59e0b', mode: 'hidden', done: 0, total: 2,
+          taskIds: [`recurring-stretch-${TODAY}`, `recurring-read-${TODAY}`] },
+        { id: `herbs:${TODAY}`, projectId: 'herbs', date: TODAY, title: 'Herbs', colorHex: '#22c55e', mode: 'summary', done: 1, total: 2,
+          taskIds: [`recurring-water-${TODAY}`, `recurring-prune-${TODAY}`] },
+      ]);
+    });
+
+    it('keeps every occurrence in the task rows, so the launcher still ticks it by id', () => {
+      const snap = snapshot();
+      const ids = new Set(snap.tasks.map((t) => t.id));
+      for (const g of snap.seriesGroups) for (const id of g.taskIds) expect(ids.has(id)).toBe(true);
+      // Every grouped row is in exactly one group; a project set to each task,
+      // a timed series and a one-off are in none.
+      const grouped = snap.seriesGroups.flatMap((g) => g.taskIds);
+      expect(new Set(grouped).size).toBe(grouped.length);
+      for (const id of [`recurring-own-${TODAY}`, `recurring-walk-${TODAY}`, 't1']) {
+        expect(ids.has(id)).toBe(true);
+        expect(grouped).not.toContain(id);
+      }
+    });
+
+    it('an occurrence moved to a time of its own leaves the group and shows as itself', () => {
+      const moved = templates.map((t) => (t.id === 'prune'
+        ? { ...t, exceptions: { [TODAY]: { isAllDay: false, startTime: '09:00', duration: 15 } } } : t));
+      const snap = snapshot({ expandedRecurringTasks: expandRecurringTasks(moved, { rangeStart: TODAY, rangeEnd: TODAY, today: TODAY }) });
+      const herbs = snap.seriesGroups.find((g) => g.id === `herbs:${TODAY}`);
+      expect(herbs).toMatchObject({ done: 1, total: 1, taskIds: [`recurring-water-${TODAY}`] });
+      expect(snap.tasks.find((t) => t.id === `recurring-prune-${TODAY}`)).toMatchObject({ isAllDay: false, startTime: '09:00' });
+    });
+
+    it('groups only the rows it sends: none for a member the lens hides', () => {
+      const snap = snapshot({ isVisibleForUser: (t) => !String(t.id).startsWith('recurring-stretch') });
+      expect(snap.seriesGroups.find((g) => g.id === `habits:${TODAY}`)).toMatchObject({ total: 1, taskIds: [`recurring-read-${TODAY}`] });
+    });
+
+    it('sends none while Goals & Projects is off, or for a project archived, completed or no longer repeating', () => {
+      expect(snapshot({ goalsProjectsEnabled: false }).seriesGroups).toEqual([]);
+      const gone = [
+        { ...projects[0], recurrence: undefined },
+        { ...projects[1], status: 'completed' },
+        projects[2],
+      ];
+      expect(snapshot({ projects: gone }).seriesGroups).toEqual([]);
+      expect(snapshot({ projects: [{ ...projects[0], status: 'archived' }, projects[1]] }).seriesGroups.map((g) => g.projectId))
+        .toEqual(['habits', 'habits']);
+    });
+  });
 });
