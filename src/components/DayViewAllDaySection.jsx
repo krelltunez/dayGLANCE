@@ -40,7 +40,7 @@ export const chipsBeforeMore = (tops, maxRows = MAX_ROWS) => {
 // `collapsed` (DAY's condensed all-day row) draws WEEK-style counts instead of
 // the chips, each opening the same popover the "+N more" chip opens, with
 // every card in it: drag, right-click and the deadline actions still work.
-const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, borderClass, cardBg, collapsed = false }) => {
+export const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode, borderClass, cardBg, collapsed = false }) => {
   const { t } = useTranslation();
   const {
     isTablet,

@@ -518,6 +518,12 @@ const DayPlanner = () => {
     try { return JSON.parse(localStorage.getItem('day-planner-day-all-day-collapsed')) === true; } catch { return false; }
   });
   useEffect(() => { writeItem('day-planner-day-all-day-collapsed', JSON.stringify(dayAllDayCollapsed)); }, [dayAllDayCollapsed]);
+  // MULTI's all-day section condenses the same way, remembered on its own:
+  // its columns are narrower than DAY's, so the choice is not the same one.
+  const [multiAllDayCollapsed, setMultiAllDayCollapsed] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('day-planner-multi-all-day-collapsed')) === true; } catch { return false; }
+  });
+  useEffect(() => { writeItem('day-planner-multi-all-day-collapsed', JSON.stringify(multiAllDayCollapsed)); }, [multiAllDayCollapsed]);
   // The 8-hour block DAY skips (0, 8 or 16; null: none), and whether the
   // header's chip has it showing for now (session-only, like WEEK's "show all
   // hours"). See utils/dayViewColumns.js (#2469).
@@ -7201,6 +7207,7 @@ const DayPlanner = () => {
     dayViewMode, setDayViewMode,
     dayViewColumns, dayViewRollingPaused,
     dayAllDayCollapsed, setDayAllDayCollapsed,
+    multiAllDayCollapsed, setMultiAllDayCollapsed,
     dayViewSkipBlock, setDayViewSkipBlock, showSkippedDayBlock, setShowSkippedDayBlock, dayViewSkippedBlocks,
     weekViewMode, setWeekViewMode,
     weekViewDates,
