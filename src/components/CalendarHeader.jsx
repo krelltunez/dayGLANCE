@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle, Calendar, Check, GripVertical, Inbox, MoreHorizontal,
+  AlertCircle, Calendar, Check, ChevronDown, ChevronRight, GripVertical, Inbox, MoreHorizontal,
   NotebookPen, Pencil, RefreshCw, Settings, SkipForward, Target, Trash2,
 } from 'lucide-react';
 import ViewCycler from './ViewCycler.jsx';
@@ -9,7 +9,7 @@ import DayHeaderCell, { DayHeaderActions, DayHabitRings } from './DayHeader.jsx'
 import MonthStats from './month/MonthStats.jsx';
 import JoboStatsHeader from './jobo/JoboStatsHeader.jsx';
 import MobileJoboHeaderActions from './jobo/MobileJoboHeaderActions.jsx';
-import DayViewAllDaySection from './DayViewAllDaySection.jsx';
+import DayViewAllDaySection, { GroupChips } from './DayViewAllDaySection.jsx';
 import DaySkippedBlockChip from './DaySkippedBlockChip.jsx';
 import AllDayTaskCard from './AllDayTaskCard.jsx';
 import SeriesSummaryChip from './SeriesSummaryChip.jsx';
@@ -38,6 +38,7 @@ const CalendarHeader = () => {
     goToDate,
     mobileViewMode,
     use24HourClock, dayViewColumns,
+    multiAllDayCollapsed = false, setMultiAllDayCollapsed,
     weekViewDates,
     mobileDateHeaderRef, mobileAllDaySectionRef,
     autoScrollInterval,
@@ -564,8 +565,23 @@ const CalendarHeader = () => {
 {/* Multi-mode all-day tasks section */}
 {effectiveViewMode === 'multi' && !(isTablet && !isLandscape && (mobileViewMode === 'list' || mobileViewMode === 'sched' || mobileViewMode === 'month')) && (visibleDates.some(date => readDay(date).some(t => t.isAllDay) || getDeadlineTasksForDate(dateToString(date)).length > 0 || weekSeriesSummaries(date).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (
   <div ref={(el) => { if (isTablet) mobileAllDaySectionRef.current = el; }} className={`flex border-b ${borderClass} ${cardBg}`}>
-    <div className={`w-16 flex-shrink-0 px-3 py-2 text-xs font-semibold ${textSecondary} border-r ${borderClass}`}>
-      {t('task.allDay')}
+    {/* The label is the toggle, as in DAY (DayViewAllDaySection): the
+        section condenses to counts and back, remembered on this device. */}
+    <div className={`w-16 flex-shrink-0 border-r ${borderClass}`}>
+      <button
+        type="button"
+        data-testid="all-day-collapse-toggle"
+        aria-expanded={!multiAllDayCollapsed}
+        title={multiAllDayCollapsed ? t('task.expandAllDay') : t('task.collapseAllDay')}
+        aria-label={multiAllDayCollapsed ? t('task.expandAllDay') : t('task.collapseAllDay')}
+        onClick={() => setMultiAllDayCollapsed?.(v => !v)}
+        className={`w-full h-full flex items-start gap-0.5 px-2 ${multiAllDayCollapsed ? 'py-1' : 'py-2'} text-left text-xs font-semibold uppercase ${textSecondary} ${darkMode ? 'hover:bg-white/5' : 'hover:bg-black/5'} transition-colors`}
+      >
+        {multiAllDayCollapsed
+          ? <ChevronRight size={12} className="flex-shrink-0 mt-px" />
+          : <ChevronDown size={12} className="flex-shrink-0 mt-px" />}
+        <span className={multiAllDayCollapsed ? 'text-[10px] leading-tight' : ''}>{t('task.allDay')}</span>
+      </button>
     </div>
     {visibleDates.map((date, idx) => {
       const dayTasks = readDay(date).filter(t => t.isAllDay && (!projectFilter || t.projectId === projectFilter)).sort((a, b) => {
@@ -584,7 +600,7 @@ const CalendarHeader = () => {
       return (
         <div
           key={dateStr}
-          className={`flex-1 min-w-0 p-2 ${idx > 0 ? `border-l ${borderClass}` : ''} ${isDragOverThis || (isTablet && mobileDragPreviewTime === 'all-day') ? (darkMode ? 'bg-green-700/50' : 'bg-green-100') : ''}`}
+          className={`flex-1 min-w-0 ${multiAllDayCollapsed ? 'px-2 py-1 flex flex-wrap items-center gap-1 content-start' : 'p-2'} ${idx > 0 ? `border-l ${borderClass}` : ''} ${isDragOverThis || (isTablet && mobileDragPreviewTime === 'all-day') ? (darkMode ? 'bg-green-700/50' : 'bg-green-100') : ''}`}
           onDragOver={(e) => { e.preventDefault(); if (autoScrollInterval.current) { clearInterval(autoScrollInterval.current); autoScrollInterval.current = null; } }}
           onDragEnter={(e) => {
             e.preventDefault();
@@ -598,6 +614,32 @@ const CalendarHeader = () => {
           }}
           onDrop={(e) => handleDropOnDateHeader(e, date)}
         >
+          {multiAllDayCollapsed ? (<>
+            {/* Collapsed: DAY's counts, each opening its list. */}
+            {(dayTasks.length > 0 || deadlineTasks.length > 0) && (
+              <GroupChips
+                collapsed
+                tasks={dayTasks}
+                deadlineTasks={deadlineTasks}
+                date={date}
+                dateStr={dateStr}
+                darkMode={darkMode}
+                borderClass={borderClass}
+                cardBg={cardBg}
+              />
+            )}
+            {weekSeriesSummaries(date).map(summary => (
+              <SeriesSummaryChip key={`series-${summary.projectId}`} summary={summary} compact />
+            ))}
+            {routinesEnabled && dateStr === dateToString(new Date()) && todayRoutines.filter(r => r.isAllDay).map((routine) => (
+              <span
+                key={`routine-${routine.id}`}
+                className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${darkMode ? 'bg-teal-700/80 text-teal-100' : 'bg-teal-600/80 text-white'} ${routineCompletions[routine.id] ? 'line-through opacity-75' : ''}`}
+              >
+                {routine.name}
+              </span>
+            ))}
+          </>) : (<>
           {dayTasks.map((task) => {
             const isImported = task.imported;
             const isRecurringAllDay = typeof task.id === 'string' && task.id.startsWith('recurring-');
@@ -881,6 +923,7 @@ const CalendarHeader = () => {
               {routine.name}
             </div>
           ))}
+          </>)}
         </div>
       );
     })}
