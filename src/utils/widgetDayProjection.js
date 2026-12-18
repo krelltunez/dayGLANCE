@@ -188,6 +188,13 @@ export function buildScheduleSections({ scheduled, frames, frameAvailableMinutes
  * @param opts.goalsDue    Goals with targetDate === dateStr, already shaped.
  * @param opts.projectsDue Projects with targetDate === dateStr, already shaped (#2160).
  * @param opts.projectNameFor (task) => project title or ''.
+ * @param opts.leavesOut   (task) => true for a row the agenda leaves out: a
+ *                         repeating project's series drawn as one chip a day
+ *                         or not on the calendar (utils/calendarFilter.js
+ *                         isSeriesOffCalendar), as todayAgenda leaves it out
+ *                         of the pushed day.
+ * @param opts.repeatingProjects The day's "Repeating projects" rows, already
+ *                         shaped (widgetGoalsProjects.js).
  */
 export function buildProjectedDay({
   date, dateStr, dateLabel,
@@ -195,6 +202,7 @@ export function buildProjectedDay({
   frames = [], frameAvailableMinutes = () => 0, dialFrames = null,
   dayWindow = null, coords = null, goalsDue = [], projectsDue = [],
   projectNameFor = () => '',
+  leavesOut = () => false, repeatingProjects = [],
 }) {
   const serialize = (t) => serializeWidgetTask(t, projectNameFor);
   const live = dayTasks.filter(t => t && !t.isExample);
@@ -202,7 +210,7 @@ export function buildProjectedDay({
   // Same partition todayAgenda makes, minus the clock: on a day that has not
   // started nothing has ended, so every timed task is "scheduled".
   const allDay = live
-    .filter(t => t.isAllDay && !t.completed)
+    .filter(t => t.isAllDay && !t.completed && !leavesOut(t))
     .map(t => ({
       id: t.id,
       title: stripWikilinksAndTags(t.title),
@@ -251,6 +259,7 @@ export function buildProjectedDay({
     sections,
     goals: goalsDue,
     projectsDue,
+    repeatingProjects,
     nextTask,
     upcomingTasks,
     sky: computeSkySnapshot(date, coords),

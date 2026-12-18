@@ -48,6 +48,9 @@ const timeToMinutes = (time) => {
  * @param {Function} input.getTodayHabitCount  habit id → today's count
  * @param {Array} input.todayRoutines @param {object} input.routineCompletions
  * @param {Array} input.hgVisibleProjects @param {object} input.glanceAhead
+ * @param {Array} input.repeatingProjects today's "Repeating projects" rows,
+ *                                   already shaped (widgetGoalsProjects.js
+ *                                   buildWidgetRepeatingProjects)
  * @param {number} input.steps       today's cached steps, or -1
  * @param {boolean} input.use24Hour @param {boolean} input.liveActivityEnabled
  * @param {object} input.projectedDays @param {object} input.monthWindow
@@ -67,7 +70,7 @@ export function buildWidgetSnapshot({
   projects, goals, goalsProjectsEnabled, isVisibleForUser,
   habitsEnabled, activeHabits, getTodayHabitCount,
   todayRoutines, routineCompletions,
-  hgVisibleProjects, glanceAhead,
+  hgVisibleProjects, glanceAhead, repeatingProjects = [],
   steps, use24Hour, liveActivityEnabled,
   projectedDays, monthWindow, weatherCoords, dialAlarm, timezone, updatedAt,
   listEndOfDayTime,
@@ -345,6 +348,10 @@ export function buildWidgetSnapshot({
     deadlines: deadlineItems,
     sections,
     routines: routineItems,
+    // Today's series the agenda leaves out, one row per project (GLANCE's
+    // "Repeating projects"): the Android day widget draws them under its own
+    // heading. A projected day carries its own (widgetDayProjection.js).
+    repeatingProjects,
     hyperGlance: hyperGlanceItems,
     glanceAhead: glanceAheadData,
     nextTask: nextTaskItem,

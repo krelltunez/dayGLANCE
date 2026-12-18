@@ -15,7 +15,7 @@
 import { TAILWIND_TO_HEX, getProjectColor } from './colorUtils.js';
 import { calculateGoalProgress } from './goalProgress.js';
 import { calculateProjectProgress } from './projectProgress.js';
-import { stripWikilinksAndTags } from './taskUtils.js';
+import { stripWikilinks, stripWikilinksAndTags } from './taskUtils.js';
 import { orderProjectTasks, sortProjectsByOrder } from './projectOrder.js';
 import { pausedLast } from './projectStatus.js';
 
@@ -165,4 +165,28 @@ export function buildWidgetDueOn({ goals = [], projects = [], tasks = [], dateSt
       };
     });
   return { goals: dueGoals, projects: dueProjects };
+}
+
+/**
+ * The day widget's "Repeating projects" rows for one date, as GLANCE lists
+ * them (components/GlanceRepeatingProjects.jsx): one per project whose
+ * all-day series the agenda leaves out that day (drawn as one chip a day, or
+ * not on the calendar), with what is done. Built from the summaries the app
+ * reads (utils/calendarFilter.js seriesSummaries, `include:
+ * SERIES_OFF_AGENDA`), so the widget and GLANCE count the same rows. Sorted
+ * by title, as the summaries are; the widget decides what a done project
+ * shows.
+ *
+ * @param {object[]} summaries  seriesSummaries' entries for the day.
+ * @param {object[]} goals      Every goal (a project's colour falls back to its goal's).
+ * @returns {{id: string, title: string, colorHex: string, done: number, total: number}[]}
+ */
+export function buildWidgetRepeatingProjects(summaries = [], goals = []) {
+  return (summaries || []).map(({ projectId, project, done, total }) => ({
+    id: String(projectId),
+    title: stripWikilinks(project?.title || ''),
+    colorHex: TAILWIND_TO_HEX[getProjectColor(project, goals.find((g) => g.id === project?.goalId))] || DEFAULT_HEX,
+    done,
+    total,
+  }));
 }

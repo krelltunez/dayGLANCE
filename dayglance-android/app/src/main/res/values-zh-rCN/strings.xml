@@ -21,10 +21,12 @@
     <string name="section_all_day">全天</string>
     <string name="section_scheduled">已排程</string>
     <string name="section_routines">日常流程</string>
+    <string name="section_repeating_projects">重复项目</string>
     <string name="badge_overdue">逾期</string>
     <string name="badge_due_today">今天到期</string>
     <string name="badge_in_progress">进行中</string>
     <string name="widget_all_caught_up">全部处理完毕 ✓</string>
+    <string name="widget_repeating_all_done">今天已全部完成 ✓</string>
     <string name="widget_free">空闲 %1$s</string>
     <string name="widget_glanceahead_header">GLANCEahead：%1$s</string>
     <string name="widget_day_starts_at">一天从 %1$s 开始</string>

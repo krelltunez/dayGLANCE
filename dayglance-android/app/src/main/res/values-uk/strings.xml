@@ -20,10 +20,12 @@
     <string name="section_all_day">ВЕСЬ ДЕНЬ</string>
     <string name="section_scheduled">ЗАПЛАНОВАНО</string>
     <string name="section_routines">РУТИНИ</string>
+    <string name="section_repeating_projects">ПОВТОРЮВАНІ ПРОЄКТИ</string>
     <string name="badge_overdue">ПРОТЕРМІНОВАНО</string>
     <string name="badge_due_today">ДЕДЛАЙН СЬОГОДНІ</string>
     <string name="badge_in_progress">У ПРОЦЕСІ</string>
     <string name="widget_all_caught_up">Усе зроблено ✓</string>
+    <string name="widget_repeating_all_done">На сьогодні все зроблено ✓</string>
     <string name="widget_free">вільно %1$s</string>
     <string name="widget_glanceahead_header">GLANCEahead — %1$s</string>
     <string name="widget_day_starts_at">День починається: %1$s</string>

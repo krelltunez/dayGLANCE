@@ -64,6 +64,13 @@ describe('App reads the calendar filter nowhere else', () => {
     /^\s*seriesOffCalendar, seriesSummariesOf, getSeriesSummariesForDate,$/,
     /^\s*leavesOut: seriesOffCalendar,$/,
     /^\s*\}\), \[tasks, unscheduledTasks, currentTime, expandedRecurringTasks, isVisibleForUser, seriesOffCalendar\]\);$/,
+    // The widgets' "Repeating projects" and a projected day's all-day items:
+    // the day as it holds (getTasksForDate / widgetTasksForDate, no tag
+    // filter), grouped and left out by the projects' series setting alone, as
+    // the GLANCE agenda's.
+    /^\s*\? buildWidgetRepeatingProjects\(seriesSummariesOf\(dayTasks, \{ include: SERIES_OFF_AGENDA \}\), goals\)$/,
+    /^\s*: \[\]\), \[goalsProjectsEnabled, seriesSummariesOf, goals\]\);$/,
+    /^\s*seriesOffCalendar, widgetRepeatingProjectsFor,$/,
     // The past-day display and the continuations, for the views.
     /^\s*const getDayDisplayForDate = useCallback\(\(date, applyTagFilter = true\) => pastDayDisplay\(\{$/,
     /^\s*dayTasks: getCalendarTasksForDate\(date, applyTagFilter\),$/,

@@ -79,6 +79,22 @@
   ],
   "goals": [],
   "projectsDue": [],
+  "repeatingProjects": [
+    {
+      "id": "habits",
+      "title": "Daily Habits",
+      "colorHex": "#14b8a6",
+      "done": 1,
+      "total": 3
+    },
+    {
+      "id": "herbs",
+      "title": "Herbs",
+      "colorHex": "#22c55e",
+      "done": 2,
+      "total": 2
+    }
+  ],
   "nextTask": {
     "id": "2026-09-21-deep",
     "title": "Deep work",
@@ -521,6 +537,22 @@
           "completedTasks": 0
         }
       ],
+      "repeatingProjects": [
+        {
+          "id": "habits",
+          "title": "Daily Habits",
+          "colorHex": "#14b8a6",
+          "done": 0,
+          "total": 3
+        },
+        {
+          "id": "herbs",
+          "title": "Herbs",
+          "colorHex": "#22c55e",
+          "done": 0,
+          "total": 2
+        }
+      ],
       "nextTask": {
         "id": "2026-09-22-deep",
         "title": "Deep work",
@@ -945,6 +977,22 @@
       ],
       "goals": [],
       "projectsDue": [],
+      "repeatingProjects": [
+        {
+          "id": "habits",
+          "title": "Daily Habits",
+          "colorHex": "#14b8a6",
+          "done": 0,
+          "total": 3
+        },
+        {
+          "id": "herbs",
+          "title": "Herbs",
+          "colorHex": "#22c55e",
+          "done": 0,
+          "total": 2
+        }
+      ],
       "nextTask": {
         "id": "2026-09-23-deep",
         "title": "Deep work",
@@ -1369,6 +1417,22 @@
       ],
       "goals": [],
       "projectsDue": [],
+      "repeatingProjects": [
+        {
+          "id": "habits",
+          "title": "Daily Habits",
+          "colorHex": "#14b8a6",
+          "done": 0,
+          "total": 3
+        },
+        {
+          "id": "herbs",
+          "title": "Herbs",
+          "colorHex": "#22c55e",
+          "done": 0,
+          "total": 2
+        }
+      ],
       "nextTask": {
         "id": "2026-09-24-deep",
         "title": "Deep work",

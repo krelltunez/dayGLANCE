@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildWidgetGoalsProjects, buildWidgetDueOn, WIDGET_PROJECT_TASK_LIMIT } from './widgetGoalsProjects.js';
+import { buildWidgetGoalsProjects, buildWidgetDueOn, buildWidgetRepeatingProjects, WIDGET_PROJECT_TASK_LIMIT } from './widgetGoalsProjects.js';
+import { liveSeriesModes, seriesSummaries, SERIES_OFF_AGENDA } from './calendarFilter.js';
 
 const goal = { id: 'g1', title: 'Launch', status: 'active', color: 'bg-emerald-500' };
 const build = (over = {}) => buildWidgetGoalsProjects({
@@ -182,5 +183,41 @@ describe('buildWidgetGoalsProjects: projects on hold', () => {
       dateStr: '2026-09-25',
     });
     expect(due.projects).toEqual([]);
+  });
+});
+
+describe('buildWidgetRepeatingProjects: the day widget\'s Repeating projects', () => {
+  // The app's own read (calendarFilter.js), as App.jsx feeds it: the day's
+  // rows through the project modes, both modes the agenda leaves out.
+  const daily = { type: 'daily', startDate: '2026-09-01' };
+  const projects = [
+    { id: 'herbs', title: 'Herbs [[Garden]]', status: 'active', recurrence: daily, seriesOnCalendar: 'summary', color: 'bg-green-500' },
+    { id: 'habits', title: 'Daily Habits', status: 'active', goalId: 'g1', recurrence: daily, seriesOnCalendar: 'hidden' },
+    { id: 'each', title: 'Each task', status: 'active', recurrence: daily },
+  ];
+  const occurrence = (id, projectId, completed = false, over = {}) => ({
+    id, title: id, projectId, isRecurring: true, isAllDay: true, date: '2026-09-25', completed, ...over,
+  });
+  const rows = (dayTasks) => buildWidgetRepeatingProjects(
+    seriesSummaries(dayTasks, liveSeriesModes(projects), projects, { include: SERIES_OFF_AGENDA }),
+    [goal],
+  );
+
+  it('one row per summed-up or hidden project, by title, with what is done', () => {
+    expect(rows([
+      occurrence('basil', 'herbs', true),
+      occurrence('mint', 'herbs'),
+      occurrence('stretch', 'habits'),
+      occurrence('note', 'each'),
+      occurrence('timed', 'habits', false, { isAllDay: false, startTime: '07:00' }),
+    ])).toEqual([
+      { id: 'habits', title: 'Daily Habits', colorHex: '#10b981', done: 0, total: 1 },
+      { id: 'herbs', title: 'Herbs', colorHex: '#22c55e', done: 1, total: 2 },
+    ]);
+  });
+
+  it('a day with none is no rows', () => {
+    expect(rows([occurrence('note', 'each')])).toEqual([]);
+    expect(buildWidgetRepeatingProjects()).toEqual([]);
   });
 });

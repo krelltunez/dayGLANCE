@@ -20,10 +20,12 @@
     <string name="section_all_day">CAŁODNIOWE</string>
     <string name="section_scheduled">ZAPLANOWANE</string>
     <string name="section_routines">RUTYNY</string>
+    <string name="section_repeating_projects">PROJEKTY POWTARZALNE</string>
     <string name="badge_overdue">ZALEGŁE</string>
     <string name="badge_due_today">TERMIN DZIŚ</string>
     <string name="badge_in_progress">W TOKU</string>
     <string name="widget_all_caught_up">Wszystko zrobione ✓</string>
+    <string name="widget_repeating_all_done">Wszystko zrobione na dziś ✓</string>
     <string name="widget_free">%1$s wolne</string>
     <string name="widget_glanceahead_header">GLANCEahead — %1$s</string>
     <string name="widget_day_starts_at">Dzień zaczyna się o %1$s</string>

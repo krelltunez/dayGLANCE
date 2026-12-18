@@ -28,10 +28,12 @@
     <string name="section_all_day">ALL DAY</string>
     <string name="section_scheduled">SCHEDULED</string>
     <string name="section_routines">ROUTINES</string>
+    <string name="section_repeating_projects">REPEATING PROJECTS</string>
     <string name="badge_overdue">OVERDUE</string>
     <string name="badge_due_today">DUE TODAY</string>
     <string name="badge_in_progress">IN PROGRESS</string>
     <string name="widget_all_caught_up">All caught up ✓</string>
+    <string name="widget_repeating_all_done">All done for today ✓</string>
     <string name="widget_free">%1$s free</string>
     <string name="widget_glanceahead_header">GLANCEahead — %1$s</string>
     <string name="widget_day_starts_at">Day starts at %1$s</string>

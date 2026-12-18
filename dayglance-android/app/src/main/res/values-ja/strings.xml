@@ -24,10 +24,12 @@
     <string name="section_all_day">終日</string>
     <string name="section_scheduled">予定あり</string>
     <string name="section_routines">ルーティン</string>
+    <string name="section_repeating_projects">繰り返しプロジェクト</string>
     <string name="badge_overdue">期限切れ</string>
     <string name="badge_due_today">今日が期限</string>
     <string name="badge_in_progress">進行中</string>
     <string name="widget_all_caught_up">すべて完了 ✓</string>
+    <string name="widget_repeating_all_done">今日の分はすべて完了 ✓</string>
     <string name="widget_free">%1$s空き</string>
     <string name="widget_glanceahead_header">GLANCEahead：%1$s</string>
     <string name="widget_day_starts_at">1日の開始：%1$s</string>
