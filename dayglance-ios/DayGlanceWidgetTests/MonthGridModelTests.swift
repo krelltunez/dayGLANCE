@@ -355,6 +355,15 @@ final class MonthGridModelTests: XCTestCase {
         XCTAssertEqual(MonthGrid.stripeStarts(width: 10, height: 0), [])
     }
 
+    func testARepeatingProjectRowDecodesItsCount() throws {
+        let json = ##"[{"t":"Herbs","c":"#22c55e","k":"p","n":1,"m":3},{"t":"Holiday","c":"#ef4444","k":"a"},"## +
+            ##"{"t":"Done","k":"p","n":2,"m":2,"x":1}]"##
+        let rows = try JSONDecoder().decode([MonthAgendaRow].self, from: Data(json.utf8))
+        XCTAssertEqual(rows.map(\.isRepeatingProject), [true, false, true])
+        XCTAssertEqual(rows.map(\.countText), ["1/3", nil, "2/2"])
+        XCTAssertTrue(rows[2].isCompleted)
+    }
+
     // MARK: Cells
 
     func testTheFixturesCells() throws {

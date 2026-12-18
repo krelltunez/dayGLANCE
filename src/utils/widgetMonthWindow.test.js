@@ -554,3 +554,82 @@ describe("a past day's recorded work (JOBO on, the app's past-day rule)", () => 
     ]);
   });
 });
+
+// A repeating project set to one chip a day, or not on the calendar, is
+// summed up per project in every other view; the month widgets listed each
+// occurrence under ALL DAY. Walked through the app's own rules: the live
+// modes, the summaries and the dial's chips, as App.jsx hands them in.
+describe("a repeating project's series (summed up, as every other view sums it)", () => {
+  const recurrence = { type: 'daily', startDate: '2026-09-01' };
+  const projects = [
+    { id: 'herbs', title: 'Herbs', color: 'bg-green-500', recurrence, seriesOnCalendar: 'summary' },
+    { id: 'habits', title: 'Daily Habits', color: 'bg-amber-500', recurrence, seriesOnCalendar: 'hidden' },
+    { id: 'each', title: 'Each one', color: 'bg-blue-500', recurrence },
+  ];
+  const occ = (id, projectId, completed = false) => ({
+    id, title: `${id} task`, color: 'bg-green-500', isAllDay: true, isRecurring: true, projectId, completed,
+  });
+  const dayRows = [
+    occ('water', 'herbs', true), occ('prune', 'herbs'),
+    occ('stretch', 'habits'), occ('read', 'habits'),
+    occ('own', 'each'),
+    { id: 'holiday', title: 'Holiday', color: 'bg-red-500', isAllDay: true, completed: false },
+    task({ id: 'meet', title: 'Meeting', startTime: '10:00', duration: 30, projectId: null }),
+  ];
+
+  const wiring = async (rows = dayRows, list = projects) => {
+    const { liveSeriesModes, seriesSummaries, isSeriesOffCalendar, SERIES_OFF_AGENDA } = await import('./calendarFilter.js');
+    const { dialSeriesChips } = await import('./dayDial.js');
+    const modes = liveSeriesModes(list);
+    return buildWidgetMonthWindow({
+      today: WED, weekStartDay: 0,
+      tasksForDate: (date) => (str(date) === str(WED) ? rows : []),
+      seriesOff: (t) => isSeriesOffCalendar(t, modes),
+      seriesForDay: (dayTasks) => {
+        const summaries = seriesSummaries(dayTasks, modes, list, { include: SERIES_OFF_AGENDA });
+        return dialSeriesChips(summaries, []).map((chip, i) => ({ ...chip, mode: summaries[i].mode }));
+      },
+    }).days.find((day) => day.date === str(WED));
+  };
+
+  it('one agenda row per project, with what is done, first in the list', async () => {
+    const day = await wiring();
+    expect(day.agenda.slice(0, 2)).toEqual([
+      { t: 'Daily Habits', c: '#f59e0b', k: 'p', n: 0, m: 2 },
+      { t: 'Herbs', c: '#22c55e', k: 'p', n: 1, m: 2 },
+    ]);
+    const titles = day.agenda.map((r) => r.t);
+    for (const gone of ['water task', 'prune task', 'stretch task', 'read task']) expect(titles).not.toContain(gone);
+    // A project set to each task, and everything else, is listed as before.
+    expect(titles).toEqual(['Daily Habits', 'Herbs', 'own task', 'Holiday', 'Meeting']);
+  });
+
+  it('a summed-up project marks the all-day colours while open; one not on the calendar adds none', async () => {
+    const day = await wiring();
+    // own task, Holiday, and Herbs' one mark; none for Daily Habits or each occurrence.
+    expect(day.allDay).toEqual(['#22c55e', '#ef4444', '#22c55e']);
+    const done = await wiring(dayRows.map((t) => (t.projectId === 'herbs' ? { ...t, completed: true } : t)));
+    expect(done.allDay).toEqual(['#22c55e', '#ef4444']);
+    expect(done.agenda.find((r) => r.t === 'Herbs')).toEqual({ t: 'Herbs', c: '#22c55e', k: 'p', n: 2, m: 2, x: 1 });
+  });
+
+  it('a project that stops repeating, or is archived, shows its series again', async () => {
+    const stopped = await wiring(dayRows, projects.map((p) => (p.id === 'herbs' ? { ...p, recurrence: null } : p)));
+    expect(stopped.agenda.map((r) => r.t)).toEqual(expect.arrayContaining(['water task', 'prune task']));
+    expect(stopped.agenda.map((r) => r.t)).not.toContain('Herbs');
+    const archived = await wiring(dayRows, projects.map((p) => (p.id === 'habits' ? { ...p, status: 'archived' } : p)));
+    expect(archived.agenda.map((r) => r.t)).toEqual(expect.arrayContaining(['stretch task', 'read task']));
+  });
+
+  it('a series occurrence with its own time stays a bar and a timed row', async () => {
+    const day = await wiring([...dayRows, { ...occ('timed', 'herbs'), isAllDay: false, startTime: '08:00', duration: 15 }]);
+    expect(day.bars.some((b) => b.s === 480 && b.d === 15)).toBe(true);
+    expect(day.agenda.map((r) => r.t)).toContain('timed task');
+  });
+
+  it('without the callbacks, the day is listed as it holds (older callers)', () => {
+    const day = buildMonthDay({ dateStr: str(WED), dayTasks: dayRows });
+    expect(day.agenda.map((r) => r.t)).toContain('water task');
+    expect(day.agenda.some((r) => r.k === 'p')).toBe(false);
+  });
+});

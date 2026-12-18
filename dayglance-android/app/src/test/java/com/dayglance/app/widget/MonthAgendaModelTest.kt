@@ -227,6 +227,37 @@ class MonthAgendaModelTest {
         assertEquals(12, out.count { it is MonthAgendaLine.Item })
     }
 
+    @Test fun `a repeating project's series is one row with its count, under the Today widget's heading`() {
+        val rows = listOf(
+            MonthAgendaRow(t = "Daily Habits", c = "#f59e0b", k = "p", n = 0, m = 2),
+            MonthAgendaRow(t = "Herbs", c = "#22c55e", k = "p", n = 2, m = 2, x = 1),
+            MonthAgendaRow(t = "Holiday", c = "#ef4444", k = "a"),
+            MonthAgendaRow(t = "Meeting", c = "#3b82f6", s = 600.0, d = 30.0),
+        )
+        val out = MonthAgendaContent.windowLines(rows, more = 0, use24Hour = true, locale = Locale.US)
+        assertEquals(
+            listOf<MonthAgendaLine>(
+                MonthAgendaLine.Section(MonthAgendaContent.SECTION_ALL_DAY),
+                MonthAgendaLine.Item("Holiday", "#ef4444", MonthAgendaContent.BADGE_ALL_DAY, "", false),
+                MonthAgendaLine.Section(MonthAgendaContent.SECTION_SCHEDULED),
+                MonthAgendaLine.Item("Meeting", "#3b82f6", "", "10:00 – 10:30", false),
+                MonthAgendaLine.Section("REPEATING PROJECTS"),
+                MonthAgendaLine.Item("Daily Habits", "#f59e0b", "0/2", "", false),
+                MonthAgendaLine.Item("Herbs", "#22c55e", "2/2", "", true),
+            ),
+            out,
+        )
+    }
+
+    @Test fun `a repeating project row decodes its count`() {
+        val json = """{"monthWindow":{"weekStart":0,"days":[{"date":"2026-09-20","agenda":[
+            {"t":"Herbs","c":"#22c55e","k":"p","n":1,"m":3},{"t":"Holiday","c":"#ef4444","k":"a"}]}]}}"""
+        val rows = MonthWindowStore.decode(json)!!.days[0].agenda
+        assertEquals(listOf(true, false), rows.map { it.isRepeatingProject })
+        assertEquals("1/3", rows[0].countText)
+        assertNull(rows[1].countText)
+    }
+
     @Test fun `time lines match the Today widget`() {
         assertEquals("9:00 – 10:30 AM", MonthAgendaContent.timeLine(540.0, 90.0, false, Locale.US))
         assertEquals("9:00 – 10:30", MonthAgendaContent.timeLine(540.0, 90.0, true, Locale.US))

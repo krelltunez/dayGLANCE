@@ -510,6 +510,11 @@ shape, its `startDate` the project's anchor). The rules are one pure module,
   (`repeatingProjects`, on the pushed day and each projected one, built by
   `buildWidgetRepeatingProjects`; `WidgetRepeating.kt` decides what shows),
   and a projected day's ALL DAY leaves the series out as today's does.
+  The month widgets (Android and iOS) do the same in their payload
+  (`widgetMonthWindow.js`): the series leave the all-day colours and the
+  agenda, and each project is one agenda row with what is done (`k: 'p'`),
+  first in the list; Android draws them under REPEATING PROJECTS as its
+  Today list does.
 - **The Day Dial's All Day pill draws one chip per project, both modes**
   ("Herbs 1/3", `dialSeriesChips` and `computeDialModel`'s `series` in
   `src/utils/dayDial.js`), in place of its occurrences, grouped from the held

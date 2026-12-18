@@ -109,12 +109,20 @@ struct MonthAgendaRow: Decodable, Equatable {
     var s: Double?
     var d: Double?
     /// Kind: nil a timed task or event, "r" a routine (today only),
-    /// "a" an all-day item, "l" a deadline.
+    /// "a" an all-day item, "l" a deadline, "p" a repeating project's series
+    /// for the day, summed up (widgetMonthWindow.js), first in the list.
     var k: String?
     /// 1 when completed.
     var x: Int?
+    /// A "p" row's occurrences done, of `m`.
+    var n: Int?
+    var m: Int?
 
     var isCompleted: Bool { x == 1 }
+    var isRepeatingProject: Bool { k == "p" }
+    /// "1/3" for a "p" row, drawn where a row's time goes, so the title
+    /// gives way and the count never does; nil otherwise.
+    var countText: String? { isRepeatingProject ? "\(n ?? 0)/\(m ?? 0)" : nil }
 }
 
 struct MonthWindowBar: Decodable, Equatable {
