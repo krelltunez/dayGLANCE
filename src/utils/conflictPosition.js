@@ -28,10 +28,41 @@
 //
 // A card drawn as a rail is marked `rail: true`, and the views draw it with
 // its name running down the strip (components/EventRail.jsx).
+//
+// A column holds only so many lanes (#2598). Each lane needs MIN_LANE_PX for
+// a card to show its title past its checkbox and icons; a column of a given
+// width has room for `laneCapacity(width)` of them. A cluster that needs
+// more keeps its first `maxLanes - 1` lanes as cards and gives the last slot
+// to the rest: they are not drawn (`hidden: true`) and `laneOverflows` lists
+// them, one entry per run of hidden cards that overlap one another, which
+// the views draw as a "+N" (components/LaneOverflowChip.jsx). Before, the
+// lanes only grew narrower, to a title of one character. Rails are a fixed
+// width and never overflow.
 
 import { packTaskColumns } from './maxColumns.js';
 
 const FULL_WIDTH = { left: 2, right: 2, width: null, totalColumns: 1 };
+
+/** The narrowest a lane of task cards may be drawn, in CSS px: a card's checkbox, icons and menu, and some of its title. */
+export const MIN_LANE_PX = 160;
+/** The same for WEEK's chips, which are a title and nothing else. */
+export const MIN_CHIP_LANE_PX = 72;
+
+/**
+ * How many lanes a column `widthPx` wide holds, each at least `minLanePx`:
+ * at least two (one card and the overflow), and no limit while the width is
+ * not known.
+ */
+export function laneCapacity(widthPx, minLanePx = MIN_LANE_PX) {
+  if (!(widthPx > 0)) return Infinity;
+  return Math.max(2, Math.floor(widthPx / minLanePx));
+}
+
+// The lanes a cluster draws as cards: all of them while they fit, else all
+// but the last slot, which the overflow takes.
+const shownLanes = (laneCount, maxLanes) => (laneCount > maxLanes ? maxLanes - 1 : laneCount);
+const slotsFor = (laneCount, maxLanes) => Math.min(laneCount, maxLanes);
+const normalizeMax = (maxLanes) => (maxLanes >= 2 ? Math.floor(maxLanes) : Infinity);
 
 /** How wide one event rail is, in rem. */
 export const EVENT_RAIL_REM = 1.75;
@@ -86,11 +117,15 @@ const rem = (n) => `${n}rem`;
  * @param {object} task The card to place.
  * @param {object[]} allTasks Every timed row in the column, the card itself
  *   included (continuations from the night before as layout rows).
- * @returns {{left, right, width, totalColumns, rail?}} CSS positions; full
- *   width (`left: 2, right: 2, width: null`) when the card shares its time
- *   with nothing. `rail: true` on an event drawn as a rail.
+ * @param {{maxLanes?: number}} [options] The lanes the column holds
+ *   (`laneCapacity` of its width); no limit when left out.
+ * @returns {{left, right, width, totalColumns, rail?, hidden?}} CSS positions;
+ *   full width (`left: 2, right: 2, width: null`) when the card shares its
+ *   time with nothing. `rail: true` on an event drawn as a rail; `hidden: true`
+ *   on a card the column has no lane for, which `laneOverflows` lists.
  */
-export function calculateConflictPosition(task, allTasks) {
+export function calculateConflictPosition(task, allTasks, { maxLanes } = {}) {
+  const max = normalizeMax(maxLanes);
   const { events, tasks, railedClusters, offsetLanes } = columnLayout(allTasks);
 
   if (isCalendarEvent(task)) {
@@ -105,12 +140,59 @@ export function calculateConflictPosition(task, allTasks) {
         rail: true,
       };
     }
-    return split(placed.lane, placed.laneCount, 0);
+    return placeInLanes(placed, max, 0);
   }
 
   const placed = tasks.find((p) => p.task.id === task.id);
   if (!placed) return FULL_WIDTH;
-  return split(placed.lane, placed.laneCount, offsetLanes.get(placed.cluster) || 0);
+  return placeInLanes(placed, max, offsetLanes.get(placed.cluster) || 0);
+}
+
+function placeInLanes(placed, maxLanes, railLanes) {
+  if (placed.lane >= shownLanes(placed.laneCount, maxLanes)) return { ...FULL_WIDTH, hidden: true };
+  return split(placed.lane, slotsFor(placed.laneCount, maxLanes), railLanes);
+}
+
+/**
+ * The cards a column has no lane for, grouped as the views draw them: one
+ * entry per run of hidden cards that overlap one another, in the slot the
+ * overflow takes, from the run's first start to its last end.
+ *
+ * @param {object[]} allTasks As for calculateConflictPosition.
+ * @param {{maxLanes?: number}} [options]
+ * @returns {Array<{key: string, startMin: number, endMin: number, rows: object[], position: object}>}
+ *   `rows` are the hidden rows as given, earliest first; `position` is CSS
+ *   as calculateConflictPosition gives it.
+ */
+export function laneOverflows(allTasks, { maxLanes } = {}) {
+  const max = normalizeMax(maxLanes);
+  if (max === Infinity) return [];
+  const { events, tasks, railedClusters, offsetLanes } = columnLayout(allTasks);
+  const out = [];
+  const collect = (layer, name, railLanesOf) => {
+    const byCluster = new Map();
+    for (const p of layer) {
+      if (p.lane < shownLanes(p.laneCount, max)) continue;
+      if (!byCluster.has(p.cluster)) byCluster.set(p.cluster, []);
+      byCluster.get(p.cluster).push(p);
+    }
+    for (const [cluster, hidden] of byCluster) {
+      const position = split(max - 1, max, railLanesOf(cluster));
+      let run = null;
+      for (const p of [...hidden].sort(byStartThenId)) {
+        if (run && p.startMin < run.endMin) {
+          run.rows.push(p.task);
+          run.endMin = Math.max(run.endMin, p.endMin);
+          continue;
+        }
+        run = { key: `${name}-${cluster}-${p.startMin}`, startMin: p.startMin, endMin: p.endMin, rows: [p.task], position };
+        out.push(run);
+      }
+    }
+  };
+  collect(events.filter((e) => !railedClusters.has(e.cluster)), 'events', () => 0);
+  collect(tasks, 'tasks', (cluster) => offsetLanes.get(cluster) || 0);
+  return out.sort((a, b) => a.startMin - b.startMin || a.key.localeCompare(b.key));
 }
 
 // One lane of `count`, across what the column has left after `railLanes`
@@ -134,5 +216,15 @@ function split(lane, count, railLanes) {
     right: 'auto',
     width: `calc(${share} - 0.25rem)`,
     totalColumns: count,
+  };
+}
+
+/** An overflow's span as a timed row (`startTime`, `duration`), for a view's slicing and placing. */
+export function overflowAsRow(overflow) {
+  const h = Math.floor(overflow.startMin / 60);
+  const m = overflow.startMin % 60;
+  return {
+    startTime: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
+    duration: overflow.endMin - overflow.startMin,
   };
 }

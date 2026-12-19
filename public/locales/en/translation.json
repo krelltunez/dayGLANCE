@@ -2926,7 +2926,9 @@
     "keepGone": "It has changed since, so it was left as it is.",
     "skipEvent": "Skip this event",
     "unskipEvent": "Don't skip",
-    "skippedEvent": "Skipped"
+    "skippedEvent": "Skipped",
+    "laneOverflowTitle": "More at this time",
+    "laneOverflowLabel": "More at this time ({{count}})"
   },
   "timelineZoom": {
     "label": "Timeline size",

@@ -2926,7 +2926,9 @@
     "keepGone": "A tarefa mudou desde então, por isso foi deixada como estava.",
     "skipEvent": "Pular este evento",
     "unskipEvent": "Não pular",
-    "skippedEvent": "Pulado"
+    "skippedEvent": "Pulado",
+    "laneOverflowTitle": "Mais neste horário",
+    "laneOverflowLabel": "Mais neste horário ({{count}})"
   },
   "timelineZoom": {
     "label": "Tamanho da linha do tempo",

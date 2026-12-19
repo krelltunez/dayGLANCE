@@ -59,6 +59,12 @@ check it fails with the fix removed. Two rules it holds today:
 - **A scroll container under the GLANCE buttons takes its bottom padding from
   `glanceFabClearance`** (`src/utils/glanceFabs.js`), from the same column
   lists the buttons are drawn from, at render time: never a constant.
+- **A timeline column draws as many lanes as its measured width holds**
+  (`laneCapacity` and `laneOverflows` in `src/utils/conflictPosition.js`,
+  `useLaneCapacity` in `LaneOverflowChip.jsx`), each at least `MIN_LANE_PX`
+  (WEEK's chips `MIN_CHIP_LANE_PX`), and one "+N" for the rest: DAY, JOBO's
+  Plan side, MULTI and WEEK. Never a fixed lane count, and never lanes that
+  only grow narrower (`test/layout/laneOverflow.layout.js`).
 
 # Bridge plugin mirror
 

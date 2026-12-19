@@ -2926,7 +2926,9 @@
     "keepGone": "La tâche a changé depuis ; elle a été laissée telle quelle.",
     "skipEvent": "Ignorer cet événement",
     "unskipEvent": "Ne plus ignorer",
-    "skippedEvent": "Ignoré"
+    "skippedEvent": "Ignoré",
+    "laneOverflowTitle": "Autres à cette heure",
+    "laneOverflowLabel": "Autres à cette heure ({{count}})"
   },
   "timelineZoom": {
     "label": "Taille de la chronologie",

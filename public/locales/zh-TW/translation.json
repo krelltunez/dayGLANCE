@@ -2920,7 +2920,9 @@
     "keepGone": "它在此之後已變更，因此維持原狀。",
     "skipEvent": "略過此行程",
     "unskipEvent": "取消略過",
-    "skippedEvent": "已略過"
+    "skippedEvent": "已略過",
+    "laneOverflowTitle": "此時段的更多項目",
+    "laneOverflowLabel": "此時段的更多項目（{{count}}）"
   },
   "timelineZoom": {
     "label": "時間軸大小",

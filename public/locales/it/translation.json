@@ -2928,7 +2928,9 @@
     "keepGone": "L’attività è cambiata nel frattempo, quindi è stata lasciata com’era.",
     "skipEvent": "Salta questo evento",
     "unskipEvent": "Non saltare",
-    "skippedEvent": "Saltato"
+    "skippedEvent": "Saltato",
+    "laneOverflowTitle": "Altro a quest'ora",
+    "laneOverflowLabel": "Altro a quest'ora ({{count}})"
   },
   "timelineZoom": {
     "label": "Dimensione della timeline",

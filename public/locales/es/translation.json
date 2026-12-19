@@ -2926,7 +2926,9 @@
     "keepGone": "La tarea ha cambiado desde entonces, así que se dejó como estaba.",
     "skipEvent": "Saltar este evento",
     "unskipEvent": "No saltar",
-    "skippedEvent": "Saltado"
+    "skippedEvent": "Saltado",
+    "laneOverflowTitle": "Más a esta hora",
+    "laneOverflowLabel": "Más a esta hora ({{count}})"
   },
   "timelineZoom": {
     "label": "Tamaño de la línea de tiempo",
