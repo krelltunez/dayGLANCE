@@ -718,6 +718,52 @@ describe('change nudges: the host pulls when another device pushes, in plain Nod
     expect(host.data.tasks.some((t) => t.id === 't4')).toBe(false);
   });
 
+  // A host that pushes on a cycle with nothing to write is a loop with every
+  // device in it (#2578): the push advances the account's seq, the vault
+  // nudges every device, each runs a cycle. The host's own echo is damped
+  // (the test above), so its cycle count cannot show it; the vault's seq can.
+  it('a cycle with nothing new writes nothing: the seq stays, so no device is woken', async () => {
+    await settled();
+    const before = { seq: vault.seq(), frames: frames.length, cycles: cycles.length };
+    // The first reads back the host's own delete from the cycle before (the
+    // pull cursor does not skip a device's own write); the second has nothing
+    // at all to read. Neither may write.
+    await runCycle();
+    await runCycle();
+    expect(cycles.length).toBe(before.cycles + 2);
+    const [first, second] = cycles.slice(-2);
+    expect(second.pull.applied).toBe(0);
+    for (const { push } of [first, second]) expect(push).toMatchObject({ written: 0, deleted: 0 });
+    await settled();
+    expect(vault.seq()).toBe(before.seq);
+    expect(frames.length).toBe(before.frames);
+    expect(cycles.length).toBe(before.cycles + 2);
+  });
+
+  it('a pull that merges pushes nothing back: an edit, a setting this device keeps, the tombstone fence', async () => {
+    const before = cycles.length;
+    const pushed = await pushFromA((d) => {
+      Object.assign(d.tasks.find((t) => t.id === 't3'), { title: 'Groceries and bread', lastModified: at(225) });
+      // Multi-user is on, so the host keeps its own toggle and must not
+      // push it back over the member's.
+      d.habitsEnabled = false;
+      d.habitsEnabledUpdatedAt = at(225);
+      // Every device recomputes the fence from the UTC day, so the host's
+      // merged value equals the pulled one.
+      d.tombstonePrunedBefore = tombstoneCutoff().toISOString();
+    });
+    expect(pushed.written).toBeGreaterThanOrEqual(3);
+    await until(() => cycles.length === before + 1, 'the nudged cycle');
+    const { pull, push } = cycles.at(-1);
+    expect(pull.applied).toBeGreaterThanOrEqual(3);
+    expect(push).toMatchObject({ written: 0, deleted: 0 });
+    await settled();
+    expect(vault.seq()).toBe(pushed.maxSeq);
+    expect(cycles.length).toBe(before + 1);
+    expect(host.data.habitsEnabled).toBeUndefined();
+    expect(answers(host.data)).toEqual(answers(deviceA.data));
+  });
+
   it('a dropped connection reconnects with backoff, and the ready frame catches what it missed', async () => {
     const before = cycles.length;
     const delaysBefore = clientTimers.delays.length;

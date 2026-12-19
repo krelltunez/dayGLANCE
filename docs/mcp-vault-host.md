@@ -228,6 +228,15 @@ events.start();
 - **The cycle** is the app's: pull, `reconcileCrossList`, `pruneAllTombstones`,
   then push what those marked. One at a time; a nudge that lands during a cycle
   runs one more after it.
+- **A cycle with nothing to write pushes nothing.** Every push advances the
+  account's seq, and the vault nudges every device on it, so a host that pushes
+  on every cycle keeps every phone syncing about once a second (#2578), and
+  damping its own echo hides that from the host itself. The usual cause is a
+  value built fresh each cycle: a time stamp, or the tombstone fence computed
+  from the clock instead of `tombstoneCutoff()` (the app's own loop,
+  `tombstoneHorizon.js`). Mark rows only for what the merge or reconcile
+  changed; the end-to-end test checks the vault's seq across a quiet cycle and
+  across a pull that merges.
 - **Own acks.** Without step 1 every push the host makes (a reconcile's
   tombstone, later its writes) comes back as a nudge and costs a pointless
   cycle. Wrap the client rather than record the push's folded `maxSeq`: a push
