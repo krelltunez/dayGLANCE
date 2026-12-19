@@ -1439,6 +1439,7 @@
     "at": "於",
     "removeTag": "移除",
     "removeRepeat": "移除重複",
+    "repeatDropped": "無法理解重複規則：將只新增一次",
     "notFound": "找不到",
     "noResults": "從您的輸入中沒有解析出任何待辦事項或編輯。",
     "heard": "聽到的內容：",

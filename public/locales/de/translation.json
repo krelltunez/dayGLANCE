@@ -1441,6 +1441,7 @@
     "at": "um",
     "removeTag": "entfernen",
     "removeRepeat": "Wiederholung entfernen",
+    "repeatDropped": "Wiederholung nicht verstanden: wird einmal hinzugefügt",
     "notFound": "nicht gefunden",
     "noResults": "Aus deiner Eingabe wurden keine Aufgaben oder Änderungen erkannt.",
     "heard": "Gehört:",

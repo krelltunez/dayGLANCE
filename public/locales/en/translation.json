@@ -1441,6 +1441,7 @@
     "at": "at",
     "removeTag": "remove",
     "removeRepeat": "Remove the repeat",
+    "repeatDropped": "Repeat not understood: this will be added once",
     "notFound": "not found",
     "noResults": "No tasks or edits were parsed from your input.",
     "heard": "Heard:",

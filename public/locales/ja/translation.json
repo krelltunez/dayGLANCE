@@ -1441,6 +1441,7 @@
     "at": "@",
     "removeTag": "削除",
     "removeRepeat": "繰り返しを削除",
+    "repeatDropped": "繰り返しを理解できませんでした：1回だけ追加されます",
     "notFound": "見つかりません",
     "noResults": "入力からタスクも編集も解析できませんでした。",
     "heard": "認識した内容：",

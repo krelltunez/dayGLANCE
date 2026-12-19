@@ -100,6 +100,10 @@ describe('voiceRecurrenceOf', () => {
     ['a month day out of range', { type: 'monthly', monthDay: 32 }],
     ['the last week of the month', { type: 'monthly', monthWeekday: { week: -1, day: 5 } }],
     ['both monthly forms', { type: 'monthly', monthDay: 3, monthWeekday: { week: 1, day: 1 } }],
+    ['a yearly month out of range', { type: 'yearly', month: 13, day: 3 }],
+    ['a yearly day the month does not have', { type: 'yearly', month: 2, day: 30 }],
+    ['a yearly rule naming two days', { type: 'yearly', month: 3, day: 3, monthDay: 4 }],
+    ['a yearly key nobody takes', { type: 'yearly', month: 3, day: 3, weekOfYear: 9 }],
   ])('drops %s', (_label, raw) => {
     expect(voiceRecurrenceOf(raw)).toBeNull();
   });
@@ -131,10 +135,46 @@ describe('withVoiceRecurrence / withoutVoiceRecurrence', () => {
       { title: 'Stretch every 3 days', date: null, recurrence: { type: 'daily', interval: 3 }, recurrenceDisplay: 'Every 3 days' },
       { todayStr },
     );
-    expect(task).toEqual({ title: 'Stretch every 3 days', date: null });
+    expect(task).toEqual({ title: 'Stretch every 3 days', date: null, repeatDropped: true });
   });
 
   it('leaves a task with no rule as it was', () => {
     expect(withVoiceRecurrence({ title: 'Buy milk', date: null, recurrence: null }, { todayStr })).toEqual({ title: 'Buy milk', date: null });
+  });
+});
+
+// "Renew passport every year on March 3rd" made a one-off: the model wrote the
+// day into the rule ({"type": "yearly", "month": 3, "day": 3}), a key the
+// check refused, and the card showed the task with no word about the repeat.
+describe('a yearly rule that names its day', () => {
+  const todayStr = '2026-12-19';
+  const passport = (recurrence, date = '2027-03-03') => withVoiceRecurrence({ title: 'Renew passport', date, recurrence }, { todayStr });
+
+  it.each([
+    [{ type: 'yearly', month: 3, day: 3 }],
+    [{ type: 'yearly', month: 3, monthDay: 3 }],
+    [{ type: 'yearly', month: 3, dayOfMonth: 3, interval: 1 }],
+    [{ type: 'yearly', monthDay: 3 }],
+    [{ type: 'yearly', month: 3 }],
+  ])('keeps %j when it is the date\'s own day', (rule) => {
+    expect(passport(rule)).toEqual({ title: 'Renew passport', date: '2027-03-03', recurrence: { type: 'yearly' } });
+  });
+
+  it('gives a task with no date the next time that day comes', () => {
+    expect(passport({ type: 'yearly', month: 3, day: 3 }, null)).toEqual({ title: 'Renew passport', date: '2027-03-03', recurrence: { type: 'yearly' } });
+    expect(passport({ type: 'yearly', month: 12, day: 19 }, null).date).toBe('2026-12-19');
+    expect(passport({ type: 'yearly', month: 2, day: 29 }, null).date).toBe('2028-02-29');
+  });
+
+  it('drops a rule whose day is not the date\'s, and says so', () => {
+    expect(passport({ type: 'yearly', month: 4, day: 3 })).toEqual({ title: 'Renew passport', date: '2027-03-03', repeatDropped: true });
+    expect(passport({ type: 'yearly', monthDay: 5 })).toMatchObject({ repeatDropped: true });
+    // Half a day and no date says nothing about when it starts.
+    expect(passport({ type: 'yearly', monthDay: 3 }, null)).toMatchObject({ date: null, repeatDropped: true });
+  });
+
+  it('a dropped rule is marked only when the model sent one, and removing it clears the mark', () => {
+    expect(withVoiceRecurrence({ title: 'x', date: null, recurrence: null }, { todayStr })).not.toHaveProperty('repeatDropped');
+    expect(withoutVoiceRecurrence({ title: 'x', repeatDropped: true })).toEqual({ title: 'x' });
   });
 });

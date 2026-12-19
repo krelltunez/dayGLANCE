@@ -74,6 +74,13 @@ describe('VoiceInputModal: a parsed task that repeats', () => {
     expect(text(root)).toContain('Every week on Monday');
   });
 
+  it('a repeat the check did not keep is named on the card', () => {
+    const { recurrence: _r, ...oneOff } = water;
+    const root = render([{ ...oneOff, repeatDropped: true }]);
+    expect(root.root.findByProps({ 'data-testid': 'voice-repeat-dropped' })).toBeTruthy();
+    expect(render([oneOff]).root.findAllByProps({ 'data-testid': 'voice-repeat-dropped' })).toHaveLength(0);
+  });
+
   it('a task with no repeat has no repeat chip', () => {
     const { recurrence: _r, ...oneOff } = water;
     const root = render([oneOff]);

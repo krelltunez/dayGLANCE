@@ -215,6 +215,22 @@ describe('AI voice parse — a repeating task', () => {
     expect(seen.setUnscheduledTasks).toBeUndefined();
   });
 
+  // The report: "renew passport every year on March 3rd" gave a one-off,
+  // because the model named the day in the rule as well as the date.
+  it('a yearly rule that also names its day makes a series on that day', async () => {
+    aiJSON.mockResolvedValue({ newTasks: [{
+      title: 'renew passport', tags: ['travel'], date: '2027-03-03', time: null, duration: 30, priority: 2,
+      recurrence: { type: 'yearly', month: 3, day: 3 },
+    }], edits: [] });
+    await useParse('renew passport every year on March 3rd');
+    expect(seen.setVoiceParsedTasks[0]).toMatchObject({ date: '2027-03-03', recurrence: { type: 'yearly' } });
+    useApply(seen.setVoiceParsedTasks);
+    expect(written('setRecurringTasks')).toEqual([expect.objectContaining({
+      title: 'Renew passport #travel', recurrence: { type: 'yearly', startDate: '2027-03-03' },
+    })]);
+    expect(written('setRecurringTasks')[0]).not.toHaveProperty('repeatDropped');
+  });
+
   it('a yearly rule with no date starts today', async () => {
     aiJSON.mockResolvedValue({ newTasks: [{ title: 'renew passport', date: null, time: null, duration: 30, recurrence: { type: 'yearly' } }], edits: [] });
     await useParse('renew passport every year');
