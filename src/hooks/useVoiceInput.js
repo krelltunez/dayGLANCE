@@ -9,7 +9,7 @@ import {
 import { dateToString, completionTimestamp, stripWikilinks, extractTags } from '../utils/taskUtils.js';
 import { notBucketed } from '../utils/bucketList.js';
 import { parseTranscriptTasks } from '../utils/voiceQuickAdd.js';
-import { normalizeVoiceParseResult } from '../utils/voiceParseResult.js';
+import { normalizeVoiceParseResult, withVoiceRecurrence } from '../utils/voiceParseResult.js';
 import { voiceUsesAI, voiceTranscribesWithAI } from '../utils/voiceAI.js';
 import { speechRecognitionLocale } from '../utils/localeFormatting.js';
 import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
@@ -100,7 +100,8 @@ export default function useVoiceInput({
       // below — deterministic parse plus a visible notice — instead of being
       // read as "nothing to do" (see voiceParseResult.js for the report).
       const { newTasks, edits } = normalizeVoiceParseResult(result);
-      setVoiceParsedTasks(newTasks.map(t => ({ ...t, title: cap(t.title) })));
+      // A repeat rule is kept only as the engine can read it (voiceParseResult.js).
+      setVoiceParsedTasks(newTasks.map(t => withVoiceRecurrence({ ...t, title: cap(t.title) }, { todayStr: context.todayDate })));
       setVoiceParsedEdits(edits.map(edit => {
         const match = voiceResolveTaskMatchRef.current(edit.taskMatch);
         return { ...edit, resolvedTask: match?.task || null, source: match?.source || null };

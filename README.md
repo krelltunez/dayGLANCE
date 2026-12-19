@@ -607,7 +607,7 @@ Once enabled in **Settings → AI**:
 
 | Feature | What it does |
 |---|---|
-| 🎙️ **Voice assistant** | Create or edit tasks via natural language |
+| 🎙️ **Voice assistant** | Create or edit tasks via natural language, in any language the model reads, including repeating tasks ("water the plants every Monday"). Every change is shown for review before it is applied |
 | 💡 **Frame nudge** | Suggests a specific task when a time block is active |
 | ⏱️ **Duration & tag estimates** | Pre-fills likely duration and tags on task creation |
 | ✅ **Subtask generation** | Generates a subtask list from any task's notes panel |

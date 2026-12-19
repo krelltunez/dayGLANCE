@@ -67,3 +67,87 @@ export function normalizeVoiceParseResult(result) {
 
   throw new VoiceParseShapeError(result);
 }
+
+// ---------------------------------------------------------------------------
+// A repeating task from the model
+//
+// The voice prompt asks for an optional `recurrence` on each new task, in the
+// shape the deterministic parser produces (quickAddParser.js) and the
+// recurrence engine reads. Nothing the model says is trusted: the rule is
+// taken whole or not at all. Anything the engine cannot represent (an
+// interval, "the last Friday", a day number out of range, a key it does not
+// know) drops the rule, and the task is made as a one-off, never as a
+// repaired guess at what was meant. The review card shows what was kept, so
+// a dropped rule is visible there.
+// ---------------------------------------------------------------------------
+
+const REPEAT_KEYS = {
+  daily: [],
+  weekly: ['daysOfWeek'],
+  biweekly: ['daysOfWeek'],
+  monthly: ['monthDay', 'monthWeekday'],
+  yearly: [],
+};
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const absent = (v) => v === null || v === undefined || (Array.isArray(v) && v.length === 0);
+
+/**
+ * The model's repeat rule, checked, or null. Keys the rule's type does not
+ * take must be absent (an `interval` of 1 says nothing and is let through;
+ * `startDate` is the task's date and is read by withVoiceRecurrence).
+ */
+export function voiceRecurrenceOf(raw) {
+  if (!isRecord(raw) || !Object.hasOwn(REPEAT_KEYS, raw.type)) return null;
+  const allowed = REPEAT_KEYS[raw.type];
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === 'type' || key === 'startDate' || absent(value)) continue;
+    if (key === 'interval' && value === 1) continue;
+    if (!allowed.includes(key)) return null;
+  }
+  const out = { type: raw.type };
+  if (!absent(raw.daysOfWeek) && allowed.includes('daysOfWeek')) {
+    if (!Array.isArray(raw.daysOfWeek) || !raw.daysOfWeek.every((d) => isInt(d, 0, 6))) return null;
+    out.daysOfWeek = [...new Set(raw.daysOfWeek)].sort((a, b) => a - b);
+  }
+  if (raw.type === 'monthly') {
+    const hasDay = !absent(raw.monthDay);
+    const hasWeekday = !absent(raw.monthWeekday);
+    if (hasDay && hasWeekday) return null;
+    if (hasDay) {
+      if (!isInt(raw.monthDay, 1, 31)) return null;
+      out.monthDay = raw.monthDay;
+    }
+    if (hasWeekday) {
+      const mw = raw.monthWeekday;
+      if (!isRecord(mw) || !isInt(mw.week, 1, 5) || !isInt(mw.day, 0, 6)) return null;
+      out.monthWeekday = { week: mw.week, day: mw.day };
+    }
+  }
+  return out;
+}
+
+/**
+ * A parsed task with the model's repeat rule checked: kept as `recurrence`
+ * (a rule with no date starts today, as the deterministic parser's does), or
+ * dropped. A label the model wrote is never kept; the review card draws the
+ * rule in the user's language.
+ */
+export function withVoiceRecurrence(task, { todayStr }) {
+  const { recurrence: raw, recurrenceDisplay: _label, ...rest } = task || {};
+  const rule = voiceRecurrenceOf(raw);
+  if (!rule) return rest;
+  if (DATE.test(rest.date || '')) return { ...rest, recurrence: rule };
+  if (typeof raw.startDate === 'string' && DATE.test(raw.startDate)) return { ...rest, date: raw.startDate, recurrence: rule };
+  return { ...rest, date: todayStr, recurrence: rule, repeatSetDate: true };
+}
+
+/**
+ * The task as a one-off, for the review card's "remove the repeat". A date
+ * filled in only because the rule needed a start (today) goes with it, so the
+ * task is the one the words described, without the repeat.
+ */
+export function withoutVoiceRecurrence(task) {
+  const { recurrence: _r, recurrenceDisplay: _d, repeatSetDate, ...rest } = task || {};
+  return repeatSetDate ? { ...rest, date: null } : rest;
+}

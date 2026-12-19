@@ -144,6 +144,14 @@ Each object:
 - "priority": number — 0=none, 1=low, 2=medium, 3=high. Infer from urgency words.
 - "deadline": string|null — ISO date if a due date is mentioned
 - "notes": string — extra context, or empty string
+- "recurrence": object|null — only when the user says the task repeats; null otherwise. One of these shapes, nothing else:
+  {"type": "daily"}
+  {"type": "weekly", "daysOfWeek": [1, 3]} — daysOfWeek: 0=Sunday, 1=Monday … 6=Saturday
+  {"type": "biweekly", "daysOfWeek": [5]} — every 2 weeks
+  {"type": "monthly", "monthDay": 15} — on that day of the month
+  {"type": "monthly", "monthWeekday": {"week": 2, "day": 2}} — the 2nd Tuesday; week 1–5
+  {"type": "yearly"} — on the month and day of "date"
+  With a recurrence, "date" is the FIRST day it happens (null if none was said: it starts today). Take the repeat words out of the title. A pattern none of these shapes can express ("every 3 days", "every other month", "the last Friday") is null, and its words stay in the title.
 
 ### Edit Commands format
 Each object must have "action" and "taskMatch":
@@ -178,6 +186,8 @@ Rules:
 - "delete groceries" → edit: delete
 - "rename report to quarterly report" → edit: rename
 - "make presentation high priority" → edit: changePriority 3
+- "water the plants every Monday and Thursday" → new task "Water the plants", recurrence {"type": "weekly", "daysOfWeek": [1, 4]}
+- "pay the car insurance every year on March 3" → new task "Pay the car insurance", date the next March 3, recurrence {"type": "yearly"}
 - NEVER return a bare JSON array — always return the {"newTasks": [], "edits": []} object
 - Return ONLY the JSON object, no other text`;
 }

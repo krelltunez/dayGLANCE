@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   BRAIN_DUMP_AFTER_TEXT, brainDumpDays, brainDumpSystemPrompt, brainDumpTranslateSystemPrompt, brainDumpTranslateUserPrompt, brainDumpUserPrompt,
-  weeklySummaryUserPrompt,
+  voiceParseSystemPrompt, weeklySummaryUserPrompt,
 } from './ai-prompts.js';
+import { voiceRecurrenceOf } from './utils/voiceParseResult.js';
 
 // The weekly summary is told about a project's own target date (#2160) in the
 // same words as a goal's.
@@ -233,5 +234,24 @@ describe('brain dump prompts', () => {
   it('asks a translation for an object of the same ids, and sends ids and titles only', () => {
     expect(brainDumpTranslateSystemPrompt()).toContain('{ "titles": [');
     expect(brainDumpTranslateUserPrompt([{ id: 't1', title: 'Saal buchen', quote: 'x', notes: 'y' }])).toBe('[{"id":"t1","title":"Saal buchen"}]');
+  });
+});
+
+// The voice prompt asks for a repeat rule in the shapes the parse result
+// accepts (utils/voiceParseResult.js voiceRecurrenceOf). Every example shape
+// the prompt shows must be one the check keeps, or the model would be taught
+// a rule the app then drops.
+describe('voiceParseSystemPrompt repeat rules', () => {
+  const prompt = voiceParseSystemPrompt({ todayDate: '2026-12-19', existingTags: [], timezone: 'UTC', existingTasks: 'No tasks currently.' });
+  const shapes = [...prompt.matchAll(/\{"type": "[a-z]+"[^\n]*?\}(?=\s|$|,)/g)].map(m => JSON.parse(m[0]));
+
+  it('asks for a recurrence on a new task, with each type the engine has', () => {
+    expect(prompt).toContain('"recurrence": object|null');
+    expect(new Set(shapes.map(r => r.type))).toEqual(new Set(['daily', 'weekly', 'biweekly', 'monthly', 'yearly']));
+  });
+
+  it('shows only shapes the parse result keeps whole', () => {
+    expect(shapes.length).toBeGreaterThanOrEqual(6);
+    for (const shape of shapes) expect(voiceRecurrenceOf(shape)).toEqual(shape);
   });
 });

@@ -1437,6 +1437,7 @@
     },
     "at": "于",
     "removeTag": "移除",
+    "removeRepeat": "移除重复",
     "notFound": "未找到",
     "noResults": "未能从你的输入中解析出任务或修改操作。",
     "heard": "听到的内容：",
