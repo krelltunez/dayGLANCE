@@ -21,8 +21,9 @@ import VoiceInputModal from './VoiceInputModal.jsx';
 
 globalThis.window ??= globalThis;
 
-const render = (tasks) => {
+const render = (tasks, edits = []) => {
   fixture.tasks = tasks;
+  fixture.edits = edits;
   fixture.features = {
     showVoiceInput: true, setShowVoiceInput: () => {},
     voiceIsRecording: false, voiceIsTranscribing: false, voiceIsParsing: false,
@@ -30,7 +31,8 @@ const render = (tasks) => {
     voiceParsedTasks: tasks,
     setVoiceParsedTasks: (next) => { fixture.tasks = typeof next === 'function' ? next(fixture.tasks) : next; },
     voiceTaskTimePickerIdx: null, setVoiceTaskTimePickerIdx: () => {},
-    voiceParsedEdits: [], setVoiceParsedEdits: () => {},
+    voiceParsedEdits: edits,
+    setVoiceParsedEdits: (next) => { fixture.edits = typeof next === 'function' ? next(fixture.edits) : next; },
     voiceParseError: '', setVoiceParseError: () => {},
     voiceEditingParsed: null, setVoiceEditingParsed: () => {},
     voiceManualMode: false, setVoiceManualMode: () => {},
@@ -76,5 +78,51 @@ describe('VoiceInputModal: a parsed task that repeats', () => {
     const { recurrence: _r, ...oneOff } = water;
     const root = render([oneOff]);
     expect(root.root.findAll(n => n.type === 'button' && n.props['aria-label'] === 'Remove the repeat')).toHaveLength(0);
+  });
+});
+
+// An edit to a repeating series (utils/voiceSeriesEdits.js) says how far it
+// reaches and on which day, can be switched between the scopes its action
+// takes, and says why when it cannot be applied.
+describe('VoiceInputModal: an edit to a repeating task', () => {
+  const plants = { id: 'tpl', title: 'Water plants', recurrence: { type: 'weekly', daysOfWeek: [1, 4], startDate: '2026-12-01' } };
+  const edit = {
+    action: 'delete', taskMatch: 'plants', resolvedTask: plants, source: 'series',
+    scope: 'occurrence', scopes: ['occurrence', 'following', 'series'], occurrenceDate: '2026-12-21', unsupported: null,
+  };
+  const scopeButton = (root) => root.root.find(n => n.type === 'button' && n.props.title === 'Change what this applies to');
+  const applyButton = (root) => root.root.findAll(n => n.type === 'button').at(-1);
+
+  it('shows the scope and the day, and the switch steps through what the action takes', () => {
+    const root = render([], [edit]);
+    expect(text(root)).toContain('This occurrence');
+    expect(root.root.findByProps({ 'data-testid': 'voice-series-scope' })).toBeTruthy();
+    act(() => scopeButton(root).props.onClick());
+    expect(fixture.edits[0].scope).toBe('following');
+  });
+
+  it('the whole series names no day', () => {
+    const root = render([], [{ ...edit, scope: 'series' }]);
+    expect(text(root)).toContain('All occurrences');
+    expect(text(root)).not.toMatch(/·/);
+  });
+
+  it('an action with one scope has no switch', () => {
+    const root = render([], [{ ...edit, action: 'complete', scopes: ['occurrence'] }]);
+    expect(root.root.findAll(n => n.type === 'button' && n.props.title === 'Change what this applies to')).toHaveLength(0);
+  });
+
+  it('a flagged edit says why, and is not counted for Apply', () => {
+    const root = render([], [{ ...edit, action: 'changePriority', scopes: [], scope: null, unsupported: 'priority' }]);
+    expect(root.root.findByProps({ 'data-testid': 'voice-series-unsupported' }).children.join('')).toMatch(/no priority/);
+    expect(applyButton(root).props.disabled).toBe(true);
+  });
+
+  it('a new repeat is drawn from the pattern Apply would write', () => {
+    const root = render([], [{
+      ...edit, action: 'changeRepeat', scope: 'series', scopes: ['series'],
+      recurrence: { type: 'weekly', daysOfWeek: [2] }, preview: { type: 'weekly', daysOfWeek: [2], startDate: '2026-12-01' },
+    }]);
+    expect(text(root)).toMatch(/Semanal: /);
   });
 });

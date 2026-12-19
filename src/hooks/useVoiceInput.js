@@ -14,6 +14,10 @@ import { voiceUsesAI, voiceTranscribesWithAI } from '../utils/voiceAI.js';
 import { speechRecognitionLocale } from '../utils/localeFormatting.js';
 import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
 import { reopenTask } from '../utils/referentialIntegrity.js';
+import { recordDeletedTaskTombstone } from '../utils/deletedTaskTombstones.js';
+import {
+  voiceSeriesContextLines, matchSeries, editNamesSeries, planVoiceSeriesEdit, runVoiceSeriesEdit,
+} from '../utils/voiceSeriesEdits.js';
 
 /**
  * Voice input pipeline — extracted from App.jsx (see "App.jsx — Ongoing
@@ -34,7 +38,7 @@ export default function useVoiceInput({
   aiConfig, allTags, colors,
   tasks, setTasks,
   unscheduledTasks, setUnscheduledTasks,
-  setRecurringTasks,
+  recurringTasks = [], setRecurringTasks,
   projects = null,
   isVisibleForUser,
   pushUndo, moveToRecycleBin,
@@ -102,8 +106,11 @@ export default function useVoiceInput({
       const { newTasks, edits } = normalizeVoiceParseResult(result);
       // A repeat rule is kept only as the engine can read it (voiceParseResult.js).
       setVoiceParsedTasks(newTasks.map(t => withVoiceRecurrence({ ...t, title: cap(t.title) }, { todayStr: context.todayDate })));
+      // An edit to a repeating series comes back planned (which day, how far,
+      // what cannot be done: utils/voiceSeriesEdits.js).
       setVoiceParsedEdits(edits.map(edit => {
-        const match = voiceResolveTaskMatchRef.current(edit.taskMatch);
+        const match = voiceResolveTaskMatchRef.current(edit.taskMatch, edit);
+        if (match?.series) return match.series;
         return { ...edit, resolvedTask: match?.task || null, source: match?.source || null };
       }));
     } catch (parseErr) {
@@ -445,14 +452,33 @@ export default function useVoiceInput({
       if (t.deadline) d += `, deadline: ${t.deadline}`;
       lines.push(d);
     });
+    // Repeating series, each once with its pattern and next date.
+    lines.push(...voiceSeriesContextLines(recurringTasks, { todayStr, isVisible: isVisibleForUser }));
     return lines.length > 0 ? lines.join('\n') : 'No tasks currently.';
-  }, [tasks, unscheduledTasks]);
+  }, [tasks, unscheduledTasks, recurringTasks, isVisibleForUser]);
   voiceBuildTaskContextRef.current = buildTaskContextForAI;
 
-  // Resolve an AI-provided taskMatch string to an actual task
-  const resolveTaskMatch = useCallback((taskMatch) => {
+  // Resolve an AI-provided taskMatch string to an actual task. With the edit
+  // passed, a repeating series can match too: first when the edit says it is
+  // about one (a scope, a day, a repeat), else after the one-off tasks. A
+  // series match carries the planned edit as `series`.
+  const resolveTaskMatch = useCallback((taskMatch, edit = null) => {
     const lower = (taskMatch || '').toLowerCase();
     if (!lower) return null;
+    const seriesMatch = () => {
+      const template = matchSeries(recurringTasks, lower, isVisibleForUser);
+      if (!template) return null;
+      return {
+        task: template, source: 'series',
+        series: planVoiceSeriesEdit(edit, template, {
+          recurringTasks, projects: projects ?? [], todayStr: dateToString(new Date()), nowIso: new Date().toISOString(),
+        }),
+      };
+    };
+    if (edit && editNamesSeries(edit)) {
+      const found = seriesMatch();
+      if (found) return found;
+    }
     // Search scheduled tasks (best match = shortest title containing the match)
     const scheduledMatches = tasks.filter(t => !t.imported && !t.isExample && isVisibleForUser(t) && t.title.toLowerCase().includes(lower));
     if (scheduledMatches.length > 0) {
@@ -465,8 +491,8 @@ export default function useVoiceInput({
       const best = inboxMatches.sort((a, b) => a.title.length - b.title.length)[0];
       return { task: best, source: 'inbox' };
     }
-    return null;
-  }, [tasks, unscheduledTasks, isVisibleForUser]);
+    return edit ? seriesMatch() : null;
+  }, [tasks, unscheduledTasks, recurringTasks, projects, isVisibleForUser]);
   voiceResolveTaskMatchRef.current = resolveTaskMatch;
 
   // Parse the current transcript (typed or transcribed). Despite the legacy
@@ -528,6 +554,21 @@ export default function useVoiceInput({
     if (hasEdits) {
       for (const edit of voiceParsedEdits) {
         if (!edit.resolvedTask) continue; // skip unresolved
+        if (edit.source === 'series') {
+          // Flagged on the card (a priority, another day, a repeat the
+          // engine cannot follow): shown, never applied.
+          if (edit.unsupported) continue;
+          // A deleted series' tombstone is a storage write: recorded here,
+          // outside the updater, as the delete dialog does.
+          if (edit.action === 'delete' && edit.scope === 'series') recordDeletedTaskTombstone(edit.resolvedTask.id);
+          const nowIso = new Date().toISOString();
+          setRecurringTasks(prev => {
+            const run = runVoiceSeriesEdit(prev, edit, { projects: projects ?? [], nowIso });
+            return run.ok ? run.recurringTasks : prev;
+          });
+          if (edit.action === 'complete') triggerHaptic('success');
+          continue;
+        }
         const id = edit.resolvedTask.id;
         const isInbox = edit.source === 'inbox';
 

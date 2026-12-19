@@ -5,9 +5,11 @@ import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { stripWikilinks } from '../utils/taskUtils.js';
 import { voiceUsesAI } from '../utils/voiceAI.js';
+import { voiceEditApplies } from '../utils/voiceSeriesEdits.js';
+import { voiceSeriesEditText } from '../utils/voiceSeriesEditLabels.js';
 
 export default function TrayVoice({ darkMode, onClose, autoStart = false }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { textPrimary, textSecondary, borderClass, cardBg } = useDayPlannerCtx();
   const {
     aiConfig,
@@ -33,7 +35,8 @@ export default function TrayVoice({ darkMode, onClose, autoStart = false }) {
   // un-gating. Text present is the whole condition, as in the main modal.
   const canParse = !!voiceTranscript?.trim();
   const usesAI = voiceUsesAI(aiConfig);
-  const changeCount = (voiceParsedTasks?.length ?? 0) + (voiceParsedEdits?.length ?? 0);
+  // An edit that matched nothing, or that the review flags (utils/voiceSeriesEdits.js), is not applied.
+  const changeCount = (voiceParsedTasks?.length ?? 0) + (voiceParsedEdits || []).filter(voiceEditApplies).length;
   const actionLabels = {
     move: t('voice.actions.move'),
     changeDuration: t('voice.actions.duration'),
@@ -44,6 +47,7 @@ export default function TrayVoice({ darkMode, onClose, autoStart = false }) {
     changePriority: t('voice.actions.priority'),
     addTag: t('voice.actions.addTag'),
     removeTag: t('voice.actions.removeTag'),
+    changeRepeat: t('voice.actions.repeat'),
   };
 
   const handleApply = () => {
@@ -80,12 +84,21 @@ export default function TrayVoice({ darkMode, onClose, autoStart = false }) {
               )}
             </div>
           ))}
-          {(voiceParsedEdits || []).map((edit, i) => (
-            <div key={`edit-${i}`} className={`${cardBg} rounded-lg px-3 py-2`}>
-              <div className={`text-xs font-medium text-blue-400 mb-0.5 uppercase tracking-wide`}>{actionLabels[edit.action] ?? edit.action}</div>
-              <div className={`text-sm ${textPrimary} truncate`}>{edit.taskTitle ?? edit.id}</div>
-            </div>
-          ))}
+          {(voiceParsedEdits || []).map((edit, i) => {
+            const series = edit.source === 'series' ? voiceSeriesEditText(edit, t, i18n.language) : null;
+            return (
+              <div key={`edit-${i}`} className={`${cardBg} rounded-lg px-3 py-2`}>
+                <div className={`text-xs font-medium text-blue-400 mb-0.5 uppercase tracking-wide`}>{actionLabels[edit.action] ?? edit.action}</div>
+                <div className={`text-sm ${textPrimary} truncate`}>{stripWikilinks(edit.resolvedTask?.title ?? edit.taskMatch ?? '')}</div>
+                {series && (
+                  <div className={`text-xs ${textSecondary} mt-0.5`}>
+                    {[series.scopeLabel, series.dateLabel, series.repeatLabel].filter(Boolean).join(' · ')}
+                  </div>
+                )}
+                {series?.reason && <div className="text-xs text-amber-500 mt-0.5">{series.reason}</div>}
+              </div>
+            );
+          })}
         </div>
 
         <div className="flex gap-2 flex-shrink-0">
@@ -99,7 +112,8 @@ export default function TrayVoice({ darkMode, onClose, autoStart = false }) {
           </button>
           <button
             onClick={handleApply}
-            className="flex-1 py-2 rounded-lg text-sm font-semibold bg-blue-500 text-white transition-opacity hover:opacity-90"
+            disabled={changeCount === 0}
+            className="flex-1 py-2 rounded-lg text-sm font-semibold bg-blue-500 text-white transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {t('voice.applyAll', { count: changeCount })}
           </button>

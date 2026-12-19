@@ -1435,7 +1435,8 @@
       "uncomplete": "Marcar como não concluída",
       "priority": "Prioridade",
       "addTag": "Adicionar etiqueta",
-      "removeTag": "Remover etiqueta"
+      "removeTag": "Remover etiqueta",
+      "repeat": "Repetição"
     },
     "at": "às",
     "removeTag": "remover",
@@ -1459,7 +1460,17 @@
     "addAll": "Adicionar tudo ({{count}})",
     "changeToApply": "{{count}} alteração por aplicar",
     "changesToApply": "{{count}} alterações por aplicar",
-    "trayRecording": "A gravar… toque para parar"
+    "trayRecording": "A gravar… toque para parar",
+    "switchScope": "Alterar a que isto se aplica",
+    "unsupported": {
+      "priority": "Uma tarefa recorrente não tem prioridade. Só as tarefas da caixa de entrada têm.",
+      "moveDate": "Uma tarefa recorrente não pode ser movida para outro dia por voz. Altere a hora ou a repetição.",
+      "repeat": "A aplicação não consegue seguir essa repetição.",
+      "notOccurrence": "Não acontece a {{date}}.",
+      "noOccurrence": "Não resta nenhum dia para alterar.",
+      "nothing": "Nada para alterar.",
+      "failed": "Não é possível fazer esta alteração."
+    }
   },
   "shortcuts": {
     "title": "Atalhos de teclado",

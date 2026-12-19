@@ -235,3 +235,105 @@ describe('AI voice parse — a repeating task', () => {
     expect(written('setUnscheduledTasks')).toEqual([expect.objectContaining({ title: 'Stretch every 3 days', duration: 10 })]);
   });
 });
+
+// Editing a repeating task by voice: the series is in what the model is
+// shown, its edit is planned for the review (which day, how far), and Apply
+// writes it to the series list through the app's own planners.
+describe('AI voice parse — editing a repeating task', () => {
+  const plants = {
+    id: 'tpl-plants', title: 'Water plants', startTime: '08:00', duration: 15, isAllDay: false,
+    recurrence: { type: 'weekly', daysOfWeek: [1, 4], startDate: '2026-12-01' }, completedDates: [], exceptions: {},
+  };
+  const errand = { id: 'one-off', title: 'Water plants at mum\'s', date: '2026-12-20', startTime: '10:00', duration: 30 };
+  const deps = (more = {}) => ({ recurringTasks: [plants], ...more });
+  const useApplyEdits = (voiceParsedEdits, more = {}) =>
+    useTestVoice('', { ...deps(more), voiceParsedTasks: [], voiceParsedEdits }).voiceApplyAllChanges();
+  const series = () => seen.setRecurringTasks([plants]);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-19T10:00:00'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('shows the model the series, with its pattern and next date', async () => {
+    aiJSON.mockResolvedValue({ newTasks: [], edits: [] });
+    await useParse('hello', deps());
+    expect(aiJSON.mock.calls[0][0]).toContain('"Water plants" — REPEATING weekly on Mon, Thu; next 2026-12-21 at 08:00, 15min');
+  });
+
+  it('plans the edit for review, and Apply writes it to that one day', async () => {
+    aiJSON.mockResolvedValue({ newTasks: [], edits: [
+      { action: 'move', taskMatch: 'water plants', time: '07:00', scope: 'occurrence', occurrenceDate: '2026-12-24' },
+    ] });
+    await useParse('water the plants at 7 on thursday', deps());
+    const [edit] = seen.setVoiceParsedEdits;
+    expect(edit).toMatchObject({ source: 'series', scope: 'occurrence', occurrenceDate: '2026-12-24', unsupported: null });
+    expect(edit.resolvedTask.id).toBe('tpl-plants');
+
+    useApplyEdits(seen.setVoiceParsedEdits);
+    const [next] = series();
+    expect(next.startTime).toBe('08:00');
+    expect(next.exceptions['2026-12-24'].startTime).toBe('07:00');
+    expect(seen.setTasks).toBeUndefined();
+  });
+
+  it('a scope switched on the card is the scope Apply writes', async () => {
+    aiJSON.mockResolvedValue({ newTasks: [], edits: [{ action: 'rename', taskMatch: 'plants', newTitle: 'Water herbs' }] });
+    await useParse('call the plants water herbs', deps());
+    const [edit] = seen.setVoiceParsedEdits;
+    expect(edit.source).toBe('series');
+    useApplyEdits([{ ...edit, scope: 'series' }]);
+    expect(series()[0].title).toBe('Water herbs');
+  });
+
+  it('a one-off whose title matches is still found first when the edit names no series', async () => {
+    aiJSON.mockResolvedValue({ newTasks: [], edits: [{ action: 'rename', taskMatch: 'water plants', newTitle: 'x' }] });
+    await useParse('rename water plants to x', deps({ tasks: [errand] }));
+    expect(seen.setVoiceParsedEdits[0]).toMatchObject({ source: 'scheduled', resolvedTask: { id: 'one-off' } });
+  });
+
+  it('a scope or a day sends the edit to the series even beside a one-off of that name', async () => {
+    aiJSON.mockResolvedValue({ newTasks: [], edits: [{ action: 'rename', taskMatch: 'water plants', newTitle: 'x', scope: 'series' }] });
+    await useParse('rename water plants to x from now on', deps({ tasks: [errand] }));
+    expect(seen.setVoiceParsedEdits[0]).toMatchObject({ source: 'series', resolvedTask: { id: 'tpl-plants' } });
+  });
+
+  it('marks the last time done when no day is said', async () => {
+    aiJSON.mockResolvedValue({ newTasks: [], edits: [{ action: 'complete', taskMatch: 'plants' }] });
+    await useParse('I watered the plants', deps());
+    useApplyEdits(seen.setVoiceParsedEdits);
+    expect(series()[0].completedDates).toEqual(['2026-12-17']);
+  });
+
+  it('deleting the series records its tombstone, as the delete dialog does', async () => {
+    const setItem = vi.fn();
+    globalThis.localStorage = { getItem: () => null, setItem, removeItem() {} };
+    aiJSON.mockResolvedValue({ newTasks: [], edits: [{ action: 'delete', taskMatch: 'plants', scope: 'series' }] });
+    await useParse('delete watering the plants altogether', deps());
+    useApplyEdits(seen.setVoiceParsedEdits);
+    expect(series()).toEqual([]);
+    expect(setItem).toHaveBeenCalledWith('day-planner-deleted-task-ids', expect.stringContaining('tpl-plants'));
+  });
+
+  it('deleting one day records no tombstone', async () => {
+    const setItem = vi.fn();
+    globalThis.localStorage = { getItem: () => null, setItem, removeItem() {} };
+    aiJSON.mockResolvedValue({ newTasks: [], edits: [{ action: 'delete', taskMatch: 'plants' }] });
+    await useParse('no plants on monday', deps());
+    useApplyEdits(seen.setVoiceParsedEdits);
+    expect(series()[0].exceptions['2026-12-21']).toEqual({ deleted: true });
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('an edit the card flags is shown and never applied', async () => {
+    aiJSON.mockResolvedValue({ newTasks: [], edits: [
+      { action: 'move', taskMatch: 'plants', date: '2026-12-22', time: '08:00' },
+      { action: 'changePriority', taskMatch: 'plants', priority: 3, scope: 'series' },
+    ] });
+    await useParse('move the plants to tuesday and make them high priority', deps());
+    expect(seen.setVoiceParsedEdits.map(e => e.unsupported)).toEqual(['moveDate', 'priority']);
+    useApplyEdits(seen.setVoiceParsedEdits);
+    expect(seen.setRecurringTasks).toBeUndefined();
+  });
+});

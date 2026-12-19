@@ -1435,7 +1435,8 @@
       "uncomplete": "Marcar como pendiente",
       "priority": "Prioridad",
       "addTag": "Añadir etiqueta",
-      "removeTag": "Quitar etiqueta"
+      "removeTag": "Quitar etiqueta",
+      "repeat": "Repetición"
     },
     "at": "a las",
     "removeTag": "quitar",
@@ -1459,7 +1460,17 @@
     "addAll": "Añadir todo ({{count}})",
     "changeToApply": "{{count}} cambio por aplicar",
     "changesToApply": "{{count}} cambios por aplicar",
-    "trayRecording": "Grabando… toca para detener"
+    "trayRecording": "Grabando… toca para detener",
+    "switchScope": "Cambiar a qué se aplica",
+    "unsupported": {
+      "priority": "Una tarea repetitiva no tiene prioridad. Solo las tareas de la bandeja de entrada la tienen.",
+      "moveDate": "Una tarea repetitiva no se puede mover a otro día por voz. Cambia su hora o su repetición.",
+      "repeat": "La app no puede seguir esa repetición.",
+      "notOccurrence": "No ocurre el {{date}}.",
+      "noOccurrence": "No le queda ningún día que cambiar.",
+      "nothing": "No hay nada que cambiar.",
+      "failed": "No se puede hacer este cambio."
+    }
   },
   "shortcuts": {
     "title": "Atajos de teclado",
