@@ -231,6 +231,25 @@ describe('AI voice parse — a repeating task', () => {
     expect(written('setRecurringTasks')[0]).not.toHaveProperty('repeatDropped');
   });
 
+  // The second report: Gemini Nano sent no rule at all for "every year" and
+  // "annually". The words are read by the app's own parser as a second opinion.
+  it.each([
+    ['renew passport every year on March 3rd', '2027-03-03'],
+    ['renew passport annually', '2027-03-03'],
+  ])('a model that leaves the repeat out of "%s" still makes a series', async (said, date) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-19T10:00:00'));
+    try {
+      aiJSON.mockResolvedValue({ newTasks: [{ title: 'renew passport', tags: ['travel'], date: '2027-03-03', time: null, duration: 30, priority: 2 }], edits: [] });
+      await useParse(said);
+      expect(seen.setVoiceParsedTasks[0]).toMatchObject({ date, recurrence: { type: 'yearly' } });
+      useApply(seen.setVoiceParsedTasks);
+      expect(written('setRecurringTasks')).toEqual([expect.objectContaining({ recurrence: { type: 'yearly', startDate: date } })]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a yearly rule with no date starts today', async () => {
     aiJSON.mockResolvedValue({ newTasks: [{ title: 'renew passport', date: null, time: null, duration: 30, recurrence: { type: 'yearly' } }], edits: [] });
     await useParse('renew passport every year');

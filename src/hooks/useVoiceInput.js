@@ -9,7 +9,7 @@ import {
 import { dateToString, completionTimestamp, stripWikilinks, extractTags } from '../utils/taskUtils.js';
 import { notBucketed } from '../utils/bucketList.js';
 import { parseTranscriptTasks } from '../utils/voiceQuickAdd.js';
-import { normalizeVoiceParseResult, withVoiceRecurrence } from '../utils/voiceParseResult.js';
+import { normalizeVoiceParseResult, withVoiceRecurrence, withRepeatFromWords } from '../utils/voiceParseResult.js';
 import { voiceUsesAI, voiceTranscribesWithAI } from '../utils/voiceAI.js';
 import { speechRecognitionLocale } from '../utils/localeFormatting.js';
 import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
@@ -105,7 +105,9 @@ export default function useVoiceInput({
       // read as "nothing to do" (see voiceParseResult.js for the report).
       const { newTasks, edits } = normalizeVoiceParseResult(result);
       // A repeat rule is kept only as the engine can read it (voiceParseResult.js).
-      setVoiceParsedTasks(newTasks.map(t => withVoiceRecurrence({ ...t, title: cap(t.title) }, { todayStr: context.todayDate })));
+      // A repeat the model left out is read from the words (withRepeatFromWords).
+      const checked = newTasks.map(t => withVoiceRecurrence({ ...t, title: cap(t.title) }, { todayStr: context.todayDate }));
+      setVoiceParsedTasks(withRepeatFromWords(checked, parseTranscriptTasks(trimmed), { todayStr: context.todayDate }));
       // An edit to a repeating series comes back planned (which day, how far,
       // what cannot be done: utils/voiceSeriesEdits.js).
       setVoiceParsedEdits(edits.map(edit => {

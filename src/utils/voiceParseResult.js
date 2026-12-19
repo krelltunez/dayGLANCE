@@ -133,7 +133,14 @@ function nextYearlyDate({ month, day }, fromStr) {
  * `startDate` is the task's date and is read by withVoiceRecurrence; a
  * yearly rule's month and day are checked by withVoiceRecurrence against it).
  */
+// A rule sent as a bare word: the type alone, or the word for a year.
+const REPEAT_WORDS = { daily: 'daily', weekly: 'weekly', biweekly: 'biweekly', monthly: 'monthly', yearly: 'yearly', annually: 'yearly', annual: 'yearly' };
+
 export function voiceRecurrenceOf(raw) {
+  if (typeof raw === 'string') {
+    const type = REPEAT_WORDS[raw.trim().toLowerCase()];
+    return type ? { type } : null;
+  }
   if (!isRecord(raw) || !Object.hasOwn(REPEAT_KEYS, raw.type)) return null;
   const allowed = REPEAT_KEYS[raw.type];
   if (raw.type === 'yearly' && yearlyDayOf(raw) === false) return null;
@@ -176,15 +183,18 @@ export function voiceRecurrenceOf(raw) {
 export function withVoiceRecurrence(task, { todayStr }) {
   const { recurrence: raw, recurrenceDisplay: _label, repeatDropped: _dropped, ...rest } = task || {};
   const checked = voiceRecurrenceOf(raw);
+  // Anything sent in the rule's place says a repeat was asked for: a
+  // record, a word, a flag. Only no value says nothing.
+  const sent = !absent(raw) && raw !== false && raw !== '';
   const dropped = () => {
-    if (isRecord(raw)) console.warn('[voice] repeat rule not kept:', JSON.stringify(raw));
-    return isRecord(raw) ? { ...rest, repeatDropped: true } : rest;
+    if (sent) console.warn('[voice] repeat rule not kept:', JSON.stringify(raw));
+    return sent ? { ...rest, repeatDropped: true } : rest;
   };
   if (!checked) return dropped();
   const rule = checked;
   // A yearly rule's named day is held to the date: the same day, or the date
   // it is next on when the words gave none. A different day is doubt.
-  const named = rule.type === 'yearly' ? yearlyDayOf(raw) : null;
+  const named = rule.type === 'yearly' && isRecord(raw) ? yearlyDayOf(raw) : null;
   if (named) {
     const date = DATE.test(rest.date || '') ? rest.date
       : (typeof raw.startDate === 'string' && DATE.test(raw.startDate) ? raw.startDate : null);
@@ -200,7 +210,7 @@ export function withVoiceRecurrence(task, { todayStr }) {
     return next ? { ...rest, date: next, recurrence: rule } : dropped();
   }
   if (DATE.test(rest.date || '')) return { ...rest, recurrence: rule };
-  if (typeof raw.startDate === 'string' && DATE.test(raw.startDate)) return { ...rest, date: raw.startDate, recurrence: rule };
+  if (typeof raw?.startDate === 'string' && DATE.test(raw.startDate)) return { ...rest, date: raw.startDate, recurrence: rule };
   return { ...rest, date: todayStr, recurrence: rule, repeatSetDate: true };
 }
 
@@ -212,4 +222,35 @@ export function withVoiceRecurrence(task, { todayStr }) {
 export function withoutVoiceRecurrence(task) {
   const { recurrence: _r, recurrenceDisplay: _d, repeatSetDate, repeatDropped: _x, ...rest } = task || {};
   return repeatSetDate ? { ...rest, date: null } : rest;
+}
+
+/**
+ * The repeat the words said, when the model left it out. Gemini Nano gave
+ * "renew passport every year on March 3rd" back as a one-off with no rule at
+ * all, so there was nothing to check. The app's own phrase parser reads the
+ * same transcript (voiceQuickAdd.js, quickAddParser: English vocabulary), and
+ * its rule is a second opinion taken only where it cannot belong to another
+ * task: the model gave exactly ONE new task, that task kept no rule, and the
+ * parser found exactly one task with a repeat. The rule then goes through
+ * withVoiceRecurrence like the model's own, and shows on the review card,
+ * where it can be removed. A yearly rule is anchored on the day the words
+ * named, which the parser read.
+ */
+export function withRepeatFromWords(newTasks, parsedFromWords, { todayStr }) {
+  if (!Array.isArray(newTasks) || newTasks.length !== 1 || newTasks[0].recurrence) return newTasks;
+  if (!Array.isArray(parsedFromWords) || parsedFromWords.length !== 1) return newTasks;
+  const words = parsedFromWords[0];
+  if (!words?.recurrence) return newTasks;
+  const wordsDate = DATE.test(words.date || '') ? words.date : null;
+  const task = newTasks[0];
+  // The parser dates a repeat with no day in the words today; a yearly series
+  // takes its day from the date, so the parser's is used when the words named one.
+  const date = words.recurrence.type === 'yearly' && wordsDate && wordsDate !== todayStr ? null : task.date;
+  const kept = withVoiceRecurrence(
+    // A parser date of today is its default, not a day the words named: left
+    // out, the rule starts today the way a dateless model rule does.
+    { ...task, date, recurrence: { ...words.recurrence, ...(wordsDate && wordsDate !== todayStr ? { startDate: wordsDate } : {}) } },
+    { todayStr },
+  );
+  return kept.recurrence ? [kept] : newTasks;
 }

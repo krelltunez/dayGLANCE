@@ -365,6 +365,13 @@ Gemini Nano:
   wrong days, would reach the review card, where it shows and can be removed.
   What to check: that it still returns tasks, how often it gives the repeat
   asked for, and whether it adds one to a task that does not repeat.
+  Seen on a phone: "water the plants every Monday and Thursday" came back
+  with its rule, but "renew passport every year on March 3rd", "every year"
+  and "annually" came back with none at all. A repeat the model leaves out is
+  now read from the words by the app's own phrase parser
+  (`withRepeatFromWords`), only when the model gave one new task and the
+  parser found one repeat. That parser reads English only: in another
+  language a repeat Nano leaves out stays out, as before.
 - Voice edits to a repeating task (`src/utils/voiceSeriesEdits.js`): the
   prompt lists up to 15 series ("REPEATING weekly on Mon, Thu; next …") and
   asks for a `scope` and an `occurrenceDate` on an edit to one, plus a

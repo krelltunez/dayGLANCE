@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { normalizeVoiceParseResult, VoiceParseShapeError, describeShape, voiceRecurrenceOf, withVoiceRecurrence, withoutVoiceRecurrence } from './voiceParseResult.js';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { normalizeVoiceParseResult, VoiceParseShapeError, describeShape, voiceRecurrenceOf, withVoiceRecurrence, withoutVoiceRecurrence, withRepeatFromWords } from './voiceParseResult.js';
+import { parseTranscriptTasks } from './voiceQuickAdd.js';
 
 const task = (title) => ({ title, tags: [], date: null, time: null, duration: 30, priority: 0 });
 const edit = (taskMatch) => ({ action: 'complete', taskMatch });
@@ -176,5 +177,73 @@ describe('a yearly rule that names its day', () => {
   it('a dropped rule is marked only when the model sent one, and removing it clears the mark', () => {
     expect(withVoiceRecurrence({ title: 'x', date: null, recurrence: null }, { todayStr })).not.toHaveProperty('repeatDropped');
     expect(withoutVoiceRecurrence({ title: 'x', repeatDropped: true })).toEqual({ title: 'x' });
+  });
+});
+
+describe('a rule sent as a bare word', () => {
+  it.each([['yearly', 'yearly'], ['Annually', 'yearly'], ['weekly', 'weekly'], [' daily ', 'daily']])('reads %j as %s', (word, type) => {
+    expect(voiceRecurrenceOf(word)).toEqual({ type });
+  });
+  it('drops any other word, and the card says so', () => {
+    expect(voiceRecurrenceOf('every third day')).toBeNull();
+    expect(withVoiceRecurrence({ title: 'x', date: null, recurrence: 'every third day' }, { todayStr: '2026-12-19' }))
+      .toEqual({ title: 'x', date: null, repeatDropped: true });
+    expect(withVoiceRecurrence({ title: 'x', date: null, recurrence: '' }, { todayStr: '2026-12-19' })).toEqual({ title: 'x', date: null });
+  });
+  it('a yearly word keeps the date the task has', () => {
+    expect(withVoiceRecurrence({ title: 'x', date: '2027-03-03', recurrence: 'annually' }, { todayStr: '2026-12-19' }))
+      .toEqual({ title: 'x', date: '2027-03-03', recurrence: { type: 'yearly' } });
+  });
+});
+
+// The second report: with Gemini Nano, "every year" and "annually" still came
+// back as one-offs, with no amber line, so the model had sent no rule at all.
+// The words are read by the app's own parser as a second opinion.
+describe('withRepeatFromWords', () => {
+  const todayStr = '2026-12-19';
+  const nano = (over = {}) => ({ title: 'Renew passport', tags: ['travel'], date: '2027-03-03', time: null, duration: 30, priority: 2, ...over });
+  const fromWords = (text) => parseTranscriptTasks(text);
+
+  beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-19T10:00:00')); });
+  afterAll(() => vi.useRealTimers());
+
+  it('gives the one task the yearly rule the words said, on the day they named', () => {
+    const [task] = withRepeatFromWords([nano()], fromWords('renew passport every year on March 3rd'), { todayStr });
+    expect(task).toEqual({ ...nano(), recurrence: { type: 'yearly' } });
+    // A model date that is not the named day gives way to it.
+    const [moved] = withRepeatFromWords([nano({ date: todayStr })], fromWords('renew passport every year on March 3rd'), { todayStr });
+    expect(moved).toMatchObject({ date: '2027-03-03', recurrence: { type: 'yearly' } });
+  });
+
+  it('a repeat with no day named starts on the model\'s date, or today', () => {
+    const [dated] = withRepeatFromWords([nano()], fromWords('renew passport annually'), { todayStr });
+    expect(dated).toMatchObject({ date: '2027-03-03', recurrence: { type: 'yearly' } });
+    const [undated] = withRepeatFromWords([nano({ date: null })], fromWords('renew passport every year'), { todayStr });
+    expect(undated).toMatchObject({ date: todayStr, recurrence: { type: 'yearly' }, repeatSetDate: true });
+    expect(withoutVoiceRecurrence(undated).date).toBeNull();
+  });
+
+  it('replaces a rule the check dropped, and clears the mark', () => {
+    const [task] = withRepeatFromWords([nano({ repeatDropped: true })], fromWords('renew passport annually'), { todayStr });
+    expect(task).toMatchObject({ recurrence: { type: 'yearly' } });
+    expect(task).not.toHaveProperty('repeatDropped');
+  });
+
+  it('a weekly repeat starts today and falls on its days', () => {
+    const [task] = withRepeatFromWords([nano({ title: 'Water plants', date: null })], fromWords('water the plants every monday'), { todayStr });
+    expect(task).toMatchObject({ date: todayStr, recurrence: { type: 'weekly', daysOfWeek: [1] }, repeatSetDate: true });
+  });
+
+  it('leaves the model\'s answer alone where the words could belong to another task, or say no repeat', () => {
+    const two = [nano({ title: 'Call mom' }), nano({ title: 'Water the plants', date: null })];
+    expect(withRepeatFromWords(two, fromWords('call mom tomorrow and water the plants every monday'), { todayStr })).toBe(two);
+    const one = [nano()];
+    expect(withRepeatFromWords(one, fromWords('renew passport on March 3rd'), { todayStr })).toBe(one);
+    const kept = [nano({ recurrence: { type: 'monthly', monthDay: 3 } })];
+    expect(withRepeatFromWords(kept, fromWords('renew passport every year'), { todayStr })).toBe(kept);
+    expect(withRepeatFromWords([], fromWords('renew passport every year'), { todayStr })).toEqual([]);
+    // The parser makes one task an utterance today; two would leave it unclear whose repeat it is.
+    const [rule] = fromWords('renew passport every year');
+    expect(withRepeatFromWords(one, [rule, rule], { todayStr })).toBe(one);
   });
 });
