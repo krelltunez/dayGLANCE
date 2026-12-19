@@ -2409,6 +2409,7 @@
     "viewWeekShort": "ТИЖДЕНЬ",
     "viewSchedShort": "РОЗКЛАД",
     "viewJoboShort": "JOBO",
+    "viewOneShort": "ONE",
     "filterProject": "Фільтр: {{project}}",
     "filter": "Фільтр",
     "filterTasks": "Фільтрувати завдання",

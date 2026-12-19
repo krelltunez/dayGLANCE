@@ -2291,6 +2291,7 @@
     "viewWeekShort": "週",
     "viewSchedShort": "予定表",
     "viewJoboShort": "JOBO",
+    "viewOneShort": "ONE",
     "filterProject": "絞り込み：{{project}}",
     "filter": "絞り込み",
     "filterTasks": "タスクを絞り込む",

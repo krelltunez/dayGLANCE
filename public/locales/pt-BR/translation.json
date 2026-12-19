@@ -2291,6 +2291,7 @@
     "viewWeekShort": "SEM.",
     "viewSchedShort": "AGEN.",
     "viewJoboShort": "JOBO",
+    "viewOneShort": "ONE",
     "filterProject": "Filtro: {{project}}",
     "filter": "Filtrar",
     "filterTasks": "Filtrar tarefas",

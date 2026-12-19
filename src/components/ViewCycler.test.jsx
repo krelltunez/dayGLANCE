@@ -63,10 +63,10 @@ describe('ViewCycler', () => {
     expect(preventDefault).toHaveBeenCalled();
     expect(menu(root)).toHaveLength(1);
     // JOBO is hidden on this device, so it is not offered here either.
-    expect(items(root).map((b) => b.props['data-view-menu-item'])).toEqual(['multi', 'day', 'week', 'month', 'sched']);
-    expect(items(root).map((b) => b.props['aria-checked'])).toEqual([true, false, false, false, false]);
+    expect(items(root).map((b) => b.props['data-view-menu-item'])).toEqual(['multi', 'day', 'week', 'month', 'sched', 'one']);
+    expect(items(root).map((b) => b.props['aria-checked'])).toEqual([true, false, false, false, false, false]);
     const keys = items(root).map((b) => b.findByType('kbd').children.join(''));
-    expect(keys).toEqual(['1', '2', '3', '4', '5']);
+    expect(keys).toEqual(['1', '2', '3', '4', '5', '7']);
     expect(setViewMode).not.toHaveBeenCalled();
   });
 
@@ -145,7 +145,7 @@ describe('ViewCycler', () => {
     ctx.value = { ...ctx.value, canShowViewCycler: false, hiddenViews: { desktop: [] }, showDayDial: true };
     const root = mount();
     act(() => { cycler(root).props.onContextMenu({ preventDefault() {} }); });
-    expect(items(root).map((b) => b.props['data-view-menu-item'])).toEqual(['multi', 'sched', 'jobo']);
+    expect(items(root).map((b) => b.props['data-view-menu-item'])).toEqual(['multi', 'sched', 'jobo', 'one']);
   });
 
   it('the menu opens under the cycler and stays inside the window', () => {

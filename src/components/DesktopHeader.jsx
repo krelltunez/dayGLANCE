@@ -86,7 +86,7 @@ const DesktopHeader = () => {
     ? formatLocalizedDate(selectedDate, { month: 'long', year: 'numeric' }, locale)
     : effectiveViewMode === 'day'
     ? formatDateRange([...new Map(dayViewColumns.map(c => [c.dateStr, c.date])).values()], t, locale)
-    : effectiveViewMode === 'jobo'
+    : effectiveViewMode === 'jobo' || effectiveViewMode === 'one'
     ? formatDateRange([selectedDate], t, locale)
     : effectiveViewMode === 'week' && weekViewDates.length > 0
     ? formatDateRange(weekViewDates, t, locale)

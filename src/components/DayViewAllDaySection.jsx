@@ -453,12 +453,14 @@ const allDayOrder = (t) => {
   return 3;
 };
 
-const DayViewAllDaySection = () => {
+// `columns`: the columns to group by, DAY's own by default; ONE passes its
+// one full-day column.
+const DayViewAllDaySection = ({ columns } = {}) => {
   const { t } = useTranslation();
   const {
     darkMode,
     borderClass, textSecondary, cardBg,
-    dayViewColumns,
+    dayViewColumns: ctxColumns,
     getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate, getSeriesSummariesForDate,
     isTablet,
     handleDragStart, handleDragEnd, handleDropOnDateHeader, updateDragAutoScroll,
@@ -471,6 +473,7 @@ const DayViewAllDaySection = () => {
   const {
     projectFilter, routinesEnabled, todayRoutines, routineCompletions, toggleRoutineCompletion,
   } = useFeaturesCtx();
+  const dayViewColumns = columns || ctxColumns;
   const todayStr = dateToString(new Date());
   const collapsed = !!dayAllDayCollapsed;
 

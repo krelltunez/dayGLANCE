@@ -12,14 +12,18 @@ import {
 const gated = (hidden = [], flags = {}) => gateExperimentalViews({ desktop: hidden, mobile: [] }, flags).desktop;
 
 describe('view modes', () => {
-  it('puts MONTH just before SCHED in every switcher, with only experimental views after it', () => {
+  it('puts MONTH just before SCHED in every switcher, with only the views added later after it', () => {
+    // JOBO and ONE came after the five and take the next keys, so no view's
+    // number moved.
+    const LATER = ['jobo', 'one'];
     for (const list of [DESKTOP_VIEW_MODES, NARROW_DESKTOP_VIEW_MODES, MOBILE_VIEW_MODES]) {
       expect(list.indexOf('sched') - list.indexOf('month')).toBe(1);
-      for (const v of list.slice(list.indexOf('sched') + 1)) expect(EXPERIMENTAL_DESKTOP_VIEWS[v]).toBeDefined();
+      for (const v of list.slice(list.indexOf('sched') + 1)) expect(LATER).toContain(v);
     }
-    expect(DESKTOP_VIEW_MODES).toEqual(['multi', 'day', 'week', 'month', 'sched', 'jobo']);
-    expect(NARROW_DESKTOP_VIEW_MODES.at(-1)).toBe('jobo');
+    expect(DESKTOP_VIEW_MODES).toEqual(['multi', 'day', 'week', 'month', 'sched', 'jobo', 'one']);
+    expect(NARROW_DESKTOP_VIEW_MODES.at(-1)).toBe('one');
     expect(MOBILE_VIEW_MODES.at(-1)).toBe('jobo');
+    expect(EXPERIMENTAL_DESKTOP_VIEWS.one).toBeUndefined(); // ONE is not behind a flag
   });
 
   it('falls back sanely on a persisted value from another build', () => {
@@ -31,10 +35,10 @@ describe('view modes', () => {
   });
 
   it('leaves MONTH out of the cyclers while the Day Dial is up', () => {
-    expect(cyclerStates(true, false, gated())).toEqual(['multi', 'day', 'week', 'month', 'sched']);
-    expect(cyclerStates(false, false, gated())).toEqual(['multi', 'month', 'sched']);
-    expect(cyclerStates(true, true, gated())).toEqual(['multi', 'day', 'week', 'sched']);
-    expect(cyclerStates(false, true, gated())).toEqual(['multi', 'sched']);
+    expect(cyclerStates(true, false, gated())).toEqual(['multi', 'day', 'week', 'month', 'sched', 'one']);
+    expect(cyclerStates(false, false, gated())).toEqual(['multi', 'month', 'sched', 'one']);
+    expect(cyclerStates(true, true, gated())).toEqual(['multi', 'day', 'week', 'sched', 'one']);
+    expect(cyclerStates(false, true, gated())).toEqual(['multi', 'sched', 'one']);
     expect(mobileToggleStates()).toEqual(['grid', 'list', 'month', 'sched', 'jobo']);
     expect(mobileToggleStates(true)).toEqual(['grid', 'list', 'sched', 'jobo']);
   });
@@ -43,10 +47,12 @@ describe('view modes', () => {
     const everyday = enabledViews(DESKTOP_VIEW_MODES, gated());
     expect(nextState(everyday, 'week')).toBe('month');
     expect(nextState(everyday, 'month')).toBe('sched');
-    expect(nextState(everyday, 'sched')).toBe('multi');
-    // With JOBO on, SCHED cycles into it before wrapping.
+    expect(nextState(everyday, 'sched')).toBe('one');
+    expect(nextState(everyday, 'one')).toBe('multi');
+    // With JOBO on, SCHED cycles into it, then ONE, before wrapping.
     expect(nextState(DESKTOP_VIEW_MODES, 'sched')).toBe('jobo');
-    expect(nextState(DESKTOP_VIEW_MODES, 'jobo')).toBe('multi');
+    expect(nextState(DESKTOP_VIEW_MODES, 'jobo')).toBe('one');
+    expect(nextState(DESKTOP_VIEW_MODES, 'one')).toBe('multi');
     expect(nextState(MOBILE_VIEW_MODES, 'sched')).toBe('jobo');
     expect(nextState(MOBILE_VIEW_MODES, 'jobo')).toBe('grid');
     expect(nextState(MOBILE_VIEW_MODES, 'nope')).toBe('grid');
@@ -67,12 +73,12 @@ describe('views turned off per device', () => {
   });
 
   it('drops hidden views from every switcher, the home view included', () => {
-    expect(enabledViews(DESKTOP_VIEW_MODES, gated(['day', 'week']))).toEqual(['multi', 'month', 'sched']);
-    expect(enabledViews(DESKTOP_VIEW_MODES, gated(['multi']))).toEqual(['day', 'week', 'month', 'sched']);
+    expect(enabledViews(DESKTOP_VIEW_MODES, gated(['day', 'week']))).toEqual(['multi', 'month', 'sched', 'one']);
+    expect(enabledViews(DESKTOP_VIEW_MODES, gated(['multi']))).toEqual(['day', 'week', 'month', 'sched', 'one']);
     expect(enabledViews(MOBILE_VIEW_MODES, ['grid', 'list', 'month', 'jobo'])).toEqual(['sched']);
-    expect(cyclerStates(true, false, gated(['multi', 'sched']))).toEqual(['day', 'week', 'month']);
-    expect(cyclerStates(false, false, gated(['month']))).toEqual(['multi', 'sched']);
-    expect(cyclerStates(true, true, gated(['day']))).toEqual(['multi', 'week', 'sched']);
+    expect(cyclerStates(true, false, gated(['multi', 'sched']))).toEqual(['day', 'week', 'month', 'one']);
+    expect(cyclerStates(false, false, gated(['month', 'one']))).toEqual(['multi', 'sched']);
+    expect(cyclerStates(true, true, gated(['day']))).toEqual(['multi', 'week', 'sched', 'one']);
     expect(mobileToggleStates(false, ['grid', 'jobo'])).toEqual(['list', 'month', 'sched']);
     expect(mobileToggleStates(true, ['sched', 'jobo'])).toEqual(['grid', 'list']);
   });
@@ -93,11 +99,11 @@ describe('views turned off per device', () => {
 
   it('cycles within the enabled views, and a single view cycles to itself', () => {
     expect(nextState(cyclerStates(true, false, gated(['day', 'week'])), 'multi')).toBe('month');
-    expect(nextState(cyclerStates(true, false, gated(['multi', 'day', 'week', 'month'])), 'sched')).toBe('sched');
+    expect(nextState(cyclerStates(true, false, gated(['multi', 'day', 'week', 'month', 'one'])), 'sched')).toBe('sched');
   });
 
-  it('keys the desktop views 1 to 6 in switcher order, and labels every one', () => {
-    expect(DESKTOP_VIEW_MODES.map((v) => VIEW_SHORTCUT_KEYS[v])).toEqual(['1', '2', '3', '4', '5', '6']);
+  it('keys the desktop views 1 to 7 in switcher order, and labels every one', () => {
+    expect(DESKTOP_VIEW_MODES.map((v) => VIEW_SHORTCUT_KEYS[v])).toEqual(['1', '2', '3', '4', '5', '6', '7']);
     for (const v of DESKTOP_VIEW_MODES) expect(VIEW_LABEL_KEYS[v]).toMatch(/^sched\.view/);
   });
 });
@@ -128,9 +134,9 @@ describe('experimental views behind a flag', () => {
 
   it('keeps the off view out of the cycler, the number keys and the home view', () => {
     const hidden = gateExperimentalViews({ desktop: [], mobile: [] }, {}).desktop;
-    expect(cyclerStates(true, false, hidden)).toEqual(['multi', 'day', 'week', 'month', 'sched']);
+    expect(cyclerStates(true, false, hidden)).toEqual(['multi', 'day', 'week', 'month', 'sched', 'one']);
     expect(resolveStoredView('jobo', enabledViews(DESKTOP_VIEW_MODES, hidden), 'multi')).toBe('multi');
-    expect(homeView(DESKTOP_VIEW_MODES, ['multi', 'day', 'week', 'month', 'sched', ...hidden])).toBe('multi');
+    expect(homeView(DESKTOP_VIEW_MODES, ['multi', 'day', 'week', 'month', 'sched', 'one', ...hidden])).toBe('multi');
   });
 
   it('lets the view through everywhere once the flag is on', () => {
@@ -141,9 +147,9 @@ describe('experimental views behind a flag', () => {
   });
 
   it('never offers an off view as something to turn on or off per device', () => {
-    expect(offeredViews(DESKTOP_VIEW_MODES, {})).toEqual(['multi', 'day', 'week', 'month', 'sched']);
+    expect(offeredViews(DESKTOP_VIEW_MODES, {})).toEqual(['multi', 'day', 'week', 'month', 'sched', 'one']);
     expect(offeredViews(DESKTOP_VIEW_MODES, { joboEnabled: true })).toEqual(DESKTOP_VIEW_MODES);
-    expect(offeredViews(NARROW_DESKTOP_VIEW_MODES, {})).toEqual(['multi', 'month', 'sched']);
+    expect(offeredViews(NARROW_DESKTOP_VIEW_MODES, {})).toEqual(['multi', 'month', 'sched', 'one']);
   });
 
   it('offers JOBO on narrow desktops/landscape, and on the phone/portrait toggle since slice 8', () => {

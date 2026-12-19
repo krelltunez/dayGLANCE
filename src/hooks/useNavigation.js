@@ -54,7 +54,7 @@ export default function useNavigation({
       setSelectedDate(step.selectedDate);
       return;
     }
-    const stride = effectiveViewMode === 'jobo' ? 1 : visibleDays;
+    const stride = effectiveViewMode === 'jobo' || effectiveViewMode === 'one' ? 1 : visibleDays;
     setSelectedDate(prev => {
       const newDate = new Date(prev);
       newDate.setDate(newDate.getDate() + (direction * stride));

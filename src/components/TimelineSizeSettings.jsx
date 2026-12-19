@@ -18,7 +18,7 @@ export default function TimelineSizeSettings({ joboEnabled = false }) {
   const { t } = useTranslation();
   const { timelineZooms, setTimelineZoom, darkMode, borderClass, textPrimary, textSecondary } = useDayPlannerCtx();
   if (typeof setTimelineZoom !== 'function') return null;
-  const views = ['multi', 'week', ...(joboEnabled ? ['jobo'] : [])];
+  const views = ['multi', 'week', ...(joboEnabled ? ['jobo'] : []), 'one'];
   return (
     <div className="space-y-3" data-timeline-size-settings>
       <h4 className={`font-medium ${textPrimary} flex items-center gap-2`}>

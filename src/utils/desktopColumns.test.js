@@ -98,6 +98,7 @@ describe('desktopViewState: what a laptop offers with the panel open', () => {
       { view: 'month', panel: 'docked', columns: 2 },
       { view: 'sched', panel: 'docked', columns: 2 },
       { view: 'jobo', panel: 'docked', columns: 2 },
+      { view: 'one', panel: 'docked', columns: 2 },
       { view: 'multi', panel: 'docked', columns: 2 },
       { view: 'day', panel: 'overlay', columns: 3 },
       { view: 'week', panel: 'overlay', columns: 3 },
@@ -106,7 +107,7 @@ describe('desktopViewState: what a laptop offers with the panel open', () => {
 
   it('cycling from JOBO with the panel open reaches DAY and WEEK too', () => {
     const views = walk('jobo').map((s) => s.view);
-    expect(views).toEqual(['jobo', 'multi', 'day', 'week', 'month', 'sched']);
+    expect(views).toEqual(['jobo', 'one', 'multi', 'day', 'week', 'month', 'sched']);
   });
 
   it('with the panel hidden, every view is wide and nothing floats', () => {
