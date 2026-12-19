@@ -1228,76 +1228,6 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
       recurringTasks={recurringTasks}
     />
   )}
-  {/* GLANCEahead — tomorrow preview */}
-  {(() => {
-    const isDayDone = (todayAgenda.length > 0 && !agendaNowMarker.insideTask && agendaNowMarker.insertAfterIndex >= todayAgenda.length - 1) || todayAgenda.length === 0;
-    const isEvening = currentTime.getHours() >= 19;
-    if (!isDayDone && !isEvening) return null;
-    const { dayLabel, dateLabel, taskCount, eventCount, deadlineCount, firstStartTime, committedMinutes, isEmpty } = glanceAhead;
-    const committedStr = committedMinutes > 0 ? formatDuration(committedMinutes, t) : null;
-    // Device's next alarm clock (Android bridge; null everywhere else — iOS
-    // has no API for Clock alarms). Read per render: this section re-renders
-    // every minute via currentTime, so the line tracks alarm edits without
-    // any subscription machinery.
-    const alarmMs = nextAlarmWithinTomorrow(currentTime.getTime(), nativeGetNextAlarm());
-    const alarmLine = alarmMs ? (
-      <div className="flex items-center gap-2">
-        <AlarmClock size={13} className={textSecondary} />
-        <span className={`text-sm ${textPrimary}`}>{t('app.alarmAt')} <span className="font-medium">{formatTime(alarmHHMM(alarmMs))}</span></span>
-      </div>
-    ) : null;
-    const handleGlanceAheadClick = () => {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      setMobileActiveTab('timeline');
-      goToDate(tomorrow);
-      if (mobileViewMode === 'list' || mobileViewMode === 'sched') {
-        setTimeout(() => calendarRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 150);
-      } else if (firstStartTime) {
-        setTimeout(() => scrollToHour(firstStartTime), 150);
-      }
-    };
-    return (
-      <div className={`mt-3 pt-3 border-t ${borderClass} cursor-pointer active:opacity-70 transition-opacity`} onClick={handleGlanceAheadClick}>
-        <div className={`text-xs font-semibold uppercase tracking-wide mb-2 ${textSecondary}`}>
-          <span className="flex items-center gap-1.5">
-            <span><span className="italic">GLANCE</span><span className="normal-case not-italic">ahead</span></span>
-            <span className="font-normal normal-case">— {dateLabel || dayLabel}</span>
-          </span>
-        </div>
-        {isEmpty ? (
-          <div className="space-y-1">
-            <p className={`text-sm ${textSecondary} italic`}>{t('app.tomorrowWideOpen')}</p>
-            {alarmLine}
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {alarmLine}
-            {firstStartTime && (
-              <div className="flex items-center gap-2">
-                <Clock size={13} className={textSecondary} />
-                <span className={`text-sm ${textPrimary}`}>{t('app.dayStartsAt')} <span className="font-medium">{formatTime(firstStartTime)}</span></span>
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              {taskCount > 0 && (
-                <span className={`text-sm ${textPrimary} flex items-center gap-2`}><CheckSquare size={13} className={textSecondary} />{t('glance.taskCount', { count: taskCount })}</span>
-              )}
-              {eventCount > 0 && (
-                <span className={`text-sm ${textPrimary} flex items-center gap-2`}><Calendar size={13} className={textSecondary} />{t('glance.eventCount', { count: eventCount })}</span>
-              )}
-              {deadlineCount > 0 && (
-                <span className={`text-sm font-medium ${darkMode ? 'text-orange-400' : 'text-orange-600'} flex items-center gap-2`}><AlertTriangle size={13} />{t('glance.deadlineCount', { count: deadlineCount })}</span>
-              )}
-              {committedStr && (
-                <span className={`text-xs px-2 py-0.5 rounded-full ${darkMode ? 'bg-blue-900/40 text-blue-300' : 'bg-blue-100 text-blue-700'}`}>{t('glance.committedDuration', { duration: committedStr })}</span>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  })()}
   {/* Routines row */}
   {routinesEnabled && (() => {
     const realRoutines = todayRoutines;
@@ -1313,7 +1243,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
     // back to the routines stays visible (#2234; GlanceSidebar does the same).
     if (realRoutines.length > 0 && visibleRoutines.length === 0) {
       return (
-        <button
+        <button data-glance-routines
           type="button"
           data-routines-all-done
           onClick={openRoutinesSettings}
@@ -1329,7 +1259,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
     }
     if (visibleRoutines.length === 0) {
       return (
-        <div className={`mt-3 pt-3 border-t ${borderClass} cursor-pointer active:opacity-70 transition-opacity`} onClick={openRoutinesSettings}>
+        <div data-glance-routines className={`mt-3 pt-3 border-t ${borderClass} cursor-pointer active:opacity-70 transition-opacity`} onClick={openRoutinesSettings}>
           <div className={`text-xs font-semibold uppercase tracking-wide mb-2 ${textSecondary}`}>{t('settings.routines')}</div>
           <div className="flex items-center gap-2">
             <span className={`text-xs ${textSecondary} italic`}>{t('common.noneScheduled')}</span>
@@ -1339,7 +1269,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
       );
     }
     return (
-      <div className={`mt-3 pt-3 border-t ${borderClass}`}>
+      <div data-glance-routines className={`mt-3 pt-3 border-t ${borderClass}`}>
         <div className="flex items-center justify-between mb-2">
           <div className={`text-xs font-semibold uppercase tracking-wide ${textSecondary}`}>{t('settings.routines')}</div>
           <button onClick={openRoutinesSettings} className="text-xs text-teal-500 font-medium active:opacity-70 transition-opacity">+ {t('common.add')}</button>
@@ -1417,6 +1347,77 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
             );
           })}
         </div>
+      </div>
+    );
+  })()}
+
+  {/* GLANCEahead — tomorrow preview */}
+  {(() => {
+    const isDayDone = (todayAgenda.length > 0 && !agendaNowMarker.insideTask && agendaNowMarker.insertAfterIndex >= todayAgenda.length - 1) || todayAgenda.length === 0;
+    const isEvening = currentTime.getHours() >= 19;
+    if (!isDayDone && !isEvening) return null;
+    const { dayLabel, dateLabel, taskCount, eventCount, deadlineCount, firstStartTime, committedMinutes, isEmpty } = glanceAhead;
+    const committedStr = committedMinutes > 0 ? formatDuration(committedMinutes, t) : null;
+    // Device's next alarm clock (Android bridge; null everywhere else — iOS
+    // has no API for Clock alarms). Read per render: this section re-renders
+    // every minute via currentTime, so the line tracks alarm edits without
+    // any subscription machinery.
+    const alarmMs = nextAlarmWithinTomorrow(currentTime.getTime(), nativeGetNextAlarm());
+    const alarmLine = alarmMs ? (
+      <div className="flex items-center gap-2">
+        <AlarmClock size={13} className={textSecondary} />
+        <span className={`text-sm ${textPrimary}`}>{t('app.alarmAt')} <span className="font-medium">{formatTime(alarmHHMM(alarmMs))}</span></span>
+      </div>
+    ) : null;
+    const handleGlanceAheadClick = () => {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      setMobileActiveTab('timeline');
+      goToDate(tomorrow);
+      if (mobileViewMode === 'list' || mobileViewMode === 'sched') {
+        setTimeout(() => calendarRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 150);
+      } else if (firstStartTime) {
+        setTimeout(() => scrollToHour(firstStartTime), 150);
+      }
+    };
+    return (
+      <div data-glance-ahead className={`mt-3 pt-3 border-t ${borderClass} cursor-pointer active:opacity-70 transition-opacity`} onClick={handleGlanceAheadClick}>
+        <div className={`text-xs font-semibold uppercase tracking-wide mb-2 ${textSecondary}`}>
+          <span className="flex items-center gap-1.5">
+            <span><span className="italic">GLANCE</span><span className="normal-case not-italic">ahead</span></span>
+            <span className="font-normal normal-case">— {dateLabel || dayLabel}</span>
+          </span>
+        </div>
+        {isEmpty ? (
+          <div className="space-y-1">
+            <p className={`text-sm ${textSecondary} italic`}>{t('app.tomorrowWideOpen')}</p>
+            {alarmLine}
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {alarmLine}
+            {firstStartTime && (
+              <div className="flex items-center gap-2">
+                <Clock size={13} className={textSecondary} />
+                <span className={`text-sm ${textPrimary}`}>{t('app.dayStartsAt')} <span className="font-medium">{formatTime(firstStartTime)}</span></span>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {taskCount > 0 && (
+                <span className={`text-sm ${textPrimary} flex items-center gap-2`}><CheckSquare size={13} className={textSecondary} />{t('glance.taskCount', { count: taskCount })}</span>
+              )}
+              {eventCount > 0 && (
+                <span className={`text-sm ${textPrimary} flex items-center gap-2`}><Calendar size={13} className={textSecondary} />{t('glance.eventCount', { count: eventCount })}</span>
+              )}
+              {deadlineCount > 0 && (
+                <span className={`text-sm font-medium ${darkMode ? 'text-orange-400' : 'text-orange-600'} flex items-center gap-2`}><AlertTriangle size={13} />{t('glance.deadlineCount', { count: deadlineCount })}</span>
+              )}
+              {committedStr && (
+                <span className={`text-xs px-2 py-0.5 rounded-full ${darkMode ? 'bg-blue-900/40 text-blue-300' : 'bg-blue-100 text-blue-700'}`}>{t('glance.committedDuration', { duration: committedStr })}</span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     );
   })()}

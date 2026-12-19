@@ -1415,6 +1415,80 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
     );
   })()}
 
+  {/* Routines row */}
+  {routinesEnabled && (() => {
+    const realRoutines = todayRoutines;
+    const visibleRoutines = realRoutines.filter(r => !routineCompletions[r.id]);
+    // GLANCE shows what is coming up, so done routines leave the row. Once all
+    // of today's are done it keeps one quiet line rather than vanishing: the
+    // row was the only way back to the Routines modal a new user knew (#2234).
+    if (realRoutines.length > 0 && visibleRoutines.length === 0) {
+      return (
+        <button data-glance-routines
+          type="button"
+          data-routines-all-done
+          onClick={() => isTray ? openMainAt({ action: 'routines' }) : openRoutinesDashboard()}
+          className={`w-full text-left flex items-center gap-2 ${isDesktop ? `rounded-lg border ${borderClass} px-3 py-2 hover:opacity-80` : `mt-3 pt-3 border-t ${borderClass} active:opacity-70`} transition-opacity`}
+        >
+          <span className={`text-xs font-semibold uppercase tracking-wide ${textSecondary}`}>{t('settings.routines')}</span>
+          <span className={`flex items-center gap-1 text-xs ${textSecondary}`}>
+            <Check size={12} className="text-teal-500" aria-hidden="true" />
+            {t('routines.allDone')}
+          </span>
+        </button>
+      );
+    }
+    if (visibleRoutines.length === 0) {
+      return (
+        <div data-glance-routines className={isDesktop ? `rounded-lg border ${borderClass} p-3 cursor-pointer hover:opacity-80 transition-opacity` : `mt-3 pt-3 border-t ${borderClass} cursor-pointer active:opacity-70 transition-opacity`} onClick={() => isTray ? openMainAt({ action: 'routines' }) : openRoutinesDashboard()}>
+          <div className={`text-xs font-semibold uppercase tracking-wide mb-2 ${textSecondary}`}>{t('settings.routines')}</div>
+          <div className="flex items-center gap-2">
+            <span className={`text-xs ${textSecondary} italic`}>{t('common.noneScheduled')}</span>
+            <span className="text-xs text-teal-500 font-medium hover:text-teal-400 transition-colors">+ {t('common.add')}</span>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div data-glance-routines className={`${isDesktop ? `rounded-lg border ${borderClass} p-3` : `mt-3 pt-3 border-t ${borderClass}`}`}>
+        <div className="flex items-center justify-between mb-2">
+          <div className={`text-xs font-semibold uppercase tracking-wide ${textSecondary}`}>{t('settings.routines')}</div>
+          <button onClick={() => isTray ? openMainAt({ action: 'routines' }) : openRoutinesDashboard()} className="text-xs text-teal-500 font-medium hover:text-teal-400 transition-colors">+ {t('common.add')}</button>
+        </div>
+        <div className={`flex flex-wrap ${isDesktop ? "gap-1" : "gap-1.5"}`}>
+          {[...visibleRoutines].sort((a, b) => {
+            if (a.isAllDay && !b.isAllDay) return -1;
+            if (!a.isAllDay && b.isAllDay) return 1;
+            if (a.startTime && b.startTime) return timeToMinutes(a.startTime) - timeToMinutes(b.startTime);
+            return 0;
+          }).map(r => {
+            const done = !!routineCompletions[r.id];
+            let timeLabel = '';
+            if (!r.isAllDay && r.startTime) {
+              if (use24HourClock) {
+                timeLabel = r.startTime;
+              } else {
+                const [h, m] = r.startTime.split(':').map(Number);
+                const hour12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+                const ampm = h < 12 ? 'AM' : 'PM';
+                timeLabel = `${hour12}:${String(m).padStart(2, '0')} ${ampm}`;
+              }
+            }
+            return (
+              <button
+                key={r.id}
+                onClick={() => doToggleRoutine(r.id)}
+                className={`rounded-full px-2.5 ${isDesktop ? "py-0.5" : "py-1"} text-xs font-medium ${darkMode ? 'bg-teal-700/80 text-teal-100' : 'bg-teal-600/80 text-white'} ${done ? 'line-through opacity-50' : 'hover:opacity-80'} transition-opacity`}
+              >
+                {timeLabel && <span className="opacity-70 mr-1">{timeLabel}</span>}{r.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  })()}
+
   {/* GLANCEahead — tomorrow preview */}
   {(() => {
     const isDayDone = (todayAgenda.length > 0 && !agendaNowMarker.insideTask && agendaNowMarker.insertAfterIndex >= todayAgenda.length - 1) || todayAgenda.length === 0;
@@ -1441,7 +1515,7 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
       if (firstStartTime) setTimeout(() => scrollToHour(firstStartTime), 150);
     };
     return (
-      <div
+      <div data-glance-ahead
         className={`${isDesktop ? `rounded-lg border ${borderClass} p-3` : `mt-3 pt-3 border-t ${borderClass}`} cursor-pointer ${isDesktop ? 'hover:opacity-80' : 'active:opacity-70'} transition-opacity`}
         onClick={handleGlanceAheadClick}
       >
@@ -1481,80 +1555,6 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
             </div>
           </div>
         )}
-      </div>
-    );
-  })()}
-
-  {/* Routines row */}
-  {routinesEnabled && (() => {
-    const realRoutines = todayRoutines;
-    const visibleRoutines = realRoutines.filter(r => !routineCompletions[r.id]);
-    // GLANCE shows what is coming up, so done routines leave the row. Once all
-    // of today's are done it keeps one quiet line rather than vanishing: the
-    // row was the only way back to the Routines modal a new user knew (#2234).
-    if (realRoutines.length > 0 && visibleRoutines.length === 0) {
-      return (
-        <button
-          type="button"
-          data-routines-all-done
-          onClick={() => isTray ? openMainAt({ action: 'routines' }) : openRoutinesDashboard()}
-          className={`w-full text-left flex items-center gap-2 ${isDesktop ? `rounded-lg border ${borderClass} px-3 py-2 hover:opacity-80` : `mt-3 pt-3 border-t ${borderClass} active:opacity-70`} transition-opacity`}
-        >
-          <span className={`text-xs font-semibold uppercase tracking-wide ${textSecondary}`}>{t('settings.routines')}</span>
-          <span className={`flex items-center gap-1 text-xs ${textSecondary}`}>
-            <Check size={12} className="text-teal-500" aria-hidden="true" />
-            {t('routines.allDone')}
-          </span>
-        </button>
-      );
-    }
-    if (visibleRoutines.length === 0) {
-      return (
-        <div className={isDesktop ? `rounded-lg border ${borderClass} p-3 cursor-pointer hover:opacity-80 transition-opacity` : `mt-3 pt-3 border-t ${borderClass} cursor-pointer active:opacity-70 transition-opacity`} onClick={() => isTray ? openMainAt({ action: 'routines' }) : openRoutinesDashboard()}>
-          <div className={`text-xs font-semibold uppercase tracking-wide mb-2 ${textSecondary}`}>{t('settings.routines')}</div>
-          <div className="flex items-center gap-2">
-            <span className={`text-xs ${textSecondary} italic`}>{t('common.noneScheduled')}</span>
-            <span className="text-xs text-teal-500 font-medium hover:text-teal-400 transition-colors">+ {t('common.add')}</span>
-          </div>
-        </div>
-      );
-    }
-    return (
-      <div className={`${isDesktop ? `rounded-lg border ${borderClass} p-3` : `mt-3 pt-3 border-t ${borderClass}`}`}>
-        <div className="flex items-center justify-between mb-2">
-          <div className={`text-xs font-semibold uppercase tracking-wide ${textSecondary}`}>{t('settings.routines')}</div>
-          <button onClick={() => isTray ? openMainAt({ action: 'routines' }) : openRoutinesDashboard()} className="text-xs text-teal-500 font-medium hover:text-teal-400 transition-colors">+ {t('common.add')}</button>
-        </div>
-        <div className={`flex flex-wrap ${isDesktop ? "gap-1" : "gap-1.5"}`}>
-          {[...visibleRoutines].sort((a, b) => {
-            if (a.isAllDay && !b.isAllDay) return -1;
-            if (!a.isAllDay && b.isAllDay) return 1;
-            if (a.startTime && b.startTime) return timeToMinutes(a.startTime) - timeToMinutes(b.startTime);
-            return 0;
-          }).map(r => {
-            const done = !!routineCompletions[r.id];
-            let timeLabel = '';
-            if (!r.isAllDay && r.startTime) {
-              if (use24HourClock) {
-                timeLabel = r.startTime;
-              } else {
-                const [h, m] = r.startTime.split(':').map(Number);
-                const hour12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-                const ampm = h < 12 ? 'AM' : 'PM';
-                timeLabel = `${hour12}:${String(m).padStart(2, '0')} ${ampm}`;
-              }
-            }
-            return (
-              <button
-                key={r.id}
-                onClick={() => doToggleRoutine(r.id)}
-                className={`rounded-full px-2.5 ${isDesktop ? "py-0.5" : "py-1"} text-xs font-medium ${darkMode ? 'bg-teal-700/80 text-teal-100' : 'bg-teal-600/80 text-white'} ${done ? 'line-through opacity-50' : 'hover:opacity-80'} transition-opacity`}
-              >
-                {timeLabel && <span className="opacity-70 mr-1">{timeLabel}</span>}{r.name}
-              </button>
-            );
-          })}
-        </div>
       </div>
     );
   })()}
