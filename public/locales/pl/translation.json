@@ -1483,6 +1483,7 @@
     "at": "o",
     "removeTag": "usuń",
     "removeRepeat": "Usuń powtarzanie",
+    "repeatDropped": "Nie zrozumiano powtarzania: zostanie dodane jednorazowo",
     "notFound": "nie znaleziono",
     "noResults": "Nie rozpoznano żadnych zadań ani edycji w Twoim tekście.",
     "heard": "Usłyszano:",

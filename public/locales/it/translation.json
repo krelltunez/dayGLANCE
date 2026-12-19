@@ -1443,6 +1443,7 @@
     "at": "alle",
     "removeTag": "rimuovi",
     "removeRepeat": "Rimuovi la ripetizione",
+    "repeatDropped": "Ripetizione non capita: verrà aggiunta una sola volta",
     "notFound": "non trovato",
     "noResults": "Non sono state analizzate attività o modifiche dal tuo input.",
     "heard": "Ascoltato:",

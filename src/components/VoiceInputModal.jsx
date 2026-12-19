@@ -303,6 +303,11 @@ const VoiceInputModal = () => {
                                       </button>
                                     </span>
                                   )}
+                                  {task.repeatDropped && !task.recurrence && (
+                                    <span className="text-amber-500" data-testid="voice-repeat-dropped">
+                                      {t('voice.repeatDropped', { defaultValue: "Repeat not understood: this will be added once" })}
+                                    </span>
+                                  )}
                                   {task.priority > 0 && (
                                     <span className={priorityColors[task.priority]}>
                                       {'!'.repeat(task.priority)} {priorityLabels[task.priority]}

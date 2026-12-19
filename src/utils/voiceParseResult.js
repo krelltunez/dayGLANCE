@@ -93,15 +93,53 @@ const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const absent = (v) => v === null || v === undefined || (Array.isArray(v) && v.length === 0);
 
 /**
+ * The day of the year a yearly rule names, as { month, day } (month 1–12), or
+ * null when it names none. Asked "every year on March 3rd", a model writes the
+ * day into the rule ({"type": "yearly", "month": 3, "day": 3}) more often than
+ * it leaves it to the date alone, and the engine reads a yearly series' day
+ * from its start date. So the day is accepted here, and withVoiceRecurrence
+ * holds it to the task's date: the two must agree, or the day supplies the
+ * date. `false` is a day that is named but cannot be one (month 13, Feb 30).
+ */
+const YEARLY_DAY_KEYS = ['month', 'day', 'monthDay', 'dayOfMonth'];
+function yearlyDayOf(raw) {
+  const month = absent(raw.month) ? null : raw.month;
+  const days = ['day', 'monthDay', 'dayOfMonth'].map((k) => raw[k]).filter((v) => !absent(v));
+  if (month === null && days.length === 0) return null;
+  if (new Set(days).size > 1) return false;
+  const day = days.length ? days[0] : null;
+  if (month !== null && !isInt(month, 1, 12)) return false;
+  if (day !== null && !isInt(day, 1, 31)) return false;
+  // 2024 is a leap year: Feb 29 is a day a yearly series can fall on.
+  if (month !== null && day !== null && day > new Date(2024, month, 0).getDate()) return false;
+  return { month, day };
+}
+
+/** The first date on or after `fromStr` that is that month and day. */
+function nextYearlyDate({ month, day }, fromStr) {
+  const year = Number(fromStr.slice(0, 4));
+  for (let y = year; y < year + 8; y++) {
+    const d = new Date(y, month - 1, day);
+    if (d.getMonth() !== month - 1) continue; // Feb 29 in a common year
+    const str = `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (str >= fromStr) return str;
+  }
+  return null;
+}
+
+/**
  * The model's repeat rule, checked, or null. Keys the rule's type does not
  * take must be absent (an `interval` of 1 says nothing and is let through;
- * `startDate` is the task's date and is read by withVoiceRecurrence).
+ * `startDate` is the task's date and is read by withVoiceRecurrence; a
+ * yearly rule's month and day are checked by withVoiceRecurrence against it).
  */
 export function voiceRecurrenceOf(raw) {
   if (!isRecord(raw) || !Object.hasOwn(REPEAT_KEYS, raw.type)) return null;
   const allowed = REPEAT_KEYS[raw.type];
+  if (raw.type === 'yearly' && yearlyDayOf(raw) === false) return null;
   for (const [key, value] of Object.entries(raw)) {
     if (key === 'type' || key === 'startDate' || absent(value)) continue;
+    if (raw.type === 'yearly' && YEARLY_DAY_KEYS.includes(key)) continue;
     if (key === 'interval' && value === 1) continue;
     if (!allowed.includes(key)) return null;
   }
@@ -130,13 +168,37 @@ export function voiceRecurrenceOf(raw) {
 /**
  * A parsed task with the model's repeat rule checked: kept as `recurrence`
  * (a rule with no date starts today, as the deterministic parser's does), or
- * dropped. A label the model wrote is never kept; the review card draws the
- * rule in the user's language.
+ * dropped. A rule the model did send and the check dropped marks the task
+ * `repeatDropped`, so the review card can say the repeat was not kept rather
+ * than show a one-off as if none had been asked for. A label the model wrote
+ * is never kept; the review card draws the rule in the user's language.
  */
 export function withVoiceRecurrence(task, { todayStr }) {
-  const { recurrence: raw, recurrenceDisplay: _label, ...rest } = task || {};
-  const rule = voiceRecurrenceOf(raw);
-  if (!rule) return rest;
+  const { recurrence: raw, recurrenceDisplay: _label, repeatDropped: _dropped, ...rest } = task || {};
+  const checked = voiceRecurrenceOf(raw);
+  const dropped = () => {
+    if (isRecord(raw)) console.warn('[voice] repeat rule not kept:', JSON.stringify(raw));
+    return isRecord(raw) ? { ...rest, repeatDropped: true } : rest;
+  };
+  if (!checked) return dropped();
+  const rule = checked;
+  // A yearly rule's named day is held to the date: the same day, or the date
+  // it is next on when the words gave none. A different day is doubt.
+  const named = rule.type === 'yearly' ? yearlyDayOf(raw) : null;
+  if (named) {
+    const date = DATE.test(rest.date || '') ? rest.date
+      : (typeof raw.startDate === 'string' && DATE.test(raw.startDate) ? raw.startDate : null);
+    if (date) {
+      // Either half the rule names must be the date's own.
+      if (named.month !== null && Number(date.slice(5, 7)) !== named.month) return dropped();
+      if (named.day !== null && Number(date.slice(8, 10)) !== named.day) return dropped();
+      return { ...rest, date, recurrence: rule };
+    }
+    // With no date, the rule has to name the whole day.
+    if (named.month === null || named.day === null) return dropped();
+    const next = nextYearlyDate(named, todayStr);
+    return next ? { ...rest, date: next, recurrence: rule } : dropped();
+  }
   if (DATE.test(rest.date || '')) return { ...rest, recurrence: rule };
   if (typeof raw.startDate === 'string' && DATE.test(raw.startDate)) return { ...rest, date: raw.startDate, recurrence: rule };
   return { ...rest, date: todayStr, recurrence: rule, repeatSetDate: true };
@@ -148,6 +210,6 @@ export function withVoiceRecurrence(task, { todayStr }) {
  * task is the one the words described, without the repeat.
  */
 export function withoutVoiceRecurrence(task) {
-  const { recurrence: _r, recurrenceDisplay: _d, repeatSetDate, ...rest } = task || {};
+  const { recurrence: _r, recurrenceDisplay: _d, repeatSetDate, repeatDropped: _x, ...rest } = task || {};
   return repeatSetDate ? { ...rest, date: null } : rest;
 }

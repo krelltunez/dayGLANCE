@@ -1441,6 +1441,7 @@
     "at": "às",
     "removeTag": "remover",
     "removeRepeat": "Remover a repetição",
+    "repeatDropped": "Repetição não compreendida: será adicionada apenas uma vez",
     "notFound": "não encontrado",
     "noResults": "Não foram analisadas tarefas nem alterações a partir da sua introdução.",
     "heard": "Ouvido:",

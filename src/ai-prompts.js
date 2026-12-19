@@ -150,7 +150,7 @@ Each object:
   {"type": "biweekly", "daysOfWeek": [5]} — every 2 weeks
   {"type": "monthly", "monthDay": 15} — on that day of the month
   {"type": "monthly", "monthWeekday": {"week": 2, "day": 2}} — the 2nd Tuesday; week 1–5
-  {"type": "yearly"} — on the month and day of "date"
+  {"type": "yearly"} — on the month and day of "date" (put that day in "date", not in the rule)
   With a recurrence, "date" is the FIRST day it happens (null if none was said: it starts today). Take the repeat words out of the title. A pattern none of these shapes can express ("every 3 days", "every other month", "the last Friday") is null, and its words stay in the title.
 
 ### Edit Commands format
