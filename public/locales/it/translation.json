@@ -1437,7 +1437,8 @@
       "uncomplete": "Segna come non completata",
       "priority": "Priorità",
       "addTag": "Aggiungi tag",
-      "removeTag": "Rimuovi tag"
+      "removeTag": "Rimuovi tag",
+      "repeat": "Ripetizione"
     },
     "at": "alle",
     "removeTag": "rimuovi",
@@ -1461,7 +1462,17 @@
     "addAll": "Aggiungi tutto ({{count}})",
     "changeToApply": "{{count}} modifica da applicare",
     "changesToApply": "{{count}} modifiche da applicare",
-    "trayRecording": "Registrazione… tocca per interrompere"
+    "trayRecording": "Registrazione… tocca per interrompere",
+    "switchScope": "Cambia a cosa si applica",
+    "unsupported": {
+      "priority": "Un'attività ricorrente non ha priorità. Solo le attività nella posta in arrivo ne hanno una.",
+      "moveDate": "Un'attività ricorrente non può essere spostata a un altro giorno con la voce. Cambiane l'orario o la ripetizione.",
+      "repeat": "L'app non può seguire questa ripetizione.",
+      "notOccurrence": "Non si ripete il {{date}}.",
+      "noOccurrence": "Non le resta nessun giorno da modificare.",
+      "nothing": "Niente da modificare.",
+      "failed": "Questa modifica non è possibile."
+    }
   },
   "shortcuts": {
     "title": "Scorciatoie da tastiera",

@@ -1433,7 +1433,8 @@
       "uncomplete": "取消完成",
       "priority": "優先順序",
       "addTag": "新增標籤",
-      "removeTag": "移除標籤"
+      "removeTag": "移除標籤",
+      "repeat": "重複"
     },
     "at": "於",
     "removeTag": "移除",
@@ -1457,7 +1458,17 @@
     "addAll": "全部新增（{{count}}）",
     "changeToApply": "有 {{count}} 項變更待套用",
     "changesToApply": "有 {{count}} 項變更待套用",
-    "trayRecording": "錄音中…點一下即可停止"
+    "trayRecording": "錄音中…點一下即可停止",
+    "switchScope": "變更套用範圍",
+    "unsupported": {
+      "priority": "重複任務沒有優先順序。只有收件匣中的任務有優先順序。",
+      "moveDate": "無法用語音將重複任務移到另一天。請變更它的時間或重複規則。",
+      "repeat": "應用程式無法依這種方式重複。",
+      "notOccurrence": "它在{{date}}不會出現。",
+      "noOccurrence": "已沒有可以變更的日期。",
+      "nothing": "沒有需要變更的內容。",
+      "failed": "無法進行此變更。"
+    }
   },
   "shortcuts": {
     "title": "鍵盤快速鍵",

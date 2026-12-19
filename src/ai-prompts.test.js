@@ -1,3 +1,4 @@
+import { SERIES_SCOPES } from './utils/voiceSeriesEdits.js';
 import { describe, it, expect } from 'vitest';
 import {
   BRAIN_DUMP_AFTER_TEXT, brainDumpDays, brainDumpSystemPrompt, brainDumpTranslateSystemPrompt, brainDumpTranslateUserPrompt, brainDumpUserPrompt,
@@ -253,5 +254,27 @@ describe('voiceParseSystemPrompt repeat rules', () => {
   it('shows only shapes the parse result keeps whole', () => {
     expect(shapes.length).toBeGreaterThanOrEqual(6);
     for (const shape of shapes) expect(voiceRecurrenceOf(shape)).toEqual(shape);
+  });
+});
+
+// Edits to a repeating series (utils/voiceSeriesEdits.js). The prompt and the
+// planner name the same actions and the same scopes, or the model would be
+// asked for an edit the planner reads as nothing.
+describe('voiceParseSystemPrompt series edits', () => {
+  const prompt = voiceParseSystemPrompt({ todayDate: '2026-12-19', existingTags: [], timezone: 'UTC', existingTasks: 'No tasks currently.' });
+
+  it('every edit action the prompt lists has a scope rule for a series', () => {
+    const section = prompt.slice(prompt.indexOf('### Edit Commands format'), prompt.indexOf('Tasks marked REPEATING'));
+    const actions = [...section.matchAll(/^\s+- "([a-zA-Z]+)":/gm)].map(m => m[1]);
+    expect(actions).toContain('changeRepeat');
+    expect(new Set(actions)).toEqual(new Set(Object.keys(SERIES_SCOPES)));
+  });
+
+  it('asks for the scopes the planner takes, and the day meant', () => {
+    const line = prompt.split('\n').find(l => l.startsWith('- "scope":'));
+    const asked = new Set([...line.matchAll(/"([a-z]+)" —/g)].map(m => m[1]));
+    const taken = new Set(Object.values(SERIES_SCOPES).flat());
+    expect(asked).toEqual(taken);
+    expect(prompt).toContain('"occurrenceDate": string|null');
   });
 });

@@ -6239,7 +6239,7 @@ const DayPlanner = () => {
     aiConfig, allTags, colors,
     tasks, setTasks,
     unscheduledTasks, setUnscheduledTasks,
-    setRecurringTasks,
+    recurringTasks, setRecurringTasks,
     projects,
     isVisibleForUser,
     pushUndo, moveToRecycleBin,

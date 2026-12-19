@@ -1435,7 +1435,8 @@
       "uncomplete": "未完了にする",
       "priority": "優先度",
       "addTag": "タグを追加",
-      "removeTag": "タグを削除"
+      "removeTag": "タグを削除",
+      "repeat": "繰り返し"
     },
     "at": "@",
     "removeTag": "削除",
@@ -1459,7 +1460,17 @@
     "addAll": "すべて追加（{{count}}）",
     "changeToApply": "適用する変更が{{count}}件あります",
     "changesToApply": "適用する変更が{{count}}件あります",
-    "trayRecording": "録音中… タップして停止"
+    "trayRecording": "録音中… タップして停止",
+    "switchScope": "適用範囲を変更",
+    "unsupported": {
+      "priority": "繰り返しタスクには優先度がありません。優先度があるのは受信トレイのタスクだけです。",
+      "moveDate": "繰り返しタスクは音声で別の日に移動できません。時刻か繰り返しを変更してください。",
+      "repeat": "その繰り返しにはアプリが対応していません。",
+      "notOccurrence": "{{date}}には予定されていません。",
+      "noOccurrence": "変更できる日が残っていません。",
+      "nothing": "変更する内容がありません。",
+      "failed": "この変更はできません。"
+    }
   },
   "shortcuts": {
     "title": "キーボードショートカット",

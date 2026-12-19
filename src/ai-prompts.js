@@ -166,6 +166,12 @@ Each object must have "action" and "taskMatch":
   - "changePriority": "priority" (number 0-3)
   - "addTag": "tag" (string, lowercase, no #)
   - "removeTag": "tag" (string, lowercase, no #)
+  - "changeRepeat": "recurrence" (one of the New Tasks recurrence shapes) — a new pattern for a REPEATING task
+
+Tasks marked REPEATING below are series. An edit to one also has:
+- "scope": "occurrence" — one day (use this when the words do not say), "series" — every occurrence ("every time", "always", "from now on"), or "following" — only for delete: that day and every one after ("stop", "no more", "from Friday on"). changeRepeat is always "series".
+- "occurrenceDate": string|null — ISO date of the day meant ("tomorrow's", "on Friday"), null for the next one
+For a REPEATING task, "move" changes only the time; its day cannot be moved.
 
 ${timezone ? `The user's timezone is ${timezone}.` : ''}
 
@@ -188,6 +194,10 @@ Rules:
 - "make presentation high priority" → edit: changePriority 3
 - "water the plants every Monday and Thursday" → new task "Water the plants", recurrence {"type": "weekly", "daysOfWeek": [1, 4]}
 - "pay the car insurance every year on March 3" → new task "Pay the car insurance", date the next March 3, recurrence {"type": "yearly"}
+- "move tomorrow's plant watering to 9am" (a REPEATING task) → edit: move, time "09:00", scope "occurrence", occurrenceDate tomorrow
+- "standup is at 10 from now on" (REPEATING) → edit: move, time "10:00", scope "series"
+- "stop watering the plants" (REPEATING) → edit: delete, scope "following"
+- "water the plants on Tuesdays instead" (REPEATING) → edit: changeRepeat, recurrence {"type": "weekly", "daysOfWeek": [2]}, scope "series"
 - NEVER return a bare JSON array — always return the {"newTasks": [], "edits": []} object
 - Return ONLY the JSON object, no other text`;
 }

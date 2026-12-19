@@ -365,6 +365,17 @@ Gemini Nano:
   wrong days, would reach the review card, where it shows and can be removed.
   What to check: that it still returns tasks, how often it gives the repeat
   asked for, and whether it adds one to a task that does not repeat.
+- Voice edits to a repeating task (`src/utils/voiceSeriesEdits.js`): the
+  prompt lists up to 15 series ("REPEATING weekly on Mon, Thu; next …") and
+  asks for a `scope` and an `occurrenceDate` on an edit to one, plus a
+  `changeRepeat` action. With the most context (60 tasks, 15 series, 20 tags)
+  it is about 2,600 of the 4,000 tokens. A day the series does not fall on, a
+  repeat the engine cannot read, a priority or a move to another day is shown
+  on the review card and not applied; an unclear scope is one occurrence. A
+  wrong scope the model gives (the whole series for one day) is shown on the
+  card, where it can be switched, but nothing stops a well-formed wrong one.
+  What to check: that "move tomorrow's X to 9" changes one day, that "from
+  now on" reaches the series, and that "stop X" ends it from that day.
 - The release build on a device. CI shrinks it (`android.yml`, the R8 step,
   both flavors) and that passes, but nothing has installed and run a minified
   build with the library in it.

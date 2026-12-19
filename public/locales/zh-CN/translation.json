@@ -1433,7 +1433,8 @@
       "uncomplete": "标记为未完成",
       "priority": "优先级",
       "addTag": "添加标签",
-      "removeTag": "移除标签"
+      "removeTag": "移除标签",
+      "repeat": "重复"
     },
     "at": "于",
     "removeTag": "移除",
@@ -1457,7 +1458,17 @@
     "addAll": "全部添加（{{count}}）",
     "changeToApply": "有 {{count}} 项更改待应用",
     "changesToApply": "有 {{count}} 项更改待应用",
-    "trayRecording": "正在录音…点击即可停止"
+    "trayRecording": "正在录音…点击即可停止",
+    "switchScope": "更改应用范围",
+    "unsupported": {
+      "priority": "重复任务没有优先级。只有收件箱中的任务有优先级。",
+      "moveDate": "无法用语音将重复任务移到另一天。请更改它的时间或重复规则。",
+      "repeat": "应用无法按这种方式重复。",
+      "notOccurrence": "它在{{date}}不会出现。",
+      "noOccurrence": "已没有可以更改的日期。",
+      "nothing": "没有需要更改的内容。",
+      "failed": "无法进行此更改。"
+    }
   },
   "shortcuts": {
     "title": "键盘快捷键",

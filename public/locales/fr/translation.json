@@ -1435,7 +1435,8 @@
       "uncomplete": "Marquer comme non terminée",
       "priority": "Priorité",
       "addTag": "Ajouter un tag",
-      "removeTag": "Retirer le tag"
+      "removeTag": "Retirer le tag",
+      "repeat": "Répétition"
     },
     "at": "à",
     "removeTag": "retirer",
@@ -1459,7 +1460,17 @@
     "addAll": "Tout ajouter ({{count}})",
     "changeToApply": "{{count}} modification à appliquer",
     "changesToApply": "{{count}} modifications à appliquer",
-    "trayRecording": "Enregistrement… appuyez pour arrêter"
+    "trayRecording": "Enregistrement… appuyez pour arrêter",
+    "switchScope": "Changer ce à quoi cela s'applique",
+    "unsupported": {
+      "priority": "Une tâche récurrente n'a pas de priorité. Seules les tâches de la boîte de réception en ont une.",
+      "moveDate": "Une tâche récurrente ne peut pas être déplacée à un autre jour par la voix. Changez son heure ou sa répétition.",
+      "repeat": "L'app ne peut pas suivre cette répétition.",
+      "notOccurrence": "Elle n'a pas lieu le {{date}}.",
+      "noOccurrence": "Il ne lui reste aucun jour à modifier.",
+      "nothing": "Rien à modifier.",
+      "failed": "Cette modification est impossible."
+    }
   },
   "shortcuts": {
     "title": "Raccourcis clavier",

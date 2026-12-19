@@ -1477,7 +1477,8 @@
       "uncomplete": "Cofnij ukończenie",
       "priority": "Priorytet",
       "addTag": "Dodaj tag",
-      "removeTag": "Usuń tag"
+      "removeTag": "Usuń tag",
+      "repeat": "Powtarzanie"
     },
     "at": "o",
     "removeTag": "usuń",
@@ -1501,7 +1502,17 @@
     "addAll": "Dodaj wszystko ({{count}})",
     "changeToApply": "Zmiana do zastosowania: {{count}}",
     "changesToApply": "Zmiany do zastosowania: {{count}}",
-    "trayRecording": "Nagrywanie… dotknij, aby zatrzymać"
+    "trayRecording": "Nagrywanie… dotknij, aby zatrzymać",
+    "switchScope": "Zmień, do czego to się odnosi",
+    "unsupported": {
+      "priority": "Zadanie cykliczne nie ma priorytetu. Mają go tylko zadania w skrzynce odbiorczej.",
+      "moveDate": "Zadania cyklicznego nie można przenieść głosowo na inny dzień. Zmień jego godzinę lub powtarzanie.",
+      "repeat": "Aplikacja nie obsługuje takiego powtarzania.",
+      "notOccurrence": "Nie występuje w dniu {{date}}.",
+      "noOccurrence": "Nie zostały mu żadne dni do zmiany.",
+      "nothing": "Nie ma nic do zmiany.",
+      "failed": "Tej zmiany nie można wprowadzić."
+    }
   },
   "shortcuts": {
     "title": "Skróty klawiszowe",

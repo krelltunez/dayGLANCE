@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrainCircuit, Check, Loader, Mic, MicOff, Pencil, Plus, X } from 'lucide-react';
+import { BrainCircuit, Check, Loader, Mic, MicOff, Pencil, Plus, Repeat, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
@@ -9,6 +9,8 @@ import { renderTitle } from '../utils/textFormatting.jsx';
 import { voiceUsesAI } from '../utils/voiceAI.js';
 import { withoutVoiceRecurrence } from '../utils/voiceParseResult.js';
 import { getRecurrenceLabel } from '../utils/taskUtils.js';
+import { nextVoiceSeriesScope, voiceEditApplies } from '../utils/voiceSeriesEdits.js';
+import { voiceSeriesEditText } from '../utils/voiceSeriesEditLabels.js';
 
 const VoiceInputModal = () => {
   const { t, i18n } = useTranslation();
@@ -54,6 +56,7 @@ const VoiceInputModal = () => {
     changePriority: t('voice.actions.priority', { defaultValue: 'Priority' }),
     addTag: t('voice.actions.addTag', { defaultValue: 'Add Tag' }),
     removeTag: t('voice.actions.removeTag', { defaultValue: 'Remove Tag' }),
+    changeRepeat: t('voice.actions.repeat', { defaultValue: 'Repeat' }),
   };
 
   return (
@@ -343,7 +346,7 @@ const VoiceInputModal = () => {
                     </p>
 
                     {voiceParsedEdits.map((edit, idx) => {
-                      const actionColors = { move: 'bg-blue-500/20 text-blue-300', changeDuration: 'bg-orange-500/20 text-orange-300', rename: 'bg-purple-500/20 text-purple-300', delete: 'bg-red-500/20 text-red-300', complete: 'bg-green-500/20 text-green-300', uncomplete: 'bg-yellow-500/20 text-yellow-300', changePriority: 'bg-amber-500/20 text-amber-300', addTag: 'bg-teal-500/20 text-teal-300', removeTag: 'bg-pink-500/20 text-pink-300' };
+                      const actionColors = { move: 'bg-blue-500/20 text-blue-300', changeDuration: 'bg-orange-500/20 text-orange-300', rename: 'bg-purple-500/20 text-purple-300', delete: 'bg-red-500/20 text-red-300', complete: 'bg-green-500/20 text-green-300', uncomplete: 'bg-yellow-500/20 text-yellow-300', changePriority: 'bg-amber-500/20 text-amber-300', addTag: 'bg-teal-500/20 text-teal-300', removeTag: 'bg-pink-500/20 text-pink-300', changeRepeat: 'bg-indigo-500/20 text-indigo-300' };
                       // Describe what the edit will do
                       let changeDesc = '';
                       if (edit.action === 'move') changeDesc = `→ ${edit.date || ''}${edit.time ? ` ${t('voice.at', { defaultValue: 'at' })} ${edit.time}` : ''}`;
@@ -352,6 +355,14 @@ const VoiceInputModal = () => {
                       else if (edit.action === 'changePriority') changeDesc = `→ ${priorityLabels[edit.priority] || priorityLabels[0]}`;
                       else if (edit.action === 'addTag') changeDesc = `→ #${edit.tag}`;
                       else if (edit.action === 'removeTag') changeDesc = `→ ${t('voice.removeTag', { defaultValue: 'remove' })} #${edit.tag}`;
+                      // A repeating series: which day, how far, and what cannot be done.
+                      const series = edit.source === 'series' ? voiceSeriesEditText(edit, t, i18n.language) : null;
+                      if (series) {
+                        // Its day does not move (a date here is the occurrence), and
+                        // a new repeat is drawn in the user's language.
+                        if (edit.action === 'move') changeDesc = edit.time ? `→ ${edit.time}` : '';
+                        if (edit.action === 'changeRepeat') changeDesc = series.repeatLabel ? `→ ${series.repeatLabel}` : '';
+                      }
 
                       return (
                         <div key={idx} className={`p-3 rounded-lg border ${borderClass} ${darkMode ? 'bg-gray-700/50' : 'bg-stone-50'}`}>
@@ -367,8 +378,28 @@ const VoiceInputModal = () => {
                                   <span className="text-sm text-red-400 italic">"{edit.taskMatch}" — {t('voice.notFound', { defaultValue: 'not found' })}</span>
                                 )}
                               </div>
-                              {changeDesc && (
+                              {changeDesc && !series?.reason && (
                                 <p className={`text-xs ${textSecondary} mt-1`}>{changeDesc}</p>
+                              )}
+                              {series && (
+                                <div className={`flex items-center gap-1.5 mt-1 text-xs ${textSecondary}`} data-testid="voice-series-scope">
+                                  <Repeat size={12} className="flex-shrink-0" />
+                                  {edit.scopes?.length > 1 && !series.reason ? (
+                                    <button
+                                      onClick={() => setVoiceParsedEdits(prev => prev.map((e, i) => i === idx ? { ...e, scope: nextVoiceSeriesScope(e) } : e))}
+                                      className={`px-1.5 py-0.5 rounded border ${borderClass} ${hoverBg}`}
+                                      title={t('voice.switchScope', { defaultValue: 'Change what this applies to' })}
+                                    >
+                                      {series.scopeLabel}
+                                    </button>
+                                  ) : (
+                                    series.scopeLabel && <span>{series.scopeLabel}</span>
+                                  )}
+                                  {series.dateLabel && <span>· {series.dateLabel}</span>}
+                                </div>
+                              )}
+                              {series?.reason && (
+                                <p className="text-xs text-amber-500 mt-1" data-testid="voice-series-unsupported">{series.reason}</p>
                               )}
                             </div>
                             <button
@@ -410,13 +441,13 @@ const VoiceInputModal = () => {
                     </button>
                     <button
                       onClick={voiceApplyAllChanges}
-                      disabled={((!voiceParsedTasks || voiceParsedTasks.length === 0) && (!voiceParsedEdits || voiceParsedEdits.filter(e => e.resolvedTask).length === 0))}
+                      disabled={((!voiceParsedTasks || voiceParsedTasks.length === 0) && (!voiceParsedEdits || voiceParsedEdits.filter(voiceEditApplies).length === 0))}
                       className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 flex items-center gap-2 text-sm disabled:opacity-50"
                     >
                       <Check size={14} />
                       {(() => {
                         const newCount = voiceParsedTasks ? voiceParsedTasks.length : 0;
-                        const editCount = voiceParsedEdits ? voiceParsedEdits.filter(e => e.resolvedTask).length : 0;
+                        const editCount = voiceParsedEdits ? voiceParsedEdits.filter(voiceEditApplies).length : 0;
                         const total = newCount + editCount;
                         if (newCount > 0 && editCount > 0) return t('voice.applyAll', { count: total, defaultValue: 'Apply All ({{count}})' });
                         if (editCount > 0) {

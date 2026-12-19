@@ -1435,7 +1435,8 @@
       "uncomplete": "Uncomplete",
       "priority": "Priority",
       "addTag": "Add Tag",
-      "removeTag": "Remove Tag"
+      "removeTag": "Remove Tag",
+      "repeat": "Repeat"
     },
     "at": "at",
     "removeTag": "remove",
@@ -1459,7 +1460,17 @@
     "addAll": "Add All ({{count}})",
     "changeToApply": "{{count}} change to apply",
     "changesToApply": "{{count}} changes to apply",
-    "trayRecording": "Recording… tap to stop"
+    "trayRecording": "Recording… tap to stop",
+    "switchScope": "Change what this applies to",
+    "unsupported": {
+      "priority": "A repeating task has no priority. Only Inbox tasks do.",
+      "moveDate": "A repeating task can't be moved to another day by voice. Change its time, or its repeat.",
+      "repeat": "That repeat isn't one the app can follow.",
+      "notOccurrence": "It doesn't happen on {{date}}.",
+      "noOccurrence": "It has no day left to change.",
+      "nothing": "Nothing to change.",
+      "failed": "This change can't be made."
+    }
   },
   "shortcuts": {
     "title": "Keyboard Shortcuts",

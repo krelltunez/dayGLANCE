@@ -1435,7 +1435,8 @@
       "uncomplete": "Als unerledigt markieren",
       "priority": "Priorität",
       "addTag": "Tag hinzufügen",
-      "removeTag": "Tag entfernen"
+      "removeTag": "Tag entfernen",
+      "repeat": "Wiederholung"
     },
     "at": "um",
     "removeTag": "entfernen",
@@ -1459,7 +1460,17 @@
     "addAll": "Alle hinzufügen ({{count}})",
     "changeToApply": "{{count}} ausstehende Änderung",
     "changesToApply": "{{count}} ausstehende Änderungen",
-    "trayRecording": "Aufnahme läuft… zum Stoppen antippen"
+    "trayRecording": "Aufnahme läuft… zum Stoppen antippen",
+    "switchScope": "Ändern, worauf das angewendet wird",
+    "unsupported": {
+      "priority": "Eine wiederkehrende Aufgabe hat keine Priorität. Nur Aufgaben im Eingang haben eine.",
+      "moveDate": "Eine wiederkehrende Aufgabe kann per Sprache nicht auf einen anderen Tag verschoben werden. Ändere ihre Uhrzeit oder ihre Wiederholung.",
+      "repeat": "Dieser Wiederholung kann die App nicht folgen.",
+      "notOccurrence": "Sie findet am {{date}} nicht statt.",
+      "noOccurrence": "Sie hat keinen Tag mehr, der geändert werden kann.",
+      "nothing": "Nichts zu ändern.",
+      "failed": "Diese Änderung ist nicht möglich."
+    }
   },
   "shortcuts": {
     "title": "Tastenkürzel",

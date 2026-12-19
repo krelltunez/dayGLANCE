@@ -16,6 +16,7 @@ import { canFollowUp, resolveTaskRef } from '../utils/followUp.js';
 import { editedSeriesStart } from '../utils/recurrenceEngine.js';
 import { moveSubtaskTo } from '../utils/subtaskOrder.js';
 import { recordDeletedTaskTombstone } from '../utils/deletedTaskTombstones.js';
+import { deleteRecurring } from '../utils/recurringDelete.js';
 import { removeTagFromTitle } from '../utils/tagManager.js';
 import { withOccurrenceSubtask } from '../utils/recurringSubtasks.js';
 import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
@@ -847,23 +848,11 @@ export default function useTaskActions({
     const { taskId, dateStr } = recurringDeleteConfirm;
     pushUndo({ key: 'deleted', title: recurringTasks.find(t => t.id === taskId)?.title });
 
-    if (mode === 'this') {
-      setRecurringTasks(prev => prev.map(t => {
-        if (t.id !== taskId) return t;
-        return { ...t, exceptions: { ...t.exceptions, [dateStr]: { deleted: true } }, lastModified: new Date().toISOString() };
-      }));
-    } else if (mode === 'future') {
-      const dayBefore = new Date(dateStr + 'T12:00:00');
-      dayBefore.setDate(dayBefore.getDate() - 1);
-      const endDate = dateToString(dayBefore);
-      setRecurringTasks(prev => prev.map(t => {
-        if (t.id !== taskId) return t;
-        return { ...t, recurrence: { ...t.recurrence, endDate }, lastModified: new Date().toISOString() };
-      }));
-    } else if (mode === 'series') {
-      recordDeletedTaskTombstone(taskId);
-      setRecurringTasks(prev => prev.filter(t => t.id !== taskId));
-    }
+    // The planner is shared with voice (utils/recurringDelete.js); the
+    // tombstone is a storage write, so it is recorded here, outside the updater.
+    if (mode === 'series') recordDeletedTaskTombstone(taskId);
+    const nowIso = new Date().toISOString();
+    setRecurringTasks(prev => deleteRecurring(prev, { templateId: taskId, dateStr, mode, nowIso }).recurringTasks);
 
     setRecurringDeleteConfirm(null);
   };
