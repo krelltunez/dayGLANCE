@@ -1441,6 +1441,7 @@
     },
     "at": "alle",
     "removeTag": "rimuovi",
+    "removeRepeat": "Rimuovi la ripetizione",
     "notFound": "non trovato",
     "noResults": "Non sono state analizzate attività o modifiche dal tuo input.",
     "heard": "Ascoltato:",

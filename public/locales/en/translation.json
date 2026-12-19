@@ -1439,6 +1439,7 @@
     },
     "at": "at",
     "removeTag": "remove",
+    "removeRepeat": "Remove the repeat",
     "notFound": "not found",
     "noResults": "No tasks or edits were parsed from your input.",
     "heard": "Heard:",

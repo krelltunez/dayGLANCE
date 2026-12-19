@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeVoiceParseResult, VoiceParseShapeError, describeShape } from './voiceParseResult.js';
+import { normalizeVoiceParseResult, VoiceParseShapeError, describeShape, voiceRecurrenceOf, withVoiceRecurrence, withoutVoiceRecurrence } from './voiceParseResult.js';
 
 const task = (title) => ({ title, tags: [], date: null, time: null, duration: 30, priority: 0 });
 const edit = (taskMatch) => ({ action: 'complete', taskMatch });
@@ -66,5 +66,75 @@ describe('describeShape', () => {
     expect(describeShape('secret text')).toBe('string');
     expect(describeShape({})).toBe('empty object');
     expect(describeShape({ apiKey: 'sk-…', b: 1 })).toBe('object with keys apiKey, b');
+  });
+});
+
+// A repeating task from the AI voice parse. The prompt never asked for one, so
+// "water the plants every Monday" became a one-off with AI on, in every
+// language. The rule now comes back in the engine's own shape, and is taken
+// whole or not at all: a rule the engine cannot represent leaves a one-off,
+// never a repaired guess.
+describe('voiceRecurrenceOf', () => {
+  it.each([
+    [{ type: 'daily' }, { type: 'daily' }],
+    [{ type: 'weekly', daysOfWeek: [4, 1, 1] }, { type: 'weekly', daysOfWeek: [1, 4] }],
+    [{ type: 'weekly' }, { type: 'weekly' }],
+    [{ type: 'biweekly', daysOfWeek: [5] }, { type: 'biweekly', daysOfWeek: [5] }],
+    [{ type: 'monthly', monthDay: 15 }, { type: 'monthly', monthDay: 15 }],
+    [{ type: 'monthly', monthDay: null, monthWeekday: { week: 2, day: 2 } }, { type: 'monthly', monthWeekday: { week: 2, day: 2 } }],
+    [{ type: 'yearly', interval: 1 }, { type: 'yearly' }],
+    [{ type: 'daily', daysOfWeek: [] }, { type: 'daily' }],
+  ])('keeps %j as %j', (raw, rule) => {
+    expect(voiceRecurrenceOf(raw)).toEqual(rule);
+  });
+
+  it.each([
+    ['no rule', null],
+    ['a string', 'every monday'],
+    ['an unknown type', { type: 'hourly' }],
+    ['an interval it cannot represent', { type: 'daily', interval: 3 }],
+    ['a key the type does not take', { type: 'daily', daysOfWeek: [1] }],
+    ['a key nobody takes', { type: 'monthly', lastWeekday: 5 }],
+    ['a day out of range', { type: 'weekly', daysOfWeek: [1, 7] }],
+    ['a day by name', { type: 'weekly', daysOfWeek: ['monday'] }],
+    ['a month day out of range', { type: 'monthly', monthDay: 32 }],
+    ['the last week of the month', { type: 'monthly', monthWeekday: { week: -1, day: 5 } }],
+    ['both monthly forms', { type: 'monthly', monthDay: 3, monthWeekday: { week: 1, day: 1 } }],
+  ])('drops %s', (_label, raw) => {
+    expect(voiceRecurrenceOf(raw)).toBeNull();
+  });
+});
+
+describe('withVoiceRecurrence / withoutVoiceRecurrence', () => {
+  const todayStr = '2026-12-19';
+
+  it('keeps a checked rule on the task, with its own date', () => {
+    const task = withVoiceRecurrence({ title: 'Pay insurance', date: '2027-03-03', recurrence: { type: 'yearly' } }, { todayStr });
+    expect(task).toEqual({ title: 'Pay insurance', date: '2027-03-03', recurrence: { type: 'yearly' } });
+  });
+
+  it('starts a rule with no date today, and marks that the date came from the rule', () => {
+    const task = withVoiceRecurrence({ title: 'Water plants', date: null, recurrence: { type: 'weekly', daysOfWeek: [1] } }, { todayStr });
+    expect(task).toMatchObject({ date: todayStr, recurrence: { type: 'weekly', daysOfWeek: [1] }, repeatSetDate: true });
+    // Removed on the review card, it is the dateless task the words described.
+    expect(withoutVoiceRecurrence(task)).toEqual({ title: 'Water plants', date: null });
+  });
+
+  it("takes a start date the model put in the rule as the task's own", () => {
+    const task = withVoiceRecurrence({ title: 'Run', date: null, recurrence: { type: 'daily', startDate: '2027-01-04' } }, { todayStr });
+    expect(task).toEqual({ title: 'Run', date: '2027-01-04', recurrence: { type: 'daily' } });
+    expect(withoutVoiceRecurrence(task)).toEqual({ title: 'Run', date: '2027-01-04' });
+  });
+
+  it('drops a rule it cannot read, and never keeps a label the model wrote', () => {
+    const task = withVoiceRecurrence(
+      { title: 'Stretch every 3 days', date: null, recurrence: { type: 'daily', interval: 3 }, recurrenceDisplay: 'Every 3 days' },
+      { todayStr },
+    );
+    expect(task).toEqual({ title: 'Stretch every 3 days', date: null });
+  });
+
+  it('leaves a task with no rule as it was', () => {
+    expect(withVoiceRecurrence({ title: 'Buy milk', date: null, recurrence: null }, { todayStr })).toEqual({ title: 'Buy milk', date: null });
   });
 });

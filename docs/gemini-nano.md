@@ -356,6 +356,12 @@ Gemini Nano:
 - What `getTokenLimit` and `getBaseModelName` report. Test Connection shows
   both ("Model: … · input limit … tokens").
 - Generate subtasks, and the other short features, on the model.
+- Voice parsing with a repeat (`recurrence` in `voiceParseSystemPrompt`,
+  checked by `voiceRecurrenceOf` in `src/utils/voiceParseResult.js`): the
+  prompt grew by a list of rule shapes. A rule the model gets wrong is dropped
+  and the task made as a one-off, so the risk is a missing repeat, not a wrong
+  one; what to check is that it still returns tasks at all, and how often
+  it gives the repeat.
 - The release build on a device. CI shrinks it (`android.yml`, the R8 step,
   both flavors) and that passes, but nothing has installed and run a minified
   build with the library in it.

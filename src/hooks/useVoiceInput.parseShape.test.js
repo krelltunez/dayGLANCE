@@ -187,3 +187,51 @@ describe('AI voice parse — response shape', () => {
     expect(seen.setVoiceParsedTasks[0].title).toMatch(/call mom/i);
   });
 });
+
+// "Water the plants every Monday" with AI on used to make a one-off: the
+// prompt asked for no repeat, and only the English-only deterministic parser
+// could make a series. Walked from the model's answer through the review list
+// to Apply, where the series is written, in the language the user spoke.
+describe('AI voice parse — a repeating task', () => {
+  const useApply = (voiceParsedTasks) => useTestVoice('', { voiceParsedTasks, voiceParsedEdits: [] }).voiceApplyAllChanges();
+  const written = (name) => (typeof seen[name] === 'function' ? seen[name]([]) : seen[name]);
+
+  it('keeps the rule for review, and Apply writes a series that starts on the date', async () => {
+    aiJSON.mockResolvedValue({ newTasks: [{
+      title: 'regar las plantas', tags: [], date: '2026-12-21', time: null, duration: 15, priority: 0,
+      recurrence: { type: 'weekly', daysOfWeek: [4, 1] },
+    }], edits: [] });
+    await useParse('regar las plantas cada lunes y jueves');
+
+    const [parsed] = seen.setVoiceParsedTasks;
+    expect(parsed).toMatchObject({ title: 'Regar las plantas', date: '2026-12-21', recurrence: { type: 'weekly', daysOfWeek: [1, 4] } });
+
+    useApply(seen.setVoiceParsedTasks);
+    expect(written('setRecurringTasks')).toEqual([expect.objectContaining({
+      title: 'Regar las plantas', isAllDay: true, duration: 15,
+      recurrence: { type: 'weekly', daysOfWeek: [1, 4], startDate: '2026-12-21' },
+    })]);
+    expect(seen.setTasks).toBeUndefined();
+    expect(seen.setUnscheduledTasks).toBeUndefined();
+  });
+
+  it('a yearly rule with no date starts today', async () => {
+    aiJSON.mockResolvedValue({ newTasks: [{ title: 'renew passport', date: null, time: null, duration: 30, recurrence: { type: 'yearly' } }], edits: [] });
+    await useParse('renew passport every year');
+    expect(seen.setVoiceParsedTasks[0]).toMatchObject({ recurrence: { type: 'yearly' }, repeatSetDate: true });
+    expect(seen.setVoiceParsedTasks[0].date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('a rule the engine cannot represent leaves a one-off, made as before', async () => {
+    aiJSON.mockResolvedValue({ newTasks: [{
+      title: 'stretch every 3 days', date: null, time: null, duration: 10, priority: 0,
+      recurrence: { type: 'daily', interval: 3 },
+    }], edits: [] });
+    await useParse('stretch every 3 days');
+
+    expect(seen.setVoiceParsedTasks[0]).not.toHaveProperty('recurrence');
+    useApply(seen.setVoiceParsedTasks);
+    expect(seen.setRecurringTasks).toBeUndefined();
+    expect(written('setUnscheduledTasks')).toEqual([expect.objectContaining({ title: 'Stretch every 3 days', duration: 10 })]);
+  });
+});

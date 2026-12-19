@@ -7,9 +7,16 @@ import ClockTimePicker from './ClockTimePicker.jsx';
 import { supportsTranscription, PROVIDER_LABELS } from '../ai.js';
 import { renderTitle } from '../utils/textFormatting.jsx';
 import { voiceUsesAI } from '../utils/voiceAI.js';
+import { withoutVoiceRecurrence } from '../utils/voiceParseResult.js';
+import { getRecurrenceLabel } from '../utils/taskUtils.js';
 
 const VoiceInputModal = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // The repeat a parsed task carries, in words: the English parser's own
+  // label, or the rule drawn in the user's language (an AI parse sends no
+  // label, and a date edited on the card moves a weekly rule's day with it).
+  const repeatLabel = (task) => task.recurrenceDisplay
+    || (task.recurrence ? getRecurrenceLabel({ ...task.recurrence, startDate: task.date }, t, i18n.language) : null);
   const {
     voiceTextareaRef,
     darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg,
@@ -279,8 +286,19 @@ const VoiceInputModal = () => {
                                   {task.date && <span>{task.date}</span>}
                                   {task.time && <span>{task.time}</span>}
                                   <span>{t('voice.minutesShort', { count: task.duration, defaultValue: '{{count}} min' })}</span>
-                                  {task.recurrenceDisplay && (
-                                    <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">{task.recurrenceDisplay}</span>
+                                  {task.recurrence && (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">
+                                      {repeatLabel(task)}
+                                      <button
+                                        type="button"
+                                        onClick={() => setVoiceParsedTasks(prev => prev.map((p, i) => (i === idx ? withoutVoiceRecurrence(p) : p)))}
+                                        className="hover:opacity-70"
+                                        aria-label={t('voice.removeRepeat', { defaultValue: 'Remove the repeat' })}
+                                        title={t('voice.removeRepeat', { defaultValue: 'Remove the repeat' })}
+                                      >
+                                        <X size={11} />
+                                      </button>
+                                    </span>
                                   )}
                                   {task.priority > 0 && (
                                     <span className={priorityColors[task.priority]}>

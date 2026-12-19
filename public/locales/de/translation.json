@@ -1439,6 +1439,7 @@
     },
     "at": "um",
     "removeTag": "entfernen",
+    "removeRepeat": "Wiederholung entfernen",
     "notFound": "nicht gefunden",
     "noResults": "Aus deiner Eingabe wurden keine Aufgaben oder Änderungen erkannt.",
     "heard": "Gehört:",
