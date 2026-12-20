@@ -28,6 +28,7 @@ import { useSyncCtx } from '../context/SyncContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { useTranslation } from 'react-i18next';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
+import { oneViewColumns } from '../utils/dayViewColumns.js';
 
 const CalendarHeader = () => {
   const {
@@ -110,6 +111,10 @@ const CalendarHeader = () => {
     openRoutinesDashboard,
   } = useFeaturesCtx();
 
+  // DAY's header and all-day strip draw ONE too (#2598), over its one
+  // full-day column.
+  const headerDayColumns = effectiveViewMode === 'one' ? oneViewColumns(selectedDate) : dayViewColumns;
+
   // Week view: all-day popover state
   const weekAllDayBtnRefs = useRef({});
   const [weekAllDayPopover, setWeekAllDayPopover] = useState(null); // { dateStr, tasks, anchor }
@@ -171,7 +176,7 @@ const CalendarHeader = () => {
 <div
   ref={(el) => { if (isTablet) mobileDateHeaderRef.current = el; }}
   className={`border-b ${borderClass} ${cardBg} flex`}
-  style={effectiveViewMode === 'day' ? { display: 'grid', gridTemplateColumns: `repeat(${dayViewColumns.length}, 1fr)` } : undefined}
+  style={effectiveViewMode === 'day' || effectiveViewMode === 'one' ? { display: 'grid', gridTemplateColumns: `repeat(${headerDayColumns.length}, 1fr)` } : undefined}
 >
   {effectiveViewMode === 'sched' ? (
     /* SCHED view: gutter cell + 7 clickable dates. Tapping one anchors the
@@ -307,7 +312,7 @@ const CalendarHeader = () => {
     // Day mode: build date groups from dayViewColumns — start at x=0 so column
     // boundaries align exactly with DayView's flex-1 columns below.
     const dateGroups = [];
-    for (const col of dayViewColumns) {
+    for (const col of headerDayColumns) {
       const last = dateGroups[dateGroups.length - 1];
       if (last && last.dateStr === col.dateStr) {
         last.count++;
@@ -330,6 +335,7 @@ const CalendarHeader = () => {
       return (
         <div
           key={group.dateStr}
+          data-day-header={group.dateStr}
           className={`relative flex flex-col items-center justify-center py-2 cursor-pointer transition-colors ${isDateToday ? (darkMode ? 'bg-blue-900/30' : 'bg-blue-50') : cardBg} ${idx > 0 ? `border-l ${borderClass}` : ''} ${isDragOverThis ? (darkMode ? 'bg-green-700' : 'bg-green-200') : ''}`}
           style={{ gridColumn: `span ${group.count}`, minHeight: 'var(--header-row-h)' }}
           onDragOver={(e) => { e.preventDefault(); if (autoScrollInterval.current) { clearInterval(autoScrollInterval.current); autoScrollInterval.current = null; } }}
@@ -384,6 +390,7 @@ const CalendarHeader = () => {
 
 {/* Day mode all-day chips strip */}
 {effectiveViewMode === 'day' && <DayViewAllDaySection />}
+{effectiveViewMode === 'one' && <DayViewAllDaySection columns={headerDayColumns} />}
 
 {/* Week view all-day count chips */}
 {effectiveViewMode === 'week' && (weekViewDates.some(d => readDay(d).some(t => t.isAllDay) || getDeadlineTasksForDate(dateToString(d)).length > 0 || weekSeriesSummaries(d).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (

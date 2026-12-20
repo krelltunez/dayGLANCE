@@ -1,4 +1,4 @@
-// Timeline magnification for the scrolling timelines: MULTI, WEEK and JOBO.
+// Timeline magnification for the scrolling timelines: MULTI, WEEK, JOBO and ONE.
 // Pure: the limits, the steps, the stored form and the scroll anchor, so the
 // views and the header control share one set of rules.
 //
@@ -10,11 +10,11 @@
 // Per view and per device: a level is a preference of this screen, like a
 // remembered tab, so it lives in localStorage and never syncs.
 
-export const ZOOM_VIEWS = Object.freeze(['multi', 'week', 'jobo']);
+export const ZOOM_VIEWS = Object.freeze(['multi', 'week', 'jobo', 'one']);
 export const ZOOM_MAX = 1.5;
 export const ZOOM_STEP = 0.1;
 export const ZOOM_STORAGE_KEY = 'dg-timeline-zoom';
-// The hour height MULTI and JOBO draw at 100%, before a level multiplies it.
+// The hour height MULTI, JOBO and ONE draw at 100%, before a level multiplies it.
 // A 15-minute card is then 40px, the height the cards' compact layout is
 // built for. JOBO scrolls through the day as MULTI does, so it takes MULTI's
 // hour rather than DAY's, which shrinks to fit eight hours in the window.

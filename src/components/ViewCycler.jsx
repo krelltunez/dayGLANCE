@@ -68,7 +68,17 @@ const MonthIcon = () => (
 // JOBO's icon is shared with the phone toggle.
 const JoboIcon = () => <JoboViewIcon size={20} />;
 
-const ICONS = { multi: MultiIcon, day: DayIcon, week: WeekIcon, sched: SchedIcon, month: MonthIcon, jobo: JoboIcon };
+// ONE: one day in one wide column, its tasks side by side in it.
+const OneIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <rect x="2.75" y="2.75" width="14.5" height="14.5" rx="2" stroke={ORANGE} strokeWidth="1.5" />
+    <rect x="5.5" y="5.5" width="2.25" height="8" rx="0.75" fill={ORANGE} />
+    <rect x="8.875" y="5.5" width="2.25" height="9" rx="0.75" fill={ORANGE} fillOpacity="0.7" />
+    <rect x="12.25" y="7.5" width="2.25" height="6" rx="0.75" fill={ORANGE} fillOpacity="0.45" />
+  </svg>
+);
+
+const ICONS = { multi: MultiIcon, day: DayIcon, week: WeekIcon, sched: SchedIcon, month: MonthIcon, jobo: JoboIcon, one: OneIcon };
 
 // The long press, re-exported for the tests that time it.
 export { LONG_PRESS_MS };

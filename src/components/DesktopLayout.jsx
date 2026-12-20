@@ -23,6 +23,7 @@ import TimeGrid from './TimeGrid.jsx';
 import SummaryStrip from './SummaryStrip.jsx';
 import TitlebarSummaryStrip from './TitlebarSummaryStrip.jsx';
 import DayView from './DayView.jsx';
+import OneView from './OneView.jsx';
 import WeekView from './WeekView.jsx';
 import SchedDashboard from './sched/SchedDashboard.jsx';
 import SchedView from './sched/SchedView.jsx';
@@ -568,7 +569,7 @@ const DesktopLayout = () => {
                 }}
                 className={`month-view-toggle ${textPrimary} font-semibold text-base px-2 py-1 rounded-lg hover:bg-black/5 active:bg-black/10 dark:hover:bg-white/5 dark:active:bg-white/10 transition-colors`}
               >
-                {formatDateRange(visibleDates, t, i18n.resolvedLanguage || i18n.language)}
+                {formatDateRange(effectiveViewMode === 'one' ? [selectedDate] : visibleDates, t, i18n.resolvedLanguage || i18n.language)}
               </button>
                 <button onClick={() => changeDate(1)} className={`p-2 rounded-lg hover:bg-black/5 active:bg-black/10 dark:hover:bg-white/5 dark:active:bg-white/10 transition-colors`} aria-label={t('common.next')}>
                 <ChevronRight size={20} className={textSecondary} />
@@ -862,11 +863,11 @@ const DesktopLayout = () => {
           <div className="flex-1 min-w-0 relative">
             <div
               ref={calendarRef}
-              className={`${cardBg} border-x border-b ${borderClass} ${effectiveViewMode === 'month' || effectiveViewMode === 'jobo' || (tabletListView && mobileViewMode === 'month') ? 'overflow-hidden flex flex-col' : effectiveViewMode === 'multi' || effectiveViewMode === 'sched' ? `overflow-y-scroll overflow-x-hidden ${darkMode ? 'dark-scrollbar' : ''}` : 'overflow-hidden'} relative`}
+              className={`${cardBg} border-x border-b ${borderClass} ${effectiveViewMode === 'month' || effectiveViewMode === 'jobo' || effectiveViewMode === 'one' || (tabletListView && mobileViewMode === 'month') ? 'overflow-hidden flex flex-col' : effectiveViewMode === 'multi' || effectiveViewMode === 'sched' ? `overflow-y-scroll overflow-x-hidden ${darkMode ? 'dark-scrollbar' : ''}` : 'overflow-hidden'} relative`}
               style={{ height: '100%' }}
             >
               {/* Combined sticky header — date headers + all-day section */}
-              <div ref={(el) => { stickyHeaderRef.current = el; }} className={`sticky top-0 z-20 ${effectiveViewMode === 'jobo' ? 'shrink-0' : ''} ${cardBg}`}>
+              <div ref={(el) => { stickyHeaderRef.current = el; }} className={`sticky top-0 z-20 ${effectiveViewMode === 'jobo' || effectiveViewMode === 'one' ? 'shrink-0' : ''} ${cardBg}`}>
               <CalendarHeader />
               </div>
 
@@ -893,6 +894,7 @@ const DesktopLayout = () => {
                 : <>
                     {effectiveViewMode === 'multi' && <TimeGrid />}
                     {effectiveViewMode === 'day' && <DayView />}
+                    {effectiveViewMode === 'one' && <OneView />}
                     {effectiveViewMode === 'week' && <WeekView />}
                     {effectiveViewMode === 'sched' && <SchedDashboard />}
                     {effectiveViewMode === 'month' && <MonthView />}

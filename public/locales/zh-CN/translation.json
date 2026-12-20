@@ -2285,6 +2285,7 @@
     "viewWeekShort": "周",
     "viewSchedShort": "日程",
     "viewJoboShort": "JOBO",
+    "viewOneShort": "ONE",
     "filterProject": "筛选：{{project}}",
     "filter": "筛选",
     "filterTasks": "筛选任务",

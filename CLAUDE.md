@@ -353,6 +353,17 @@ ones that are load-bearing:
   Only CI compiles the Android shell here, so a bump of any of the three is
   proved by `android.yml`, whose R8 step warns when the plugin is behind.
 
+# ONE view
+
+ONE (#2598) is the desktop's day as one 24-hour column across the whole
+calendar, so tasks at the same hour stand side by side. It is DAY's
+`DayViewColumn` over `oneViewColumns` (`src/utils/dayViewColumns.js`),
+hosted as JOBO's Plan side is (`src/components/OneView.jsx`: its own scroll,
+zoom and refocus), with DAY's header and all-day strip over the same
+columns. It has no timeline code of its own: extend the shared column. It
+is view 7, after JOBO, so no earlier view's shortcut key moved.
+`test/layout/oneView.layout.js` measures it.
+
 # JOBO ledger
 
 `src/jobo/` holds the plan-versus-actual ledger (#1726). The design is

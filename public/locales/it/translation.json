@@ -2293,6 +2293,7 @@
     "viewWeekShort": "SETT.",
     "viewSchedShort": "PIANO",
     "viewJoboShort": "JOBO",
+    "viewOneShort": "ONE",
     "filterProject": "Filtro: {{project}}",
     "filter": "Filtra",
     "filterTasks": "Filtra attività",

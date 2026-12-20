@@ -251,6 +251,7 @@ export function calendarFilterDates({
     case 'week': dates = weekViewDates.map(dateToString); break;
     case 'day': dates = dayViewColumns.map((col) => col.dateStr || dateToString(col.date)); break;
     case 'list':
+    case 'one':
     case 'jobo': dates = selectedDate ? [dateToString(selectedDate)] : []; break;
     default: dates = visibleDates.map(dateToString);
   }

@@ -2291,6 +2291,7 @@
     "viewWeekShort": "WEEK",
     "viewSchedShort": "SCHED",
     "viewJoboShort": "JOBO",
+    "viewOneShort": "ONE",
     "filterProject": "Filter: {{project}}",
     "filter": "Filter",
     "filterTasks": "Filter tasks",

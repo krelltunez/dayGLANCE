@@ -62,6 +62,14 @@ function rollingRun(now, skip) {
 }
 
 // Today's first block that is not skipped, by start hour.
+/**
+ * ONE's single column (#2598): the whole of `selectedDate`, 00-24, in the
+ * shape DAY's columns have, so DAY's column, header and all-day strip draw it.
+ */
+export function oneViewColumns(selectedDate) {
+  return [blockAt(midnightOf(selectedDate), 0)].map((col) => ({ ...col, endHour: 24 }));
+}
+
 const firstShownHour = (skip) => SKIPPABLE_BLOCKS.find(h => h !== skip);
 
 /** Whether the rolling-24 layout is the one on screen. */
