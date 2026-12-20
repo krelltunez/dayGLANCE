@@ -40,6 +40,7 @@ const CalendarHeader = () => {
     mobileViewMode,
     use24HourClock, dayViewColumns,
     multiAllDayCollapsed = false, setMultiAllDayCollapsed,
+    oneAllDayCollapsed = false, setOneAllDayCollapsed,
     weekViewDates,
     mobileDateHeaderRef, mobileAllDaySectionRef,
     autoScrollInterval,
@@ -366,7 +367,9 @@ const CalendarHeader = () => {
               <span className={`font-normal text-xs ${textSecondary}`}>· {timeRange}</span>
             )}
             <DayHeaderActions dateStr={group.dateStr} />
-            {idx === dateGroups.length - 1 && <DaySkippedBlockChip />}
+            {/* DAY's skipped 8-hour block is DAY's alone: ONE draws this
+                header over its own full day, which skips nothing. */}
+            {idx === dateGroups.length - 1 && effectiveViewMode === 'day' && <DaySkippedBlockChip />}
           </div>
           <DayHabitRings dateStr={group.dateStr} />
         </div>
@@ -390,7 +393,7 @@ const CalendarHeader = () => {
 
 {/* Day mode all-day chips strip */}
 {effectiveViewMode === 'day' && <DayViewAllDaySection />}
-{effectiveViewMode === 'one' && <DayViewAllDaySection columns={headerDayColumns} />}
+{effectiveViewMode === 'one' && <DayViewAllDaySection columns={headerDayColumns} collapsed={oneAllDayCollapsed} setCollapsed={setOneAllDayCollapsed} />}
 
 {/* Week view all-day count chips */}
 {effectiveViewMode === 'week' && (weekViewDates.some(d => readDay(d).some(t => t.isAllDay) || getDeadlineTasksForDate(dateToString(d)).length > 0 || weekSeriesSummaries(d).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (

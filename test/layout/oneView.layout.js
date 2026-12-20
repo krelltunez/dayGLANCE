@@ -118,3 +118,23 @@ test('1 opens MULTI, and again switches between MULTI and ONE · desktop1600', a
   expect(await cycler.getAttribute('title')).toContain('(1/2/3/4/5 ');
   await context.close();
 });
+
+// DAY can skip an 8-hour block, and says so in its header. ONE draws DAY's
+// header over its own full day, which skips nothing, so the chip is DAY's
+// alone: it once read "00:00–08:00 hidden" over ONE's whole day.
+test('DAY\'s skipped block is not claimed over ONE\'s full day · desktop1600', async ({ browser }) => {
+  const { context, page } = await openApp(browser, {
+    viewport: VIEWPORTS.desktop1600, now: new Date(2026, 6, 2, 7, 0),
+    storage: { ...STORAGE, 'day-planner-day-view-skip-block': '0' }, after: seedPileUp,
+  });
+  await page.locator('[data-one-view]').waitFor();
+  await settle(page);
+  const chip = page.locator('[data-testid="day-skipped-block-chip"]').filter({ visible: true });
+  await expect(chip, 'no skipped block in ONE').toHaveCount(0);
+
+  // DAY, set to skip the night, still says so.
+  await page.keyboard.press('2');
+  await expect(page.locator('[data-one-view]')).toHaveCount(0);
+  await expect(chip, 'DAY names its skipped block').toHaveCount(1);
+  await context.close();
+});
