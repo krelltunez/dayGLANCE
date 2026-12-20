@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { calculateConflictPosition, isCalendarEvent, EVENT_RAIL_REM } from './conflictPosition.js';
+import {
+  calculateConflictPosition, isCalendarEvent, EVENT_RAIL_REM, laneCapacity, laneOverflows, MIN_LANE_PX, MIN_CHIP_LANE_PX, overflowAsRow,
+} from './conflictPosition.js';
 
 // Where a card sits across its timeline column. Tasks split among tasks,
 // imported calendar events among events (#2522), and the two layers never
@@ -123,5 +125,121 @@ describe('calculateConflictPosition', () => {
 
   it('is full width for a card not among the rows', () => {
     expect(calculateConflictPosition(event('x', '10:00', 60), [event('y', '10:00', 60)])).toEqual(FULL);
+  });
+});
+
+// A column holds only so many lanes (#2598): past them, the rest are one "+N".
+describe('laneCapacity', () => {
+  it('is the lanes of MIN_LANE_PX the width holds, at least two', () => {
+    expect(laneCapacity(MIN_LANE_PX * 4)).toBe(4);
+    expect(laneCapacity(MIN_LANE_PX * 4 - 1)).toBe(3);
+    expect(laneCapacity(MIN_LANE_PX)).toBe(2);
+    expect(laneCapacity(40)).toBe(2);
+  });
+  it('takes a view\'s own narrowest lane: WEEK\'s chips are a title only', () => {
+    expect(laneCapacity(MIN_CHIP_LANE_PX * 3, MIN_CHIP_LANE_PX)).toBe(3);
+    expect(laneCapacity(MIN_CHIP_LANE_PX * 3)).toBe(2);
+  });
+  it('sets no limit while the width is not known', () => {
+    expect(laneCapacity(0)).toBe(Infinity);
+    expect(laneCapacity(undefined)).toBe(Infinity);
+    expect(laneCapacity(NaN)).toBe(Infinity);
+  });
+});
+
+describe('lane overflow', () => {
+  const placeIn = (rows, maxLanes) => Object.fromEntries(rows.map((r) => [r.id, calculateConflictPosition(r, rows, { maxLanes })]));
+  const HIDDEN = { ...FULL, hidden: true };
+  // Five tasks at once, as in #2598's screenshot.
+  const five = ['a', 'b', 'c', 'd', 'e'].map((id) => task(id, '10:00', 60));
+
+  it('changes nothing while the lanes fit, or with no limit', () => {
+    expect(placeIn(five, 5)).toEqual(place(five));
+    expect(placeIn(five, undefined)).toEqual(place(five));
+    expect(laneOverflows(five, { maxLanes: 5 })).toEqual([]);
+    expect(laneOverflows(five, {})).toEqual([]);
+  });
+
+  it('keeps the first lanes as cards and gives the last slot to the rest', () => {
+    const got = placeIn(five, 3);
+    expect(got.a).toEqual(column(0, 3));
+    expect(got.b).toEqual(column(1, 3));
+    expect(got.c).toEqual(HIDDEN);
+    expect(got.d).toEqual(HIDDEN);
+    expect(got.e).toEqual(HIDDEN);
+    expect(laneOverflows(five, { maxLanes: 3 })).toEqual([
+      { key: 'tasks-0-600', startMin: 600, endMin: 660, rows: [five[2], five[3], five[4]], position: column(2, 3) },
+    ]);
+  });
+
+  it('is decided per cluster: a lone task later in the day stays full width', () => {
+    const rows = [...five, task('late', '15:00', 30)];
+    expect(placeIn(rows, 3).late).toEqual(FULL);
+    expect(laneOverflows(rows, { maxLanes: 3 }).map((o) => o.rows.length)).toEqual([3]);
+  });
+
+  it('a cluster with the lanes it needs is untouched beside one that overflows', () => {
+    const rows = [...five, task('x', '14:00', 60), task('y', '14:00', 60)];
+    const got = placeIn(rows, 3);
+    expect(got.x).toEqual(column(0, 2));
+    expect(got.y).toEqual(column(1, 2));
+  });
+
+  it('one "+N" per run of hidden cards that overlap, at that run\'s time', () => {
+    // A long task holds lane 0 all morning; two pile-ups beside it.
+    const rows = [
+      task('long', '08:00', 240),
+      task('p1', '08:00', 60), task('p2', '08:00', 60), task('p3', '08:30', 60),
+      task('q1', '11:00', 30), task('q2', '11:00', 30), task('q3', '11:00', 30),
+    ];
+    const got = laneOverflows(rows, { maxLanes: 3 });
+    expect(got.map((o) => [o.startMin, o.endMin, o.rows.map((r) => r.id)])).toEqual([
+      [480, 570, ['p2', 'p3']],
+      [660, 690, ['q2', 'q3']],
+    ]);
+    const placed = placeIn(rows, 3);
+    expect(placed.long).toEqual(column(0, 3));
+    expect(placed.p1).toEqual(column(1, 3));
+    expect(placed.q1).toEqual(column(1, 3));
+    for (const id of ['p2', 'p3', 'q2', 'q3']) expect(placed[id]).toEqual(HIDDEN);
+  });
+
+  it('every row is either drawn or listed, never both and never neither', () => {
+    const rows = [
+      task('long', '08:00', 240),
+      task('p1', '08:00', 60), task('p2', '08:00', 60), task('p3', '08:30', 60), task('p4', '09:15', 90),
+      event('e1', '13:00', 60), event('e2', '13:00', 60), event('e3', '13:00', 60),
+    ];
+    for (const maxLanes of [2, 3, 4]) {
+      const placed = placeIn(rows, maxLanes);
+      const listed = laneOverflows(rows, { maxLanes }).flatMap((o) => o.rows.map((r) => r.id));
+      expect(new Set(listed).size).toBe(listed.length);
+      for (const r of rows) expect(listed.includes(r.id)).toBe(!!placed[r.id].hidden);
+    }
+  });
+
+  it('events overflow among events, and the overflow slot comes after a task\'s rails', () => {
+    const events = ['e1', 'e2', 'e3'].map((id) => event(id, '13:00', 60));
+    expect(placeIn(events, 2).e1).toEqual(column(0, 2));
+    expect(placeIn(events, 2).e2).toEqual(HIDDEN);
+    expect(laneOverflows(events, { maxLanes: 2 })[0]).toMatchObject({ key: 'events-0-780', position: column(1, 2) });
+
+    // Railed events are a fixed width: they never overflow. The tasks beside
+    // them do, after the rail.
+    const rows = [event('m', '10:00', 60), ...five];
+    const got = placeIn(rows, 3);
+    expect(got.m.rail).toBe(true);
+    expect(got.a).toEqual(afterRails(1, 0, 3));
+    expect(got.c).toEqual(HIDDEN);
+    expect(laneOverflows(rows, { maxLanes: 3 })[0].position).toEqual(afterRails(1, 2, 3));
+  });
+
+  it('gives an overflow\'s span as a row a view can place', () => {
+    expect(overflowAsRow({ startMin: 545, endMin: 600 })).toEqual({ startTime: '09:05', duration: 55 });
+  });
+
+  it('reads a limit under two as none', () => {
+    expect(placeIn(five, 1)).toEqual(place(five));
+    expect(laneOverflows(five, { maxLanes: 1 })).toEqual([]);
   });
 });

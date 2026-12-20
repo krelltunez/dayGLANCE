@@ -32,6 +32,8 @@ import ContinuationCard from './ContinuationCard.jsx';
 import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import { overnightSpillMinutes } from '@glance-apps/agenda-core';
 import { continuationLayoutRow, dragPreviewSpillFor, resizePreviewForDate } from '../utils/continuations.js';
+import LaneOverflowChip, { useLaneCapacity } from './LaneOverflowChip.jsx';
+import { laneOverflows, overflowAsRow } from '../utils/conflictPosition.js';
 
 const TimeGrid = () => {
   const {
@@ -121,6 +123,8 @@ const TimeGrid = () => {
     return positionToMinutes(Math.max(0, y));
   };
   const onSweepStart = (e, date) => sweepStart(e, { dateStr: dateToString(date), minuteAt, min: 0, max: 1440 });
+  // The lanes one day's column holds (#2598): past them, a "+N".
+  const [laneAreaRef, maxLanes] = useLaneCapacity({ parts: visibleDates.length });
   const placedAtZoom = useRef(z);
   useLayoutEffect(() => {
     if (placedAtZoom.current === z) return;
@@ -187,7 +191,7 @@ const TimeGrid = () => {
   ))}
 
   {/* Task overlay for each day column */}
-  <div className="absolute top-0 left-16 right-0 bottom-0 pointer-events-none flex">
+  <div ref={laneAreaRef} className="absolute top-0 left-16 right-0 bottom-0 pointer-events-none flex">
     {visibleDates.map((date, dayIndex) => {
       const dateStr = dateToString(date);
       const isDateToday = dateStr === dateToString(new Date());
@@ -379,7 +383,10 @@ const TimeGrid = () => {
           {dayTasks.map((task) => {
             const { top, height } = calculateTaskPosition(task);
             const isConflicted = conflicts.some(c => c.includes(task.id));
-            const conflictPos = calculateConflictPosition(task, layoutTasks);
+            const conflictPos = calculateConflictPosition(task, layoutTasks, { maxLanes });
+            // No lane for it: the "+N" lists it. A card beside a HyperGLANCE
+            // bar takes the column's right half whatever its lane, as before.
+            if (conflictPos.hidden && !taskOverlapsHG(task)) return null;
             // Clipped at 24:00; the rest is drawn on the next date, whose
             // piece holds the bottom edge (#2278).
             const runsPastMidnight = overnightSpillMinutes(task) > 0;
@@ -673,7 +680,8 @@ const TimeGrid = () => {
           {/* The previous night's tasks, from midnight (#2278) */}
           {continuations.map(c => {
             const { top, height } = calculateTaskPosition({ startTime: '00:00', duration: c.minutes });
-            const pos = calculateConflictPosition(continuationLayoutRow(c), layoutTasks);
+            const pos = calculateConflictPosition(continuationLayoutRow(c), layoutTasks, { maxLanes });
+            if (pos.hidden) return null;
             return (
               <ContinuationCard
                 key={`continuation-${c.task.id}`}
@@ -685,6 +693,22 @@ const TimeGrid = () => {
                 rail={!!pos.rail}
                 zoom={z}
                 dropHandlers={{ onDragOver: (e) => handleDragOver(e, date), onDrop: (e) => handleDropOnCalendar(e, date) }}
+              />
+            );
+          })}
+
+          {/* The cards this column has no lane for (#2598) */}
+          {laneOverflows(layoutTasks, { maxLanes }).map((o) => {
+            const rows = hasBars ? o.rows.filter((r) => !taskOverlapsHG(r)) : o.rows;
+            if (!rows.length) return null;
+            const { top, height } = calculateTaskPosition(overflowAsRow(o));
+            return (
+              <LaneOverflowChip
+                key={o.key}
+                overflow={rows === o.rows ? o : { ...o, rows }}
+                top={top}
+                height={height}
+                taskFor={(r) => continuations.find((c) => c.task.id === r.id && r.startTime === '00:00')?.task || r}
               />
             );
           })}

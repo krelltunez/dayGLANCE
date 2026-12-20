@@ -2926,7 +2926,9 @@
     "keepGone": "Die Aufgabe wurde inzwischen geändert und bleibt, wie sie ist.",
     "skipEvent": "Diesen Termin auslassen",
     "unskipEvent": "Nicht mehr auslassen",
-    "skippedEvent": "Ausgelassen"
+    "skippedEvent": "Ausgelassen",
+    "laneOverflowTitle": "Mehr zu dieser Zeit",
+    "laneOverflowLabel": "Mehr zu dieser Zeit ({{count}})"
   },
   "timelineZoom": {
     "label": "Zeitleistengröße",

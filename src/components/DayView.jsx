@@ -22,6 +22,8 @@ import { cardDoubleClickHandler } from '../utils/cardDoubleClick.js';
 import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
 import { consumeSwallowedClick, useTimelineSelection, useTimelineSweep } from '../hooks/useTimelineSelection.js';
 import TimelineSelectionBlock from './TimelineSelectionBlock.jsx';
+import LaneOverflowChip, { useLaneCapacity } from './LaneOverflowChip.jsx';
+import { laneOverflows, overflowAsRow } from '../utils/conflictPosition.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -60,6 +62,8 @@ function getTaskSlice(task, col, hourHeight, timeToMinutes, zoom = 1) {
 // uses this column for its Plan side; utils/timelineZoom.js): `hourHeight`
 // already carries it, and card contents draw at it. DAY itself never zooms.
 export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom = 1 }) => {
+  // The lanes this column's width holds (#2598): past them, a "+N".
+  const [laneAreaRef, maxLanes] = useLaneCapacity();
   const {
     isTablet, currentTime, openMobileEditTask,
     darkMode, use24HourClock,
@@ -388,7 +392,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
         )}
 
         {/* Task pill overlay — covers the event area only (right of gutter) */}
-        <div className="absolute top-0 left-16 right-0 bottom-0 pointer-events-none">
+        <div ref={laneAreaRef} className="absolute top-0 left-16 right-0 bottom-0 pointer-events-none">
           {/* HyperGLANCE project bars — left 50% of event area */}
           {hasBars && (
             <div className="absolute top-0 bottom-0 pointer-events-none" style={{ left: 0, width: '50%' }}>
@@ -428,7 +432,10 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
             // Same lane packing as MULTI (TimeGrid): transitive overlap
             // clusters with first-fit columns and MULTI's 2px card margins,
             // instead of the per-task neighbour count DAY used to compute.
-            const conflictPos = calculateConflictPosition(task, layoutTasks);
+            const conflictPos = calculateConflictPosition(task, layoutTasks, { maxLanes });
+            // No lane for it: the "+N" lists it. A card beside a HyperGLANCE
+            // bar takes the column's right half whatever its lane, as before.
+            if (conflictPos.hidden && !(hasBars && taskOverlapsHG(task))) return null;
 
             if (task.joboDo) {
               return (
@@ -588,7 +595,8 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
             const row = continuationLayoutRow(c);
             const slice = getTaskSlice(row, col, hourHeight, timeToMinutes, zoom);
             if (!slice) return null;
-            const pos = calculateConflictPosition(row, layoutTasks);
+            const pos = calculateConflictPosition(row, layoutTasks, { maxLanes });
+            if (pos.hidden) return null;
             return (
               <ContinuationCard
                 key={`continuation-${c.task.id}-${col.startHour}`}
@@ -602,6 +610,23 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
                 zoom={zoom}
                 showHeader={!slice.clippedTop}
                 showResize={!slice.clippedBottom}
+              />
+            );
+          })}
+
+          {/* The cards this column has no lane for (#2598) */}
+          {laneOverflows(layoutTasks, { maxLanes }).map((o) => {
+            const rows = hasBars ? o.rows.filter((r) => !taskOverlapsHG(r)) : o.rows;
+            if (!rows.length) return null;
+            const slice = getTaskSlice(overflowAsRow(o), col, hourHeight, timeToMinutes, zoom);
+            if (!slice) return null;
+            return (
+              <LaneOverflowChip
+                key={`${o.key}-${col.startHour}`}
+                overflow={rows === o.rows ? o : { ...o, rows }}
+                top={slice.top}
+                height={slice.height}
+                taskFor={(r) => colContinuations.find((c) => c.task.id === r.id && r.startTime === '00:00')?.task || r}
               />
             );
           })}

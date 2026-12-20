@@ -2920,7 +2920,9 @@
     "keepGone": "它在此后已被更改，因此保持不变。",
     "skipEvent": "跳过此日程",
     "unskipEvent": "取消跳过",
-    "skippedEvent": "已跳过"
+    "skippedEvent": "已跳过",
+    "laneOverflowTitle": "此时段的更多项目",
+    "laneOverflowLabel": "此时段的更多项目（{{count}}）"
   },
   "timelineZoom": {
     "label": "时间轴大小",

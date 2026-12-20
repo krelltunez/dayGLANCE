@@ -3042,7 +3042,9 @@
     "keepGone": "Zadanie zmieniło się w międzyczasie, więc pozostawiono je bez zmian.",
     "skipEvent": "Pomiń to wydarzenie",
     "unskipEvent": "Nie pomijaj",
-    "skippedEvent": "Pominięte"
+    "skippedEvent": "Pominięte",
+    "laneOverflowTitle": "Więcej o tej porze",
+    "laneOverflowLabel": "Więcej o tej porze ({{count}})"
   },
   "timelineZoom": {
     "label": "Rozmiar osi czasu",

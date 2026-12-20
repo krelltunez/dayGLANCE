@@ -2926,7 +2926,9 @@
     "keepGone": "その後変更されたため、そのままにしました。",
     "skipEvent": "この予定をスキップ",
     "unskipEvent": "スキップを取り消す",
-    "skippedEvent": "スキップ"
+    "skippedEvent": "スキップ",
+    "laneOverflowTitle": "この時間のほかの予定",
+    "laneOverflowLabel": "この時間のほかの予定（{{count}}）"
   },
   "timelineZoom": {
     "label": "タイムラインのサイズ",

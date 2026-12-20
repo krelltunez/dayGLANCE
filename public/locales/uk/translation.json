@@ -3048,7 +3048,9 @@
     "keepGone": "Завдання відтоді змінилося, тож його залишено як є.",
     "skipEvent": "Пропустити цю подію",
     "unskipEvent": "Не пропускати",
-    "skippedEvent": "Пропущено"
+    "skippedEvent": "Пропущено",
+    "laneOverflowTitle": "Більше в цей час",
+    "laneOverflowLabel": "Більше в цей час ({{count}})"
   },
   "timelineZoom": {
     "label": "Розмір шкали часу",

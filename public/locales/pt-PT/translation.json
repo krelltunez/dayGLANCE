@@ -2926,7 +2926,9 @@
     "keepGone": "A tarefa foi alterada entretanto, por isso ficou como estava.",
     "skipEvent": "Saltar este evento",
     "unskipEvent": "Não saltar",
-    "skippedEvent": "Saltado"
+    "skippedEvent": "Saltado",
+    "laneOverflowTitle": "Mais a esta hora",
+    "laneOverflowLabel": "Mais a esta hora ({{count}})"
   },
   "timelineZoom": {
     "label": "Tamanho da linha temporal",

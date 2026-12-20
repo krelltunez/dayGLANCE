@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import NowLineMarker from './NowLineMarker.jsx';
 import { useTranslation } from 'react-i18next';
 import { formatDuration } from '../utils/formatDuration.js';
@@ -16,9 +16,11 @@ import { columnTimeFromEvent, dragBlockRange, dropClampMinutes } from '../utils/
 import { continuationLayoutRow, dragPreviewSpillFor } from '../utils/continuations.js';
 import DragBlockPreview from './DragBlockPreview.jsx';
 import { NextDayMark } from './TimeRange.jsx';
-import TimelineTaskCardContent from './TimelineTaskCardContent.jsx';
+import TaskCardPopover from './TaskCardPopover.jsx';
+import LaneOverflowChip, { useLaneCapacity } from './LaneOverflowChip.jsx';
+import { laneOverflows, MIN_CHIP_LANE_PX } from '../utils/conflictPosition.js';
 import SkippedEventOverlay from './SkippedEventOverlay.jsx';
-import { PastDoDetails, pastDoChipStyle, pastDoColor } from './jobo/PastDoCard.jsx';
+import { pastDoChipStyle, pastDoColor } from './jobo/PastDoCard.jsx';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import useWeekViewHourHeight from '../hooks/useWeekViewHourHeight.js';
@@ -29,83 +31,6 @@ import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import EventRail from './EventRail.jsx';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-// ── Task popover ──────────────────────────────────────────────────────────────
-
-const WeekViewTaskPopover = ({ task, anchor, onClose }) => {
-  const { cardBg, borderClass, darkMode, getTaskCalendarStyle, expandedNotesTaskId } = useDayPlannerCtx();
-  const popoverRef = useRef(null);
-  const POPOVER_W = 300;
-  const POPOVER_H = 220;
-
-  // The card shows a long title whole here, with its actions on a row of
-  // their own (#2368), so the popover can grow past POPOVER_H: it is placed
-  // by the height it actually has.
-  const [measuredH, setMeasuredH] = useState(POPOVER_H);
-  useLayoutEffect(() => {
-    const h = popoverRef.current?.offsetHeight;
-    if (h && h !== measuredH) setMeasuredH(h);
-  }, [task, measuredH]);
-  const popoverH = Math.max(POPOVER_H, measuredH);
-
-  const isImported = task.imported;
-  const isCalendarEvent = isImported && !task.isTaskCalendar;
-  const taskCalStyle = getTaskCalendarStyle(task, darkMode);
-
-  let left = anchor.right + 8;
-  if (left + POPOVER_W > window.innerWidth - 8) left = anchor.left - POPOVER_W - 8;
-  let top = anchor.top;
-  if (top + popoverH > window.innerHeight - 8) top = window.innerHeight - popoverH - 8;
-  top = Math.max(8, top);
-  left = Math.max(8, left);
-
-  useEffect(() => {
-    const onDown = (e) => {
-      if (!popoverRef.current?.contains(e.target)) onClose();
-    };
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
-
-  return (
-    <div
-      ref={popoverRef}
-      className={`group/card fixed z-50 shadow-2xl rounded-xl border notes-panel-container text-white
-        ${expandedNotesTaskId === task.id ? 'overflow-visible' : 'overflow-hidden'}
-        ${task.joboDo ? pastDoColor(task) : task.isTaskCalendar ? '' : task.color}
-        ${isCalendarEvent ? '' : ''}
-      `}
-      style={{
-        left,
-        top,
-        width: POPOVER_W,
-        minHeight: POPOVER_H,
-        ...(isCalendarEvent || task.isTaskCalendar ? taskCalStyle : {}),
-        ...(task.joboDo ? pastDoChipStyle : {}),
-      }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      {/* A recorded Do shows what was recorded, read-only, and the way to
-          JOBO where it can be edited; a task shows its card as before. */}
-      {task.joboDo ? (
-        <PastDoDetails item={task} onClose={onClose} />
-      ) : (
-        <TimelineTaskCardContent
-          task={task}
-          height={POPOVER_H}
-          isNarrowWidth={false}
-          popover
-          flipNotesPanel={top + popoverH > window.innerHeight / 2}
-        />
-      )}
-    </div>
-  );
-};
 
 // ── WeekViewColumn ────────────────────────────────────────────────────────────
 
@@ -131,6 +56,9 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
   const { projectFilter, routinesEnabled, todayRoutines, routineCompletions, goalsProjectsEnabled, projects, hgVisibleProjects, getFrameInstancesForDate, setFrameContextMenu, setHgContextMenu } = useFeaturesCtx();
 
   const [overflowPopover, setOverflowPopover] = useState(null); // { routines, rect }
+  // The lanes this column's width holds (#2598): past them, a "+N". WEEK's
+  // chips are a title only, so a lane here can be narrower than DAY's.
+  const [laneAreaRef, maxLanes] = useLaneCapacity({ minLanePx: MIN_CHIP_LANE_PX });
   const overflowPopoverRef = useRef(null);
   const colRef = useRef(null);
 
@@ -365,7 +293,7 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
       )}
 
       {/* Task chips */}
-      <div className="absolute top-0 left-0 right-0 bottom-0 pointer-events-none">
+      <div ref={laneAreaRef} className="absolute top-0 left-0 right-0 bottom-0 pointer-events-none">
         {colTasks.map(task => {
           const taskStart = timeToMinutes(task.startTime || '0:00');
           // A chip stops at midnight; the next date draws the rest (#2278).
@@ -375,7 +303,10 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
           const chipTop = (taskStart - startMinute) * hourHeight / 60;
           // Same lane packing as MULTI and DAY: transitive overlap clusters
           // with first-fit columns, from the shared interval packer.
-          const conflictPos = calculateConflictPosition(task, layoutTasks);
+          const conflictPos = calculateConflictPosition(task, layoutTasks, { maxLanes });
+          // No lane for it: the "+N" lists it. A chip beside a HyperGLANCE
+          // bar takes the column's right part whatever its lane, as before.
+          if (conflictPos.hidden && !(hasBars && taskOverlapsHG(task))) return null;
 
           const isImported = task.imported;
           const isCalendarEvent = isImported && !task.isTaskCalendar;
@@ -452,7 +383,8 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
           const row = continuationLayoutRow(c);
           const chipTop = (0 - startMinute) * hourHeight / 60;
           const chipH = Math.max(22 * zoom, c.minutes * hourHeight / 60);
-          const conflictPos = calculateConflictPosition(row, layoutTasks);
+          const conflictPos = calculateConflictPosition(row, layoutTasks, { maxLanes });
+          if (conflictPos.hidden) return null;
           const isImported = task.imported;
           const isCalendarEvent = isImported && !task.isTaskCalendar;
           const chipDraggable = (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isTablet;
@@ -508,6 +440,21 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
               )}
               {isCalendarEvent && <SkippedEventOverlay task={task} />}
             </div>
+          );
+        })}
+
+        {/* The chips this column has no lane for (#2598) */}
+        {laneOverflows(layoutTasks, { maxLanes }).map((o) => {
+          const rows = hasBars ? o.rows.filter((r) => !taskOverlapsHG(r)) : o.rows;
+          if (!rows.length) return null;
+          return (
+            <LaneOverflowChip
+              key={o.key}
+              overflow={rows === o.rows ? o : { ...o, rows }}
+              top={(o.startMin - startMinute) * hourHeight / 60}
+              height={Math.max(22 * zoom, (o.endMin - o.startMin) * hourHeight / 60)}
+              taskFor={(r) => continuations.find((c) => c.task.id === r.id && r.startTime === '00:00')?.task || r}
+            />
           );
         })}
 
@@ -850,7 +797,7 @@ const WeekView = () => {
 
       {/* Task detail popover */}
       {popoverTask && popoverAnchor && (
-        <WeekViewTaskPopover
+        <TaskCardPopover
           task={popoverTask}
           anchor={popoverAnchor}
           onClose={handleClosePopover}
