@@ -2,7 +2,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
-import { cyclerStates, VIEW_LABEL_KEYS, VIEW_SHORTCUT_KEYS } from '../constants/views.js';
+import { cyclerStates, shortcutLabel, VIEW_LABEL_KEYS } from '../constants/views.js';
 
 const ShortcutHelpModal = () => {
   const { t } = useTranslation();
@@ -18,7 +18,8 @@ const ShortcutHelpModal = () => {
   // cannot drift — and localised, since a German build's button reads TAGE.
   const viewRows = canShowViewCycler || schedOnlyCycler
     ? [
-      ...views.map((v) => [VIEW_SHORTCUT_KEYS[v], t('shortcuts.viewNamed', { view: t(VIEW_LABEL_KEYS[v]) })]),
+      // ONE shares MULTI's key and reads "1 1" (shortcutLabel).
+      ...views.map((v) => [shortcutLabel(v, views), t('shortcuts.viewNamed', { view: t(VIEW_LABEL_KEYS[v]) })]),
       ['C', t('shortcuts.cycleViews')],
     ]
     : [];

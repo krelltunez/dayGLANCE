@@ -3,7 +3,7 @@ import {
   DESKTOP_VIEW_MODES, NARROW_DESKTOP_VIEW_MODES, MOBILE_VIEW_MODES, VIEW_SCOPES, VIEW_SHORTCUT_KEYS, VIEW_LABEL_KEYS,
   EXPERIMENTAL_DESKTOP_VIEWS,
   resolveStoredView, normalizeHiddenViews, enabledViews, homeView, cyclerStates, mobileToggleStates, nextState,
-  gateExperimentalViews, offeredViews,
+  gateExperimentalViews, offeredViews, viewForShortcut, shortcutLabel, shortcutKeyList,
 } from './views.js';
 
 // What App puts in context for the desktop switchers: the user's hidden list
@@ -102,10 +102,11 @@ describe('views turned off per device', () => {
     expect(nextState(cyclerStates(true, false, gated(['multi', 'day', 'week', 'month', 'one'])), 'sched')).toBe('sched');
   });
 
-  it('keys the desktop views 1 to 7 in switcher order, and labels every one', () => {
-    expect(DESKTOP_VIEW_MODES.map((v) => VIEW_SHORTCUT_KEYS[v])).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+  it('keys the desktop views 1 to 6 in switcher order, ONE on MULTI\'s 1, and labels every one', () => {
+    expect(DESKTOP_VIEW_MODES.map((v) => VIEW_SHORTCUT_KEYS[v])).toEqual(['1', '2', '3', '4', '5', '6', '1']);
     for (const v of DESKTOP_VIEW_MODES) expect(VIEW_LABEL_KEYS[v]).toMatch(/^sched\.view/);
   });
+
 });
 
 // JOBO exists behind a flag. Off, it has to be as absent as a view that is not
@@ -164,5 +165,36 @@ describe('experimental views behind a flag', () => {
     // MUTATION: gate only the desktop list and an off flag leaves JOBO on the phone.
     expect(mobileToggleStates(false, phoneOff)).not.toContain('jobo');
     expect(resolveStoredView('jobo', enabledViews(MOBILE_VIEW_MODES, phoneOff), 'grid')).toBe('grid');
+  });
+});
+
+// ONE shares MULTI's key (#2598): 1 opens MULTI from anywhere else, and
+// pressed again from either of the two switches to the other.
+describe('a key two views share', () => {
+  const everyday = cyclerStates(true, false, gated());
+
+  it('opens the first from anywhere else, and from either the other', () => {
+    for (const from of ['day', 'week', 'month', 'sched', 'jobo', 'nope']) {
+      expect(viewForShortcut('1', from, everyday)).toBe('multi');
+    }
+    expect(viewForShortcut('1', 'multi', everyday)).toBe('one');
+    expect(viewForShortcut('1', 'one', everyday)).toBe('multi');
+  });
+
+  it('is the other one\'s alone when one of the pair is off, and nothing for a key no view on offer has', () => {
+    expect(viewForShortcut('1', 'day', cyclerStates(true, false, gated(['multi'])))).toBe('one');
+    expect(viewForShortcut('1', 'one', cyclerStates(true, false, gated(['multi'])))).toBe('one');
+    expect(viewForShortcut('1', 'multi', cyclerStates(true, false, gated(['one'])))).toBe('multi');
+    expect(viewForShortcut('6', 'multi', everyday), 'JOBO off').toBeNull();
+    expect(viewForShortcut('2', 'multi', cyclerStates(false, false, gated())), 'no DAY at this width').toBeNull();
+    expect(viewForShortcut('2', 'multi', everyday)).toBe('day');
+  });
+
+  it('writes ONE\'s key as "1 1" beside MULTI\'s, plain "1" with MULTI off, and lists each key once', () => {
+    expect(everyday.map((v) => shortcutLabel(v, everyday))).toEqual(['1', '2', '3', '4', '5', '1 1']);
+    expect(shortcutLabel('one', cyclerStates(true, false, gated(['multi'])))).toBe('1');
+    expect(shortcutKeyList(everyday)).toEqual(['1', '2', '3', '4', '5']);
+    expect(shortcutKeyList(DESKTOP_VIEW_MODES)).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(shortcutKeyList(cyclerStates(false, false, gated()))).toEqual(['1', '4', '5']);
   });
 });

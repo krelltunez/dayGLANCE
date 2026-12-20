@@ -211,8 +211,8 @@ describe.each(languages)('%s view labels', (language) => {
         </DayPlannerContext.Provider>
       </I18nextProvider>,
     );
-    expect(render([])).toContain(`title="${escape(i18n.t('sched.viewTooltip', { view: 'JOBO', keys: '1/2/3/4/5/6/7' }))}"`);
-    expect(render(['jobo'])).toContain(`title="${escape(i18n.t('sched.viewTooltip', { view: 'JOBO', keys: '1/2/3/4/5/7' }))}"`);
+    expect(render([])).toContain(`title="${escape(i18n.t('sched.viewTooltip', { view: 'JOBO', keys: '1/2/3/4/5/6' }))}"`);
+    expect(render(['jobo'])).toContain(`title="${escape(i18n.t('sched.viewTooltip', { view: 'JOBO', keys: '1/2/3/4/5' }))}"`);
   });
 
   it.each(['multi', 'day', 'week', 'sched', 'month', 'one'])('localizes %s label, tooltip and accessible name', async (view) => {
@@ -234,7 +234,7 @@ describe.each(languages)('%s view labels', (language) => {
       );
       expect(html).toContain(`>${escape(label)}</span>`);
       expect(html).toContain(`title="${escape(i18n.t('sched.viewTooltip', {
-        view: label, keys: canShowViewCycler ? '1/2/3/4/5/7' : '1/4/5/7',
+        view: label, keys: canShowViewCycler ? '1/2/3/4/5' : '1/4/5',
       }))}"`);
       expect(html).toContain(`aria-label="${escape(i18n.t('sched.viewAria', { view: label }))}"`);
       if (language === 'zh-CN') expect(label).toBe({ multi: '多日', day: '单日', week: '周', sched: '日程', month: '月', one: 'ONE' }[view]);

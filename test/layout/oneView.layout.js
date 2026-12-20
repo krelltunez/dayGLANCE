@@ -86,6 +86,39 @@ test('the header names the one day ONE shows · ONE · tablet1024', async ({ bro
   await context.close();
 });
 
+// ONE shares MULTI's key: 1 opens MULTI from any other view, and pressed
+// again switches between the two (constants/views.js viewForShortcut). The
+// cycler names the view on screen in its own label.
+test('1 opens MULTI, and again switches between MULTI and ONE · desktop1600', async ({ browser }) => {
+  const { context, page } = await openApp(browser, {
+    viewport: VIEWPORTS.desktop1600, now: new Date(2026, 6, 2, 7, 0),
+    storage: { 'day-planner-default-view': '"day"' }, after: seedPileUp,
+  });
+  const cycler = page.locator('button[aria-haspopup="menu"][title]').filter({ visible: true }).first();
+  const showing = async () => (await cycler.innerText()).trim();
+  await expect(cycler).toBeVisible();
+  await settle(page);
+  expect(await showing()).toBe('DAY');
+
+  for (const expected of ['MULTI', 'ONE', 'MULTI', 'ONE']) {
+    await page.keyboard.press('1');
+    await expect.poll(showing, `1 → ${expected}`).toBe(expected);
+  }
+  await expect(page.locator('[data-one-view]')).toHaveCount(1);
+  // From any other view, 1 is MULTI first.
+  await page.keyboard.press('3');
+  await expect.poll(showing).toBe('WEEK');
+  await page.keyboard.press('1');
+  await expect.poll(showing, 'from WEEK, 1 is MULTI').toBe('MULTI');
+  // 7 is no view's key any more.
+  await page.keyboard.press('7');
+  await page.waitForTimeout(300);
+  expect(await showing()).toBe('MULTI');
+  // Each key listed once in the cycler's tooltip.
+  expect(await cycler.getAttribute('title')).toContain('(1/2/3/4/5 ');
+  await context.close();
+});
+
 // DAY can skip an 8-hour block, and says so in its header. ONE draws DAY's
 // header over its own full day, which skips nothing, so the chip is DAY's
 // alone: it once read "00:00–08:00 hidden" over ONE's whole day.

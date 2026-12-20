@@ -2,7 +2,7 @@ import React from 'react';
 import JoboViewIcon from './JoboViewIcon.jsx';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
-import { cyclerStates, nextState, VIEW_LABEL_KEYS, VIEW_SHORTCUT_KEYS } from '../constants/views.js';
+import { cyclerStates, nextState, shortcutKeyList, VIEW_LABEL_KEYS } from '../constants/views.js';
 import ViewMenu from './ViewMenu.jsx';
 import useViewListPress, { LONG_PRESS_MS } from '../hooks/useViewListPress.js';
 
@@ -118,7 +118,7 @@ const ViewCycler = () => {
       aria-haspopup="menu"
       aria-expanded={!!menuAnchor}
       className="flex flex-col items-center justify-center gap-0.5 w-full h-full py-1 hover:bg-black/5 dark:hover:bg-white/5 transition-colors rounded select-none [-webkit-touch-callout:none]"
-      title={t('sched.viewTooltip', 'View: {{view}} ({{keys}} or C to switch; right-click or long-press to pick)', { view: label, keys: states.map((v) => VIEW_SHORTCUT_KEYS[v]).join('/') })}
+      title={t('sched.viewTooltip', 'View: {{view}} ({{keys}} or C to switch; right-click or long-press to pick)', { view: label, keys: shortcutKeyList(states).join('/') })}
       aria-label={t('sched.viewAria', 'Current view: {{view}}. Click to cycle view, or right-click or long-press to pick one.', { view: label })}
     >
       <Icon />

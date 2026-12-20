@@ -66,7 +66,8 @@ describe('ViewCycler', () => {
     expect(items(root).map((b) => b.props['data-view-menu-item'])).toEqual(['multi', 'day', 'week', 'month', 'sched', 'one']);
     expect(items(root).map((b) => b.props['aria-checked'])).toEqual([true, false, false, false, false, false]);
     const keys = items(root).map((b) => b.findByType('kbd').children.join(''));
-    expect(keys).toEqual(['1', '2', '3', '4', '5', '7']);
+    // ONE shares MULTI's key: "1 1", pressed again from MULTI.
+    expect(keys).toEqual(['1', '2', '3', '4', '5', '1 1']);
     expect(setViewMode).not.toHaveBeenCalled();
   });
 
