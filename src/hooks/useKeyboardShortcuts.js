@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { dateToString } from '../utils/taskUtils.js';
 import { isMonthDaySheetOpen } from '../components/month/MonthDaySheet.jsx';
-import { cyclerStates, nextState, VIEW_SHORTCUT_KEYS } from '../constants/views.js';
+import { cyclerStates, nextState, viewForShortcut, VIEW_SHORTCUT_KEYS } from '../constants/views.js';
 import { aiFeatureOn } from '../ai.js';
 import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
 
@@ -425,13 +425,15 @@ export default function useKeyboardShortcuts({
         }
       }
 
-      // 1/2/3/4/5 to jump directly to multi/day/week/month/sched view: the
-      // views the cycler offers at this width, minus any turned off on this
-      // device. (The Day Dial's modal check above already stands every
-      // shortcut down while it is up, MONTH included.)
+      // The number keys jump straight to a view: the views the cycler offers
+      // at this width, minus any turned off on this device. 1 is MULTI, and
+      // pressed again from MULTI or ONE it switches between the two
+      // (viewForShortcut), from what is on screen, as C cycles. (The Day
+      // Dial's modal check above already stands every shortcut down while it
+      // is up, MONTH included.)
       if (noModifiers && (canShowViewCycler || schedOnlyCycler) && Object.values(VIEW_SHORTCUT_KEYS).includes(e.key)) {
-        const view = Object.keys(VIEW_SHORTCUT_KEYS).find((v) => VIEW_SHORTCUT_KEYS[v] === e.key);
-        if (cyclerStates(allDesktopViews, showDayDial, hiddenViews).includes(view)) {
+        const view = viewForShortcut(e.key, effectiveViewMode, cyclerStates(allDesktopViews, showDayDial, hiddenViews));
+        if (view) {
           e.preventDefault();
           setViewMode(view);
         }

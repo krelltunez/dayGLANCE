@@ -4,10 +4,15 @@
 // portrait tablets use the MobileViewToggle over `mobileViewMode`. MONTH is
 // in both (it is the phone's case above all) and sits before SCHED, so the
 // calendar views come first and the agenda last: 1 MULTI, 2 DAY, 3 WEEK,
-// 4 MONTH, 5 SCHED, then 6 JOBO and 7 ONE, added after them so no view's
-// number key moved. ONE (#2598) is one day, 24 hours, in a single column the
-// width of the calendar: the phone's timeline on a desktop, for a day with
-// many things at once. While the Day Dial is up (the kiosk runs it unattended)
+// 4 MONTH, 5 SCHED, then 6 JOBO, added after them so no view's number key
+// moved. ONE (#2598) is one day, 24 hours, in a single column the width of
+// the calendar: the phone's timeline on a desktop, for a day with many things
+// at once. It came last, and shares MULTI's key, the two scrolling
+// timelines: 1 opens MULTI from any other view, and pressed again switches
+// between the two (viewForShortcut). So no key moved for it, and the keys run
+// without a gap for everyone not using JOBO. It stays last in the lists: the
+// first view still on is where a device without a default lands, and that
+// must not become ONE for someone who turned MULTI off. While the Day Dial is up (the kiosk runs it unattended)
 // MONTH is left out of every switcher, so a day sheet cannot be opened with
 // nobody there to dismiss it.
 //
@@ -42,8 +47,41 @@ export const MOBILE_VIEW_MODES = ['grid', 'list', 'month', 'sched', 'jobo'];
 
 /** The two switchers hidden views are kept for: the desktop cycler and the phone toggle. */
 export const VIEW_SCOPES = { desktop: DESKTOP_VIEW_MODES, mobile: MOBILE_VIEW_MODES };
-/** The number key that jumps to each desktop view. */
-export const VIEW_SHORTCUT_KEYS = { multi: '1', day: '2', week: '3', month: '4', sched: '5', jobo: '6', one: '7' };
+/** The number key that jumps to each desktop view. MULTI and ONE share 1: see viewForShortcut. */
+export const VIEW_SHORTCUT_KEYS = { multi: '1', day: '2', week: '3', month: '4', sched: '5', jobo: '6', one: '1' };
+
+/**
+ * The view a number key opens from `current`, among the views on offer
+ * (`states`, in switcher order); null when it opens none. A key two views
+ * share opens the first of them from anywhere else, and from one of them the
+ * next, wrapping: 1 is MULTI, and 1 again ONE, and again MULTI. With one of
+ * the pair turned off, the key is the other's alone.
+ */
+export function viewForShortcut(key, current, states, keys = VIEW_SHORTCUT_KEYS) {
+  const views = states.filter((v) => keys[v] === key);
+  if (!views.length) return null;
+  const idx = views.indexOf(current);
+  return idx === -1 ? views[0] : views[(idx + 1) % views.length];
+}
+
+/**
+ * How a view's key is written where keys are listed (the view menu, the
+ * shortcut sheet): the key once for the first view on offer that has it, and
+ * once more for each one after, so ONE reads "1 1" beside MULTI's "1" (and
+ * plain "1" with MULTI turned off).
+ */
+export function shortcutLabel(view, states, keys = VIEW_SHORTCUT_KEYS) {
+  const key = keys[view];
+  if (!key) return null;
+  const sharing = states.filter((v) => keys[v] === key);
+  const presses = Math.max(sharing.indexOf(view), 0) + 1;
+  return Array(presses).fill(key).join(' ');
+}
+
+/** The distinct keys of the views on offer, in switcher order: the cycler's tooltip lists each once. */
+export function shortcutKeyList(states, keys = VIEW_SHORTCUT_KEYS) {
+  return [...new Set(states.map((v) => keys[v]).filter(Boolean))];
+}
 
 /** The short, localised view name each surface shows: MULTI / DAY / WEEK …, or a
  *  locale's own (German TAGE / WOCHE). Shared so the cycler button and the

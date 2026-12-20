@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
-import { VIEW_LABEL_KEYS, VIEW_SHORTCUT_KEYS } from '../constants/views.js';
+import { shortcutLabel, VIEW_LABEL_KEYS, VIEW_SHORTCUT_KEYS } from '../constants/views.js';
 
 const MENU_WIDTH = 176;
 const EDGE = 8;
@@ -139,7 +139,7 @@ export default function ViewMenu({
               <span className="w-3.5 flex justify-center">
                 {selected && <Check size={14} className={textPrimary} aria-hidden="true" />}
               </span>
-              {shortcutKeys && <kbd className={`text-[11px] font-mono ${textSecondary}`}>{shortcutKeys[view]}</kbd>}
+              {shortcutKeys && <kbd className={`text-[11px] font-mono ${textSecondary}`}>{shortcutLabel(view, states, shortcutKeys)}</kbd>}
             </button>
           );
         })}

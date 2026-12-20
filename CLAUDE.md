@@ -361,8 +361,13 @@ calendar, so tasks at the same hour stand side by side. It is DAY's
 hosted as JOBO's Plan side is (`src/components/OneView.jsx`: its own scroll,
 zoom and refocus), with DAY's header and all-day strip over the same
 columns. It has no timeline code of its own: extend the shared column. It
-is view 7, after JOBO, so no earlier view's shortcut key moved.
-`test/layout/oneView.layout.js` measures it.
+shares MULTI's key: 1 opens MULTI from any other view, and pressed again
+switches between the two (`viewForShortcut` in `src/constants/views.js`;
+the menu and the shortcut sheet write ONE's key "1 1", `shortcutLabel`). So
+no view's key moved, and the keys run without a gap with JOBO off. It stays
+last in the view lists: the first view still on is where a device with no
+default lands, and that must not become ONE for someone who turned MULTI
+off. `test/layout/oneView.layout.js` measures it and drives the keys.
 
 # JOBO ledger
 
