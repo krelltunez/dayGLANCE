@@ -1,4 +1,4 @@
-// The all-day section's label is its collapse toggle in DAY and in MULTI
+// The all-day section's label is its collapse toggle in DAY, MULTI and ONE
 // alike: "ALL DAY", in capitals, with a chevron; collapsed, the section draws
 // counts (DayViewAllDaySection's GroupChips) in place of the cards, and each
 // view remembers its own choice on the device.
@@ -20,7 +20,9 @@ const cardShown = (page, title) => page.evaluate((text) => [...document.querySel
   .some((n) => n.children.length === 0 && n.textContent.trim() === text && n.getClientRects().length > 0
     && n.getBoundingClientRect().top < 260), title);
 
-for (const view of ['day', 'multi']) {
+const VIEWS = ['day', 'multi', 'one'];
+
+for (const view of VIEWS) {
   test(`the all-day section collapses from its label · ${view.toUpperCase()}`, async ({ browser }) => {
     const { context, page } = await openApp(browser, {
       viewport: VIEWPORTS.desktop1600, now: new Date(2026, 6, 2, 7, 0),
@@ -44,8 +46,33 @@ for (const view of ['day', 'multi']) {
     // Remembered on the device, per view.
     await page.reload();
     await expect(page.locator('[data-testid="all-day-collapse-toggle"]').filter({ visible: true })).toHaveAttribute('aria-expanded', 'false');
-    const other = view === 'day' ? 'multi' : 'day';
-    expect(await page.evaluate((v) => localStorage.getItem(`day-planner-${v}-all-day-collapsed`), other)).not.toBe('true');
+    for (const other of VIEWS.filter((v) => v !== view)) {
+      expect(await page.evaluate((v) => localStorage.getItem(`day-planner-${v}-all-day-collapsed`), other), `${other} keeps its own`).not.toBe('true');
+    }
     await context.close();
   });
 }
+
+// ONE draws DAY's all-day section over its one column, and still keeps its
+// own choice: collapsed in ONE, DAY's section is open, and back again.
+test('ONE and DAY each keep their own all-day choice', async ({ browser }) => {
+  const { context, page } = await openApp(browser, {
+    viewport: VIEWPORTS.desktop1600, now: new Date(2026, 6, 2, 7, 0),
+    storage: { 'day-planner-default-view': '"one"' }, after: seed,
+  });
+  const toggle = page.locator('[data-testid="all-day-collapse-toggle"]').filter({ visible: true });
+  await page.locator('[data-one-view]').waitFor();
+  await settle(page);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  await page.keyboard.press('2');
+  await expect(page.locator('[data-one-view]')).toHaveCount(0);
+  await expect(toggle, 'DAY is still open').toHaveAttribute('aria-expanded', 'true');
+  expect(await cardShown(page, 'Pay the rent')).toBe(true);
+
+  await page.keyboard.press('7');
+  await page.locator('[data-one-view]').waitFor();
+  await expect(toggle, 'ONE is still collapsed').toHaveAttribute('aria-expanded', 'false');
+  await context.close();
+});

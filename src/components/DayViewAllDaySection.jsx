@@ -455,7 +455,7 @@ const allDayOrder = (t) => {
 
 // `columns`: the columns to group by, DAY's own by default; ONE passes its
 // one full-day column.
-const DayViewAllDaySection = ({ columns } = {}) => {
+const DayViewAllDaySection = ({ columns, collapsed: collapsedProp, setCollapsed: setCollapsedProp } = {}) => {
   const { t } = useTranslation();
   const {
     darkMode,
@@ -475,7 +475,10 @@ const DayViewAllDaySection = ({ columns } = {}) => {
   } = useFeaturesCtx();
   const dayViewColumns = columns || ctxColumns;
   const todayStr = dateToString(new Date());
-  const collapsed = !!dayAllDayCollapsed;
+  // A view that draws this section over its own columns (ONE) keeps its own
+  // collapse choice and passes it in; DAY's is the default.
+  const collapsed = !!(collapsedProp ?? dayAllDayCollapsed);
+  const setCollapsed = setCollapsedProp || setDayAllDayCollapsed;
 
   // Build date groups (same logic as CalendarHeader day-mode header)
   const dateGroups = [];
@@ -520,7 +523,7 @@ const DayViewAllDaySection = ({ columns } = {}) => {
                 aria-expanded={!collapsed}
                 title={collapsed ? t('task.expandAllDay') : t('task.collapseAllDay')}
                 aria-label={collapsed ? t('task.expandAllDay') : t('task.collapseAllDay')}
-                onClick={() => setDayAllDayCollapsed?.(v => !v)}
+                onClick={() => setCollapsed?.(v => !v)}
                 className={`w-full h-full flex items-start gap-0.5 px-2 ${collapsed ? 'py-1' : 'py-2'} text-left text-xs font-semibold uppercase ${textSecondary} ${darkMode ? 'hover:bg-white/5' : 'hover:bg-black/5'} transition-colors`}
               >
                 {collapsed
