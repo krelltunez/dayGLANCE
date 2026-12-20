@@ -367,7 +367,9 @@ const CalendarHeader = () => {
               <span className={`font-normal text-xs ${textSecondary}`}>· {timeRange}</span>
             )}
             <DayHeaderActions dateStr={group.dateStr} />
-            {idx === dateGroups.length - 1 && <DaySkippedBlockChip />}
+            {/* DAY's skipped 8-hour block is DAY's alone: ONE draws this
+                header over its own full day, which skips nothing. */}
+            {idx === dateGroups.length - 1 && effectiveViewMode === 'day' && <DaySkippedBlockChip />}
           </div>
           <DayHabitRings dateStr={group.dateStr} />
         </div>
