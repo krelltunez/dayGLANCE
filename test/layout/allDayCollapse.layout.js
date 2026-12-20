@@ -71,7 +71,9 @@ test('ONE and DAY each keep their own all-day choice', async ({ browser }) => {
   await expect(toggle, 'DAY is still open').toHaveAttribute('aria-expanded', 'true');
   expect(await cardShown(page, 'Pay the rent')).toBe(true);
 
-  await page.keyboard.press('7');
+  // Back to ONE by opening the app again (its default view here), so the
+  // test does not lean on ONE's key.
+  await page.reload();
   await page.locator('[data-one-view]').waitFor();
   await expect(toggle, 'ONE is still collapsed').toHaveAttribute('aria-expanded', 'false');
   await context.close();
