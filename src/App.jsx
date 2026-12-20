@@ -525,6 +525,12 @@ const DayPlanner = () => {
     try { return JSON.parse(localStorage.getItem('day-planner-multi-all-day-collapsed')) === true; } catch { return false; }
   });
   useEffect(() => { writeItem('day-planner-multi-all-day-collapsed', JSON.stringify(multiAllDayCollapsed)); }, [multiAllDayCollapsed]);
+  // ONE's too: one column the width of the calendar has room DAY's three do
+  // not, so collapsing one is not collapsing the other.
+  const [oneAllDayCollapsed, setOneAllDayCollapsed] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('day-planner-one-all-day-collapsed')) === true; } catch { return false; }
+  });
+  useEffect(() => { writeItem('day-planner-one-all-day-collapsed', JSON.stringify(oneAllDayCollapsed)); }, [oneAllDayCollapsed]);
   // The 8-hour block DAY skips (0, 8 or 16; null: none), and whether the
   // header's chip has it showing for now (session-only, like WEEK's "show all
   // hours"). See utils/dayViewColumns.js (#2469).
@@ -7265,6 +7271,7 @@ const DayPlanner = () => {
     dayViewColumns, dayViewRollingPaused,
     dayAllDayCollapsed, setDayAllDayCollapsed,
     multiAllDayCollapsed, setMultiAllDayCollapsed,
+    oneAllDayCollapsed, setOneAllDayCollapsed,
     dayViewSkipBlock, setDayViewSkipBlock, showSkippedDayBlock, setShowSkippedDayBlock, dayViewSkippedBlocks,
     weekViewMode, setWeekViewMode,
     weekViewDates,
