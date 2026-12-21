@@ -113,16 +113,22 @@ const useHabits = ({ playUISound, hrOwnerRef }) => {
     stampHabitLogTs(todayStr, habitId);
   };
 
-  const setHabitCount = (habitId, count) => {
-    const todayStr = dateToString(new Date());
+  // Any day's count, today's or a past day's (#2608: a habit done just before
+  // midnight, logged the morning after). Stamped per day and habit, so sync
+  // merges a past day's edit like today's.
+  const setHabitCountOn = (dateStr, habitId, count) => {
     setHabitLogs(prev => ({
       ...prev,
-      [todayStr]: {
-        ...prev[todayStr],
+      [dateStr]: {
+        ...prev[dateStr],
         [habitId]: Math.max(0, count)
       }
     }));
-    stampHabitLogTs(todayStr, habitId);
+    stampHabitLogTs(dateStr, habitId);
+  };
+
+  const setHabitCount = (habitId, count) => {
+    setHabitCountOn(dateToString(new Date()), habitId, count);
   };
 
   const addHabit = (habit) => {
@@ -349,6 +355,7 @@ const useHabits = ({ playUISound, hrOwnerRef }) => {
     getTodayHabitCount,
     incrementHabit,
     setHabitCount,
+    setHabitCountOn,
     addHabit,
     updateHabit,
     archiveHabit,

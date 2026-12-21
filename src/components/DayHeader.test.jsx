@@ -78,7 +78,7 @@ describe('DayHeaderCell', () => {
     expect(html).toContain('text-sm');
   });
 
-  it('draws habit rings only for a past day with a log, when habits are on', async () => {
+  it('draws habit rings only for a past day with a log, or yesterday, when habits are on', async () => {
     const past = yesterday();
     const features = { habitsEnabled: true, habitLogs: { [ymd(past)]: { h1: 2 } }, activeHabits: [{ id: 'h1', name: 'Water', icon: 'droplet', color: 'blue', target: 3 }] };
     const withRings = await render(<DayHabitRings dateStr={ymd(past)} />, { features });
@@ -86,5 +86,10 @@ describe('DayHeaderCell', () => {
     const today = new Date(); today.setHours(12, 0, 0, 0);
     expect(await render(<DayHabitRings dateStr={ymd(today)} />, { features: { ...features, habitLogs: { [ymd(today)]: { h1: 1 } } } })).toBe('');
     expect(await render(<DayHabitRings dateStr={ymd(past)} />, { features: { ...features, habitsEnabled: false } })).toBe('');
+    // Yesterday shows even with nothing logged, so a habit missed at midnight
+    // can still be filled in (#2608); an older day with no log stays bare.
+    expect(await render(<DayHabitRings dateStr={ymd(past)} />, { features: { ...features, habitLogs: {} } })).toContain('data-day-habit-rings');
+    const older = yesterday(); older.setDate(older.getDate() - 2);
+    expect(await render(<DayHabitRings dateStr={ymd(older)} />, { features: { ...features, habitLogs: {} } })).toBe('');
   });
 });

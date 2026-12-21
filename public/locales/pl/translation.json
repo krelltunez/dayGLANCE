@@ -1379,7 +1379,10 @@
     "limit": "Limit",
     "activeDays": "Dni aktywne",
     "noHabitsYet": "Brak nawyków",
-    "addHabitHint": "Dodaj nawyk, aby zacząć śledzenie"
+    "addHabitHint": "Dodaj nawyk, aby zacząć śledzenie",
+    "pastDayHint": "Stuknij pierścień, aby dodać jeden. Użyj − i +, aby poprawić liczbę.",
+    "increaseCount": "O jeden więcej: {{name}}",
+    "decreaseCount": "O jeden mniej: {{name}}"
   },
   "focus": {
     "title": "Tryb skupienia",
@@ -2081,7 +2084,6 @@
     "completionRate": "Wskaźnik ukończenia",
     "refocusTimeline": "Wróć do bieżącej godziny na osi czasu",
     "rescheduleIncompleteTasks": "Przełóż nieukończone zadania",
-    "habitSummary": "Podsumowanie nawyków",
     "helpFeedback": "Pomoc i opinie",
     "documentation": "Dokumentacja",
     "contactIssues": "Kontakt i zgłoszenia",

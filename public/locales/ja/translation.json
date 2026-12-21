@@ -1343,7 +1343,10 @@
     "limit": "控える",
     "activeDays": "実施する曜日",
     "noHabitsYet": "習慣はまだありません",
-    "addHabitHint": "習慣を追加して記録を始めましょう"
+    "addHabitHint": "習慣を追加して記録を始めましょう",
+    "pastDayHint": "リングをタップすると1つ追加されます。−と+で回数を修正できます。",
+    "increaseCount": "1つ増やす：{{name}}",
+    "decreaseCount": "1つ減らす：{{name}}"
   },
   "focus": {
     "title": "集中モード",
@@ -1997,7 +2000,6 @@
     "completionRate": "完了率",
     "refocusTimeline": "タイムラインを現在時刻に戻す",
     "rescheduleIncompleteTasks": "未完了のタスクを再スケジュール",
-    "habitSummary": "習慣のサマリー",
     "helpFeedback": "ヘルプとフィードバック",
     "documentation": "ドキュメント",
     "contactIssues": "お問い合わせと不具合報告",

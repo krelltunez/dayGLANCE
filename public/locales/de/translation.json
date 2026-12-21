@@ -1343,7 +1343,10 @@
     "limit": "Limit",
     "activeDays": "Aktive Tage",
     "noHabitsYet": "Noch keine Gewohnheiten",
-    "addHabitHint": "Fügen Sie eine Gewohnheit hinzu um die Verfolgung zu starten"
+    "addHabitHint": "Fügen Sie eine Gewohnheit hinzu um die Verfolgung zu starten",
+    "pastDayHint": "Tippen Sie auf einen Ring, um eins hinzuzufügen. Mit − und + korrigieren Sie den Wert.",
+    "increaseCount": "Eins mehr: {{name}}",
+    "decreaseCount": "Eins weniger: {{name}}"
   },
   "focus": {
     "title": "Fokusmodus",
@@ -1997,7 +2000,6 @@
     "completionRate": "Abschlussrate",
     "refocusTimeline": "Zeitplan neu ausrichten",
     "rescheduleIncompleteTasks": "Unerledigte Aufgaben neu planen",
-    "habitSummary": "Gewohnheitszusammenfassung",
     "helpFeedback": "Hilfe & Feedback",
     "documentation": "Dokumentation",
     "contactIssues": "Kontakt & Probleme",

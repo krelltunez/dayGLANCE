@@ -1341,7 +1341,10 @@
     "limit": "限制",
     "activeDays": "生效日期",
     "noHabitsYet": "还没有习惯",
-    "addHabitHint": "添加习惯以开始跟踪"
+    "addHabitHint": "添加习惯以开始跟踪",
+    "pastDayHint": "点按圆环加一。使用 − 和 + 修改次数。",
+    "increaseCount": "加一：{{name}}",
+    "decreaseCount": "减一：{{name}}"
   },
   "focus": {
     "title": "专注模式",
@@ -1992,7 +1995,6 @@
     "completionRate": "完成率",
     "refocusTimeline": "重新聚焦时间线",
     "rescheduleIncompleteTasks": "重新安排未完成的任务",
-    "habitSummary": "习惯总结",
     "helpFeedback": "帮助与反馈",
     "documentation": "文档",
     "contactIssues": "联系方式和问题",
