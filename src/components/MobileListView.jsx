@@ -770,6 +770,49 @@ function AllDayTaskPill({ item, accentHex, textPrimary, toggleComplete }) {
   );
 }
 
+// ─── AllDayDeadlinePill ────────────────────────────────────────────────────────
+
+// A deadline due this day, in the all-day row once its count is opened: the
+// all-day pill's shape with a dashed edge, as deadlines wear everywhere. The
+// ring completes the task (an Inbox task); the title opens it in the editor,
+// as a deadline card does in the other views.
+function AllDayDeadlinePill({ task, accentHex, textPrimary, onToggle, onOpen, t }) {
+  return (
+    <span
+      data-list-deadline={task.id}
+      style={{
+        display: 'inline-flex', alignItems: 'center', height: 26,
+        borderRadius: 13, overflow: 'hidden',
+        border: `1px dashed ${accentHex}`,
+        background: `${accentHex}14`,
+        maxWidth: 200, flexShrink: 0,
+      }}
+    >
+      <button
+        type="button"
+        data-list-deadline-complete={task.id}
+        onClick={e => { e.stopPropagation(); onToggle(task.id); }}
+        aria-label={t('sched.markComplete', 'Mark complete')}
+        style={{ display: 'flex', alignItems: 'center', alignSelf: 'stretch', padding: '0 3px 0 6px', flexShrink: 0 }}
+      >
+        <span style={{
+          width: 14, height: 14, borderRadius: '50%', border: `2px solid ${accentHex}`, display: 'block',
+        }} />
+      </button>
+      <button
+        type="button"
+        data-list-deadline-open={task.id}
+        onClick={e => { e.stopPropagation(); onOpen(task); }}
+        className={`text-[11px] font-medium truncate ${textPrimary}`}
+        style={{ padding: '0 9px 0 2px', maxWidth: 170, alignSelf: 'stretch', display: 'flex', alignItems: 'center' }}
+        title={t('common.edit', 'Edit')}
+      >
+        <span className="truncate">{renderTitle(task.title)}</span>
+      </button>
+    </span>
+  );
+}
+
 // ─── MobileListView ───────────────────────────────────────────────────────────
 
 const MobileListView = ({ hideInboxHandle = false }) => {
@@ -781,6 +824,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
     darkMode, cardBg, borderClass, textPrimary, textSecondary,
     formatTime, timeToMinutes, minutesToTime,
     getTasksForDate, getCalendarTasksForDate, getSeriesSummariesForDate, getContinuationsForDate, getTaskCalendarStyle,
+    getDeadlineTasksForDate,
     toggleComplete, postponeTask, moveToInbox, openMobileEditTask,
     setExpandedNotesTaskId,
     pushUndo, playUISound,
@@ -807,6 +851,9 @@ const MobileListView = ({ hideInboxHandle = false }) => {
   const [listDragGhost, setListDragGhost]             = useState({ x: 0, y: 0 });
   const [listDragTargetAllDay, setListDragTargetAllDay] = useState(false);
   const [allDayExpanded, setAllDayExpanded] = useState(false);
+  // The day's deadlines sit behind a count in the all-day row, as in the
+  // collapsed desktop rows; a tap lays them out in the row.
+  const [deadlinesOpen, setDeadlinesOpen] = useState(false);
 
   const nowRowRef       = useRef(null);
   const inboxPanelTop   = useRef(0);
@@ -831,6 +878,17 @@ const MobileListView = ({ hideInboxHandle = false }) => {
   );
 
   // A repeating project set to one chip a day (SeriesSummaryChip).
+  // Inbox tasks due this day, as DAY's all-day row and MONTH read them: not
+  // completed, and not for a day already past (those are overdue, in the Inbox).
+  const deadlineTasks = useMemo(() =>
+    getDeadlineTasksForDate ? getDeadlineTasksForDate(dateStr) : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dateStr, unscheduledTasks, getDeadlineTasksForDate],
+  );
+  // Another day starts closed, and a count that reaches none closes.
+  useEffect(() => { setDeadlinesOpen(false); }, [dateStr]);
+  useEffect(() => { if (deadlineTasks.length === 0) setDeadlinesOpen(false); }, [deadlineTasks.length]);
+
   const allDaySeries = useMemo(() =>
     getSeriesSummariesForDate?.(selectedDate) || [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1425,6 +1483,12 @@ const MobileListView = ({ hideInboxHandle = false }) => {
     if (Date.now() - lastDragEndMs.current < 400) return;
     toggleComplete(id);
   }, [toggleComplete]);
+  // A deadline task is an Inbox task: completed as one, opened as one.
+  const safeToggleDeadline = useCallback((id) => {
+    if (Date.now() - lastDragEndMs.current < 400) return;
+    toggleComplete(id, true);
+  }, [toggleComplete]);
+  const openDeadline = useCallback((task) => openMobileEditTask(task, true), [openMobileEditTask]);
   const safeToggleRoutine = useCallback((id) => {
     if (Date.now() - lastDragEndMs.current < 400) return;
     toggleRoutineCompletion(id);
@@ -1434,7 +1498,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
   return (
     <div style={{ WebkitUserSelect: 'none', userSelect: 'none' }}>
       {/* ── All-day section ── */}
-      {(allDayItems.length > 0 || allDaySeries.length > 0 || allDayRoutines.length > 0 || listDragItem) && (() => {
+      {(allDayItems.length > 0 || allDaySeries.length > 0 || allDayRoutines.length > 0 || deadlineTasks.length > 0 || listDragItem) && (() => {
         const VISIBLE = 5;
         const allItems = [
           ...allDayItems.map(t => ({ kind: 'task', data: t })),
@@ -1460,9 +1524,37 @@ const MobileListView = ({ hideInboxHandle = false }) => {
                 style={{ marginRight: 2 }}>
                 {t('task.allDay')}
               </span>
-              {allItems.length === 0 && listDragItem && (
+              {allItems.length === 0 && deadlineTasks.length === 0 && listDragItem && (
                 <span className={`text-[10px] ${textSecondary} opacity-50`}>{t('task.dropToAllDay')}</span>
               )}
+              {/* The day's deadlines: a count first, like the collapsed desktop
+                  rows; opened, each one as a pill to tick off or open. They do
+                  not count toward the row's own "+N". */}
+              {deadlineTasks.length > 0 && (
+                <button
+                  type="button"
+                  data-list-deadline-count
+                  aria-expanded={deadlinesOpen}
+                  onClick={() => setDeadlinesOpen(open => !open)}
+                  className={`flex items-center gap-0.5 text-[11px] font-semibold px-2 rounded-full flex-shrink-0
+                    ${darkMode ? 'bg-red-800/60 text-red-200' : 'bg-red-100 text-red-700'}`}
+                  style={{ height: 26 }}
+                >
+                  {t('sched.deadlineCount', { count: deadlineTasks.length })}
+                  {deadlinesOpen ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
+                </button>
+              )}
+              {deadlinesOpen && deadlineTasks.map(task => (
+                <AllDayDeadlinePill
+                  key={`deadline-${task.id}`}
+                  task={task}
+                  accentHex={taskColorToHex(task.color) || '#ef4444'}
+                  textPrimary={textPrimary}
+                  onToggle={safeToggleDeadline}
+                  onOpen={openDeadline}
+                  t={t}
+                />
+              ))}
               {visible.map(({ kind, data }) => {
                 if (kind === 'task') {
                   const draggable = { ...data, _kind: data.imported && !data.isTaskCalendar ? 'calendar-event' : 'task' };
