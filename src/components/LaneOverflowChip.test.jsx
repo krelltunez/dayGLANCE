@@ -44,15 +44,16 @@ const rows = [
 async function mount(overflow, props = {}) {
   let renderer;
   const inst = await i18n();
-  await act(async () => {
-    renderer = create(
-      <I18nextProvider i18n={inst}>
-        <DayPlannerContext.Provider value={{ darkMode: false, cardBg: 'bg-white', borderClass: 'border-gray-200', formatTime: (x) => x, getTaskCalendarStyle: () => ({}) }}>
-          <LaneOverflowChip overflow={overflow} top={120} height={60} {...props} />
-        </DayPlannerContext.Provider>
-      </I18nextProvider>,
-    );
-  });
+  const tree = (o, p) => (
+    <I18nextProvider i18n={inst}>
+      <DayPlannerContext.Provider value={{ darkMode: false, cardBg: 'bg-white', borderClass: 'border-gray-200', formatTime: (x) => x, getTaskCalendarStyle: () => ({}) }}>
+        <LaneOverflowChip overflow={o} top={120} height={60} {...p} />
+      </DayPlannerContext.Provider>
+    </I18nextProvider>
+  );
+  await act(async () => { renderer = create(tree(overflow, props)); });
+  // The same chip drawn again from newer tasks, as a save redraws the column.
+  renderer.redraw = async (o, p = props) => { await act(async () => { renderer.update(tree(o, p)); }); };
   return renderer;
 }
 
@@ -101,6 +102,28 @@ describe('LaneOverflowChip', () => {
     expect(text(listRows(r)[0])).toContain('00:00 – 01:00');
     await press(listRows(r)[0]);
     expect(r.root.find((n) => n.props['data-card-popover'] !== undefined).children).toEqual(['Late shift']);
+  });
+
+  // #2614: the open card is the task as it is now, not as it was when opened,
+  // so a change made from the card (energy, done) shows on it at once.
+  it('the open card follows the task as it changes', async () => {
+    const r = await mount(overflow);
+    await press(chip(r));
+    await press(listRows(r)[0]);
+    const card = () => r.root.find((n) => n.props['data-card-popover'] !== undefined);
+    expect(card().children).toEqual(['Task c']);
+    const renamed = { ...overflow, rows: overflow.rows.map((row) => (row.id === 'c' ? { ...row, title: 'Task c, renamed' } : row)) };
+    await r.redraw(renamed);
+    expect(card().children).toEqual(['Task c, renamed']);
+  });
+
+  it('the open card closes once its task is gone', async () => {
+    const r = await mount(overflow);
+    await press(chip(r));
+    await press(listRows(r)[0]);
+    await r.redraw({ ...overflow, rows: overflow.rows.filter((row) => row.id !== 'c') });
+    expect(r.root.findAll((n) => n.props['data-card-popover'] !== undefined)).toHaveLength(0);
+    expect(listRows(r)).toHaveLength(0);
   });
 
   it('closes on Escape and on a press outside', async () => {
