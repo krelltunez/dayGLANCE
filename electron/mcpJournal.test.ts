@@ -84,6 +84,7 @@ describe('undoGroupKey — the per-task partition', () => {
     expect(undoGroupKey({ kind: 'remove_created_goal', goalId: 't1' })).not.toBe(undoGroupKey({ kind: 'remove_created', taskId: 't1' }));
     // A habit (#2609) is its own group, apart from a task with the same id.
     expect(undoGroupKey({ kind: 'remove_created_habit', habitId: 'h1' })).toBe('habit:h1');
+    expect(undoGroupKey({ kind: 'restore_habit_count', habitId: 'h1', date: '2026-10-04', before: 1, after: 2 })).toBe('habit:h1');
     expect(undoGroupKey({ kind: 'remove_created_habit', habitId: 't1' })).not.toBe(undoGroupKey({ kind: 'remove_created', taskId: 't1' }));
     // A description written into a linked note groups with its entity.
     expect(undoGroupKey({ kind: 'restore_note_description', entityKind: 'goal', entityId: 'g1', path: 'Goals/Home.md', before: '' })).toBe('goal:g1');

@@ -41,7 +41,7 @@ import { deterministicTaskIdFromSeed } from './mcpIdempotency.js';
 import { planCreateTask } from './mcpCreateArgs.js';
 import { planUpdateTask } from './mcpUpdateArgs.js';
 import { planUpdateRecurringTask } from './mcpRecurringArgs.js';
-import { planCreateHabit, MAX_HABIT_TARGET } from './mcpHabitArgs.js';
+import { planCreateHabit, planLogHabit, MAX_HABIT_TARGET, MAX_HABIT_COUNT } from './mcpHabitArgs.js';
 import { HABIT_ICON_NAMES, HABIT_COLOR_NAMES, MAX_ACTIVE_HABITS } from '@glance-apps/dayglance-mcp';
 import {
   planCreateGoal, planUpdateGoal, planCreateProject, planUpdateProject, planAddSubtask, planUpdateSubtask,
@@ -295,7 +295,8 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
         'Create a new dayGLANCE task. Without start: an unscheduled task, in the inbox or in a project via ' +
         'project_id (either may carry priority and deadline). With start: a scheduled task placed directly onto ' +
         'the calendar in one call, with no separate scheduling step. With start and repeat: a repeating series, ' +
-        'returned as the series, its first occurrence and its next dates. Returns the created task or block.' +
+        'returned as the series, its first occurrence and its next dates. energy ("effort" or "restore") sets how ' +
+        'it counts in the day\'s effort/restore balance, on any shape. Returns the created task or block.' +
         ID_MAY_CHANGE + ROUTINE_TIME_IS_OCCUPIED,
       inputSchema: createTaskSchema,
     },
@@ -350,7 +351,8 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
         'Edit fields of an existing dayGLANCE task: inbox, project, or scheduled. An absent argument leaves that field ' +
         'alone. A present argument sets it. A field named in clear_fields is removed. Fields are never cleared ' +
         'by passing null or empty values; clearing is only ever the explicit clear_fields list. ' +
-        'project_id moves the task into a project ("project" in clear_fields detaches it); date, time, duration, and ' +
+        'project_id moves the task into a project ("project" in clear_fields detaches it). energy sets "effort" or ' +
+        '"restore" ("energy" in clear_fields lets the title decide again). Date, time, duration, and ' +
         'completion have their own tools (schedule_task, move_block, resize_block, set_task_completion), and subtasks ' +
         'have dayglance_add_subtask and dayglance_update_subtask. Returns the resulting task or block.' +
         OLD_ID_STILL_WORKS + CANNOT_MODIFY_NATIVE,
@@ -791,6 +793,47 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
           ? deterministicTaskIdFromSeed(makeStoreKey(deps.token(), 'create_habit', idempotency_key as string))
           : randomUUID();
         const r = await deps.bridge.request('create_habit', { habitId, ...planned.plan, transitionId });
+        return fromRenderer(r, { timezone: deps.timeZone() }, capture);
+      });
+    },
+  );
+
+  // One day's count of a habit: what a tap on its ring does, or the past-day
+  // popup's stepper. The renderer applies it through the hook's own setter, so
+  // the dashboard, the All Day bar's bubbles and sync see a tap. delta and
+  // count are plain numbers here, so a fraction or a zero delta is answered by
+  // planLogHabit with what is accepted rather than by the SDK's schema error.
+  server.registerTool(
+    'dayglance_log_habit',
+    {
+      description:
+        "Log a habit's count for a day, as tapping its ring in dayGLANCE does: delta adds to the count (1 for one " +
+        'more glass, -1 to take one back) and count sets the day\'s total; pass exactly one. The count never goes ' +
+        'below 0. habit_id comes from dayglance_list_habits. date defaults to today; a past day back to the day ' +
+        'the habit was created can be logged (the app edits missed days too), a future day cannot. Refused: an ' +
+        'archived habit, a day of the week the habit is not set for (its days_of_week), and a habit whose source ' +
+        'is health_kit or health_connect: the phone counts those and the next health sync rewrites the count, so ' +
+        'dayGLANCE takes no hand count for them, in the app or here. Returns the habit as dayglance_list_habits ' +
+        'reports it for that date (count, scheduled, met), previous_count, changed (false when the count was ' +
+        'already that), and habits_enabled: when false, Habits is turned off in dayGLANCE Settings and the ' +
+        'tracker is hidden; tell the user. Undo puts the previous count back, unless the count changed since.',
+      inputSchema: z.object({
+        habit_id: z.string().describe('The habit\'s id, from dayglance_list_habits. Required.'),
+        date: z.string().optional().describe(
+          'The day, strict YYYY-MM-DD in local time. Default today. Not after today, not before the habit was created.'),
+        delta: z.number().optional().describe(
+          "A whole number to add to the day's count, other than 0: negative takes away (to no lower than 0). Not with count."),
+        count: z.number().optional().describe(
+          `The day's total, a whole number from 0 to ${MAX_HABIT_COUNT}. Not with delta.`),
+        idempotency_key: IDEMPOTENCY_ARG,
+      }),
+    },
+    async (args: Record<string, unknown>) => {
+      const idempotency_key = args['idempotency_key'];
+      return write('log_habit', idempotency_key, async (transitionId, capture) => {
+        const planned = planLogHabit(args, localDateOf(deps.now(), deps.timeZone()));
+        if (!planned.ok) return toolError(planned.code, planned.message);
+        const r = await deps.bridge.request('log_habit', { ...planned.plan, transitionId });
         return fromRenderer(r, { timezone: deps.timeZone() }, capture);
       });
     },

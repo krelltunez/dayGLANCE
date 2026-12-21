@@ -178,6 +178,8 @@ export function describeUndoOp(op: UndoOp, timeZone: string): JournalDescription
       return { ids: { project_id: String(op.projectId) }, changes: fieldChanges(PROJECT_FIELDS, op.before, op.absentBefore) };
     case 'remove_created_habit':
       return { ids: { habit_id: String(op.habitId) } };
+    case 'restore_habit_count':
+      return { ids: { habit_id: String(op.habitId) }, changes: [{ field: 'count', before: op.before }] };
     case 'restore_note_description': {
       // The description went into the linked note; the record half of the
       // same call, when it had one, rides along as `fields`.

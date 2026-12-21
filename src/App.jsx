@@ -6405,6 +6405,9 @@ const DayPlanner = () => {
     // goes through the hook's delete, which writes the sync tombstone.
     setHabits,
     deleteHabit,
+    // A logged count (dayglance_log_habit) goes through the setter the
+    // past-day popup uses, which stamps the day for sync's merge.
+    setHabitCountOn,
   }, {
     // A linked goal's or project's description lives in its Obsidian note
     // (2026-10-04): the MCP reads and writes it through the planner's own

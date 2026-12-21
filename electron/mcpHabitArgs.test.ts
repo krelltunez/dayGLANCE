@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planCreateHabit, MAX_HABIT_TARGET, MAX_HABIT_NAME, MAX_HABIT_UNIT } from './mcpHabitArgs.js';
+import { planCreateHabit, planLogHabit, MAX_HABIT_TARGET, MAX_HABIT_NAME, MAX_HABIT_UNIT, MAX_HABIT_COUNT } from './mcpHabitArgs.js';
 
 // dayglance_create_habit's argument rules (#2609): the habit as the editor
 // saves it, and every wrong value answered with what is accepted.
@@ -53,5 +53,51 @@ describe('planCreateHabit', () => {
   it('unit: a string, bounded', () => {
     expect(message({ name: 'R', target: 1, unit: 3 })).toMatch(/^unit must be a string/);
     expect(message({ name: 'R', target: 1, unit: 'x'.repeat(MAX_HABIT_UNIT + 1) })).toMatch(/at most 40/);
+  });
+});
+
+// dayglance_log_habit's argument rules: which habit, which day, and exactly
+// one of a change or a total.
+describe('planLogHabit', () => {
+  const TODAY = '2026-10-04';
+  const log = (args: Record<string, unknown>) => planLogHabit(args, TODAY);
+  const refusal = (args: Record<string, unknown>) => {
+    const r = log(args);
+    if (r.ok) throw new Error('expected a rejection');
+    expect(r.code).toBe('validation');
+    return r.message;
+  };
+
+  it('defaults the date to today and passes a delta or a count through', () => {
+    expect(log({ habit_id: 'h1', delta: 1 })).toEqual({ ok: true, plan: { habitId: 'h1', date: TODAY, delta: 1 } });
+    expect(log({ habit_id: 'h1', delta: -2, date: '2026-09-30' })).toEqual({ ok: true, plan: { habitId: 'h1', date: '2026-09-30', delta: -2 } });
+    expect(log({ habit_id: 'h1', count: 0 })).toEqual({ ok: true, plan: { habitId: 'h1', date: TODAY, count: 0 } });
+    expect(log({ habit_id: 'h1', count: MAX_HABIT_COUNT, date: TODAY })).toMatchObject({ ok: true });
+  });
+
+  it('wants a habit id', () => {
+    expect(refusal({ delta: 1 })).toMatch(/habit_id/);
+    expect(refusal({ habit_id: '  ', delta: 1 })).toMatch(/habit_id/);
+  });
+
+  it('takes a strict past or present date, never a future one', () => {
+    expect(refusal({ habit_id: 'h1', delta: 1, date: '2026-10-05' })).toMatch(/after today \(2026-10-04\)/);
+    expect(refusal({ habit_id: 'h1', delta: 1, date: '2026-10-4' })).toMatch(/strict YYYY-MM-DD/);
+    expect(refusal({ habit_id: 'h1', delta: 1, date: '2026-02-30' })).toMatch(/strict YYYY-MM-DD/);
+  });
+
+  it('wants exactly one of delta and count', () => {
+    expect(refusal({ habit_id: 'h1' })).toMatch(/exactly one of delta .* or count/);
+    expect(refusal({ habit_id: 'h1', delta: 1, count: 3 })).toMatch(/exactly one of delta .* or count/);
+  });
+
+  it('a delta is a whole number other than 0; a count a whole number from 0', () => {
+    expect(refusal({ habit_id: 'h1', delta: 0 })).toMatch(/other than 0/);
+    expect(refusal({ habit_id: 'h1', delta: 1.5 })).toMatch(/whole number/);
+    expect(refusal({ habit_id: 'h1', delta: MAX_HABIT_COUNT + 1 })).toMatch(/whole number/);
+    expect(refusal({ habit_id: 'h1', delta: '1' })).toMatch(/whole number/);
+    expect(refusal({ habit_id: 'h1', count: -1 })).toMatch(/from 0 to/);
+    expect(refusal({ habit_id: 'h1', count: 2.5 })).toMatch(/from 0 to/);
+    expect(refusal({ habit_id: 'h1', count: MAX_HABIT_COUNT + 1 })).toMatch(/from 0 to/);
   });
 });
