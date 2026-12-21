@@ -1343,7 +1343,10 @@
     "limit": "Limite",
     "activeDays": "Dias ativos",
     "noHabitsYet": "Ainda sem hábitos",
-    "addHabitHint": "Adicione um hábito para começar a monitorizar"
+    "addHabitHint": "Adicione um hábito para começar a monitorizar",
+    "pastDayHint": "Toque em um anel para somar um. Use − e + para corrigir a contagem.",
+    "increaseCount": "Mais um: {{name}}",
+    "decreaseCount": "Menos um: {{name}}"
   },
   "focus": {
     "title": "Modo Foco",
@@ -1997,7 +2000,6 @@
     "completionRate": "Taxa de conclusão",
     "refocusTimeline": "Recentrar agenda",
     "rescheduleIncompleteTasks": "Reagendar tarefas incompletas",
-    "habitSummary": "Resumo de hábitos",
     "helpFeedback": "Ajuda e feedback",
     "documentation": "Documentação",
     "contactIssues": "Contato e problemas",

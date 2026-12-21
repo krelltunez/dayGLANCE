@@ -6,6 +6,7 @@ import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { dateToString, formatShortDate } from '../utils/taskUtils.js';
 import { MiniHabitRing } from './HabitRing.jsx';
+import { habitsForDay, showsPastHabitRings } from '../utils/habitDays.js';
 
 // The day header every view shares: the date, the daily-note and focus-log
 // buttons, past-day habit rings, and a tap that starts a new all-day task on
@@ -53,19 +54,21 @@ export function DayHeaderActions({ dateStr, size = 14, className = '' }) {
   );
 }
 
-/** A past day's habit rings, when habits are on and that day has a log. Nothing for today or the future. */
+/**
+ * A past day's habit rings, when habits are on: on a day with a log, and on
+ * yesterday even without one, so a habit missed at midnight can be filled in
+ * (#2608). A tap opens the day's habits to change. Nothing for today or the future.
+ */
 export function DayHabitRings({ dateStr }) {
   const { darkMode } = useDayPlannerCtx();
   const { habitsEnabled, habitLogs, activeHabits, setHabitDayPopup } = useFeaturesCtx();
-  const todayStr = dateToString(new Date());
-  if (!habitsEnabled || dateStr >= todayStr || !habitLogs?.[dateStr] || !activeHabits?.length) return null;
-  const weekday = new Date(`${dateStr}T12:00:00`).getDay();
-  const habits = activeHabits.filter((h) => (h.scheduledDays ?? [0, 1, 2, 3, 4, 5, 6]).includes(weekday)).slice(0, 6);
+  if (!habitsEnabled || !activeHabits?.length || !showsPastHabitRings(dateStr, habitLogs)) return null;
+  const habits = habitsForDay(activeHabits, dateStr).slice(0, 6);
   if (habits.length === 0) return null;
   return (
     <div data-day-habit-rings className="flex items-center justify-center gap-0.5 mt-0.5 cursor-pointer" onClick={(e) => { e.stopPropagation(); setHabitDayPopup?.(dateStr); }}>
       {habits.map((habit) => (
-        <MiniHabitRing key={habit.id} habit={habit} count={habitLogs[dateStr]?.[habit.id] || 0} darkMode={darkMode} />
+        <MiniHabitRing key={habit.id} habit={habit} count={habitLogs?.[dateStr]?.[habit.id] || 0} darkMode={darkMode} />
       ))}
     </div>
   );

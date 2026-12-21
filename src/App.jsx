@@ -101,7 +101,7 @@ import { FRAME_COLORS } from './constants/frames.js';
 import { getOccurrencesInRange, getRecurrencePresets } from './utils/recurrenceEngine.js';
 import { getPartialTag, getFilteredTags, applyTagCompletion, getPartialDate, getPartialTime, getPartialDeadline, getPartialPriority, getPartialDuration, getDateCandidates, parseFlexibleDate, getTimeCandidates, parseFlexibleTime, completeShortcutText, cleanTitle, removeFromTitle } from './utils/suggestionParser.js';
 import ClockTimePicker from './components/ClockTimePicker.jsx';
-import { HabitRing, MiniHabitRing } from './components/HabitRing.jsx';
+import HabitDayPopup from './components/HabitDayPopup.jsx';
 import FrameEditor from './components/FrameEditor.jsx';
 import QuickAddFrameForm from './components/QuickAddFrameForm.jsx';
 import { clearTimelineSelection } from './hooks/useTimelineSelection.js';
@@ -311,9 +311,6 @@ import { markMilestone } from './utils/perfTrace.js';
 // Routes a WebDAV HTTP request through the native Android HTTP bridge when
 // running inside the app (no CORS, no proxy server needed), or through the
 
-
-// HabitRing — SVG circular progress ring component
-// autoSynced: true when the count comes from Health Connect — disables tap interactions
 
 // 12/24hr-aware time picker used inside FrameEditor
 const TimePicker = ({ value, onChange, use24HourClock, borderClass, darkMode }) => {
@@ -1292,6 +1289,7 @@ const DayPlanner = () => {
     getTodayHabitCount,
     incrementHabit,
     setHabitCount,
+    setHabitCountOn,
     addHabit,
     updateHabit,
     archiveHabit,
@@ -2356,15 +2354,6 @@ const DayPlanner = () => {
       document.removeEventListener('touchstart', handleClickOutside);
     };
   }, [expandedTaskMenu, showColorPicker, showDeadlinePicker, expandedNotesTaskId, routineDurationEditId, setRoutineDurationEditId]);
-
-
-  // Close habit day popup on ESC
-  useEffect(() => {
-    if (!habitDayPopup) return;
-    const handleKeyDown = (e) => { if (e.key === 'Escape') { e.preventDefault(); setHabitDayPopup(null); } };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [habitDayPopup, setHabitDayPopup]);
 
   // Close notes panel on ESC
   useEffect(() => {
@@ -7949,7 +7938,7 @@ const DayPlanner = () => {
     toggleRoutineChipSelection, handleRoutinesDone,
 
     // ── Functions – habits ────────────────────────────────────────────────────
-    getTodayHabitCount, incrementHabit, setHabitCount,
+    getTodayHabitCount, incrementHabit, setHabitCount, setHabitCountOn,
     addHabit, updateHabit, archiveHabit, deleteHabit, reorderHabits,
     addStepsHabit, addSleepHabit, healthPerms,
 
@@ -8798,38 +8787,8 @@ const DayPlanner = () => {
         </div>
       )}
 
-      {/* Prior-day habit summary popup */}
-      {habitDayPopup && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setHabitDayPopup(null)}>
-          <div className={`${cardBg} rounded-xl shadow-2xl border ${borderClass} max-w-sm w-full p-5`} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <div className={`font-semibold ${textPrimary}`}>
-                  {formatLocalizedDate(new Date(habitDayPopup + 'T12:00:00'), { weekday: 'long', month: 'long', day: 'numeric' })}
-                </div>
-                <div className={`text-xs ${textSecondary} mt-0.5`}>{t('app.habitSummary')}</div>
-              </div>
-              <button onClick={() => setHabitDayPopup(null)} className={`${textSecondary} hover:${textPrimary} transition-colors`}><X size={18} /></button>
-            </div>
-            <div className="flex flex-wrap gap-3 justify-center">
-              {activeHabits.filter(h => (h.scheduledDays ?? [0,1,2,3,4,5,6]).includes(new Date(habitDayPopup + 'T12:00:00').getDay())).map(habit => (
-                <div key={habit.id} className="flex flex-col items-center gap-1">
-                  <div className="pointer-events-none">
-                    <HabitRing
-                      size={44}
-                      habit={habit}
-                      count={habitLogs[habitDayPopup]?.[habit.id] || 0}
-                      darkMode={darkMode}
-                      autoSynced={false}
-                    />
-                  </div>
-                  <span className={`text-[10px] text-center max-w-[52px] truncate ${textSecondary}`}>{habit.name}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* A past day's habits: see and change its counts (#2608) */}
+      <HabitDayPopup />
 
       {/* Habit Management Modal */}
       {showHabitModal && <HabitModal />}

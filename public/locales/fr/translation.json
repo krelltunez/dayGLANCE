@@ -1343,7 +1343,10 @@
     "limit": "Limite",
     "activeDays": "Jours actifs",
     "noHabitsYet": "Aucune habitude pour l'instant",
-    "addHabitHint": "Ajoutez une habitude pour commencer le suivi"
+    "addHabitHint": "Ajoutez une habitude pour commencer le suivi",
+    "pastDayHint": "Touchez un anneau pour en ajouter un. Utilisez − et + pour corriger le nombre.",
+    "increaseCount": "Un de plus : {{name}}",
+    "decreaseCount": "Un de moins : {{name}}"
   },
   "focus": {
     "title": "Mode Focus",
@@ -1997,7 +2000,6 @@
     "completionRate": "Taux de complétion",
     "refocusTimeline": "Recentrer l'agenda",
     "rescheduleIncompleteTasks": "Replanifier les tâches incomplètes",
-    "habitSummary": "Résumé des habitudes",
     "helpFeedback": "Aide & Retours",
     "documentation": "Documentation",
     "contactIssues": "Contact & Problèmes",

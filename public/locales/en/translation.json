@@ -1343,7 +1343,10 @@
     "limit": "Limit",
     "activeDays": "Active days",
     "noHabitsYet": "No habits yet",
-    "addHabitHint": "Add a habit to start tracking"
+    "addHabitHint": "Add a habit to start tracking",
+    "pastDayHint": "Tap a ring to add one. Use − and + to correct a count.",
+    "increaseCount": "One more: {{name}}",
+    "decreaseCount": "One less: {{name}}"
   },
   "focus": {
     "title": "Focus Mode",
@@ -1997,7 +2000,6 @@
     "completionRate": "Completion rate",
     "refocusTimeline": "Refocus timeline",
     "rescheduleIncompleteTasks": "Reschedule Incomplete Tasks",
-    "habitSummary": "Habit summary",
     "helpFeedback": "Help & Feedback",
     "documentation": "Documentation",
     "contactIssues": "Contact & Issues",
