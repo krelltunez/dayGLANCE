@@ -46,7 +46,7 @@ import {
   applyCreateGoal, applyUpdateGoal, applyCreateProject, applyUpdateProject,
   applyGoalProjectUndoOps, GOAL_PROJECT_UNDO_KINDS,
 } from './goalProjectMutations.js';
-import { toBlock, inboxItem, goalItem, projectItem, recurrenceToWire } from '@glance-apps/dayglance-mcp/model';
+import { toBlock, inboxItem, goalItem, projectItem, recurrenceToWire, wireEnergy } from '@glance-apps/dayglance-mcp/model';
 import { resolveRetirement } from './retiredTaskIds.js';
 import { recurringTaskInstance } from './expandRecurringTasks.js';
 import { getOccurrencesInRange } from './recurrenceEngine.js';
@@ -490,6 +490,8 @@ function seriesEntity(template, { from } = {}) {
       start_date: start ?? null,
       ...(template.projectId ? { project_id: template.projectId } : {}),
       ...(template.notes ? { notes: template.notes } : {}),
+      // The series' energy (#2613): every occurrence counts the same.
+      ...wireEnergy(template),
     },
     next_occurrences: dates,
   };

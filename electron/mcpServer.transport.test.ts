@@ -727,6 +727,97 @@ describe('repeating tasks over the wire (#2066)', () => {
     }));
 });
 
+// #2613: a task's energy, set on create and update, cleared by name, and
+// reported on every block with where it came from. The writes are checked at
+// the edge (a wrong value, an occurrence-scoped series field) before the
+// bridge is asked; the reads go through the real read model.
+describe('task energy over the wire (#2613)', () => {
+  const energyScript: Script = {
+    ...okScript,
+    update_task: (p) => ({ ok: true, data: { task: { id: (p as { taskId: string }).taskId } }, undo: { summary: 'Edited “Walk” (energy)', op: { kind: 'restore_task_fields', taskId: 't1', before: {} } } }),
+    update_recurring_task: () => ({ ok: true, data: { scope: 'series' }, undo: { summary: 'Edited repeating “Standup” (series: energy)', op: { kind: 'restore_series_fields', templateId: 's1', before: {} } } }),
+  };
+  const withWrites = async (fn: (client: Awaited<ReturnType<Harness['connect']>>, calls: Call[]) => Promise<void>) => {
+    const bridge = fakeBridge(energyScript);
+    const h = await start({ writeDeps: writeDeps(bridge.bridge) });
+    try {
+      await fn(await h.connect(), bridge.calls);
+    } finally {
+      await h.close();
+    }
+  };
+
+  it('create_task and update_task carry it to the bridge; clear_fields names it; a wrong value never reaches it', () =>
+    withWrites(async (client, calls) => {
+      const created = await client.callTool({ name: 'dayglance_create_task', arguments: { title: 'Walk', start: '2026-10-05 12:00', energy: 'restore' } });
+      expect(created.isError).toBeFalsy();
+      expect(calls[0]).toMatchObject({ method: 'create_task', params: { title: 'Walk', energy: 'restore' } });
+
+      const set = await client.callTool({ name: 'dayglance_update_task', arguments: { task_id: 't1', energy: 'effort' } });
+      expect(set.isError).toBeFalsy();
+      expect(calls[1]).toMatchObject({ method: 'update_task', params: { taskId: 't1', set: { energy: 'effort' }, clear: [] } });
+
+      const cleared = await client.callTool({ name: 'dayglance_update_task', arguments: { task_id: 't1', clear_fields: ['energy'] } });
+      expect(cleared.isError).toBeFalsy();
+      expect(calls[2]).toMatchObject({ method: 'update_task', params: { taskId: 't1', set: {}, clear: ['energy'] } });
+
+      // A plain string in the schema, so the planner's message reaches the client.
+      const bad = await client.callTool({ name: 'dayglance_update_task', arguments: { task_id: 't1', energy: 'high' } });
+      expect(body(bad)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/energy must be "effort"/) } });
+      const occurrence = await client.callTool({ name: 'dayglance_update_recurring_task', arguments: {
+        task_id: 'recurring-s1-2026-10-07', scope: 'occurrence', energy: 'restore',
+      } });
+      expect(body(occurrence)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/^energy belongs to the whole series by design/) } });
+      expect(calls).toHaveLength(3);
+
+      const series = await client.callTool({ name: 'dayglance_update_recurring_task', arguments: {
+        task_id: 'recurring-s1-2026-10-07', scope: 'series', energy: 'restore',
+      } });
+      expect(series.isError).toBeFalsy();
+      expect(calls[3]).toMatchObject({ method: 'update_recurring_task', params: { scope: 'series', set: { energy: 'restore' } } });
+    }));
+
+  it('the write tools take it, and say what it means and how to clear it', () =>
+    withWrites(async (client) => {
+      const tools = (await client.listTools()).tools;
+      for (const name of ['dayglance_create_task', 'dayglance_update_task', 'dayglance_update_recurring_task']) {
+        const field = JSON.stringify(tools.find((t) => t.name === name)!.inputSchema.properties!.energy);
+        expect(field, name).toMatch(/\\"effort\\".*\\"restore\\"/);
+        expect(field, name).toContain('energy_source');
+      }
+      for (const name of ['dayglance_update_task', 'dayglance_update_recurring_task']) {
+        expect(JSON.stringify(tools.find((t) => t.name === name)!.inputSchema.properties!.clear_fields), name).toContain('\\"energy\\"');
+      }
+    }));
+
+  it('get_today: every block says its energy and where it came from; the read tools and the reference say what they mean', async () => {
+    const state = buildMcpReadState({
+      tasks: [
+        { id: 'set', title: 'Write the report', date: TODAY, startTime: '09:00', duration: 60, completed: true, isAllDay: false, energy: 'restore' },
+        { id: 'title', title: 'Lunch', date: TODAY, startTime: '12:00', duration: 45, completed: false, isAllDay: false },
+        { id: 'plain', title: 'Call the bank', date: TODAY, startTime: '14:00', duration: 30, completed: false, isAllDay: false },
+      ],
+    }, { now: NOW, timeZone: TZ });
+    const bridge = fakeBridge({ get_day: (params) => handleMcpRequest(state, { method: 'get_day', params }) as RendererResult });
+    const h = await start({ readDeps: readDeps(bridge.bridge) });
+    try {
+      const client = await h.connect();
+      const data = body(await client.callTool({ name: 'dayglance_get_today', arguments: {} })) as { blocks: Array<Record<string, unknown>> };
+      const byId = Object.fromEntries(data.blocks.map((b) => [b.id, b]));
+      expect(byId.set).toMatchObject({ energy: 'restore', energy_source: 'set', completed: true });
+      expect(byId.title).toMatchObject({ energy: 'restore', energy_source: 'title' });
+      expect(byId.plain).toMatchObject({ energy: 'effort', energy_source: 'default' });
+      const tools = (await client.listTools()).tools;
+      for (const name of ['dayglance_get_today', 'dayglance_get_day', 'dayglance_list_unscheduled_tasks', 'dayglance_list_project_tasks']) {
+        expect(tools.find((t) => t.name === name)!.description, name).toContain('energy_source');
+      }
+      expect(reference).toContain('`energy_source`');
+    } finally {
+      await h.close();
+    }
+  });
+});
+
 // #2278: a task that runs past midnight is the previous date's; the next
 // date's get_day carries the part after midnight as a block marked
 // continues_from, and the frames there are net of it. The renderer here

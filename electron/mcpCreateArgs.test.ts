@@ -184,3 +184,23 @@ describe('planCreateTask — by-design rejections (copy must say design, not uns
     expect(plan({ title: 'T', project_id: 'p1', start: '2026-08-14 09:00' }).ok).toBe(true);
   });
 });
+
+// #2613: an energy on any create shape, refused when it is not one of the two.
+describe('planCreateTask — energy', () => {
+  it('rides the inbox, scheduled and series shapes alike', () => {
+    expect(plan({ title: 'Walk', energy: 'restore' })).toEqual({ ok: true, plan: { title: 'Walk', energy: 'restore' } });
+    expect(plan({ title: 'Lunch meeting', start: '2026-12-21 12:00', energy: 'effort' })).toMatchObject({ ok: true, plan: { energy: 'effort', schedule: { date: '2026-12-21' } } });
+    expect(plan({ title: 'Yoga', start: '2026-12-21 07:00', repeat: { frequency: 'daily' }, energy: 'restore' })).toMatchObject({ ok: true, plan: { energy: 'restore', recurrence: { startDate: '2026-12-21' } } });
+  });
+
+  it('left out, stays out of the plan, so the project default or the title decides', () => {
+    const r = plan({ title: 'Walk' });
+    expect(r.ok && 'energy' in r.plan).toBe(false);
+  });
+
+  it('rejects any other value before anything is written', () => {
+    const r = plan({ title: 'Walk', energy: 'low' });
+    expect(r).toMatchObject({ ok: false, code: 'validation' });
+    expect((r as { message: string }).message).toMatch(/energy must be "effort".*or "restore"/);
+  });
+});

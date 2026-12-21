@@ -31,6 +31,7 @@ import {
   shiftDateStr,
   sortProjectInbox,
   TASK_SORT_DEADLINE,
+  blockEnergySource,
 } from '@glance-apps/agenda-core';
 import { buildFrames } from './frames.js';
 import { expandRecurringForDate, rowsForDate } from './dayRows.js';
@@ -90,6 +91,19 @@ export function wireLink(t) {
 }
 
 /**
+ * The energy in effect and where it came from (#2613), as the app's card
+ * marks it and its summary strip counts it (agenda-core energy.js):
+ * `energy` 'effort' or 'restore'; `energy_source` 'set' (the user's or a
+ * write's own value, or the project's New task default), 'title' (a restore
+ * word or phrase in the title) or 'default' (effort, the fallback). Only
+ * 'set' is stored on the task; a write's clear_fields "energy" removes it.
+ */
+export function wireEnergy(task) {
+  const { energy, source } = blockEnergySource(task);
+  return { energy, energy_source: source };
+}
+
+/**
  * Inbox-item wire shape, shared by the inbox read and the write responses.
  * `timeZone` (an IANA name) is the zone created_at and completed_at are
  * reported in; omitted, they are on this machine's clock, as the app reports
@@ -117,6 +131,8 @@ export function inboxItem(t, { timeZone } = {}) {
   // The duration scheduling will default to (applyScheduleTask), so a reader
   // can plan a slot before it schedules.
   if (typeof t.duration === 'number') item.duration_minutes = t.duration;
+  // The energy it will count as once scheduled (wireEnergy).
+  Object.assign(item, wireEnergy(t));
   if (t.assignedUserSyncIds?.length) item.assignee_id = t.assignedUserSyncIds[0];
   const link = wireLink(t);
   if (link) item.link = link;
@@ -153,7 +169,8 @@ export function buildBucketList(state) {
       items: unscheduledTasks
         .filter((t) => t && t.bucketId === id && !t.archived && isVisibleForUser(t))
         .map((t) => {
-          const { priority: _p, deadline: _d, ...item } = inboxItem(t, { timeZone: state.timeZone });
+          // Nor an energy: a Bucket List idea is not a block yet (#2613).
+          const { priority: _p, deadline: _d, energy: _e, energy_source: _es, ...item } = inboxItem(t, { timeZone: state.timeZone });
           return { ...item, bucket_id: id };
         }),
     })),
@@ -198,6 +215,10 @@ export function toBlock(task, { timeZone } = {}) {
     all_day: !!task.isAllDay,
     completed: !!task.completed,
   };
+  // Its energy (wireEnergy, #2613). On every block, as the app derives one for
+  // every block; the summary strip counts the timed ones. Only a task's and a
+  // series' can be set: an event's comes from its title.
+  Object.assign(block, wireEnergy(task));
   // Its planned end, which may be on the next date (blockEnd.js, #2429).
   Object.assign(block, blockEnd(block));
   if (task.projectId) block.project_id = task.projectId;

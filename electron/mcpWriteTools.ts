@@ -233,6 +233,14 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
   const IDEMPOTENCY_ARG = z.string().optional()
     .describe('Optional retry token, 1-128 chars of [A-Za-z0-9_.:-]. Replaying the same key returns the first result without repeating the write.');
 
+  // The energy override (#2613), on every task write. A string rather than an
+  // enum so a wrong value reaches mcpEnergyArg.ts's message, not the SDK's.
+  const ENERGY_ARG_TEXT =
+    '"effort" (output: work, meetings, errands) or "restore" (input: meals, movement, rest): how the block counts ' +
+    'in the day\'s effort/restore balance. Without one the title decides (restore on words like lunch, walk, nap, ' +
+    'gym, #health), else effort; blocks report the value in effect as energy and its origin as energy_source ' +
+    '("set", "title" or "default").';
+
   // assignee_id EXISTS in the schema only while multi-user mode is on —
   // evaluated here, at registration time, which is per request (the §3.7
   // per-request factory), so toggling multi-user in Settings changes the
@@ -266,6 +274,8 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
     // Permissive on purpose (CLAUDE.md, MCP transport suite): parseRepeat
     // answers an `interval` or an unsupported frequency with the by-design
     // message, which a strict schema would replace with the SDK's own text.
+    energy: z.string().optional().describe(
+      `${ENERGY_ARG_TEXT} Any shape: inbox, scheduled or repeating. Overrides the project's New task default.`),
     repeat: z.unknown().optional().describe(
       'With start: make this a repeating task. An object: {"frequency": "daily" | "weekly" | "biweekly" | ' +
       '"monthly" | "yearly", "days_of_week": ["mon","wed"] (weekly/biweekly; default start\'s weekday), ' +
@@ -321,9 +331,12 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
     project_id: z.string().optional().describe(
       'Move the task into a project by its id (see dayglance_get_goal_progress). To detach it from its project, name "project" in clear_fields. ' +
       'A completed or archived project takes no new tasks.'),
+    energy: z.string().optional().describe(
+      `${ENERGY_ARG_TEXT} Scheduled or unscheduled, open or completed: setting it changes nothing else. ` +
+      'To let the title decide again, name "energy" in clear_fields.'),
     clear_fields: z.array(z.string()).optional().describe(
       'Field names to REMOVE from the task. Accepts only fields that can meaningfully be empty: ' +
-      `"notes", "deadline", "project"${multiUser ? ', "assignee"' : ''}. ` +
+      `"notes", "deadline", "project", "energy"${multiUser ? ', "assignee"' : ''}. ` +
       'Naming a required field like title, or any other field, is a validation error.'),
     idempotency_key: IDEMPOTENCY_ARG,
   });
@@ -369,12 +382,14 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
     repeat: z.unknown().optional().describe(
       'Series only: replace the whole pattern, its end included, in the dayglance_create_task repeat shape. ' +
       'The series start never moves earlier.'),
+    energy: z.string().optional().describe(
+      `Series only: ${ENERGY_ARG_TEXT} The app keeps one energy for every occurrence.`),
     ...(multiUser ? {
       assignee_id: z.string().optional().describe(
         'Reassign by user id from dayglance_list_users. Never guess from a name.'),
     } : {}),
     clear_fields: z.array(z.string()).optional().describe(
-      `Field names to REMOVE: "notes", "project" (series only)${multiUser ? ', "assignee"' : ''}.`),
+      `Field names to REMOVE: "notes", "project", "energy" (series only)${multiUser ? ', "assignee"' : ''}.`),
     idempotency_key: IDEMPOTENCY_ARG,
   });
 
@@ -383,7 +398,7 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
     {
       description:
         'Edit a repeating dayGLANCE task, for one occurrence or the whole series. Title, time, duration, all-day ' +
-        'and assignee can change for either scope; notes, project and the repeat pattern belong to the series. ' +
+        'and assignee can change for either scope; notes, project, energy and the repeat pattern belong to the series. ' +
         'Completing an occurrence is dayglance_set_task_completion. Returns the series, the edited occurrence ' +
         'and the next dates.' + ROUTINE_TIME_IS_OCCUPIED,
       inputSchema: updateRecurringSchema,

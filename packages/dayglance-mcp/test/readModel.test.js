@@ -197,6 +197,7 @@ describe('buildUnscheduledItems', () => {
     expect(items).toEqual([{
       id: 'u1', type: 'task', title: 'Buy milk', priority: 2,
       completed: false, created_at: null, completed_at: null, deadline: '2026-08-20', notes: 'oat',
+      energy: 'effort', energy_source: 'default',
     }]);
   });
 

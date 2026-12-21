@@ -41,7 +41,7 @@ describe('a new task in a project with an energy default', () => {
     const { actions, stored } = build({ ...draft(), projectId: 'p-calm' });
     actions.addTask(false);
     expect(stored().energy).toBe('restore');
-    expect(blockEnergySource(stored())).toEqual({ energy: 'restore', setByUser: true });
+    expect(blockEnergySource(stored())).toEqual({ energy: 'restore', setByUser: true, source: 'set' });
   });
 
   it('to the Inbox, and as a series', () => {
