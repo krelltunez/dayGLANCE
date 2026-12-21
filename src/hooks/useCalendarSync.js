@@ -14,6 +14,7 @@ import { CALENDAR_PROJECTION_WINDOW_DAYS } from '../utils/obsidianCalendarProjec
 import { absorbCalendarWindow, readCalendarProjectionCache, writeCalendarProjectionCache } from '../utils/calendarProjectionCache.js';
 import { buildCalendarProxyUrl } from '../utils/calendarProxyUrl.js';
 import { applyTaskCompletionToIcs } from '../utils/caldavTaskCompletion.js';
+import { isSyncedTaskCalendarItem, taskCalendarRemoval } from '../utils/taskCalendarItems.js';
 
 const useCalendarSync = () => {
   const [calSyncStatus, setCalSyncStatus] = useState(null); // null | 'success' | 'error'
@@ -78,8 +79,9 @@ const toBase64 = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(s
  * itself stays in useCalendarSync above.
  */
 export function useCalendarSyncActions({
-  setTasks, syncUrl, setSyncUrl, primaryCalendarMeta, calendarUrlAuth, icsCalendars, setIcsCalendars,
+  tasks, setTasks, syncUrl, setSyncUrl, primaryCalendarMeta, calendarUrlAuth, icsCalendars, setIcsCalendars,
   syncRetentionDays, multiUserEnabled, taskCalendarUrl, setTaskCalendarUrl, taskCalendarAuth, setSyncNotification,
+  t = (key) => key,
 }) {
   // Fetches an ICS/CalDAV URL, routing through the Vercel proxy on web or via
   // the Electron main process on desktop (both avoid Chromium CORS restrictions).
@@ -311,7 +313,7 @@ export function useCalendarSyncActions({
       // Remove old sync-sourced task calendar items and add the fresh ones
       // Preserves file-imported task calendar items; uses functional form to avoid stale closures
       setTasks(prevTasks => {
-        const kept = prevTasks.filter(t => !(t.isTaskCalendar && t.importSource !== 'file'));
+        const kept = prevTasks.filter(t => !isSyncedTaskCalendarItem(t));
         return [...kept, ...taskCalendarItems];
       });
       return { success: true, count: taskCalendarItems.length, urlUpdated: effectiveTaskUrl !== taskCalendarUrl };
@@ -374,7 +376,32 @@ export function useCalendarSyncActions({
     }
   };
 
-  return { syncWithCalendar, syncTaskCalendar, syncTaskCompletionToCalDAV };
+  // Takes the task calendar's tasks off when its URL is cleared (#2607); a sync
+  // with no URL leaves them in place. Tombstoned like the feed's own deletions
+  // (utils/taskCalendarItems.js says why). Returns how many were removed.
+  const removeTaskCalendarItems = () => {
+    let removedIds = [];
+    try {
+      const stored = JSON.parse(localStorage.getItem('day-planner-deleted-task-ids') || '{}');
+      const removal = taskCalendarRemoval(tasks, stored, new Date().toISOString());
+      removedIds = removal.removedIds;
+      if (removedIds.length === 0) return 0;
+      localStorage.setItem('day-planner-deleted-task-ids', JSON.stringify(removal.tombstones));
+    } catch {
+      // Removal still proceeds; at worst a copy syncs back from the server.
+      removedIds = (tasks || []).filter(isSyncedTaskCalendarItem).map((t) => String(t.id));
+      if (removedIds.length === 0) return 0;
+    }
+    setTasks(prev => prev.filter(t => !isSyncedTaskCalendarItem(t)));
+    setSyncNotification?.({
+      type: 'success',
+      title: t('sync.taskCalendarClearedTitle'),
+      message: t('sync.taskCalendarClearedCount', { count: removedIds.length }),
+    });
+    return removedIds.length;
+  };
+
+  return { syncWithCalendar, syncTaskCalendar, syncTaskCompletionToCalDAV, removeTaskCalendarItems };
 }
 
 export default useCalendarSync;

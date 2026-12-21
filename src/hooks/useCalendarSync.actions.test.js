@@ -159,3 +159,41 @@ describe('syncTaskCalendar', () => {
     expect(deps.setTasks).not.toHaveBeenCalled();
   });
 });
+
+describe('removeTaskCalendarItems (#2607: clearing the Task Calendar URL)', () => {
+  const feedTask = (id) => ({ id, title: id, duration: 15, isTaskCalendar: true, imported: true, importSource: 'sync' });
+  const others = [
+    { id: 'file-1', isTaskCalendar: true, imported: true, importSource: 'file' },
+    { id: 'evt-1', imported: true, importSource: 'sync' },
+    { id: 'mine-1', title: 'Write report' },
+  ];
+
+  it("takes the feed's tasks off, tombstones them and says how many", () => {
+    tasks = [feedTask('a'), ...others, feedTask('b')];
+    store['day-planner-deleted-task-ids'] = JSON.stringify({ old: '2026-12-01T00:00:00.000Z' });
+    const t = vi.fn((key, vars) => `${key}:${vars?.count ?? ''}`);
+    const removed = useActions({ tasks, t }).removeTaskCalendarItems();
+    expect(removed).toBe(2);
+    expect(tasks.map((x) => x.id)).toEqual(['file-1', 'evt-1', 'mine-1']);
+    const tombstones = JSON.parse(store['day-planner-deleted-task-ids']);
+    expect(Object.keys(tombstones).sort()).toEqual(['a', 'b', 'old']);
+    expect(deps.setSyncNotification).toHaveBeenCalledWith({
+      type: 'success', title: 'sync.taskCalendarClearedTitle:', message: 'sync.taskCalendarClearedCount:2',
+    });
+  });
+
+  it('does nothing when the feed imported nothing', () => {
+    tasks = [...others];
+    expect(useActions({ tasks }).removeTaskCalendarItems()).toBe(0);
+    expect(deps.setTasks).not.toHaveBeenCalled();
+    expect(store['day-planner-deleted-task-ids']).toBeUndefined();
+    expect(deps.setSyncNotification).not.toHaveBeenCalled();
+  });
+
+  it('still removes them when the stored tombstones cannot be read', () => {
+    tasks = [feedTask('a'), ...others];
+    store['day-planner-deleted-task-ids'] = '{not json';
+    expect(useActions({ tasks }).removeTaskCalendarItems()).toBe(1);
+    expect(tasks.map((x) => x.id)).toEqual(['file-1', 'evt-1', 'mine-1']);
+  });
+});
