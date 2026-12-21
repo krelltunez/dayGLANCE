@@ -13,6 +13,7 @@ import DirectAccessFileRow from '../../DirectAccessFileRow.jsx';
 import { isDirectAccessSupported } from '../../../sync/directAccessTransport.js';
 import useDirectAccessStatus from '../../../hooks/useDirectAccessStatus.js';
 import { isNativeAndroid, isNativeApp, nativePickVault, nativeGetCalendars, nativeGetAutomationIntentsEnabled, nativeSetAutomationIntentsEnabled } from '../../../native.js';
+import { eventCalendarProvider } from '../../../utils/eventCalendarUrl.js';
 import { hasNativeCalendar, electronCalendarAvailable, electronGetCalendars, CALENDAR_FILTER_NONE, isCalendarFilterNone, isCalendarShown, toggleCalendarInFilter } from '../../../utils/nativeCalendar.js';
 import { isFileSystemAccessSupported, requestVaultAccess, disconnectVault, formatDatePattern } from '../../../obsidian.js';
 import { validateDailyNotePattern, validateVaultFolderSetting } from '../../../utils/obsidianFilename.js';
@@ -71,6 +72,9 @@ export default function useIntegrationsTopic({ intentForm, setIntentForm }) {
   }).format(value);
 
   const todoistConnected = !!todoist?.connected;
+  // An event-only feed (a Google Calendar secret address, say) in the Task
+  // Calendar field shows every event as a 15-minute task (#2607): say so.
+  const taskCalendarEventProvider = eventCalendarProvider(taskCalendarUrl);
 
   const fileImportedEventCount = tasks.filter(
     t => t.imported && !t.isTaskCalendar && t.importSource === 'file'
@@ -169,8 +173,15 @@ export default function useIntegrationsTopic({ intentForm, setIntentForm }) {
                   className={`w-full px-3 py-2 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${darkMode ? 'bg-gray-700 text-white' : 'bg-white text-stone-900'} text-sm`}
                 />
                 <p className={`text-xs ${textSecondary} mt-1`}>
-                  {t('settings.taskCalendarHint', { defaultValue: 'Tasks appear with striped pattern; completion state persists across syncs' })}
+                  {t('settings.taskCalendarHint')}{' '}
+                  {hasNativeCalendar() ? t('settings.taskCalendarHintEventsDevice') : t('settings.taskCalendarHintEvents')}
                 </p>
+                {taskCalendarEventProvider && (
+                  <p data-task-calendar-event-feed className="text-xs text-amber-500 mt-1">
+                    {t('settings.taskCalendarEventFeed', { provider: taskCalendarEventProvider })}{' '}
+                    {hasNativeCalendar() ? t('settings.taskCalendarEventFeedFixDevice') : t('settings.taskCalendarEventFeedFix')}
+                  </p>
+                )}
               </div>
               {taskCalendarUrl && (
                 <div className={`space-y-2 pl-3 border-l-2 ${darkMode ? 'border-gray-600' : 'border-stone-300'}`}>
