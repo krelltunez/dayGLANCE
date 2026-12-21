@@ -14,10 +14,18 @@
 // Per spec §3.7, NOTHING app-level lives on the McpServer instance: the
 // factory below builds a disposable server per request, closing over
 // module-level state.
+//
+// The surface changes under a connected client: an app update, multi-user
+// mode, the write and calendar consent tiers. A client lists the tools once,
+// so each server is instrumented with the listener's tool-list notices
+// (@glance-apps/mcp-host, toolListNotices.js): a tool call from a client
+// whose list is not the current one carries tools/list_changed, and the
+// client lists again. Without it a client kept reading a schema the app had
+// moved past (the energy argument, 2026-12-21).
 
 import type http from 'node:http';
 import { McpServer } from '@modelcontextprotocol/server';
-import { startMcpListener } from '@glance-apps/mcp-host';
+import { startMcpListener, createToolListNotices } from '@glance-apps/mcp-host';
 import { DEFAULT_MCP_PORT } from './mcpPort.js';
 import { registerReadTools, registerResources, type ReadToolDeps } from '@glance-apps/dayglance-mcp';
 import { registerWriteTools, type WriteToolDeps } from './mcpWriteTools.js';
@@ -65,6 +73,9 @@ export interface McpServerOptions {
  * fall back to another port or an unauthenticated mode.
  */
 export function startMcpServer(opts: McpServerOptions): http.Server | null {
+  // Which list each client was last given, for this listener's lifetime: a
+  // restart (an app update) forgets them all, so every client is told once.
+  const toolListNotices = createToolListNotices();
   return startMcpListener({
     name: 'dayGLANCE',
     token: opts.token,
@@ -77,8 +88,9 @@ export function startMcpServer(opts: McpServerOptions): http.Server | null {
     // instance is discarded when the response completes. Do not hoist the
     // McpServer out of this factory — that is exactly the v1 cross-client
     // leakage shape the v2 API exists to prevent.
-    createServer: () => {
+    createServer: async (ctx) => {
       const server = new McpServer({ name: 'dayGLANCE', version: '0.0.1' });
+      const toolList = await toolListNotices.attach(server, ctx);
       server.registerTool(
         'dayglance_ping',
         {
@@ -103,6 +115,7 @@ export function startMcpServer(opts: McpServerOptions): http.Server | null {
         if (opts.journalDeps) registerJournalReadTool(server, opts.journalDeps);
       }
       if (opts.writeDeps) registerWriteTools(server, opts.writeDeps);
+      toolList.registered();
       return server;
     },
   });

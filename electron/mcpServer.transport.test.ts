@@ -189,16 +189,16 @@ describe('the registered surface, read over the wire', () => {
   afterAll(() => h.close());
   afterEach(() => { multiUser = false; bridge.calls.length = 0; });
 
-  it('lists exactly the tools the reference documents: 24 without multi-user, 25 with', async () => {
+  it('lists exactly the tools the reference documents: 25 without multi-user, 26 with', async () => {
     const client = await h.connect();
     const without = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(without).toEqual(documentedTools.filter((n) => n !== 'dayglance_list_users'));
-    expect(without).toHaveLength(24);
+    expect(without).toHaveLength(25);
 
     multiUser = true;
     const withUsers = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(withUsers).toEqual(documentedTools);
-    expect(withUsers).toHaveLength(25);
+    expect(withUsers).toHaveLength(26);
   });
 
   it('a multi-user toggle changes the schema on the SAME connection\'s next request, no reconnect', async () => {
@@ -210,6 +210,49 @@ describe('the registered surface, read over the wire', () => {
     expect(Object.keys(after.inputSchema.properties ?? {})).toContain('assignee_id');
     const goal = (await client.listTools()).tools.find((t) => t.name === 'dayglance_update_goal')!;
     expect(Object.keys(goal.inputSchema.properties ?? {})).toContain('assignee_ids');
+  });
+
+  // A client lists the tools once per connection; the server builds a fresh
+  // instance per request and never told it the list had moved (the energy
+  // argument a client could not see, 2026-12-21). Now a tool call from a
+  // client whose list is out of date carries tools/list_changed.
+  it('a client whose list is out of date is told on its next tool call, and is current once it lists again', async () => {
+    const client = await h.connect();
+    let notices = 0;
+    client.setNotificationHandler('notifications/tools/list_changed', () => { notices += 1; });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+    await client.listTools();
+    await client.callTool({ name: 'dayglance_ping', arguments: {} });
+    await settle();
+    expect(notices).toBe(0);
+
+    multiUser = true; // the surface moves under the connected client
+    await client.callTool({ name: 'dayglance_ping', arguments: {} });
+    await settle();
+    expect(notices).toBe(1);
+    const relisted = (await client.listTools()).tools.find((t) => t.name === 'dayglance_update_task')!;
+    expect(Object.keys(relisted.inputSchema.properties ?? {})).toEqual(expect.arrayContaining(['energy', 'assignee_id']));
+    await client.callTool({ name: 'dayglance_ping', arguments: {} });
+    await settle();
+    expect(notices).toBe(1);
+  });
+
+  // An app update is a restart: the new process has seen no client list, so
+  // a client still holding the old list is told on its first call.
+  it('after a restart a connected client is told once', async () => {
+    const restarted = await start({
+      readDeps: readDeps(bridge.bridge), writeDeps: writeDeps(bridge.bridge), journalDeps: { entries: () => [], timeZone: () => TZ },
+    });
+    try {
+      const client = await restarted.connect();
+      let notices = 0;
+      client.setNotificationHandler('notifications/tools/list_changed', () => { notices += 1; });
+      await client.callTool({ name: 'dayglance_ping', arguments: {} });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(notices).toBe(1);
+    } finally {
+      await restarted.close();
+    }
   });
 
   it('lists exactly the resources the reference documents', async () => {
@@ -899,9 +942,59 @@ describe('habits over the wire (#2609)', () => {
     }
   });
 
-  it('the reference documents both tools and the journal\'s habit_id', () => {
+  it('log_habit: the plan reaches the bridge with today filled in and is journaled; a bad call never does', async () => {
+    const bridge = fakeBridge({
+      log_habit: (p) => {
+        const { habitId, date } = p as { habitId: string; date: string };
+        return {
+          ok: true,
+          data: { habit: { id: habitId, count: 3, scheduled: true, met: false }, previous_count: 2, changed: true, habits_enabled: true },
+          undo: { summary: `Logged habit “Water” for ${date}: 2 → 3`, op: { kind: 'restore_habit_count', habitId, date, before: 2, after: 3 } },
+        };
+      },
+    });
+    const journal: unknown[] = [];
+    const h = await start({ writeDeps: writeDeps(bridge.bridge, { journal: (rec) => journal.push(rec) }) });
+    try {
+      const client = await h.connect();
+      const listed = (await client.listTools()).tools.find((t) => t.name === 'dayglance_log_habit');
+      expect(Object.keys(listed?.inputSchema.properties ?? {}).sort()).toEqual(['count', 'date', 'delta', 'habit_id', 'idempotency_key']);
+
+      const r = await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1', delta: 1 } });
+      expect(r.isError).toBeFalsy();
+      expect(body(r)).toMatchObject({ habit: { id: 'h1', count: 3, met: false }, previous_count: 2 });
+      // No date: today on the user's clock (NOW is 2026-10-04 in UTC).
+      expect(bridge.calls[0]).toMatchObject({ method: 'log_habit', params: { habitId: 'h1', date: '2026-10-04', delta: 1 } });
+      expect(journal[0]).toMatchObject({ tool: 'dayglance_log_habit', op: { kind: 'restore_habit_count', habitId: 'h1', before: 2, after: 3 } });
+
+      await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1', date: '2026-10-01', count: 0 } });
+      expect(bridge.calls[1]).toMatchObject({ params: { habitId: 'h1', date: '2026-10-01', count: 0 } });
+
+      // The planner answers each of these, in its own words; none reaches the app.
+      const both = await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1', delta: 1, count: 2 } });
+      expect(body(both)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/exactly one of delta/) } });
+      const neither = await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1' } });
+      expect(body(neither)).toMatchObject({ error: { code: 'validation' } });
+      const future = await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1', date: '2026-10-05', delta: 1 } });
+      expect(body(future)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/after today/) } });
+      const half = await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1', delta: 0.5 } });
+      expect(body(half)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/^delta must be a whole number/) } });
+      expect(bridge.calls).toHaveLength(2);
+
+      // A replayed key answers from the store and asks the app nothing.
+      await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1', delta: 1, idempotency_key: 'glass-1' } });
+      const again = await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1', delta: 1, idempotency_key: 'glass-1' } });
+      expect(body(again)).toMatchObject({ replayed: true });
+      expect(bridge.calls).toHaveLength(3);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('the reference documents the habit tools and the journal\'s habit_id', () => {
     expect(reference).toContain('### `dayglance_list_habits`');
     expect(reference).toContain('### `dayglance_create_habit`');
+    expect(reference).toContain('### `dayglance_log_habit`');
     expect(reference).toContain('| `habit_id` | string | no |');
   });
 });

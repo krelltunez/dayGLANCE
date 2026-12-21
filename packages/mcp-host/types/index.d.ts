@@ -352,8 +352,10 @@ export interface McpListenerOptions {
   /**
    * Builds a fresh McpServer for each request (spec §3.7): register the tools
    * and resources here, closing over host state. Never return a shared instance.
+   * Receives the SDK's request context, whose `requestInfo` is the HTTP request
+   * {@link ToolListNotices.attach} reads.
    */
-  createServer: () => McpServer;
+  createServer: (ctx: { requestInfo?: Request; era?: 'legacy' | 'modern' }) => McpServer | Promise<McpServer>;
   /**
    * The pre-shared bearer token, as a value or a getter. A getter is read on
    * EVERY request, so rotation invalidates the old token on the very next
@@ -394,3 +396,51 @@ export interface McpListenerOptions {
  * refusal is logged. Guard order per request: path → Host → Origin → token.
  */
 export function startMcpListener(opts: McpListenerOptions): Server | null;
+
+// ── toolListNotices.js ──────────────────────────────────────────────────────
+
+/** The notification that tells a client to list the tools again. */
+export const TOOL_LIST_CHANGED: 'notifications/tools/list_changed';
+/** How many clients a notices record remembers by default. */
+export const DEFAULT_TRACKED_CLIENTS: number;
+
+/** A tool as registered, for fingerprinting: its argument schema as given to registerTool. */
+export interface FingerprintedTool {
+  name: string;
+  description?: string;
+  inputSchema?: unknown;
+}
+
+/** Names, descriptions and argument schemas (as JSON Schema through Standard Schema), in name order, hashed. */
+export function toolListFingerprint(tools: FingerprintedTool[]): string;
+
+/** A stateless request's client, as far as it says: its User-Agent. */
+export function toolListClientKey(request: Request | undefined): string;
+
+/** One per-request server, instrumented by {@link ToolListNotices.attach}. */
+export interface AttachedToolList {
+  key: string;
+  /** The request's JSON-RPC method, or null for a batch or an unreadable body. */
+  method: string | null;
+  /** Call once every tool is registered. Records a tools/list; returns the list's fingerprint. */
+  registered(): string;
+}
+
+/**
+ * Which list each client was last given, for one listener's lifetime. A tool
+ * call from a client whose list is not the current one (or that this process
+ * has never seen list) carries notifications/tools/list_changed ahead of its
+ * result, so the client lists again.
+ */
+export interface ToolListNotices {
+  isStale(key: string, fingerprint: string): boolean;
+  listed(key: string, fingerprint: string): void;
+  readonly size: number;
+  /** Instrument a per-request server before its tools are registered. */
+  attach(
+    server: { registerTool: (...args: any[]) => unknown },
+    ctx: { requestInfo?: Request } | undefined,
+  ): Promise<AttachedToolList>;
+}
+
+export function createToolListNotices(options?: { maxClients?: number }): ToolListNotices;

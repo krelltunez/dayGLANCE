@@ -38,6 +38,27 @@ describe.each([false, true])('task tool schema text (multi-user %s)', (multiUser
     }
   });
 
+  // #2613's energy, as a client reading only the schema must see it: the
+  // argument on all three task tools with its two values, "energy" among
+  // the clearable fields, and the series-only rule on a repeating task.
+  it.each(['dayglance_create_task', 'dayglance_update_task', 'dayglance_update_recurring_task'])('%s: energy, its two values and how it clears', (name) => {
+    const tool = tools.get(name)!;
+    expect(tool.description, name).toMatch(/energy/);
+    const energy = tool.inputSchema.shape['energy']?.description ?? '';
+    expect(energy, name).toMatch(/"effort"/);
+    expect(energy, name).toMatch(/"restore"/);
+    if (name !== 'dayglance_create_task') {
+      expect(tool.inputSchema.shape['clear_fields']!.description, name).toContain('"energy"');
+    }
+  });
+
+  it('update_recurring_task says energy belongs to the series', () => {
+    const tool = tools.get('dayglance_update_recurring_task')!;
+    expect(tool.description).toMatch(/notes, project, energy and the repeat pattern belong to the series/);
+    expect(tool.inputSchema.shape['energy']!.description).toMatch(/^Series only:/);
+    expect(tool.inputSchema.shape['clear_fields']!.description).toMatch(/"energy" \(series only\)/);
+  });
+
   it('update_task says an id from create_task keeps working after the Obsidian re-key', () => {
     const { description } = tools.get('dayglance_update_task')!;
     expect(description).toMatch(/returned by dayglance_create_task keeps working/);

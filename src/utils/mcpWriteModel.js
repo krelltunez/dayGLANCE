@@ -47,17 +47,20 @@ import {
   applyGoalProjectUndoOps, GOAL_PROJECT_UNDO_KINDS,
 } from './goalProjectMutations.js';
 import { toBlock, inboxItem, goalItem, projectItem, recurrenceToWire, wireEnergy, habitItem } from '@glance-apps/dayglance-mcp/model';
-import { applyCreateHabit } from './habitMutations.js';
+import { applyCreateHabit, applyLogHabit, habitCountOn } from './habitMutations.js';
 import { resolveRetirement } from './retiredTaskIds.js';
 import { recurringTaskInstance } from './expandRecurringTasks.js';
 import { getOccurrencesInRange } from './recurrenceEngine.js';
 import { recordDeletedTaskTombstone } from './deletedTaskTombstones.js';
 
+/** The undo kinds the habit setters reverse, apart from the task store's. */
+const HABIT_UNDO_KINDS = ['remove_created_habit', 'restore_habit_count'];
+
 const WRITE_METHODS = new Set([
   'create_task', 'schedule_task', 'move_block', 'resize_block', 'set_completion',
   'update_task', 'update_recurring_task', 'add_subtask', 'update_subtask',
   'create_goal', 'update_goal', 'create_project', 'update_project',
-  'create_habit',
+  'create_habit', 'log_habit',
   'undo_mcp_writes',
 ]);
 
@@ -72,7 +75,7 @@ const at = (date, startTime) => (startTime ? `${date} ${startTime}` : `${date}`)
  * @param state   live slices: { tasks, unscheduledTasks, recurringTasks, goals, projects, areas, users }
  * @param setters { setTasks, setUnscheduledTasks, setRecurringTasks, setRecycleBin,
  *                  setGoals, setProjects, deleteGoal, deleteProject,
- *                  setHabits, deleteHabit }
+ *                  setHabits, deleteHabit, setHabitCountOn }
  * @param request { method, params }
  * Returns { ok:true, data, undo? } | { ok:false, error:{ code, message } } —
  * same envelope as handleMcpRequest plus the §4.3 undo descriptor, which the
@@ -354,6 +357,33 @@ function dispatchWrite(state, setters, method, params) {
       }
       return { ok: true, data, ...(undo ? { undo } : {}) };
     }
+    case 'log_habit': {
+      // One day's count (dayglance_log_habit), through the hook's own setter,
+      // the one a ring's tap and the past-day popup use: it stamps the day
+      // and habit, so sync merges the change like a tap. Undo puts the count
+      // back as it was, unless it has changed since.
+      const r = applyLogHabit(state, params);
+      if (!r.ok) return r;
+      const { habit, before, after } = r;
+      const changed = after !== before;
+      if (changed) setters.setHabitCountOn(params.date, habit.id, after);
+      const habitLogs = { ...(state.habitLogs ?? {}), [params.date]: { ...(state.habitLogs?.[params.date] ?? {}), [habit.id]: after } };
+      const undo = changed ? {
+        summary: `Logged habit ${q(habit.name)} for ${params.date}: ${before} → ${after}`,
+        op: { kind: 'restore_habit_count', habitId: habit.id, date: params.date, before, after },
+      } : undefined;
+      const data = {
+        habit: habitItem(habit, { date: params.date, habitLogs, timeZone: state.timeZone }),
+        previous_count: before,
+        changed,
+        habits_enabled: !!state.habitsEnabled,
+      };
+      if (!state.habitsEnabled) {
+        data.note = 'Habits is turned off in dayGLANCE Settings, so the tracker is hidden. The count is saved and ' +
+          'shows once Habits is turned on: tell the user.';
+      }
+      return { ok: true, data, ...(undo ? { undo } : {}) };
+    }
     case 'update_goal': {
       const beforeGoal = (state.goals ?? []).find((g) => g && g.id === params.goalId);
       const r = applyUpdateGoal(state, { ...params, nowIso });
@@ -395,8 +425,8 @@ function dispatchWrite(state, setters, method, params) {
       // delete shape) so the vault propagates a legitimate delete instead of
       // healing back a fingerprint-less vanish — see applyUndoOps.
       const ops = params.ops ?? [];
-      const taskOps = ops.filter((op) => !GOAL_PROJECT_UNDO_KINDS.includes(op?.kind) && op?.kind !== 'remove_created_habit');
-      const habitOps = ops.filter((op) => op?.kind === 'remove_created_habit');
+      const taskOps = ops.filter((op) => !GOAL_PROJECT_UNDO_KINDS.includes(op?.kind) && !HABIT_UNDO_KINDS.includes(op?.kind));
+      const habitOps = ops.filter((op) => HABIT_UNDO_KINDS.includes(op?.kind));
       const entityOps = ops.filter((op) => GOAL_PROJECT_UNDO_KINDS.includes(op?.kind));
       const r = applyUndoOps(state, taskOps, { nowIso });
       setters.setTasks(r.tasks);
@@ -422,9 +452,26 @@ function dispatchWrite(state, setters, method, params) {
       }
       // An undone habit create (#2609) is the app's own delete, tombstone
       // and all; a habit already gone is skipped, as other undone creates are.
+      // An undone count goes back to what it was, through the ring's setter,
+      // only while the count is still what the write left: a later tap is
+      // never overwritten (the linked-note undo's rule), and is skipped. Ops
+      // come newest first, so counts are compared against what each later
+      // reversal put back.
+      const counts = { ...(state.habitLogs ?? {}) };
       for (const op of habitOps) {
         const present = (state.habits ?? []).some((h) => h && String(h.id) === String(op.habitId));
-        if (present && setters.deleteHabit) { setters.deleteHabit(op.habitId); undone += 1; } else skipped += 1;
+        if (op.kind === 'remove_created_habit') {
+          if (present && setters.deleteHabit) { setters.deleteHabit(op.habitId); undone += 1; } else skipped += 1;
+          continue;
+        }
+        const now = habitCountOn(counts, op.date, op.habitId);
+        if (present && setters.setHabitCountOn && now === op.after) {
+          setters.setHabitCountOn(op.date, op.habitId, op.before);
+          counts[op.date] = { ...(counts[op.date] ?? {}), [op.habitId]: op.before };
+          undone += 1;
+        } else {
+          skipped += 1;
+        }
       }
       return { ok: true, data: { undone, skipped } };
     }

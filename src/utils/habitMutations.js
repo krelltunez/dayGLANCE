@@ -60,3 +60,62 @@ export function applyCreateHabit(state, { habitId, name, type, target, unit, sch
   };
   return { ok: true, replayed: false, habit };
 }
+
+// ── log_habit ────────────────────────────────────────────────────────────────
+
+/** The highest count a day holds (electron/mcpHabitArgs.ts MAX_HABIT_COUNT). */
+export const MAX_HABIT_COUNT = 100000;
+
+const WEEKDAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
+
+/** A habit's count on a day, as the app reads it. */
+export const habitCountOn = (habitLogs, date, habitId) => {
+  const raw = habitLogs?.[date]?.[habitId];
+  return typeof raw === 'number' && raw > 0 ? raw : 0;
+};
+
+/**
+ * One day's count for a habit, changed as the app's own rings change it: the
+ * day's rings (today's dashboard and a past day's popup, src/utils/habitDays.js
+ * habitsForDay) hold only the habits scheduled that weekday and already
+ * created by then, and a habit the phone counts (HealthKit, Health Connect)
+ * takes no hand count, because the next health sync rewrites it. An archived
+ * habit is on no day's rings.
+ *
+ * @param state  { habits (this user's), habitLogs }
+ * @param p      { habitId, date, delta } or { habitId, date, count }, from planLogHabit
+ * @returns { ok, habit, before, after } | { ok: false, error }
+ */
+export function applyLogHabit(state, { habitId, date, delta, count }) {
+  const habit = (state.habits ?? []).find((h) => h && String(h.id) === String(habitId));
+  if (!habit) {
+    return err(WRITE_ERROR_CODES.NOT_FOUND, `No habit with id ${JSON.stringify(habitId)}. Ids come from dayglance_list_habits.`);
+  }
+  const named = JSON.stringify(habit.name);
+  if (habit.archived) {
+    return err(WRITE_ERROR_CODES.VALIDATION,
+      `The habit ${named} is archived, so it is on no day's rings. Restore it in dayGLANCE (Habits, Manage) to log it.`);
+  }
+  if (habit.source) {
+    const phone = habit.source === 'healthKit' ? 'Apple Health' : 'Health Connect';
+    return err(WRITE_ERROR_CODES.VALIDATION,
+      `The habit ${named} is counted by the phone (${phone}): the next health sync rewrites its count, so dayGLANCE ` +
+      'takes no hand count for it, in the app or here.');
+  }
+  const created = String(habit.createdAt ?? '').slice(0, 10);
+  if (created && date < created) {
+    return err(WRITE_ERROR_CODES.VALIDATION, `The habit ${named} was created on ${created}; ${date} is before it.`);
+  }
+  const days = Array.isArray(habit.scheduledDays) ? habit.scheduledDays : EVERY_DAY;
+  const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+  if (!days.includes(weekday)) {
+    return err(WRITE_ERROR_CODES.VALIDATION,
+      `The habit ${named} is not scheduled on ${WEEKDAY_NAMES[weekday]} (${date}): its days are ` +
+      `${days.map((d) => WEEKDAY_NAMES[d]).join(', ')}. The app offers it only on those days.`);
+  }
+  const before = habitCountOn(state.habitLogs, date, habit.id);
+  const wanted = delta !== undefined ? before + delta : count;
+  const after = Math.min(MAX_HABIT_COUNT, Math.max(0, wanted));
+  return { ok: true, habit, before, after };
+}

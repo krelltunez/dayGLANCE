@@ -1,4 +1,4 @@
-// Argument-shape rules for dayglance_create_habit (#2609), pure in the
+// Argument-shape rules for dayglance_create_habit (#2609) and dayglance_log_habit, pure in the
 // mcpCreateArgs.ts style: every decision that needs no app state lives here,
 // unit-tested, so the tool handler in mcpWriteTools.ts is wiring only. The
 // state-dependent ones (a name already in use, the dashboard's room for 8)
@@ -14,6 +14,7 @@
 // gets a message that lists what is accepted, not the SDK's generic one.
 
 import { HABIT_WEEKDAYS, HABIT_ICON_NAMES, HABIT_COLOR_NAMES } from '@glance-apps/dayglance-mcp';
+import { isValidLocalDate } from '@glance-apps/mcp-host';
 
 export interface CreateHabitArgs {
   name?: unknown;
@@ -116,4 +117,70 @@ export function planCreateHabit(args: CreateHabitArgs): CreateHabitPlanResult {
     ok: true,
     plan: { name: trimmed, type: storedType, target, unit: storedUnit, scheduledDays, icon: storedIcon, color: storedColor },
   };
+}
+
+// ── dayglance_log_habit ──────────────────────────────────────────────────────
+
+export interface LogHabitArgs {
+  habit_id?: unknown;
+  date?: unknown;
+  delta?: unknown;
+  count?: unknown;
+}
+
+/** One day's change: an increment or an absolute count, never both. */
+export interface LogHabitPlan {
+  habitId: string;
+  date: string;
+  delta?: number;
+  count?: number;
+}
+
+export type LogHabitPlanResult =
+  | { ok: true; plan: LogHabitPlan }
+  | { ok: false; code: 'validation'; message: string };
+
+/** The highest count a day can hold, the target's own bound. */
+export const MAX_HABIT_COUNT = MAX_HABIT_TARGET;
+
+const rejectLog = (message: string): LogHabitPlanResult => ({ ok: false, code: 'validation', message });
+
+/**
+ * The rules that need no app state: which habit, which day (not after today,
+ * as the app never offers one), and the change. `todayStr` is today in the
+ * user's zone. Whether the habit takes a count that day (scheduled, created,
+ * not archived, not counted by the phone) is src/utils/habitMutations.js's.
+ */
+export function planLogHabit(args: LogHabitArgs, todayStr: string): LogHabitPlanResult {
+  const { habit_id, date, delta, count } = args;
+  if (typeof habit_id !== 'string' || !habit_id.trim()) {
+    return rejectLog('habit_id must be a non-empty string: an id from dayglance_list_habits');
+  }
+
+  let day = todayStr;
+  if (date !== undefined) {
+    if (typeof date !== 'string' || !isValidLocalDate(date)) {
+      return rejectLog(`date must be a real local calendar date in strict YYYY-MM-DD form, got ${JSON.stringify(date)}`);
+    }
+    if (date > todayStr) {
+      return rejectLog(`date ${date} is after today (${todayStr}). A habit is logged for today or a past day, as in the app.`);
+    }
+    day = date;
+  }
+
+  if ((delta === undefined) === (count === undefined)) {
+    return rejectLog(
+      'Pass exactly one of delta (a change, e.g. 1 for one more glass, -1 to take one back) or count (the day\'s total).',
+    );
+  }
+  if (delta !== undefined) {
+    if (typeof delta !== 'number' || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > MAX_HABIT_COUNT) {
+      return rejectLog(`delta must be a whole number other than 0, from -${MAX_HABIT_COUNT} to ${MAX_HABIT_COUNT}, got ${JSON.stringify(delta)}`);
+    }
+    return { ok: true, plan: { habitId: habit_id, date: day, delta } };
+  }
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > MAX_HABIT_COUNT) {
+    return rejectLog(`count must be a whole number from 0 to ${MAX_HABIT_COUNT}, got ${JSON.stringify(count)}`);
+  }
+  return { ok: true, plan: { habitId: habit_id, date: day, count } };
 }

@@ -39,7 +39,8 @@ directly (`claude mcp add --transport http`).
 - **Undo**: every successful write lands in the session write journal, reversible per entity
   (task, goal, project or habit) or in bulk from the bolt button in the app (and the macOS tray). Undone
   task creates go to the recycle bin; an undone goal or project create is removed with the same
-  sync tombstone the app's own delete writes, and so is an undone habit create. `dayglance_list_mcp_writes` reads the journal back
+  sync tombstone the app's own delete writes, and so is an undone habit create. An undone habit count
+  goes back to what it was, unless the count changed since. `dayglance_list_mcp_writes` reads the journal back
   (this session's MCP writes only, not the app's own edits).
 - **No deletes, no archiving** (owner, 2026-10-04): the surface has no delete tool for anything,
   and `status` on goals accepts `active` or `completed` only, on projects also `on-hold`. Archiving and deleting
@@ -412,7 +413,7 @@ them. Each habit:
 
 In multi-user mode the list is the connected user's own habits. `habits_enabled` is `false` while
 Habits is turned off in Settings: the tracker is hidden in the app, but the habits are still listed.
-Logging a count and streaks are not on the MCP surface yet.
+`dayglance_log_habit` changes a day's count. Streaks are not on the MCP surface yet.
 
 ### `dayglance_list_mcp_writes`
 The changes MCP clients made through this server **since dayGLANCE last started**, newest first:
@@ -785,6 +786,41 @@ same and a `note` says Habits is turned off in Settings, so the user does not se
 it on. The user's undo from the bolt button deletes the habit, the same way as deleting it in the
 app; a habit already deleted is skipped.
 
+### `dayglance_log_habit`
+Change one day's count of a habit, as tapping its ring does (or the stepper in the popup a past
+day's bubble opens). The count goes through the app's own setter, so the dashboard, the All Day
+bar's habit bubbles, and sync (GLANCEvault and the snapshot file sync, which merge counts by the
+stamp the setter writes) see it as they see a tap. The Obsidian integration carries no habit counts.
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `habit_id` | string | yes | An id from `dayglance_list_habits`. Unknown (or another user's, in multi-user mode) → `not_found`. |
+| `date` | string | no | Local `YYYY-MM-DD`. Default today. A past day back to the day the habit was created can be logged, as the app edits missed days; a day after today → `validation`. |
+| `delta` | integer | one of | Added to the day's count: `1` for one more glass, `-1` to take one back. Not `0`; at most 100000 either way. |
+| `count` | integer | one of | The day's total, 0 to 100000. |
+| `idempotency_key` | string | no | A replay returns the first result and changes nothing again. |
+
+Pass exactly one of `delta` and `count`; both or neither → `validation`. The count never goes
+below 0 (a `delta` past zero stops there) or above 100000.
+
+Refused with `validation`, each matching the app:
+
+- **A habit the phone counts** (`source` `"health_kit"` or `"health_connect"`). The app shows
+  those rings read-only: the next health sync rewrites the last week's counts from the phone, so
+  a hand count would not stay. The message says so.
+- **An archived habit.** Restore it in the app (Habits, Manage) first.
+- **A day of the week the habit is not set for** (`days_of_week`). The app shows no ring for the
+  habit on such a day, today or past.
+- **A day before the habit was created**, for the same reason.
+
+Returns `{ habit, previous_count, changed, habits_enabled, replayed, timezone }`: `habit` as
+`dayglance_list_habits` reports it for `date`, so `count`, `scheduled` and `met` are the new
+state. `changed` is `false` when the count already was that (a `count` equal to the old one, or a
+negative `delta` on 0); nothing is journaled then. When `habits_enabled` is `false` the count is
+saved all the same and a `note` says Habits is turned off in Settings. The user's undo puts the
+previous count back; a count that changed since (a tap, another write, sync) is left alone and the
+reversal is skipped.
+
 ---
 
 ## Resources (read-only)
@@ -802,6 +838,11 @@ failures throw with the same code + message text a tool error would carry.
 
 *Schema gating recap: `dayglance_list_users`, `assignee_id` (task write tools), `assignee_ids`
 (goal and project tools), and `"assignee"` / `"assignees"` in `clear_fields` exist only while
-multi-user mode is on. The tool list is
-rebuilt per request, so toggling multi-user or a consent tier updates what a connected
-client sees on its very next request.*
+multi-user mode is on. The tool list is rebuilt per request, but a client lists the tools once
+and keeps that list, so the server tells it when the list it holds is out of date: a
+`notifications/tools/list_changed` notice rides on the client's next tool call whenever the tools
+have changed since it last listed them (multi-user toggled, a consent tier changed, or an app
+update that added a tool or an argument), and once to every client after dayGLANCE restarts. A
+client that honours the notice lists the tools again. Clients are told apart by their
+User-Agent, so two clients sending the same one share a record, and the later lister's list stands
+for both.*
