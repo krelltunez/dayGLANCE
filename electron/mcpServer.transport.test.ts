@@ -11,6 +11,7 @@ import {
   createIdempotencyStore,
   generateMcpToken,
   appendEntry,
+  makeStoreKey,
   type HostBridge as RendererBridge,
   type BridgeResult as RendererResult,
 } from '@glance-apps/mcp-host';
@@ -19,6 +20,7 @@ import { buildMcpReadState, handleMcpRequest } from '@glance-apps/dayglance-mcp/
 import type { WriteToolDeps } from './mcpWriteTools.js';
 import type { JournalReadDeps } from './mcpJournalRead.js';
 import type { JournalEntry, JournalRecord } from './mcpJournal.js';
+import { deterministicTaskIdFromSeed } from './mcpIdempotency.js';
 
 // The seam the unit tests cannot see (2026-10-04). Every layer below the
 // listener has its own tests: argument parsers, the write gate, the replay
@@ -187,16 +189,16 @@ describe('the registered surface, read over the wire', () => {
   afterAll(() => h.close());
   afterEach(() => { multiUser = false; bridge.calls.length = 0; });
 
-  it('lists exactly the tools the reference documents: 22 without multi-user, 23 with', async () => {
+  it('lists exactly the tools the reference documents: 24 without multi-user, 25 with', async () => {
     const client = await h.connect();
     const without = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(without).toEqual(documentedTools.filter((n) => n !== 'dayglance_list_users'));
-    expect(without).toHaveLength(22);
+    expect(without).toHaveLength(24);
 
     multiUser = true;
     const withUsers = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(withUsers).toEqual(documentedTools);
-    expect(withUsers).toHaveLength(23);
+    expect(withUsers).toHaveLength(25);
   });
 
   it('a multi-user toggle changes the schema on the SAME connection\'s next request, no reconnect', async () => {
@@ -818,6 +820,92 @@ describe('task energy over the wire (#2613)', () => {
   });
 });
 
+// #2609: habits. The read goes through the real read model; the create is
+// planned at the edge, so a wrong icon or day never reaches the bridge, and a
+// replayed key asks for the same habit id.
+describe('habits over the wire (#2609)', () => {
+  it('list_habits: today\'s counts from the read model, archived only on request', async () => {
+    const state = buildMcpReadState({
+      habits: [
+        { id: 'h1', name: 'Water', type: 'doMore', target: 8, unit: 'glasses', icon: 'Droplets', color: 'blue', archived: false, createdAt: '2026-09-01T08:00:00Z' },
+        { id: 'h2', name: 'Coffee', type: 'limit', target: 2, scheduledDays: [1, 2, 3, 4, 5], icon: 'Coffee', color: 'amber', archived: false, createdAt: '2026-09-01T08:00:00Z' },
+        { id: 'h3', name: 'Old', type: 'doMore', target: 1, icon: 'Target', color: 'red', archived: true, createdAt: '2026-08-01T08:00:00Z' },
+      ],
+      habitLogs: { [TODAY]: { h1: 8, h2: 3 } },
+      habitsEnabled: true,
+    }, { now: NOW, timeZone: TZ });
+    const bridge = fakeBridge({ list_habits: (params) => handleMcpRequest(state, { method: 'list_habits', params }) as RendererResult });
+    const h = await start({ readDeps: readDeps(bridge.bridge) });
+    try {
+      const client = await h.connect();
+      const data = body(await client.callTool({ name: 'dayglance_list_habits', arguments: {} })) as { habits: Array<Record<string, unknown>> } & Record<string, unknown>;
+      expect(bridge.calls[0].params).toEqual({ date: TODAY, include_archived: false });
+      expect(data).toMatchObject({ habits_enabled: true, date: TODAY, timezone: TZ });
+      expect(data.habits.map((x) => x.id)).toEqual(['h1', 'h2']);
+      expect(data.habits[0]).toMatchObject({ type: 'do_more', unit: 'glasses', count: 8, met: true, scheduled: true });
+      // 2026-10-04 is a Sunday: the weekday habit is not scheduled, and over its limit.
+      expect(data.habits[1]).toMatchObject({ type: 'limit', days_of_week: ['mon', 'tue', 'wed', 'thu', 'fri'], count: 3, met: false, scheduled: false });
+
+      const all = body(await client.callTool({ name: 'dayglance_list_habits', arguments: { include_archived: true, date: '2026-10-03' } })) as { habits: Array<Record<string, unknown>> };
+      expect(all.habits.map((x) => x.id)).toEqual(['h1', 'h2', 'h3']);
+      expect(all.habits[2]).toMatchObject({ archived: true, count: 0 });
+
+      const bad = await client.callTool({ name: 'dayglance_list_habits', arguments: { date: '2026-13-01' } });
+      expect(body(bad)).toMatchObject({ error: { code: 'validation' } });
+      expect(bridge.calls).toHaveLength(2);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('create_habit: the plan reaches the bridge in the stored shape and is journaled; a wrong value never does', async () => {
+    const bridge = fakeBridge({
+      create_habit: (p) => {
+        const { habitId, name } = p as { habitId: string; name: string };
+        return { ok: true, data: { habit: { id: habitId, name }, habits_enabled: true, replayed: false }, undo: { summary: `Created habit “${name}”`, op: { kind: 'remove_created_habit', habitId } } };
+      },
+    });
+    const journal: unknown[] = [];
+    const h = await start({ writeDeps: writeDeps(bridge.bridge, { journal: (rec) => journal.push(rec) }) });
+    try {
+      const client = await h.connect();
+      const r = await client.callTool({ name: 'dayglance_create_habit', arguments: {
+        name: '  Read  ', target: 20, unit: 'pages', days_of_week: ['fri', 'mon', 'mon'], icon: 'BookOpen', color: 'green',
+      } });
+      expect(r.isError).toBeFalsy();
+      expect(bridge.calls[0]).toMatchObject({
+        method: 'create_habit',
+        params: { name: 'Read', type: 'doMore', target: 20, unit: 'pages', scheduledDays: [1, 5], icon: 'BookOpen', color: 'green' },
+      });
+      expect(journal[0]).toMatchObject({ tool: 'dayglance_create_habit', op: { kind: 'remove_created_habit' } });
+
+      // Plain strings in the schema, so the planner's message reaches the client.
+      const badIcon = await client.callTool({ name: 'dayglance_create_habit', arguments: { name: 'Run', target: 1, icon: 'Rocket' } });
+      expect(body(badIcon)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/^icon must be one of Droplets/) } });
+      const badDay = await client.callTool({ name: 'dayglance_create_habit', arguments: { name: 'Run', target: 1, days_of_week: ['monday'] } });
+      expect(body(badDay)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/"sun", "mon"/) } });
+      const badType = await client.callTool({ name: 'dayglance_create_habit', arguments: { name: 'Run', target: 1, type: 'more' } });
+      expect(body(badType)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/"do_more".*"limit"/) } });
+      expect(bridge.calls).toHaveLength(1);
+
+      // The same key asks for the same id, a different key for another.
+      await client.callTool({ name: 'dayglance_create_habit', arguments: { name: 'Walk', target: 1, idempotency_key: 'k1' } });
+      await client.callTool({ name: 'dayglance_create_habit', arguments: { name: 'Stretch', target: 1, idempotency_key: 'k2' } });
+      const ids = bridge.calls.slice(1).map((c) => (c.params as { habitId: string }).habitId);
+      expect(ids[0]).not.toEqual(ids[1]);
+      expect(ids[0]).toEqual(deterministicTaskIdFromSeed(makeStoreKey(TOKEN, 'create_habit', 'k1')));
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('the reference documents both tools and the journal\'s habit_id', () => {
+    expect(reference).toContain('### `dayglance_list_habits`');
+    expect(reference).toContain('### `dayglance_create_habit`');
+    expect(reference).toContain('| `habit_id` | string | no |');
+  });
+});
+
 // #2278: a task that runs past midnight is the previous date's; the next
 // date's get_day carries the part after midnight as a block marked
 // continues_from, and the frames there are net of it. The renderer here
@@ -1096,7 +1184,7 @@ describe('dayglance_list_mcp_writes, over the wire (#2321)', () => {
       expect(tool.description).toMatch(/Edits made in the dayGLANCE app, on other devices/);
       expect(tool.description).toMatch(/not a task's full history/);
       expect(Object.keys(tool.inputSchema.properties ?? {}).sort()).toEqual(
-        ['cursor', 'goal_id', 'limit', 'project_id', 'series_id', 'subtask_id', 'task_id'],
+        ['cursor', 'goal_id', 'habit_id', 'limit', 'project_id', 'series_id', 'subtask_id', 'task_id'],
       );
     } finally {
       await h.close();

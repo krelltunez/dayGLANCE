@@ -50,7 +50,7 @@ export function readClock(now, timeZone) {
  *   tasks, recurringTasks, unscheduledTasks, recycleBin, todayRoutines (every
  *   member's), routinesDate, routineCompletions, routinesEnabled, gtdFrames
  *   (every member's), frameSets, goals, projects, areas, dailyNotes, bucketConfig,
- *   users, multiUserEnabled
+ *   users, multiUserEnabled, habits (every member's), habitLogs, habitsEnabled
  * @param {object} opts  what the device (or the host's configuration) supplies:
  * @param {Date|number} opts.now  the current instant
  * @param {string} [opts.timeZone]  the user's IANA zone; omit only where this
@@ -92,10 +92,19 @@ export function buildMcpReadState(data, { now, timeZone, userSyncId, weekStartDa
     areas: d.areas,
     dailyNotes: d.dailyNotes,
     bucketConfig: d.bucketConfig,
+    // Habits (#2609): owner-scoped like routines and frames, so a member reads
+    // and counts only their own (and unowned ones, as the dashboard shows
+    // them to the primary user). The logs are keyed by habit id, so they need
+    // no scoping of their own.
+    habits: ownedByUser(d.habits),
+    habitLogs: d.habitLogs,
+    habitsEnabled: d.habitsEnabled,
     isVisibleForUser,
     weekStartDay,
     users: d.users,
     multiUserEnabled,
+    // Whose surface this is (#2609): a habit created over MCP is this user's.
+    userSyncId: userSyncId ?? null,
     ...(timeZone ? { timeZone } : {}),
   };
 }

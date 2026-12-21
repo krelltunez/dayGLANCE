@@ -30,6 +30,7 @@ const EVERY_KIND: UndoOp[] = [
   { kind: 'restore_goal_fields', goalId: 'g1', before: { title: 'x' } },
   { kind: 'remove_created_project', projectId: 'p1' },
   { kind: 'restore_project_fields', projectId: 'p1', before: { title: 'x' } },
+  { kind: 'remove_created_habit', habitId: 'h1' },
   { kind: 'restore_note_description', entityKind: 'goal', entityId: 'g1', path: 'Goals/Home.md', before: 'old' },
 ];
 
@@ -49,6 +50,7 @@ describe('describeUndoOp: the ids each op touched', () => {
     expect(describeOp({ kind: 'remove_created_subtask', taskId: 't1', subtaskId: 'st1' }).ids).toEqual({ task_id: 't1', subtask_id: 'st1' });
     expect(describeOp({ kind: 'remove_created_goal', goalId: 'g1' }).ids).toEqual({ goal_id: 'g1' });
     expect(describeOp({ kind: 'remove_created_project', projectId: 'p1' }).ids).toEqual({ project_id: 'p1' });
+    expect(describeOp({ kind: 'remove_created_habit', habitId: 'h1' })).toEqual({ ids: { habit_id: 'h1' } });
     expect(describeOp({ kind: 'restore_note_description', entityKind: 'project', entityId: 'p1', path: 'x.md', before: '' }).ids).toEqual({ project_id: 'p1' });
   });
 

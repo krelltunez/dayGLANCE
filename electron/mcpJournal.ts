@@ -59,6 +59,8 @@ export type UndoOp =
   | { kind: 'restore_goal_fields'; goalId: string; before: Record<string, unknown>; absentBefore?: string[] }
   | { kind: 'remove_created_project'; projectId: string }
   | { kind: 'restore_project_fields'; projectId: string; before: Record<string, unknown>; absentBefore?: string[] }
+  /** A habit created over MCP (#2609): undo deletes it, as the app's own delete does. */
+  | { kind: 'remove_created_habit'; habitId: string }
   /**
    * A description written into a linked Obsidian note (2026-10-04): the
    * previous section goes back through the same refuse-on-change save, under
@@ -108,6 +110,8 @@ export function undoGroupKey(op: UndoOp): string {
     case 'remove_created_project':
     case 'restore_project_fields':
       return `project:${op.projectId}`;
+    case 'remove_created_habit':
+      return `habit:${op.habitId}`;
     case 'restore_note_description':
       return `${op.entityKind}:${op.entityId}`;
     case 'restore_recurring_completion':

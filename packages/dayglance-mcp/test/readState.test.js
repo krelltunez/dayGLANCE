@@ -36,6 +36,11 @@ function appBefore(s, { currentTime, meUserSyncId, weekStartDay }) {
     weekStartDay,
     users: s.users,
     multiUserEnabled: s.multiUserEnabled,
+    // Added with the habit tools (#2609), scoped as routines and frames are.
+    userSyncId: meUserSyncId ?? null,
+    habits: s.habits.filter((h) => ownedBy(h, meUserSyncId)),
+    habitLogs: s.habitLogs,
+    habitsEnabled: s.habitsEnabled,
   };
 }
 
@@ -84,6 +89,13 @@ const data = () => ({
   areas: [{ id: 'a1', name: 'Home', order: 0 }],
   dailyNotes: { [TODAY]: { text: 'Note', lastModified: '2026-10-21T08:00:00.000Z' } },
   bucketConfig: { headings: { b1: 'Anytime', b2: 'Later' } },
+  habits: [
+    { id: 'h-mine', name: 'Read', type: 'doMore', target: 1, ownerSyncId: ME },
+    { id: 'h-other', name: 'Run', type: 'doMore', target: 1, ownerSyncId: OTHER },
+    { id: 'h-unowned', name: 'Water', type: 'doMore', target: 8 },
+  ],
+  habitLogs: { [TODAY]: { 'h-mine': 1 } },
+  habitsEnabled: true,
 });
 
 // The suite runs with TZ=UTC: 09:30 local is the machine's clock.
@@ -92,14 +104,15 @@ const APP = { now: NOW, userSyncId: ME, weekStartDay: 1 };
 const APP_BEFORE = { currentTime: NOW, meUserSyncId: ME, weekStartDay: 1 };
 
 const KEYS = [
-  'areas', 'bucketConfig', 'dailyNotes', 'frameSets', 'frames', 'goals', 'isVisibleForUser', 'multiUserEnabled',
+  'areas', 'bucketConfig', 'dailyNotes', 'frameSets', 'frames', 'goals', 'habitLogs', 'habits', 'habitsEnabled',
+  'isVisibleForUser', 'multiUserEnabled',
   'nowMinutes', 'projects', 'recurringTasks', 'recycleBin', 'routineCompletions', 'routines',
-  'routinesDate', 'routinesEnabled', 'tasks', 'todayDate', 'unscheduledTasks', 'users', 'weekStartDay',
+  'routinesDate', 'routinesEnabled', 'tasks', 'todayDate', 'unscheduledTasks', 'userSyncId', 'users', 'weekStartDay',
 ];
 const PASSED_THROUGH = [
   'tasks', 'recurringTasks', 'unscheduledTasks', 'recycleBin', 'routinesDate', 'routineCompletions',
   'routinesEnabled', 'goals', 'projects', 'areas', 'dailyNotes', 'bucketConfig', 'users', 'multiUserEnabled',
-  'frameSets',
+  'frameSets', 'habitLogs', 'habitsEnabled',
 ];
 
 /** Everything observable about a state: its values, and its visibility predicate applied to every item. */
@@ -116,6 +129,8 @@ describe('buildMcpReadState: the state App.jsx hands the bridge (characterizatio
     expect(Object.keys(s).sort()).toEqual(KEYS);
     expect(s.routines.map((r) => r.id)).toEqual(['r-mine', 'r-unowned']);
     expect(s.frames.map((f) => f.id)).toEqual(['f-mine', 'f-unowned']);
+    expect(s.habits.map((h) => h.id)).toEqual(['h-mine', 'h-unowned']);
+    expect(s.userSyncId).toBe(ME);
     expect(s.todayDate).toBe(TODAY);
     expect(s.nowMinutes).toBe(570);
     expect(s.weekStartDay).toBe(1);
@@ -152,6 +167,7 @@ describe('buildMcpReadState: the state App.jsx hands the bridge (characterizatio
     const s = buildMcpReadState(data(), { ...APP, userSyncId: OTHER });
     expect(s.routines.map((r) => r.id)).toEqual(['r-other', 'r-unowned']);
     expect(s.frames.map((f) => f.id)).toEqual(['f-other', 'f-unowned']);
+    expect(s.habits.map((h) => h.id)).toEqual(['h-other', 'h-unowned']);
     const r = handleMcpRequest(s, { method: 'get_day', params: { date: TODAY } });
     expect(r.data.blocks.map((b) => b.title)).not.toContain('My routine');
     expect(r.data.blocks.map((b) => b.title)).not.toContain('Mine');

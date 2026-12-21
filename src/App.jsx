@@ -6363,6 +6363,12 @@ const DayPlanner = () => {
     // renderer; the flag is pushed to main to gate the tool schemas.
     users,
     multiUserEnabled,
+    // HABITS (#2609): every member's, scoped by owner as routines and frames
+    // are; the logs back each habit's count, and the flag says whether the
+    // tracker is shown. create_habit appends through setHabits below.
+    habits,
+    habitLogs,
+    habitsEnabled,
   }, {
     // Today per the ticking clock, on this device's own (the user's) clock:
     // the read model requires that routinesDate really is today before
@@ -6377,7 +6383,7 @@ const DayPlanner = () => {
   }), [
     tasks, recurringTasks, unscheduledTasks, allTodayRoutines, routinesDate, routineCompletions,
     routinesEnabled, gtdFrames, frameSets, recycleBin, goals, projects, areas, dailyNotes, bucketConfig, users,
-    multiUserEnabled, currentTime, meUserSyncId, weekStartDay,
+    multiUserEnabled, habits, habitLogs, habitsEnabled, currentTime, meUserSyncId, weekStartDay,
   ]);
   useMcpBridge(mcpReadState, {
     // Write setters (Phase 3): handleMcpWrite applies the canonical shapes
@@ -6395,6 +6401,10 @@ const DayPlanner = () => {
     setProjects,
     deleteGoal,
     deleteProject,
+    // Habits (#2609): a create appends through the list setter; undoing it
+    // goes through the hook's delete, which writes the sync tombstone.
+    setHabits,
+    deleteHabit,
   }, {
     // A linked goal's or project's description lives in its Obsidian note
     // (2026-10-04): the MCP reads and writes it through the planner's own

@@ -37,9 +37,9 @@ directly (`claude mcp add --transport http`).
   calendar events appear in reads only under the calendar tier; write tools return
   `read_only_mode` unless writes are enabled — all in Settings → Local Integrations.
 - **Undo**: every successful write lands in the session write journal, reversible per entity
-  (task, goal or project) or in bulk from the bolt button in the app (and the macOS tray). Undone
+  (task, goal, project or habit) or in bulk from the bolt button in the app (and the macOS tray). Undone
   task creates go to the recycle bin; an undone goal or project create is removed with the same
-  sync tombstone the app's own delete writes. `dayglance_list_mcp_writes` reads the journal back
+  sync tombstone the app's own delete writes, and so is an undone habit create. `dayglance_list_mcp_writes` reads the journal back
   (this session's MCP writes only, not the app's own edits).
 - **No deletes, no archiving** (owner, 2026-10-04): the surface has no delete tool for anything,
   and `status` on goals accepts `active` or `completed` only, on projects also `on-hold`. Archiving and deleting
@@ -385,6 +385,35 @@ The areas of life a goal can belong to, as `{ id, name }`, in the user's order. 
 `area_id` on `dayglance_create_goal` and `dayglance_update_goal`. Areas are managed in dayGLANCE
 and cannot be created over MCP.
 
+### `dayglance_list_habits`
+The user's habits from the Habits tracker: a daily count toward a target (glasses of water, pages
+read, cigarettes not smoked), kept apart from tasks and the calendar. A habit is never a block and
+never appears in the day tools.
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `date` | string | no | Local `YYYY-MM-DD` the counts are for. Default today. |
+| `include_archived` | boolean | no | Also list archived habits, after the active ones, each marked `archived: true`. Default `false`. |
+
+Returns `{ habits_enabled, date, habits, timezone }`, the habits in the order the dashboard shows
+them. Each habit:
+
+- `id`, `name`.
+- `type`: `"do_more"` (the day is met when the count reaches `target`) or `"limit"` (met while
+  it stays at or under `target`). A habit stored without a type is a limit, as the app's streaks
+  judge it.
+- `target`, `unit` (`null` when none).
+- `days_of_week`: the days it applies on, `"sun"` to `"sat"`.
+- `icon`, `color`: the stored names the habit editor uses.
+- `source`: `"manual"`, or `"health_kit"` / `"health_connect"` when the phone counts it.
+- `created_at`, a stamp in the local zone.
+- For `date`: `count` (0 when nothing was logged), `scheduled` (whether that weekday is one of its
+  days) and `met`.
+
+In multi-user mode the list is the connected user's own habits. `habits_enabled` is `false` while
+Habits is turned off in Settings: the tracker is hidden in the app, but the habits are still listed.
+Logging a count and streaks are not on the MCP surface yet.
+
 ### `dayglance_list_mcp_writes`
 The changes MCP clients made through this server **since dayGLANCE last started**, newest first:
 what this assistant, or another one, already changed this session. It is the session write journal
@@ -400,6 +429,7 @@ read-only mode, on the dayGLANCE-data read tier; the renderer is not asked.
 | `series_id` | string | no | Only writes that touched this repeating series, its occurrences' completions included. |
 | `goal_id` | string | no | Only writes that touched this goal. |
 | `project_id` | string | no | Only writes that touched this project itself. A task added to a project is listed under its `task_id`. |
+| `habit_id` | string | no | Only writes that touched this habit. |
 | `limit` | integer | no | Page size 1–200. Default 50. |
 | `cursor` | string | no | Opaque cursor from a previous response's `next_cursor`, bound to the filters it was issued under. |
 
@@ -413,7 +443,8 @@ which is the whole session's (the journal is not trimmed, so nothing older is dr
   `created_at`.
 - `tool`: the write tool, e.g. `dayglance_schedule_task`.
 - `summary`: what changed, in words, as the bolt button shows it.
-- the ids it touched, when set: `task_id`, `subtask_id`, `series_id`, `goal_id`, `project_id`.
+- the ids it touched, when set: `task_id`, `subtask_id`, `series_id`, `goal_id`, `project_id`,
+  `habit_id`.
 - `changes` (when dayGLANCE kept field-level before-state): `[{ field, before }]`, each field under
   its read-tool name, holding the value it had **just before that write**, in the form the read
   tools show it (`completed_at` as a stamp, `assignee_id` for a task, `assignee_ids` for a goal or
@@ -723,6 +754,36 @@ return the old text. The re-read before the write uses the same source as the re
 the file here and the plugin's report. The write journal reverses it by putting the previous section back under the
 same rule, so an undo never overwrites an edit made in Obsidian meanwhile; such an undo reports as
 skipped. Other fields in the same call are applied to the record as usual.
+
+### `dayglance_create_habit`
+Add a habit to the Habits tracker, as the habit editor does. It creates no task and no calendar
+block. New habits are active, manual (not counted by the phone), and belong to the connected user in
+multi-user mode.
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `name` | string | yes | Non-empty, at most 200 characters, trimmed. |
+| `target` | integer | yes | The daily count, 1 to 100000: to reach (`do_more`) or not to exceed (`limit`). |
+| `type` | `'do_more'` \| `'limit'` | no | Default `'do_more'`. Anything else → `validation` naming the two. |
+| `unit` | string | no | What is counted, e.g. `"glasses"`. At most 40 characters. Default none. |
+| `days_of_week` | string[] | no | Non-empty, from `"sun"` `"mon"` `"tue"` `"wed"` `"thu"` `"fri"` `"sat"`. Default every day. |
+| `icon` | string | no | One of `Droplets`, `Footprints`, `Dumbbell`, `Apple`, `Cigarette`, `Coffee`, `Flame`, `Heart`, `Target`, `TrendingUp`, `Zap`, `Wine`, `Candy`, `Pill`, `Activity`, `BookOpen`, `Trophy`, `CupSoda`, `Moon`, `Smartphone`. Default `Target`. |
+| `color` | string | no | One of `blue`, `green`, `red`, `amber`, `purple`, `pink`, `cyan`, `orange`. Default `blue`. |
+| `idempotency_key` | string | no | A replay returns the same habit. |
+
+Refused with `validation`:
+
+- **A name already in use** by an active habit of this user, compared without case and extra
+  spaces. The message names the existing habit and its id; use that one. An archived habit's name
+  can be reused.
+- **A ninth active habit.** The dashboard holds 8 active habits per person by design; the message
+  says so and points to archiving one in the app (Habits, Manage).
+
+Returns `{ habit, habits_enabled, replayed, timezone }`, the habit as `dayglance_list_habits`
+reports it, with today's `count` (0). When `habits_enabled` is `false` the habit is created all the
+same and a `note` says Habits is turned off in Settings, so the user does not see it until they turn
+it on. The user's undo from the bolt button deletes the habit, the same way as deleting it in the
+app; a habit already deleted is skipped.
 
 ---
 

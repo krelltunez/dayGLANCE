@@ -46,7 +46,8 @@ import {
   applyCreateGoal, applyUpdateGoal, applyCreateProject, applyUpdateProject,
   applyGoalProjectUndoOps, GOAL_PROJECT_UNDO_KINDS,
 } from './goalProjectMutations.js';
-import { toBlock, inboxItem, goalItem, projectItem, recurrenceToWire, wireEnergy } from '@glance-apps/dayglance-mcp/model';
+import { toBlock, inboxItem, goalItem, projectItem, recurrenceToWire, wireEnergy, habitItem } from '@glance-apps/dayglance-mcp/model';
+import { applyCreateHabit } from './habitMutations.js';
 import { resolveRetirement } from './retiredTaskIds.js';
 import { recurringTaskInstance } from './expandRecurringTasks.js';
 import { getOccurrencesInRange } from './recurrenceEngine.js';
@@ -56,6 +57,7 @@ const WRITE_METHODS = new Set([
   'create_task', 'schedule_task', 'move_block', 'resize_block', 'set_completion',
   'update_task', 'update_recurring_task', 'add_subtask', 'update_subtask',
   'create_goal', 'update_goal', 'create_project', 'update_project',
+  'create_habit',
   'undo_mcp_writes',
 ]);
 
@@ -69,7 +71,8 @@ const at = (date, startTime) => (startTime ? `${date} ${startTime}` : `${date}`)
 /**
  * @param state   live slices: { tasks, unscheduledTasks, recurringTasks, goals, projects, areas, users }
  * @param setters { setTasks, setUnscheduledTasks, setRecurringTasks, setRecycleBin,
- *                  setGoals, setProjects, deleteGoal, deleteProject }
+ *                  setGoals, setProjects, deleteGoal, deleteProject,
+ *                  setHabits, deleteHabit }
  * @param request { method, params }
  * Returns { ok:true, data, undo? } | { ok:false, error:{ code, message } } —
  * same envelope as handleMcpRequest plus the §4.3 undo descriptor, which the
@@ -330,6 +333,27 @@ function dispatchWrite(state, setters, method, params) {
       };
       return { ok: true, data: { goal: goalItem(r.goal, stateWith(state, { goals: [...(state.goals ?? []), r.goal] })), replayed: r.replayed }, ...(undo ? { undo } : {}) };
     }
+    case 'create_habit': {
+      // A habit (#2609): one row in habits, appended as the editor appends it.
+      // Undo removes it through the hook's delete, which tombstones it.
+      const r = applyCreateHabit(state, { ...params, nowIso });
+      if (!r.ok) return r;
+      if (!r.replayed) setters.setHabits((prev) => [...(prev ?? []), r.habit]);
+      const undo = r.replayed ? undefined : {
+        summary: `Created habit ${q(r.habit.name)}`,
+        op: { kind: 'remove_created_habit', habitId: r.habit.id },
+      };
+      const data = {
+        habit: habitItem(r.habit, { date: state.todayDate, habitLogs: state.habitLogs, timeZone: state.timeZone }),
+        habits_enabled: !!state.habitsEnabled,
+        replayed: r.replayed,
+      };
+      if (!state.habitsEnabled) {
+        data.note = 'Habits is turned off in dayGLANCE Settings, so the tracker is hidden. The habit is saved and ' +
+          'shows once Habits is turned on: tell the user.';
+      }
+      return { ok: true, data, ...(undo ? { undo } : {}) };
+    }
     case 'update_goal': {
       const beforeGoal = (state.goals ?? []).find((g) => g && g.id === params.goalId);
       const r = applyUpdateGoal(state, { ...params, nowIso });
@@ -371,7 +395,8 @@ function dispatchWrite(state, setters, method, params) {
       // delete shape) so the vault propagates a legitimate delete instead of
       // healing back a fingerprint-less vanish — see applyUndoOps.
       const ops = params.ops ?? [];
-      const taskOps = ops.filter((op) => !GOAL_PROJECT_UNDO_KINDS.includes(op?.kind));
+      const taskOps = ops.filter((op) => !GOAL_PROJECT_UNDO_KINDS.includes(op?.kind) && op?.kind !== 'remove_created_habit');
+      const habitOps = ops.filter((op) => op?.kind === 'remove_created_habit');
       const entityOps = ops.filter((op) => GOAL_PROJECT_UNDO_KINDS.includes(op?.kind));
       const r = applyUndoOps(state, taskOps, { nowIso });
       setters.setTasks(r.tasks);
@@ -394,6 +419,12 @@ function dispatchWrite(state, setters, method, params) {
         for (const id of e.removedProjects) setters.deleteProject?.(id);
         undone += e.undone;
         skipped += e.skipped;
+      }
+      // An undone habit create (#2609) is the app's own delete, tombstone
+      // and all; a habit already gone is skipped, as other undone creates are.
+      for (const op of habitOps) {
+        const present = (state.habits ?? []).some((h) => h && String(h.id) === String(op.habitId));
+        if (present && setters.deleteHabit) { setters.deleteHabit(op.habitId); undone += 1; } else skipped += 1;
       }
       return { ok: true, data: { undone, skipped } };
     }
