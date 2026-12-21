@@ -1,5 +1,6 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { act, create } from 'react-test-renderer';
 import { renderToStaticMarkup } from 'react-dom/server';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -49,10 +50,18 @@ const base = { id: 'u1', title: 'Call the plumber', deadline: '2030-03-15', dura
 const scheduleButton = (html) => html.match(/<button[^>]*aria-label="Deadline: tap to pick a time"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? '';
 
 describe('SchedDeadlineCard', () => {
-  // MUTATION: drop the leading CalendarClock and this fails.
-  it('leads with the deadline glyph where a task card has its checkbox', async () => {
+  // A deadline could not be ticked off in SCHED or MONTH's day sheet: the
+  // checkbox's slot held a glyph. MUTATION: put the glyph back and this fails.
+  it('leads with the task cards\' checkbox, not a glyph', async () => {
     const html = await render(base);
-    expect(html).toMatch(/<svg[^>]*class="lucide lucide-calendar-clock[ "]/);
+    const box = html.match(/<button[^>]*data-deadline-complete="u1"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? '';
+    expect(box).toContain('aria-label="Mark complete"');
+    expect(box).toContain('lucide-circle');
+    expect(html).not.toContain('lucide-calendar-clock');
+    // Before the title, where a task card has it.
+    expect(html.indexOf('data-deadline-complete')).toBeLessThan(html.indexOf('Call the plumber'));
+    // Still a deadline: the dashed border and the label say so.
+    expect(html).toMatch(/data-deadline-card="u1"[^>]*border-dashed/);
   });
 
   it('the card itself is the way INTO the editor, not into the time picker', async () => {
@@ -66,6 +75,45 @@ describe('SchedDeadlineCard', () => {
     const html = await render({ ...base, completed: true });
     expect(scheduleButton(html)).toBe('');
     expect(html).toContain('line-through');
+    expect(html).toContain('aria-label="Mark incomplete"');
+  });
+
+  // MUTATION: drop stopPropagation and the editor opens too; pass false and
+  // the task is looked for among the scheduled ones.
+  it('the checkbox completes the Inbox task, and only that: the editor stays shut', async () => {
+    const toggleComplete = vi.fn();
+    const openMobileEditTask = vi.fn();
+    const onOpen = vi.fn();
+    const inst = await i18n();
+    for (const cardProps of [{}, { relativeTo: '2030-03-12', onOpen, fixedWidth: 300 }]) {
+      let root;
+      act(() => {
+        root = create(
+          <I18nextProvider i18n={inst}>
+            <DayPlannerContext.Provider value={{
+              darkMode: false, cardBg: 'bg-white', borderClass: 'border-stone-200',
+              textPrimary: 'text-stone-900', textSecondary: 'text-stone-500',
+              scheduleDeadlineTaskAt: noop, use24HourClock: true, isTablet: false,
+              openMobileEditTask, toggleComplete,
+            }}>
+              <FeaturesContext.Provider value={{ projects: [], goalsProjectsEnabled: true }}>
+                <SchedDeadlineCard task={base} dateStr="2030-03-15" {...cardProps} />
+              </FeaturesContext.Provider>
+            </DayPlannerContext.Provider>
+          </I18nextProvider>,
+        );
+      });
+      const box = root.root.find((n) => n.type === 'button' && n.props['data-deadline-complete'] === 'u1');
+      const stopPropagation = vi.fn();
+      act(() => box.props.onClick({ stopPropagation }));
+      expect(stopPropagation).toHaveBeenCalled();
+      act(() => root.unmount());
+    }
+    expect(toggleComplete).toHaveBeenCalledTimes(2);
+    expect(toggleComplete).toHaveBeenNthCalledWith(1, 'u1', true);
+    expect(toggleComplete).toHaveBeenNthCalledWith(2, 'u1', true);
+    expect(openMobileEditTask).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it('shows the project the task belongs to', async () => {
@@ -149,7 +197,7 @@ describe('SchedDeadlineCard in the deadline strip', () => {
     const pill = html.match(/<span class="([^"]*)"[^>]*title="Home admin"/)[1];
     expect(pill).toContain('min-w-0');
     expect(pill).not.toContain('flex-shrink-0');
-    expect(html).toMatch(/lucide-calendar-clock/);
+    expect(html).toContain('data-deadline-complete="u1"');
     expect(scheduleButton(html)).toContain('lucide-calendar-plus');
   });
 
