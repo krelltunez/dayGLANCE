@@ -5332,9 +5332,9 @@ const DayPlanner = () => {
 
   // Event feeds, the task calendar and the CalDAV completion writeback
   // (hooks/useCalendarSync.js; the VTODO rewrite is utils/caldavTaskCompletion.js).
-  const { syncWithCalendar, syncTaskCalendar, syncTaskCompletionToCalDAV } = useCalendarSyncActions({
-    setTasks, syncUrl, setSyncUrl, primaryCalendarMeta, calendarUrlAuth, icsCalendars, setIcsCalendars,
-    syncRetentionDays, multiUserEnabled, taskCalendarUrl, setTaskCalendarUrl, taskCalendarAuth, setSyncNotification,
+  const { syncWithCalendar, syncTaskCalendar, syncTaskCompletionToCalDAV, removeTaskCalendarItems } = useCalendarSyncActions({
+    tasks, setTasks, syncUrl, setSyncUrl, primaryCalendarMeta, calendarUrlAuth, icsCalendars, setIcsCalendars,
+    syncRetentionDays, multiUserEnabled, taskCalendarUrl, setTaskCalendarUrl, taskCalendarAuth, setSyncNotification, t,
   });
 
   // Combined sync function that shows a single notification
@@ -7672,7 +7672,7 @@ const DayPlanner = () => {
     trmnlSyncInProgressRef, performTrmnlSyncRef,
 
     // ── Functions – calendar sync ─────────────────────────────────────────────
-    syncWithCalendar, syncTaskCalendar, syncTaskCompletionToCalDAV,
+    syncWithCalendar, syncTaskCalendar, syncTaskCompletionToCalDAV, removeTaskCalendarItems,
     nativeEventToTask, clearNativeEventOverride,
     parseDatetime, parseICS, filterByDateWindow,
 

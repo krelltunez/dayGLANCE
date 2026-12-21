@@ -14,6 +14,7 @@ import { isDirectAccessSupported } from '../../../sync/directAccessTransport.js'
 import useDirectAccessStatus from '../../../hooks/useDirectAccessStatus.js';
 import { isNativeAndroid, isNativeApp, nativePickVault, nativeGetCalendars, nativeGetAutomationIntentsEnabled, nativeSetAutomationIntentsEnabled } from '../../../native.js';
 import { eventCalendarProvider } from '../../../utils/eventCalendarUrl.js';
+import { clearsTaskCalendarUrl } from '../../../utils/taskCalendarItems.js';
 import { hasNativeCalendar, electronCalendarAvailable, electronGetCalendars, CALENDAR_FILTER_NONE, isCalendarFilterNone, isCalendarShown, toggleCalendarInFilter } from '../../../utils/nativeCalendar.js';
 import { isFileSystemAccessSupported, requestVaultAccess, disconnectVault, formatDatePattern } from '../../../obsidian.js';
 import { validateDailyNotePattern, validateVaultFolderSetting } from '../../../utils/obsidianFilename.js';
@@ -61,7 +62,7 @@ export default function useIntegrationsTopic({ intentForm, setIntentForm }) {
     setObsidianCompletionDates, obsidianVaultHandleRef, unportableVaultFiles,
     setUnportableVaultFiles, performObsidianSync, trmnlConfig, setTrmnlConfig,
     trmnlSyncStatus, trmnlLastSynced, performTrmnlSync, setShowIntentActivityLog,
-    removeFileImportedEvents, todoist, nativeClearVault, setWikilinkCandidates,
+    removeFileImportedEvents, removeTaskCalendarItems, todoist, nativeClearVault, setWikilinkCandidates,
   } = useSyncCtx();
   const {
     multiUserEnabled, meUserSyncId,
@@ -75,6 +76,12 @@ export default function useIntegrationsTopic({ intentForm, setIntentForm }) {
   // An event-only feed (a Google Calendar secret address, say) in the Task
   // Calendar field shows every event as a 15-minute task (#2607): say so.
   const taskCalendarEventProvider = eventCalendarProvider(taskCalendarUrl);
+  // Emptying the Task Calendar URL takes its imported tasks off the calendar
+  // (#2607): a sync with no URL leaves them where they are.
+  const changeTaskCalendarUrl = (next) => {
+    if (clearsTaskCalendarUrl(taskCalendarUrl, next)) removeTaskCalendarItems?.();
+    setTaskCalendarUrl(next);
+  };
 
   const fileImportedEventCount = tasks.filter(
     t => t.imported && !t.isTaskCalendar && t.importSource === 'file'
@@ -168,8 +175,8 @@ export default function useIntegrationsTopic({ intentForm, setIntentForm }) {
                   type="url"
                   placeholder="https://nextcloud.example.com/remote.php/dav/calendars/user/tasks/?export"
                   value={taskCalendarUrl}
-                  onChange={(e) => setTaskCalendarUrl(e.target.value.replace(/^webcal:\/\//i, 'https://'))}
-                  onPaste={(e) => { const text = e.clipboardData.getData('text'); if (/^webcal:\/\//i.test(text)) { e.preventDefault(); setTaskCalendarUrl(text.replace(/^webcal:\/\//i, 'https://')); } }}
+                  onChange={(e) => changeTaskCalendarUrl(e.target.value.replace(/^webcal:\/\//i, 'https://'))}
+                  onPaste={(e) => { const text = e.clipboardData.getData('text'); if (/^webcal:\/\//i.test(text)) { e.preventDefault(); changeTaskCalendarUrl(text.replace(/^webcal:\/\//i, 'https://')); } }}
                   className={`w-full px-3 py-2 border ${borderClass} rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${darkMode ? 'bg-gray-700 text-white' : 'bg-white text-stone-900'} text-sm`}
                 />
                 <p className={`text-xs ${textSecondary} mt-1`}>
