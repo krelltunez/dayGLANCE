@@ -17,6 +17,7 @@ import { continuationLayoutRow, dragPreviewSpillFor } from '../utils/continuatio
 import DragBlockPreview from './DragBlockPreview.jsx';
 import { NextDayMark } from './TimeRange.jsx';
 import TaskCardPopover from './TaskCardPopover.jsx';
+import { findLiveTask } from '../utils/liveTask.js';
 import LaneOverflowChip, { useLaneCapacity } from './LaneOverflowChip.jsx';
 import { laneOverflows, MIN_CHIP_LANE_PX } from '../utils/conflictPosition.js';
 import SkippedEventOverlay from './SkippedEventOverlay.jsx';
@@ -711,6 +712,26 @@ const WeekView = () => {
     setExpandedNotesTaskId(null);
   };
 
+  // The popover draws the task as it is now, not as it was when it opened
+  // (#2614: a click on its energy leaf or its tick was saved but never shown
+  // there). Looked up among what the week draws, then the plan a recorded Do
+  // stands in for, then the tasks running in from the night before.
+  const livePopoverTask = popoverTask
+    ? findLiveTask(weekViewDates.flatMap((d) => [
+      ...(getDayDisplayForDate || getTasksForDate)(d),
+      ...(getDayDisplayForDate ? getTasksForDate(d) : []),
+      ...(getContinuationsForDate ? getContinuationsForDate(d).map((c) => c.task) : []),
+    ]), popoverTask.id)
+    : null;
+  // Gone (deleted, or moved out of this week): close it.
+  useEffect(() => {
+    if (popoverTask && !livePopoverTask) {
+      setPopoverTask(null);
+      setPopoverAnchor(null);
+      setExpandedNotesTaskId(null);
+    }
+  }, [popoverTask, livePopoverTask, setExpandedNotesTaskId]);
+
   return (
     <div ref={weekRootRef} className="flex" style={zoom === 1 ? { height: '100%' } : { minHeight: '100%' }}>
       {/* Hour-label gutter */}
@@ -796,9 +817,9 @@ const WeekView = () => {
       })}
 
       {/* Task detail popover */}
-      {popoverTask && popoverAnchor && (
+      {livePopoverTask && popoverAnchor && (
         <TaskCardPopover
-          task={popoverTask}
+          task={livePopoverTask}
           anchor={popoverAnchor}
           onClose={handleClosePopover}
         />

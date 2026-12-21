@@ -5,6 +5,7 @@ import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { stripWikilinks } from '../utils/taskUtils.js';
 import { laneCapacity } from '../utils/conflictPosition.js';
 import TaskCardPopover from './TaskCardPopover.jsx';
+import { findLiveTask } from '../utils/liveTask.js';
 import { pastDoColor } from './jobo/PastDoCard.jsx';
 
 // The "+N" a timeline column draws where it has no lane for more cards
@@ -65,12 +66,18 @@ export default function LaneOverflowChip({ overflow, top, height, taskFor = (row
   const { t } = useTranslation();
   const { darkMode, cardBg, borderClass, formatTime = (s) => s, getTaskCalendarStyle } = useDayPlannerCtx() ?? {};
   const [anchor, setAnchor] = useState(null);
-  const [open, setOpen] = useState(null); // the row whose card is shown
+  const [open, setOpen] = useState(null); // the task whose card is shown, as it was when opened
   const buttonRef = useRef(null);
   const listRef = useRef(null);
   const { rows, position } = overflow;
   const count = rows.length;
   const label = t('timeline.laneOverflowLabel', { count });
+  // Its card draws the task as it is now (#2614), from the rows this column
+  // drew this render; once it is no longer among them, the card closes.
+  const liveOpen = open ? findLiveTask(rows.map(taskFor), open.id) : null;
+  useEffect(() => {
+    if (open && !liveOpen) { setOpen(null); setAnchor(null); }
+  }, [open, liveOpen]);
 
   useEffect(() => {
     if (!anchor || open) return undefined;
@@ -186,8 +193,8 @@ export default function LaneOverflowChip({ overflow, top, height, taskFor = (row
         document.body,
       )}
 
-      {anchor && open && (
-        <TaskCardPopover task={open} anchor={anchor} onClose={() => { setOpen(null); setAnchor(null); }} />
+      {anchor && liveOpen && (
+        <TaskCardPopover task={liveOpen} anchor={anchor} onClose={() => { setOpen(null); setAnchor(null); }} />
       )}
     </>
   );
