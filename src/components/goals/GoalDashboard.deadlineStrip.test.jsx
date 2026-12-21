@@ -175,9 +175,10 @@ describe('the Projects tab deadline strip', () => {
     expect(small).toMatch(/data-card-scale="0.95"[^>]*style="[^"]*height:74px/);
   });
 
-  it('reuses SCHED\'s deadline card: glyph, project pill, schedule button', () => {
+  it('reuses SCHED\'s deadline card: checkbox, project pill, schedule button', () => {
     const strip = stripOf(html());
-    expect(strip.match(/lucide-calendar-clock/g)).toHaveLength(5);
+    expect(strip.match(/data-deadline-complete="/g)).toHaveLength(5);
+    expect(strip.match(/aria-label="Mark complete"/g)).toHaveLength(5);
     expect(strip.match(/aria-label="Deadline: tap to pick a time"/g)).toHaveLength(5);
     expect(strip).toContain('title="Website relaunch"');
     expect(strip).not.toContain('30m');

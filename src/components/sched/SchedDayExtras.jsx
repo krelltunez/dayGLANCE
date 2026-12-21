@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarClock, CalendarPlus } from 'lucide-react';
+import { CalendarPlus, Circle, CheckCircle2 } from 'lucide-react';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +27,10 @@ import SeriesSummaryChip from '../SeriesSummaryChip.jsx';
     only it) opens the time picker that schedules the task into the day,
     mirroring what dragging it onto the timeline does. The project pill shows
     where the task belongs, matching the scheduled cards beside it (#2116).
+    It leads with the task cards' checkbox, which completes the task where it
+    stands: an Inbox task, as the desktop all-day row's deadline card completes
+    it. A completed deadline leaves the day's list, as it does there. The
+    dashed border and the "Deadline" label are what say it is one.
 
     The Projects tab's deadline strip (projects/ProjectDeadlineStrip.jsx) is a
     row of these same cards, away from any day group, so three things about
@@ -43,7 +47,7 @@ export const SchedDeadlineCard = ({ task, dateStr, relativeTo = null, onOpen = n
   const {
     darkMode, cardBg, borderClass, textPrimary, textSecondary,
     scheduleDeadlineTaskAt, use24HourClock, isTablet,
-    openMobileEditTask,
+    openMobileEditTask, toggleComplete,
   } = useDayPlannerCtx();
   const { projects, goalsProjectsEnabled } = useFeaturesCtx();
   const { t, i18n } = useTranslation();
@@ -80,9 +84,20 @@ export const SchedDeadlineCard = ({ task, dateStr, relativeTo = null, onOpen = n
         style={{ borderLeft: `4px solid ${hex}`, width: fixedWidth ? `${fixedWidth}px` : undefined }}
         title={onOpen ? cardTitleTooltip(task.title) : t('common.edit', 'Edit')}
       >
-        {/* The deadline glyph (the summary strip's and the launcher's), where a
-            task card has its checkbox, so the two kinds of row line up. */}
-        <CalendarClock size={22} aria-hidden="true" className={`flex-shrink-0 ${darkMode ? 'text-gray-600' : 'text-stone-300'}`} />
+        {/* The task cards' checkbox, in their slot, so the rows line up and a
+            deadline can be ticked off from SCHED, MONTH's day sheet and the
+            Projects strip. Its own click: the card's opens the editor. */}
+        <button
+          type="button"
+          data-deadline-complete={task.id}
+          onClick={e => { e.stopPropagation(); toggleComplete?.(task.id, true); }}
+          className="flex-shrink-0 p-1 -m-0.5"
+          aria-label={task.completed ? t('sched.markIncomplete', 'Mark incomplete') : t('sched.markComplete', 'Mark complete')}
+        >
+          {task.completed
+            ? <CheckCircle2 size={22} className="text-green-500" />
+            : <Circle size={22} className={darkMode ? 'text-gray-600' : 'text-stone-300'} />}
+        </button>
         <div className="flex flex-col min-w-0 flex-1 gap-0.5">
           <span className={`text-sm font-medium ${textPrimary} truncate ${task.completed ? 'line-through' : ''}`}>
             {renderTitleWithoutTags(task.title)}
