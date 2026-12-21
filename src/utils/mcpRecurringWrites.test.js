@@ -62,6 +62,7 @@ describe('create_task with a repeat', () => {
     expect(r.data.series).toEqual({
       id: 'series-1', title: 'Standup', start_date: MON,
       repeat: { frequency: 'weekly', days_of_week: ['mon', 'wed'] },
+      energy: 'effort', energy_source: 'default',
     });
     expect(r.data.next_occurrences).toEqual([MON, WED, NEXT_MON, '2026-10-21', '2026-10-26']);
     expect(r.data.first_occurrence).toMatchObject({ id: `recurring-series-1-${MON}`, start_time: '09:00', duration_minutes: 15 });

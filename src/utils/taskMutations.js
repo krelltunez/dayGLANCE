@@ -254,13 +254,20 @@ export function parseRecurringInstanceId(id) {
  * (`defaultDurationMinutes`, read by the caller: this module stays pure),
  * else 30. The same for an inbox task, a scheduled one and a series.
  */
+/**
+ * A create's own energy (#2613), over the project's New task default: the
+ * override as the card's leaf stores it. Anything but the two values is
+ * ignored here; the argument layer has already refused it.
+ */
+const givenEnergy = (energy) => (energy === 'effort' || energy === 'restore' ? { energy } : {});
+
 const createDuration = (given, projectDefaults, defaultDurationMinutes) => (typeof given === 'number'
   ? given
   : (projectDefaults.duration ?? baseDuration(defaultDurationMinutes)));
 
 export function applyCreateTask(state, {
   taskId, title, notes, projectId, assigneeSyncId,
-  priority, deadline, durationMinutes, schedule, recurrence,
+  priority, deadline, durationMinutes, schedule, recurrence, energy,
   defaultDurationMinutes, transitionId, nowIso,
 }) {
   const unscheduled = state.unscheduledTasks ?? [];
@@ -289,7 +296,7 @@ export function applyCreateTask(state, {
 
   if (recurrence) {
     return createRecurringSeries(state, {
-      taskId, title: trimmed, notes, projectId, assignedUserSyncIds, schedule, recurrence, defaultDurationMinutes, nowIso,
+      taskId, title: trimmed, notes, projectId, assignedUserSyncIds, schedule, recurrence, energy, defaultDurationMinutes, nowIso,
     });
   }
 
@@ -323,6 +330,7 @@ export function applyCreateTask(state, {
     notes: typeof notes === 'string' && notes ? notes : (defaults.notes || ''),
     subtasks: defaultSubtasks(defaults.subtasks, subtaskIds(taskId)),
     ...defaultEnergy(defaults),
+    ...givenEnergy(energy),
     ...(projectId ? { projectId } : {}),
     ...(assignedUserSyncIds ? { assignedUserSyncIds } : {}),
     ...(transitionId ? { transitionId } : {}),
@@ -385,7 +393,7 @@ const DEFAULT_COLOR = 'bg-blue-500';
  * does not check them when a series is created in the editor.
  */
 function createRecurringSeries(state, {
-  taskId, title, notes, projectId, assignedUserSyncIds, schedule, recurrence, defaultDurationMinutes, nowIso,
+  taskId, title, notes, projectId, assignedUserSyncIds, schedule, recurrence, energy, defaultDurationMinutes, nowIso,
 }) {
   const recurring = state.recurringTasks ?? [];
   const existing = recurring.find((t) => String(t.id) === String(taskId));
@@ -416,6 +424,7 @@ function createRecurringSeries(state, {
     notes: typeof notes === 'string' && notes ? notes : (defaults.notes || ''),
     subtasks: defaultSubtasks(defaults.subtasks, subtaskIds(taskId)),
     ...defaultEnergy(defaults),
+    ...givenEnergy(energy),
     recurrence: { ...recurrence, startDate: schedule.date },
     completedDates: [],
     exceptions: {},
@@ -439,7 +448,7 @@ function createRecurringSeries(state, {
 }
 
 /** The template fields a series edit can touch, restored whole by its undo. */
-const SERIES_UNDO_KEYS = ['title', 'startTime', 'duration', 'isAllDay', 'color', 'assignedUserSyncIds', 'notes', 'projectId', 'recurrence'];
+const SERIES_UNDO_KEYS = ['title', 'startTime', 'duration', 'isAllDay', 'color', 'assignedUserSyncIds', 'notes', 'projectId', 'recurrence', 'energy'];
 
 const NOT_AN_OCCURRENCE_MSG = (id) =>
   `${id} is not an occurrence of its series: the series does not fall on that date. Read the day with ` +
@@ -519,6 +528,10 @@ export function applyUpdateRecurringTask(state, { taskId, scope, set = {}, clear
   if (!projectId) delete next.projectId;
   if (set.notes !== undefined) next = { ...next, notes: set.notes };
   if (clear.includes('notes')) next = { ...next, notes: '' };
+  // Energy is the series' own, as setTaskEnergy stores it (#2613): set, or
+  // removed so each occurrence's title decides again.
+  if (set.energy !== undefined) next = { ...next, energy: set.energy };
+  if (clear.includes('energy')) { next = { ...next }; delete next.energy; }
 
   // The edited occurrence lands on a routine only if its own time changed, as
   // move_block and resize_block check it; other dates are not checked, as the
@@ -660,7 +673,9 @@ export function applyScheduleTask(state, { taskId, date, startTime, durationMinu
  * create default), deadline and assignedUserSyncIds are deleted outright
  * (create only adds them when set, and every reader treats an absent
  * assignedUserSyncIds identically to an empty one: isVisibleForUser and
- * UserAssignmentBadge both coalesce to []).
+ * UserAssignmentBadge both coalesce to []). energy (#2613) is set as the
+ * card's leaf sets it and deleted as its context menu's Auto unsets it, so the
+ * title decides again.
  *
  * Returns `touched`: the STORAGE keys this call changed, in a stable order,
  * so the caller can capture exact before-state for the §4.3 undo journal.
@@ -744,11 +759,13 @@ export function applyUpdateTask(state, { taskId, set = {}, clear = [], transitio
   if (set.priority !== undefined) { next.priority = set.priority; touch('priority'); }
   if (set.deadline !== undefined) { next.deadline = set.deadline; touch('deadline'); }
   if (assignedUserSyncIds !== undefined) { next.assignedUserSyncIds = assignedUserSyncIds; touch('assignedUserSyncIds'); }
+  if (set.energy !== undefined) { next.energy = set.energy; touch('energy'); }
   for (const field of clear) {
     if (field === 'notes') { next.notes = ''; touch('notes'); }
     else if (field === 'deadline') { delete next.deadline; touch('deadline'); }
     else if (field === 'assignee') { delete next.assignedUserSyncIds; touch('assignedUserSyncIds'); }
     else if (field === 'project') { delete next.projectId; touch('projectId'); }
+    else if (field === 'energy') { delete next.energy; touch('energy'); }
   }
 
   if (inInbox) {

@@ -37,6 +37,9 @@ export function expandRecurringForDate(recurringTasks, date) {
         projectId: template.projectId,
         // Series-level as well: one set of notes for every occurrence.
         notes: template.notes,
+        // And its energy override (#2613): the app stores it on the series,
+        // so every occurrence counts the same.
+        energy: template.energy,
         date: dateStr,
         isRecurring: true,
         recurringTemplateId: template.id,

@@ -12,8 +12,8 @@
 //   occurrence  title, start_time, duration_minutes, all_day and assignee are
 //               written to that date only.
 //   series      the same fields go to the series and are cleared from every
-//               occurrence's own edits; notes, project and repeat are
-//               series-level by design and are accepted only here.
+//               occurrence's own edits; notes, project, repeat and energy
+//               are series-level by design and are accepted only here.
 //
 // FIELD SEMANTICS as in update_task: absent leaves a field alone, present sets
 // it, and clear_fields (an explicit list, never null) removes it.
@@ -21,6 +21,7 @@
 import { isValidLocalDate, validateStartTime } from '@glance-apps/mcp-host';
 import { validateDurationMinutes } from './mcpLocalTime.js';
 import { parseRepeat, type RecurrencePattern } from './mcpRepeatArgs.js';
+import { parseEnergyArg, type TaskEnergy } from './mcpEnergyArg.js';
 
 export interface UpdateRecurringArgs {
   task_id?: unknown;
@@ -33,6 +34,7 @@ export interface UpdateRecurringArgs {
   repeat?: unknown;
   project_id?: unknown;
   assignee_id?: unknown;
+  energy?: unknown;
   clear_fields?: unknown;
 }
 
@@ -51,8 +53,9 @@ export interface UpdateRecurringPlan {
     recurrence?: RecurrencePattern;
     projectId?: string;
     assigneeSyncId?: string;
+    energy?: TaskEnergy;
   };
-  clear: Array<'notes' | 'project' | 'assignee'>;
+  clear: Array<'notes' | 'project' | 'assignee' | 'energy'>;
 }
 
 export type UpdateRecurringPlanResult =
@@ -82,7 +85,7 @@ export function planUpdateRecurringTask(
   multiUser: boolean,
   timeZone: string,
 ): UpdateRecurringPlanResult {
-  const { task_id, scope, title, notes, start_time, duration_minutes, all_day, repeat, project_id, assignee_id, clear_fields } = args;
+  const { task_id, scope, title, notes, start_time, duration_minutes, all_day, repeat, project_id, assignee_id, energy, clear_fields } = args;
 
   const instance = parseRecurringInstanceIdArg(task_id);
   if (!instance) {
@@ -147,8 +150,16 @@ export function planUpdateRecurringTask(
     if (typeof assignee_id !== 'string' || !assignee_id) return reject(`assignee_id must be a user id string, got ${JSON.stringify(assignee_id)}`);
     set.assigneeSyncId = assignee_id;
   }
+  // The app keeps one energy per series (setTaskEnergy stores it on the
+  // template, #2613), so an occurrence cannot have its own.
+  const energyArg = parseEnergyArg(energy);
+  if (!energyArg.ok) return energyArg;
+  if (energyArg.energy) {
+    if (scope === 'occurrence') return reject(`energy ${SERIES_ONLY}`);
+    set.energy = energyArg.energy;
+  }
 
-  const clearable = multiUser ? ['notes', 'project', 'assignee'] : ['notes', 'project'];
+  const clearable = multiUser ? ['notes', 'project', 'energy', 'assignee'] : ['notes', 'project', 'energy'];
   const clear: UpdateRecurringPlan['clear'] = [];
   if (clear_fields !== undefined) {
     if (!Array.isArray(clear_fields)) return reject(`clear_fields must be an array of field names, got ${JSON.stringify(clear_fields)}`);
@@ -156,7 +167,7 @@ export function planUpdateRecurringTask(
       if (typeof field !== 'string' || !clearable.includes(field)) {
         return reject(`clear_fields accepts only ${clearable.map((f) => JSON.stringify(f)).join(', ')}; got ${JSON.stringify(field)}. Title, time and duration can be set but never cleared.`);
       }
-      if ((field === 'notes' || field === 'project') && scope === 'occurrence') return reject(`${field} ${SERIES_ONLY}`);
+      if ((field === 'notes' || field === 'project' || field === 'energy') && scope === 'occurrence') return reject(`${field} ${SERIES_ONLY}`);
       if (!clear.includes(field as UpdateRecurringPlan['clear'][number])) clear.push(field as UpdateRecurringPlan['clear'][number]);
     }
   }
@@ -164,6 +175,7 @@ export function planUpdateRecurringTask(
     clear.includes('notes') && set.notes !== undefined ? 'notes' : null,
     clear.includes('project') && set.projectId !== undefined ? 'project' : null,
     clear.includes('assignee') && set.assigneeSyncId !== undefined ? 'assignee' : null,
+    clear.includes('energy') && set.energy !== undefined ? 'energy' : null,
   ].filter(Boolean);
   if (setAndCleared.length) return reject(`${setAndCleared.join(', ')} cannot be both set and cleared in one call.`);
 

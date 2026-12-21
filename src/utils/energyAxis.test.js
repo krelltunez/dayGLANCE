@@ -106,10 +106,10 @@ describe('deriveBlockEnergy in the languages the app ships', () => {
 
 describe('blockEnergySource', () => {
   it('says whether the user set it or the title did', () => {
-    expect(blockEnergySource({ title: 'Lunch' })).toEqual({ energy: 'restore', setByUser: false });
-    expect(blockEnergySource({ title: 'Planning', energy: 'restore' })).toEqual({ energy: 'restore', setByUser: true });
-    expect(blockEnergySource({ title: 'Lunch', energy: 'effort' })).toEqual({ energy: 'effort', setByUser: true });
-    expect(blockEnergySource({ title: 'Planning', energy: 'banana' })).toEqual({ energy: 'effort', setByUser: false });
+    expect(blockEnergySource({ title: 'Lunch' })).toEqual({ energy: 'restore', setByUser: false, source: 'title' });
+    expect(blockEnergySource({ title: 'Planning', energy: 'restore' })).toEqual({ energy: 'restore', setByUser: true, source: 'set' });
+    expect(blockEnergySource({ title: 'Lunch', energy: 'effort' })).toEqual({ energy: 'effort', setByUser: true, source: 'set' });
+    expect(blockEnergySource({ title: 'Planning', energy: 'banana' })).toEqual({ energy: 'effort', setByUser: false, source: 'default' });
   });
 });
 

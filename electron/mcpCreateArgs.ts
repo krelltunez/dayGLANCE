@@ -36,6 +36,7 @@
 import { isValidLocalDate, validateStartTime } from '@glance-apps/mcp-host';
 import { validateDurationMinutes } from './mcpLocalTime.js';
 import { parseRepeat, type RecurrencePattern } from './mcpRepeatArgs.js';
+import { parseEnergyArg, type TaskEnergy } from './mcpEnergyArg.js';
 
 export interface CreateTaskArgs {
   title?: unknown;
@@ -48,12 +49,15 @@ export interface CreateTaskArgs {
   duration_minutes?: unknown;
   all_day?: unknown;
   repeat?: unknown;
+  energy?: unknown;
 }
 
 /** What the renderer mutation needs; field names are its camelCase params. */
 export interface CreatePlan {
   title: string;
   notes?: string;
+  /** Any shape (#2613): the override, over the project's New task default. */
+  energy?: TaskEnergy;
   projectId?: string;
   assigneeSyncId?: string;
   /** Inbox shape only. */
@@ -90,7 +94,7 @@ const reject = (message: string): CreatePlanResult => ({ ok: false, code: 'valid
  * single applyCreateTask transition).
  */
 export function planCreateTask(args: CreateTaskArgs, timeZone: string): CreatePlanResult {
-  const { title, notes, project_id, assignee_id, priority, deadline, start, duration_minutes, all_day, repeat } = args;
+  const { title, notes, project_id, assignee_id, priority, deadline, start, duration_minutes, all_day, repeat, energy } = args;
 
   if (typeof title !== 'string' || !title.trim()) {
     return reject('title must be a non-empty string');
@@ -128,6 +132,9 @@ export function planCreateTask(args: CreateTaskArgs, timeZone: string): CreatePl
     if (durationError) return reject(durationError);
   }
 
+  const energyArg = parseEnergyArg(energy);
+  if (!energyArg.ok) return energyArg;
+
   if (!scheduled && allDay) {
     return reject('all_day applies to scheduled creates only. Pass start (a bare YYYY-MM-DD date) alongside all_day.');
   }
@@ -136,6 +143,7 @@ export function planCreateTask(args: CreateTaskArgs, timeZone: string): CreatePl
   if (typeof notes === 'string') plan.notes = notes;
   if (typeof project_id === 'string') plan.projectId = project_id;
   if (typeof assignee_id === 'string') plan.assigneeSyncId = assignee_id;
+  if (energyArg.energy) plan.energy = energyArg.energy;
 
   if (!scheduled) {
     if (priorityValue !== undefined) plan.priority = priorityValue;

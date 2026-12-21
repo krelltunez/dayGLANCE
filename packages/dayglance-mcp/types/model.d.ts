@@ -122,6 +122,8 @@ export interface WirePlanHistory {
   plan_trail_omitted?: number;
 }
 export function wirePlanHistory(task: unknown, timeZone?: string): WirePlanHistory;
+/** A block's or inbox item's energy on the wire (#2613): its value and where it came from. */
+export function wireEnergy(task: unknown): { energy: 'effort' | 'restore'; energy_source: 'set' | 'title' | 'default' };
 export function inboxItem(task: unknown, opts?: StampOptions): Record<string, unknown>;
 export function dailyNoteFor(state: Partial<McpReadState>, date: string): { text: string; last_modified?: string } | null;
 export function buildBucketList(state: Partial<McpReadState>): { lists: Array<{ id: string; heading: string; items: Record<string, unknown>[] }> };

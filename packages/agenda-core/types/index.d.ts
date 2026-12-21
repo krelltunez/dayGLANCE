@@ -271,3 +271,23 @@ export const TASK_SORT_DEADLINE: 'deadline';
 export function sortByProjectOrder<T>(tasks: T[] | null | undefined): T[];
 /** One project's unscheduled tasks as its lists show them: manual, or (taskSort 'deadline') dated first, soonest first. */
 export function sortProjectInbox<T>(tasks: T[] | null | undefined, taskSort?: string | null): T[];
+
+// ── energy.js ────────────────────────────────────────────────────────────────
+
+/** A timed block's energy (#2331): output, the fallback. */
+export const ENERGY_EFFORT: 'effort';
+/** A timed block's energy (#2331): input, by override or by the title. */
+export const ENERGY_RESTORE: 'restore';
+export type BlockEnergy = 'effort' | 'restore';
+/** The words that argue a title into restore, every shipped language, lowercase. */
+export const RESTORE_KEYWORDS: ReadonlySet<string>;
+/** Chinese phrases matched anywhere in a title, which has no spaces to split words on. */
+export const RESTORE_PHRASES: readonly string[];
+/** The block's energy: its override, else restore on a keyword or phrase in its title, else effort. */
+export function deriveBlockEnergy(task: { title?: string | null; energy?: unknown } | null | undefined): BlockEnergy;
+/** The block's energy and where it came from: 'set' (the override), 'title' or 'default'. */
+export function blockEnergySource(task: { title?: string | null; energy?: unknown } | null | undefined): {
+  energy: BlockEnergy;
+  setByUser: boolean;
+  source: 'set' | 'title' | 'default';
+};

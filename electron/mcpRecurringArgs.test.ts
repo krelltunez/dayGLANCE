@@ -96,3 +96,21 @@ describe('planUpdateRecurringTask', () => {
     expect(fail({ scope: 'series', title: '  ' })).toMatch(/non-empty/);
   });
 });
+
+// #2613: the app keeps one energy per series, so it is a series-only field.
+describe('planUpdateRecurringTask — energy', () => {
+  it('sets or clears it for the series', () => {
+    expect(plan({ scope: 'series', energy: 'restore' })).toEqual({ ok: true, plan: { taskId: ID, scope: 'series', set: { energy: 'restore' }, clear: [] } });
+    expect(plan({ scope: 'series', clear_fields: ['energy'] })).toEqual({ ok: true, plan: { taskId: ID, scope: 'series', set: {}, clear: ['energy'] } });
+  });
+
+  it('refuses it for one occurrence, as design', () => {
+    expect(fail({ scope: 'occurrence', energy: 'effort' })).toMatch(/^energy belongs to the whole series by design/);
+    expect(fail({ scope: 'occurrence', clear_fields: ['energy'] })).toMatch(/^energy belongs to the whole series by design/);
+  });
+
+  it('rejects a value other than the two, and setting it while clearing it', () => {
+    expect(fail({ scope: 'series', energy: 'calm' })).toMatch(/"effort".*"restore"/);
+    expect(fail({ scope: 'series', energy: 'effort', clear_fields: ['energy'] })).toMatch(/energy cannot be both set and cleared/);
+  });
+});

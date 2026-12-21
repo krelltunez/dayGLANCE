@@ -120,6 +120,16 @@ const PLAN_HISTORY_NOTE =
   'oldest first, at most 6, each with moved_at and where it moved the task to), with ' +
   'plan_trail_omitted counting the earlier slips the trail no longer lists.';
 
+// A block's energy (#2613, wireEnergy): what the app's effort/restore balance
+// counts it as, and whether that was set or only derived, so a caller can
+// tell which blocks it would have to set to change the balance.
+const ENERGY_NOTE =
+  ' Blocks (not routines) and inbox items carry energy, "effort" or "restore", as the app counts them ' +
+  'in the day\'s effort/restore balance (timed blocks only), and energy_source: "set" (stored on the ' +
+  'task or its series), "title" (a restore word in the title, such as lunch, walk, nap or #health) or ' +
+  '"default" (effort). Set it with energy on dayglance_update_task or, for a series, ' +
+  'dayglance_update_recurring_task; "energy" in clear_fields removes it.';
+
 /**
  * @param {import('@modelcontextprotocol/server').McpServer} server
  * @param {import('../types/index.js').ReadToolDeps} deps
@@ -140,7 +150,7 @@ export function registerReadTools(server, deps) {
       description:
         "Today's schedule from dayGLANCE. Resolves the current LOCAL calendar date on the " +
         'user\'s machine. Use this instead of guessing the date. Response echoes the resolved ' +
-        'date and IANA timezone; times are local wall-clock HH:MM.' + NATIVE_NOTE + ROUTINE_NOTE + FRAME_NOTE + CONTINUATION_NOTE + PLAN_HISTORY_NOTE,
+        'date and IANA timezone; times are local wall-clock HH:MM.' + NATIVE_NOTE + ROUTINE_NOTE + FRAME_NOTE + CONTINUATION_NOTE + PLAN_HISTORY_NOTE + ENERGY_NOTE,
     },
     async () => getDay(localDateOf(deps.now(), deps.timeZone())),
   );
@@ -151,7 +161,7 @@ export function registerReadTools(server, deps) {
       description:
         'The dayGLANCE schedule for one LOCAL calendar date (YYYY-MM-DD, no time component, ' +
         'no UTC, no offsets). Response echoes the resolved date and IANA timezone; times are ' +
-        'local wall-clock HH:MM. For the current date, prefer dayglance_get_today.' + NATIVE_NOTE + ROUTINE_NOTE + FRAME_NOTE + CONTINUATION_NOTE + PLAN_HISTORY_NOTE,
+        'local wall-clock HH:MM. For the current date, prefer dayglance_get_today.' + NATIVE_NOTE + ROUTINE_NOTE + FRAME_NOTE + CONTINUATION_NOTE + PLAN_HISTORY_NOTE + ENERGY_NOTE,
       inputSchema: z.object({
         date: z.string().describe('Local calendar date, strict YYYY-MM-DD. Not a timestamp.'),
       }),
@@ -185,7 +195,7 @@ export function registerReadTools(server, deps) {
         'assignee_id. A cursor is bound to the filters it was issued under: changing scope or ' +
         'include_completed mid-pagination is a validation error, so to change filters, restart ' +
         'with a fresh call and no cursor.' + PLAN_HISTORY_NOTE + ' An inbox task keeps the history ' +
-        'it gathered while it was scheduled. ' + LINK_NOTE,
+        'it gathered while it was scheduled.' + ENERGY_NOTE + ' ' + LINK_NOTE,
       inputSchema: z.object({
         limit: z.number().int().optional().describe(`Page size, 1-${MAX_LIST_LIMIT}. Default ${DEFAULT_LIST_LIMIT}.`),
         cursor: z.string().optional().describe('Opaque cursor from a previous response\'s next_cursor.'),
@@ -243,7 +253,7 @@ export function registerReadTools(server, deps) {
         `max ${MAX_LIST_LIMIT}; when truncated is true, pass next_cursor back as cursor for the next page. ` +
         'include_completed defaults to true, pass false for open tasks only. total, truncated and next_cursor ' +
         'describe the FILTERED set. A cursor is bound to the project and filter it was issued under: to change ' +
-        'either, restart with a fresh call and no cursor.' + PLAN_HISTORY_NOTE + ' ' + LINK_NOTE,
+        'either, restart with a fresh call and no cursor.' + PLAN_HISTORY_NOTE + ENERGY_NOTE + ' ' + LINK_NOTE,
       inputSchema: z.object({
         project_id: z.string().describe('The project, by id from dayglance_get_goal_progress.'),
         include_completed: z.boolean().optional().describe('Default true. Pass false to return only open tasks.'),

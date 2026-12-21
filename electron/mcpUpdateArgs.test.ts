@@ -113,3 +113,33 @@ describe('planUpdateTask — clear_fields', () => {
     expect(plan({ task_id: 't1', clear_fields: ['deadline'] })).toMatchObject({ ok: true });
   });
 });
+
+// #2613: energy is set like any field and cleared through the list.
+describe('planUpdateTask — energy', () => {
+  it('sets effort or restore', () => {
+    expect(plan({ task_id: 't1', energy: 'restore' })).toEqual({ ok: true, plan: { taskId: 't1', set: { energy: 'restore' }, clear: [] } });
+    expect(plan({ task_id: 't1', energy: 'effort' })).toMatchObject({ ok: true, plan: { set: { energy: 'effort' } } });
+  });
+
+  it('clears through clear_fields, so the title decides again', () => {
+    expect(plan({ task_id: 't1', clear_fields: ['energy'] })).toEqual({ ok: true, plan: { taskId: 't1', set: {}, clear: ['energy'] } });
+  });
+
+  it('rejects any other value, naming the two, and null as well (clearing is only the list)', () => {
+    for (const energy of ['high', 'Restore', '', null, 1]) {
+      const r = plan({ task_id: 't1', energy });
+      expect(r).toMatchObject({ ok: false, code: 'validation' });
+      expect((r as { message: string }).message).toMatch(/"effort".*"restore".*clear_fields/);
+    }
+  });
+
+  it('rejects setting and clearing it in one call', () => {
+    const r = plan({ task_id: 't1', energy: 'effort', clear_fields: ['energy'] });
+    expect((r as { message: string }).message).toMatch(/energy is both set and named in clear_fields/);
+  });
+
+  it('is listed among what can be changed and cleared', () => {
+    expect((plan({ task_id: 't1' }) as { message: string }).message).toMatch(/energy/);
+    expect((plan({ task_id: 't1', clear_fields: ['color'] }) as { message: string }).message).toMatch(/project, energy\./);
+  });
+});

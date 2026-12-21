@@ -14,10 +14,11 @@
 // null when they have no value for a field, and a silent accidental clear is
 // only recoverable through the journal. A field name has to be typed into a
 // list on purpose. Only fields that can meaningfully be empty are clearable
-// (deadline, notes, assignee); naming a required field like title, or any
+// (deadline, notes, assignee, project, energy); naming a required field like title, or any
 // field outside the editable set, is a typed validation error.
 
 import { isValidLocalDate } from '@glance-apps/mcp-host';
+import { parseEnergyArg, type TaskEnergy } from './mcpEnergyArg.js';
 
 export interface UpdateTaskArgs {
   task_id?: unknown;
@@ -27,6 +28,7 @@ export interface UpdateTaskArgs {
   deadline?: unknown;
   assignee_id?: unknown;
   project_id?: unknown;
+  energy?: unknown;
   clear_fields?: unknown;
 }
 
@@ -40,8 +42,9 @@ export interface UpdatePlan {
     deadline?: string;
     assigneeSyncId?: string;
     projectId?: string;
+    energy?: TaskEnergy;
   };
-  clear: Array<'notes' | 'deadline' | 'assignee' | 'project'>;
+  clear: Array<'notes' | 'deadline' | 'assignee' | 'project' | 'energy'>;
 }
 
 export type UpdatePlanResult =
@@ -50,7 +53,7 @@ export type UpdatePlanResult =
 
 const reject = (message: string): UpdatePlanResult => ({ ok: false, code: 'validation', message });
 
-const CLEARABLE = ['notes', 'deadline', 'assignee', 'project'] as const;
+const CLEARABLE = ['notes', 'deadline', 'assignee', 'project', 'energy'] as const;
 type Clearable = (typeof CLEARABLE)[number];
 
 /**
@@ -61,7 +64,7 @@ type Clearable = (typeof CLEARABLE)[number];
  * the two halves of the field never diverge.
  */
 export function planUpdateTask(args: UpdateTaskArgs, multiUser: boolean): UpdatePlanResult {
-  const { task_id, title, notes, priority, deadline, assignee_id, project_id, clear_fields } = args;
+  const { task_id, title, notes, priority, deadline, assignee_id, project_id, energy, clear_fields } = args;
 
   if (typeof task_id !== 'string' || !task_id.trim()) {
     return reject('task_id must be a non-empty string');
@@ -79,7 +82,7 @@ export function planUpdateTask(args: UpdateTaskArgs, multiUser: boolean): Update
       if (typeof field !== 'string' || !(CLEARABLE as readonly string[]).includes(field)) {
         return reject(
           `${JSON.stringify(field)} is not a clearable field. clear_fields accepts only fields that can ` +
-          'meaningfully be empty: notes, deadline, assignee, project.',
+          'meaningfully be empty: notes, deadline, assignee, project, energy.',
         );
       }
       if (field === 'assignee' && !multiUser) {
@@ -102,6 +105,9 @@ export function planUpdateTask(args: UpdateTaskArgs, multiUser: boolean): Update
   }
   if (project_id !== undefined && clear.includes('project')) {
     return reject('project_id is set while clear_fields names project. Set the project or clear it, not both.');
+  }
+  if (energy !== undefined && clear.includes('energy')) {
+    return reject('energy is both set and named in clear_fields. Set it or clear it, not both.');
   }
 
   const set: UpdatePlan['set'] = {};
@@ -141,10 +147,13 @@ export function planUpdateTask(args: UpdateTaskArgs, multiUser: boolean): Update
     }
     set.projectId = project_id;
   }
+  const energyArg = parseEnergyArg(energy);
+  if (!energyArg.ok) return energyArg;
+  if (energyArg.energy) set.energy = energyArg.energy;
 
   if (Object.keys(set).length === 0 && clear.length === 0) {
     return reject(
-      'Nothing to change: pass at least one field to set (title, notes, priority, deadline, assignee_id, project_id) ' +
+      'Nothing to change: pass at least one field to set (title, notes, priority, deadline, assignee_id, project_id, energy) ' +
       'or name one in clear_fields.',
     );
   }

@@ -138,6 +138,21 @@ times; they are never backfilled. A recurring occurrence reports the series' cre
 date's completion. `completed_at` is null on an open task. It is not the block's end: a block
 ends where it was planned (`end_date`, `end_time`), whenever it was completed.
 
+**`energy` and `energy_source`: how a block counts.** Every block except a routine, and every
+inbox item, carries the energy it counts as in the app's effort/restore balance (the summary
+strip; only timed blocks are counted there), by the same rule the app's card marker shows:
+
+| Field | Meaning |
+|---|---|
+| `energy` | `"effort"` (output: work, meetings, errands) or `"restore"` (input: meals, movement, rest) |
+| `energy_source` | `"set"`: stored on the task (by the user, a write's `energy`, or the project's New task default); `"title"`: no value stored, and a restore word or phrase in the title (lunch, walk, nap, gym, `#health`, 午饭, in any language the app ships) makes it restore; `"default"`: no value stored and no such word, so effort |
+
+A recurring occurrence reports its series' value: the app keeps one per series. A calendar event's
+comes from its title; it counts, but cannot be set. Set it with `energy` on
+`dayglance_create_task`, `dayglance_update_task` or (series only) `dayglance_update_recurring_task`;
+`"energy"` in `clear_fields` removes the stored value, and the title decides again. Bucket List
+items carry neither field.
+
 **Plan history: `original_plan`, `deferrals`, `plan_trail`, `plan_trail_omitted`.** A task that
 was rescheduled carries where it was first planned, how often it slipped, and where its recent
 slips landed: the same story the app's plan-history panel tells, by the same rules. They ride
@@ -249,7 +264,8 @@ names no project) counts as standalone, keeps its `project_id`, and carries `pro
 it is judged missing only when the app holds any projects at all.
 
 Returns `{ items, truncated, next_cursor, total, timezone }`. Items carry `id`, `title`,
-`priority` (0–3), `completed`, `created_at`, `completed_at`, `duration_minutes`, and `deadline` /
+`priority` (0–3), `completed`, `created_at`, `completed_at`, `duration_minutes`, `energy` and
+`energy_source` (see Block types), and `deadline` /
 `project_id` / `notes` / `assignee_id` / `subtasks` when set, and the plan history (`original_plan`,
 `deferrals`, `plan_trail`, `plan_trail_omitted`, see Block types) when there is one: an inbox task
 keeps the history it gathered while it was scheduled.
@@ -457,6 +473,7 @@ With `start` **and** `repeat`, a repeating series starting on `start`'s date (se
 | `duration_minutes` | integer | no | 1–1440. Default: the project's New task default (with `project_id`), else the user's default task duration (Settings → General, 30 unless changed). Pass it only when the user names a length. Contradicts `all_day`. |
 | `all_day` | boolean | no | With `start` only. |
 | `repeat` | object | no | With `start` only: make it a repeating series. See below. |
+| `energy` | string | no | `"effort"` or `"restore"`: how the task counts in the day's effort/restore balance. Any shape (inbox, scheduled, series). Overrides the project's New task default; left out, the task takes that default or none, and its title decides (see Block types). Anything else → `validation`. |
 | `idempotency_key` | string | no | Also seeds a deterministic task id, so replays converge. |
 
 By-design `validation` rejections: priority/deadline with `start`; `all_day` + `duration_minutes`; `all_day` with a time in `start`; `repeat` without `start`.
@@ -486,8 +503,8 @@ There is no `interval`: passing one is a by-design `validation` error naming wha
 never an approximation. Unknown fields and fields for another frequency are `validation` too, as
 is a pattern with no occurrence before it ends. The routine check applies to the first occurrence.
 
-A series response carries `series` (`id`, `title`, `repeat`, `start_date`, and `project_id` /
-`notes` when set), `first_occurrence` (a `recurring_task` block) and `next_occurrences` (up to five
+A series response carries `series` (`id`, `title`, `repeat`, `start_date`, `energy`,
+`energy_source`, and `project_id` / `notes` when set), `first_occurrence` (a `recurring_task` block) and `next_occurrences` (up to five
 dates), so the pattern can be checked against what the user asked for. Undo removes the series,
 as deleting it in the app does.
 
@@ -505,7 +522,8 @@ explicit list — `null` or empty values never clear.
 | `deadline` | string | no | Local `YYYY-MM-DD`. **Unscheduled tasks only** (inbox or project). |
 | `assignee_id` | string | no | **Multi-user only.** Ids from `dayglance_list_users`. |
 | `project_id` | string | no | Move the task into a project (ids from `dayglance_get_goal_progress`). Unknown id → `not_found`. A completed or archived project → `validation`, unless the task is already in it. |
-| `clear_fields` | string[] | no | Accepts only `"notes"`, `"deadline"`, `"project"`, `"assignee"` (assignee: multi-user only). Naming `title` or anything else → `validation`. |
+| `energy` | string | no | `"effort"` or `"restore"`, stored as the task's own (`energy_source: "set"`). Scheduled or unscheduled, open or completed: it changes nothing else, so a completed task keeps its time and its completion. Anything else → `validation`. |
+| `clear_fields` | string[] | no | Accepts only `"notes"`, `"deadline"`, `"project"`, `"energy"`, `"assignee"` (assignee: multi-user only). `"energy"` removes the stored value, so the title decides again. Naming `title` or anything else → `validation`. |
 | `idempotency_key` | string | no | |
 
 Also `validation`: setting and clearing the same field in one call; a call that neither sets
@@ -537,8 +555,9 @@ same question the app asks when an occurrence is edited:
 | `notes` | string | no | **Series only.** |
 | `project_id` | string | no | **Series only.** Unknown id → `not_found`. A completed or archived project → `validation`, unless the series is already in it. |
 | `repeat` | object | no | **Series only.** Replaces the whole pattern, its end included, in the `dayglance_create_task` shape. The series start never moves earlier. |
+| `energy` | string | no | **Series only.** `"effort"` or `"restore"`, for every occurrence: the app keeps one energy per series. |
 | `assignee_id` | string | no | **Multi-user only.** Either scope. |
-| `clear_fields` | string[] | no | `"notes"`, `"project"` (series only), `"assignee"` (multi-user; means everyone). |
+| `clear_fields` | string[] | no | `"notes"`, `"project"`, `"energy"` (series only), `"assignee"` (multi-user; means everyone). |
 | `idempotency_key` | string | no | |
 
 `validation` for a missing or unknown scope, a series-only field with `"occurrence"`, setting and
