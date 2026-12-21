@@ -39,6 +39,7 @@ import { recurrenceToWire } from './repeat.js';
 import { wireStamp } from './wireStamp.js';
 import { wirePlanHistory } from './planHistory.js';
 import { blockEnd } from './blockEnd.js';
+import { buildHabits } from './habits.js';
 
 export { expandRecurringForDate };
 
@@ -645,6 +646,8 @@ export function handleMcpRequest(state, request) {
       return { ok: true, data: buildAreas(state) };
     case 'list_bucket_list':
       return { ok: true, data: buildBucketList(state) };
+    case 'list_habits':
+      return { ok: true, data: buildHabits(state, params) };
     case 'list_project_tasks': {
       const r = buildProjectTasks(state, params);
       if (r.notFound) return { ok: false, error: { code: 'not_found', message: `No project with id ${JSON.stringify(params.project_id)}` } };

@@ -27,6 +27,11 @@ export interface McpReadData {
   bucketConfig?: unknown;
   users?: unknown[];
   multiUserEnabled?: boolean;
+  /** Every member's habits: buildMcpReadState scopes them by owner. */
+  habits?: unknown[];
+  /** { [YYYY-MM-DD]: { [habitId]: count } } */
+  habitLogs?: Record<string, Record<string, number>>;
+  habitsEnabled?: boolean;
 }
 
 /** What the device, or a host's configuration, supplies. */
@@ -72,6 +77,12 @@ export interface McpReadState {
   weekStartDay?: number;
   users?: unknown[];
   multiUserEnabled?: boolean;
+  /** The user this surface answers as; null when none was given. */
+  userSyncId?: string | null;
+  /** This user's habits (and unowned ones), owner-scoped. */
+  habits?: unknown[];
+  habitLogs?: Record<string, Record<string, number>>;
+  habitsEnabled?: boolean;
   /** Present only when one was given: the zone stamps are reported in. */
   timeZone?: string;
 }
@@ -94,6 +105,7 @@ export type McpReadMethod =
   | 'list_users'
   | 'list_areas'
   | 'list_bucket_list'
+  | 'list_habits'
   | 'list_project_tasks'
   | 'goal_progress';
 
@@ -236,3 +248,33 @@ export const DESCRIPTION_READ_BUDGET_MS: number;
  * not mutated.
  */
 export function enrichGoalTreeDescriptions<T>(data: T, deps?: { loadNoteDescription?: LoadNoteDescription }): Promise<T>;
+
+// ── habits.js ────────────────────────────────────────────────────────────────
+
+export const HABIT_WEEKDAYS: readonly ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+/** The habit editor's icons, by stored name. */
+export const HABIT_ICON_NAMES: readonly string[];
+/** The habit editor's colours, by stored name. */
+export const HABIT_COLOR_NAMES: readonly string[];
+/** Active habits one person can have: the dashboard's room. */
+export const MAX_ACTIVE_HABITS: 8;
+export interface WireHabit {
+  id: string;
+  name: string;
+  type: 'do_more' | 'limit';
+  target: number;
+  unit: string | null;
+  days_of_week: string[];
+  icon: string | null;
+  color: string | null;
+  source: 'manual' | 'health_kit' | 'health_connect';
+  created_at: WireStamp | null;
+  archived?: true;
+  /** On `date`, when one was given. */
+  count?: number;
+  scheduled?: boolean;
+  met?: boolean;
+}
+export function habitItem(habit: unknown, opts?: { date?: string; habitLogs?: Record<string, Record<string, number>>; timeZone?: string }): WireHabit;
+export function activeHabitsOf(state: Partial<McpReadState>): unknown[];
+export function buildHabits(state: Partial<McpReadState>, params?: { date?: string; include_archived?: boolean }): { habits_enabled: boolean; date: string; habits: WireHabit[] };

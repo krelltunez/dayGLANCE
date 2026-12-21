@@ -41,6 +41,8 @@ import { deterministicTaskIdFromSeed } from './mcpIdempotency.js';
 import { planCreateTask } from './mcpCreateArgs.js';
 import { planUpdateTask } from './mcpUpdateArgs.js';
 import { planUpdateRecurringTask } from './mcpRecurringArgs.js';
+import { planCreateHabit, MAX_HABIT_TARGET } from './mcpHabitArgs.js';
+import { HABIT_ICON_NAMES, HABIT_COLOR_NAMES, MAX_ACTIVE_HABITS } from '@glance-apps/dayglance-mcp';
 import {
   planCreateGoal, planUpdateGoal, planCreateProject, planUpdateProject, planAddSubtask, planUpdateSubtask,
   GOAL_CLEARABLE, PROJECT_CLEARABLE,
@@ -748,6 +750,47 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
         const planned = planUpdateProject(args, multiUser);
         if (!planned.ok) return toolError(planned.code, planned.message);
         const r = await deps.bridge.request('update_project', { ...planned.plan, transitionId }, NOTE_WRITE_TIMEOUT_MS);
+        return fromRenderer(r, { timezone: deps.timeZone() }, capture);
+      });
+    },
+  );
+
+  // Habits (#2609): a daily count toward a target in the Habits tracker, not a
+  // task. The enumerations are plain strings, checked by mcpHabitArgs.ts so a
+  // wrong value is answered with what is accepted.
+  server.registerTool(
+    'dayglance_create_habit',
+    {
+      description:
+        "Add a habit to dayGLANCE's Habits tracker: a daily count toward a target, such as reading a chapter or " +
+        'drinking 8 glasses of water. It creates no task and no calendar block. Check dayglance_list_habits first: ' +
+        'a name already in use is refused (the error names the existing habit), and the dashboard holds ' +
+        `${MAX_ACTIVE_HABITS} active habits per person by design. Returns the habit as dayglance_list_habits reports ` +
+        'it, with today\'s count (0), and habits_enabled: when false, Habits is turned off in dayGLANCE Settings and ' +
+        'the tracker is hidden until it is turned on; tell the user. Undo removes the habit.',
+      inputSchema: z.object({
+        name: z.string().describe('The habit, as the user would say it. Required, non-empty.'),
+        target: z.number().int().describe(
+          `Required. The daily count, 1-${MAX_HABIT_TARGET}: to reach (do_more) or not to exceed (limit).`),
+        type: z.string().optional().describe(
+          '"do_more" (default): the day is met when the count reaches target. "limit": met while it stays at or under target.'),
+        unit: z.string().optional().describe('What is counted, e.g. "glasses" or "pages". Default none.'),
+        days_of_week: z.array(z.string()).optional().describe(
+          'The days it applies on: "sun" "mon" "tue" "wed" "thu" "fri" "sat". Default every day.'),
+        icon: z.string().optional().describe(`One of ${HABIT_ICON_NAMES.join(', ')}. Default Target.`),
+        color: z.string().optional().describe(`One of ${HABIT_COLOR_NAMES.join(', ')}. Default blue.`),
+        idempotency_key: IDEMPOTENCY_ARG,
+      }),
+    },
+    async (args: Record<string, unknown>) => {
+      const idempotency_key = args['idempotency_key'];
+      return write('create_habit', idempotency_key, async (transitionId, capture) => {
+        const planned = planCreateHabit(args);
+        if (!planned.ok) return toolError(planned.code, planned.message);
+        const habitId = idempotency_key !== undefined
+          ? deterministicTaskIdFromSeed(makeStoreKey(deps.token(), 'create_habit', idempotency_key as string))
+          : randomUUID();
+        const r = await deps.bridge.request('create_habit', { habitId, ...planned.plan, transitionId });
         return fromRenderer(r, { timezone: deps.timeZone() }, capture);
       });
     },

@@ -176,6 +176,8 @@ export function describeUndoOp(op: UndoOp, timeZone: string): JournalDescription
       return { ids: { project_id: String(op.projectId) } };
     case 'restore_project_fields':
       return { ids: { project_id: String(op.projectId) }, changes: fieldChanges(PROJECT_FIELDS, op.before, op.absentBefore) };
+    case 'remove_created_habit':
+      return { ids: { habit_id: String(op.habitId) } };
     case 'restore_note_description': {
       // The description went into the linked note; the record half of the
       // same call, when it had one, rides along as `fields`.
@@ -218,10 +220,10 @@ export function registerJournalReadTool(server: McpServer, deps: JournalReadDeps
         'made in the dayGLANCE app, on other devices or by sync, and anything before the last restart, are NOT ' +
         'here, and a write the user has undone in dayGLANCE leaves the list: this is not a task\'s full history. ' +
         'Each item carries at (local date and time), tool, summary, the ids it touched (task_id, subtask_id, ' +
-        'series_id, goal_id, project_id), and, where dayGLANCE kept them, changes: [{ field, before }], the value ' +
+        'series_id, goal_id, project_id, habit_id), and, where dayGLANCE kept them, changes: [{ field, before }], the value ' +
         'each field held just before that write. There is no "after": read the entity for its value now, which ' +
         'later edits may have changed. A create carries no changes. Filter with task_id, subtask_id, series_id, ' +
-        'goal_id or project_id; every filter given must match, and an id is the one the write used (a task the ' +
+        'goal_id, project_id or habit_id; every filter given must match, and an id is the one the write used (a task the ' +
         'Obsidian integration re-keyed since is listed under its old id). A repeating task\'s writes carry ' +
         'series_id; filter by it for the whole series. Paginated, default page ' +
         `${DEFAULT_LIST_LIMIT}, max ${MAX_LIST_LIMIT}; when truncated is true, pass next_cursor back as cursor ` +
@@ -232,16 +234,17 @@ export function registerJournalReadTool(server: McpServer, deps: JournalReadDeps
         series_id: ID_ARG('repeating series'),
         goal_id: ID_ARG('goal'),
         project_id: ID_ARG('project (the project itself, not its tasks)'),
+        habit_id: ID_ARG('habit'),
         limit: z.number().int().optional().describe(`Page size, 1-${MAX_LIST_LIMIT}. Default ${DEFAULT_LIST_LIMIT}.`),
         cursor: z.string().optional().describe('Opaque cursor from a previous response\'s next_cursor.'),
       }),
     },
-    async ({ task_id, subtask_id, series_id, goal_id, project_id, limit, cursor }) => {
+    async ({ task_id, subtask_id, series_id, goal_id, project_id, habit_id, limit, cursor }) => {
       const timeZone = deps.timeZone();
       const page = journalPage(deps.entries(), {
         describe: (op) => describeUndoOp(op, timeZone),
         formatAt: (at) => wireStamp(at, timeZone),
-        match: { task_id, subtask_id, series_id, goal_id, project_id },
+        match: { task_id, subtask_id, series_id, goal_id, project_id, habit_id },
         limit,
         cursor,
         cursorPrefix: CURSOR_PREFIX,

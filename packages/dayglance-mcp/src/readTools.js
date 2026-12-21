@@ -325,6 +325,37 @@ export function registerReadTools(server, deps) {
   );
 
   server.registerTool(
+    'dayglance_list_habits',
+    {
+      description:
+        "The user's habits from dayGLANCE's Habits tracker: daily counts toward a target, kept apart " +
+        'from tasks and the calendar. Each habit has id, name, type ("do_more": reach the target; "limit": stay ' +
+        'at or under it), target, unit (null when none), days_of_week it applies on, icon, color, source ' +
+        '("manual"; "health_kit" or "health_connect" when the phone counts it), created_at, and for the date ' +
+        'asked (default today, local): count, scheduled (whether that weekday is one of its days) and met. ' +
+        'In the order the dashboard shows them; archived habits only with include_archived, marked archived. ' +
+        'habits_enabled is false while Habits is turned off in dayGLANCE Settings, where the tracker is hidden. ' +
+        'Check this list before dayglance_create_habit, so a habit is not added twice.',
+      inputSchema: z.object({
+        date: z.string().optional().describe('Local calendar date, strict YYYY-MM-DD, the counts are for. Default: today.'),
+        include_archived: z.boolean().optional().describe('Also list archived habits. Default false.'),
+      }),
+    },
+    async ({ date, include_archived: includeArchived }) => {
+      if (date !== undefined && !isValidLocalDate(date)) {
+        return toolError(
+          'validation',
+          `date must be a real local calendar date in strict YYYY-MM-DD form (no time, no timezone), got ${JSON.stringify(date)}`,
+        );
+      }
+      const resolved = date ?? localDateOf(deps.now(), deps.timeZone());
+      const r = await deps.bridge.request('list_habits', { date: resolved, include_archived: includeArchived === true });
+      if (!r.ok) return bridgeError(r);
+      return ok({ ...r.data, timezone: deps.timeZone() });
+    },
+  );
+
+  server.registerTool(
     'dayglance_list_areas',
     {
       description:
