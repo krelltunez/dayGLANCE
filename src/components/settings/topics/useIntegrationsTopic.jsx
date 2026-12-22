@@ -163,8 +163,11 @@ export default function useIntegrationsTopic({ intentForm, setIntentForm }) {
             <div className="space-y-3">
               {!hasNativeCalendar() && <CalendarList />}
               {hasNativeCalendar() && (
-                <p className={`text-xs ${textSecondary}`}>
-                  {t('settings.deviceCalendarDescription', { defaultValue: 'Calendar events are read from your device accounts. Use the Device Calendars section below to choose which calendars to show.' })}
+                <p data-device-calendar-description className={`text-xs ${textSecondary}`}>
+                  {t('settings.deviceCalendarDescription')}
+                  {/* The Mac's steps by name: someone holding only a calendar's
+                      address (#2607) looked here for a field to paste it in. */}
+                  {electronCalendarAvailable() && <>{' '}{t('settings.deviceCalendarAddMac')}</>}
                 </p>
               )}
               <div>
