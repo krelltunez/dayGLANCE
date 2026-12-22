@@ -1,9 +1,9 @@
-import { ipcMain, app } from 'electron';
+import { ipcMain, app, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createCalendarCache } from './calendarCache.js';
+import { createCalendarCache, normalizeCalendarAuthStatus } from './calendarCache.js';
 
 // ── macOS native calendar (EventKit) ───────────────────────────────────────────
 //
@@ -18,6 +18,9 @@ import { createCalendarCache } from './calendarCache.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const HELPER_NAME = 'dayglance-calendar-helper';
+
+// System Settings > Privacy & Security > Calendars.
+const CALENDAR_PRIVACY_SETTINGS_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars';
 
 // Resolves the helper path: bundled under Contents/Resources/calendar-helper in
 // packaged builds (electron-builder extraResources), or the local build output in dev.
@@ -82,6 +85,31 @@ export function registerCalendarHandlers(): void {
         return [];
       }
     }, force === true);
+  });
+
+  // Whether macOS lets the app read calendars, so Settings can say why the
+  // device calendar list is empty (#2607). Not cached: it is asked only when the
+  // list is empty, and the user may have just changed it in System Settings.
+  ipcMain.handle('calendar:auth-status', async () => {
+    if (!calendarSupported()) return { status: 'unavailable' };
+    try {
+      const res = await runHelper(['auth-status']) as { status?: unknown } | null;
+      return { status: normalizeCalendarAuthStatus(res?.status) };
+    } catch {
+      return { status: 'unknown' };
+    }
+  });
+
+  // Opens System Settings at Privacy & Security > Calendars, where the user
+  // gives dayGLANCE Full Access. A fixed URL: nothing from the renderer reaches it.
+  ipcMain.handle('calendar:open-privacy-settings', async () => {
+    if (process.platform !== 'darwin') return false;
+    try {
+      await shell.openExternal(CALENDAR_PRIVACY_SETTINGS_URL);
+      return true;
+    } catch {
+      return false;
+    }
   });
 
   // Returns a per-day map { "YYYY-MM-DD": Event[] } inclusive of [startDate, endDate].

@@ -141,3 +141,18 @@ export function createCalendarCache(opts: CalendarCacheOptions = {}) {
     },
   };
 }
+
+/** The helper's `auth-status` answers, plus the two this side adds. */
+export const CALENDAR_AUTH_STATUSES = [
+  'notDetermined', 'restricted', 'denied', 'fullAccess', 'writeOnly', 'authorized',
+  // No helper, or not macOS.
+  'unavailable',
+  // The helper failed or answered something else.
+  'unknown',
+] as const;
+export type CalendarAuthStatus = typeof CALENDAR_AUTH_STATUSES[number];
+
+/** The helper's status string, or 'unknown' for anything not on the list. */
+export function normalizeCalendarAuthStatus(status: unknown): CalendarAuthStatus {
+  return (CALENDAR_AUTH_STATUSES as readonly unknown[]).includes(status) ? status as CalendarAuthStatus : 'unknown';
+}
