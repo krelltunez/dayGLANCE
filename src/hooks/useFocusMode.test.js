@@ -86,6 +86,20 @@ describe('Focus timer command boundary', () => {
     await session.save('a', false);
     expect(recordJobo.mock.calls[0][0][0].endTime).toBe('09:25');
   });
+  it('a window the system slows still shows the time left, and pausing keeps it (#2623)', async () => {
+    useStartedHook();
+    // Behind other apps: two minutes pass with no tick, then one late tick.
+    vi.setSystemTime(new Date('2026-10-09T09:02:00Z'));
+    await vi.advanceTimersByTimeAsync(250); useRenderedHook();
+    expect(hook.focusTimerSeconds).toBe(1380);
+    vi.setSystemTime(new Date('2026-10-09T09:03:00Z'));
+    hook.setFocusTimerRunning(false); useRenderedHook(); useRenderedHook();
+    expect(hook.focusTimerSeconds).toBe(1320);
+    vi.setSystemTime(new Date('2026-10-09T09:10:00Z'));
+    await vi.advanceTimersByTimeAsync(1000); useRenderedHook();
+    expect(hook.focusTimerSeconds).toBe(1320);
+    session.settle(vi.fn());
+  });
   it('break-to-work and functional toggles use the current synchronous phase', async () => {
     useStartedHook();
     vi.setSystemTime(new Date('2026-10-09T09:01:00Z'));

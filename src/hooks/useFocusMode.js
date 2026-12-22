@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { isNativeAndroid, nativeShowFocusTimerNotification, nativeDismissFocusTimerNotification, nativeGetFocusPendingAction } from '../native.js';
 import { writeItem } from '../utils/storageWrites.js';
+import useEndTimeCountdown from './useEndTimeCountdown.js';
 
 const useFocusMode = ({ onTimerTransition } = {}) => {
   const [showFocusMode, setShowFocusMode] = useState(false);
@@ -51,21 +52,10 @@ const useFocusMode = ({ onTimerTransition } = {}) => {
     writeItem('day-planner-focus-log', JSON.stringify(focusLog));
   }, [focusLog]);
 
-  // Focus Mode timer tick — runs the interval while the timer is active; the
-  // single derived flag re-runs the effect only when active-ness flips (not every
-  // second), matching the previous `focusTimerSeconds > 0` dependency.
+  // Focus Mode countdown: to the moment the phase ends, so a window the system
+  // slows (hidden, covered, a background tab) shows the right time (#2623).
   const focusTimerActive = showFocusMode && focusTimerRunning && focusTimerSeconds > 0;
-  useEffect(() => {
-    if (focusTimerActive) {
-      focusTimerRef.current = setInterval(() => {
-        setFocusTimerSeconds(prev => {
-          if (prev <= 1) return 0;
-          return prev - 1;
-        });
-      }, 1000);
-      return () => clearInterval(focusTimerRef.current);
-    }
-  }, [focusTimerActive]);
+  useEndTimeCountdown(focusTimerSeconds, setFocusTimerSeconds, focusTimerActive);
 
   // Focus Mode timer end detection (reads from ref to avoid stale closure)
   useEffect(() => {

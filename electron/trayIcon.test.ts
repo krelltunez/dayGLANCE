@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MENU_BAR_GLYPH_DROP_PT, MENU_BAR_GLYPH_PT, MENU_BAR_PT, padSquareBitmap } from './trayIcon';
+import { MENU_BAR_GLYPH_DROP_PT, MENU_BAR_GLYPH_PT, MENU_BAR_PT, padSquareBitmap, FOCUS_BAR_PAUSED_ALPHA, drawFocusBarBitmap, focusBarFill, focusBarFilledPx, focusBarLayout, type FocusBarState } from './trayIcon';
 
 const px = (b: Buffer, size: number, x: number, y: number) => [...b.subarray((y * size + x) * 4, (y * size + x) * 4 + 4)];
 
@@ -60,5 +60,65 @@ describe('the menu bar icon', () => {
   it('refuses a bitmap of the wrong size', () => {
     expect(() => padSquareBitmap(new Uint8Array(3), 2, 4)).toThrow();
     expect(() => padSquareBitmap(new Uint8Array(16 * 4), 4, 2)).toThrow();
+  });
+});
+
+describe('the focus progress bar (#2623)', () => {
+  const LOGO = 44, DROP = 2;
+  const state = (over: Partial<FocusBarState> = {}): FocusBarState => ({ phase: 'work', secondsRemaining: 1500, totalSeconds: 1500, running: true, ...over });
+  const mark = () => { const m = new Uint8Array(LOGO * LOGO * 4); m[(10 * LOGO + 10) * 4 + 3] = 255; return m; };
+  const alphaAt = (img: { buffer: Buffer; width: number }, x: number, y: number) => img.buffer[(y * img.width + x) * 4 + 3];
+
+  it('a work phase fills as time passes; a break starts full and empties', () => {
+    expect(focusBarFill(state())).toBe(0);
+    expect(focusBarFill(state({ secondsRemaining: 375 }))).toBe(0.75);
+    expect(focusBarFill(state({ secondsRemaining: 0 }))).toBe(1);
+    expect(focusBarFill(state({ phase: 'shortBreak', secondsRemaining: 300, totalSeconds: 300 }))).toBe(1);
+    expect(focusBarFill(state({ phase: 'longBreak', secondsRemaining: 225, totalSeconds: 900 }))).toBe(0.25);
+  });
+
+  it('stays between empty and full for odd input', () => {
+    expect(focusBarFill(state({ secondsRemaining: 9999 }))).toBe(0);
+    expect(focusBarFill(state({ secondsRemaining: -5 }))).toBe(1);
+    expect(focusBarFill(state({ totalSeconds: 0, secondsRemaining: 0 }))).toBe(1);
+  });
+
+  it('changes its picture about every 30 seconds in a 25-minute phase, not every second', () => {
+    const { inner } = focusBarLayout(LOGO, DROP);
+    const pictures = new Set<number>();
+    for (let left = 1500; left >= 0; left--) pictures.add(focusBarFilledPx(state({ secondsRemaining: left }), inner.w));
+    expect(pictures.size).toBe(inner.w + 1);
+    expect(1500 / inner.w).toBeGreaterThan(25);
+  });
+
+  it('draws the mark, then the bar beside it, at the menu bar height', () => {
+    const img = drawFocusBarBitmap(mark(), LOGO, DROP, state({ secondsRemaining: 750 }));
+    const { width, height, bar, inner } = focusBarLayout(LOGO, DROP);
+    expect([img.width, img.height]).toEqual([width, height]);
+    expect(height).toBe(LOGO);
+    expect(alphaAt(img, 10, 10)).toBe(255);
+    // The outline, but not its corner pixel.
+    expect(alphaAt(img, bar.x + 1, bar.y + 4)).toBe(255);
+    expect(alphaAt(img, bar.x, bar.y)).toBe(0);
+    // Half the inside filled, from the left.
+    const row = inner.y + 1;
+    const filled = Array.from({ length: inner.w }, (_, i) => alphaAt(img, inner.x + i, row)).filter((a) => a === 255).length;
+    expect(filled).toBe(Math.round(inner.w / 2));
+    expect(alphaAt(img, inner.x, row)).toBe(255);
+    expect(alphaAt(img, inner.x + inner.w - 1, row)).toBe(0);
+  });
+
+  it('paused: the bar is dimmed under a full-strength pause glyph', () => {
+    const img = drawFocusBarBitmap(mark(), LOGO, DROP, state({ secondsRemaining: 750, running: false }));
+    const { bar, inner } = focusBarLayout(LOGO, DROP);
+    expect(alphaAt(img, inner.x, inner.y + 1)).toBe(FOCUS_BAR_PAUSED_ALPHA);
+    expect(alphaAt(img, bar.x + 1, bar.y + 4)).toBe(FOCUS_BAR_PAUSED_ALPHA);
+    const midY = bar.y + Math.floor(bar.h / 2);
+    const across = Array.from({ length: bar.w }, (_, i) => alphaAt(img, bar.x + i, midY));
+    expect(across.filter((a) => a === 255).length).toBe(8);
+  });
+
+  it('refuses a mark of the wrong size', () => {
+    expect(() => drawFocusBarBitmap(new Uint8Array(10), LOGO, DROP, state())).toThrow(/expected/);
   });
 });

@@ -10,6 +10,7 @@ import { hexToRgba } from '../utils/colorUtils.js';
 import { formatDuration } from '../utils/formatDuration.js';
 import { isNativeAndroid, nativeIsDndPermissionGranted, nativeRequestDndPermission, nativeShowFocusTimerNotification, nativeDismissFocusTimerNotification, nativeGetFocusPendingAction } from '../native.js';
 import { useTranslation } from 'react-i18next';
+import useEndTimeCountdown from '../hooks/useEndTimeCountdown.js';
 
 const HyperGlanceModeModal = () => {
   const {
@@ -45,7 +46,6 @@ const HyperGlanceModeModal = () => {
     aiConfig,
   } = useFeaturesCtx();
 
-  const timerRef = useRef(null);
   const sessionStartRef = useRef(null);
   const prevPhaseRef = useRef(null);
   const [sessionElapsed, setSessionElapsed] = useState(0);
@@ -121,34 +121,29 @@ const HyperGlanceModeModal = () => {
     return () => clearInterval(interval);
   }, [hgShowSettings]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Timer countdown — supports work / shortBreak / longBreak phases
+  // Timer countdown, to the moment the phase ends (#2623): a window the system
+  // slows (hidden, covered, a background tab) still shows the right time.
+  useEndTimeCountdown(hgTimerSeconds, setHgTimerSeconds, hgTimerRunning && hgTimerSeconds > 0);
+
+  // A phase that reaches 0 while running moves on: work to a short break (a
+  // long one every fourth cycle), a break back to work.
   useEffect(() => {
-    if (hgTimerRunning) {
-      timerRef.current = setInterval(() => {
-        setHgTimerSeconds(prev => {
-          if (prev <= 1) {
-            // Phase transition
-            if (hgTimerPhase === 'work') {
-              const newCycle = hgCycleCount + 1;
-              setHgCycleCount(newCycle);
-              if (newCycle % 4 === 0) {
-                setHgTimerPhase('longBreak');
-                return hgLongBreakMinutes * 60;
-              } else {
-                setHgTimerPhase('shortBreak');
-                return hgBreakMinutes * 60;
-              }
-            } else {
-              setHgTimerPhase('work');
-              return hgWorkMinutes * 60;
-            }
-          }
-          return prev - 1;
-        });
-      }, 1000);
+    if (!hgTimerRunning || hgTimerSeconds !== 0) return;
+    if (hgTimerPhase === 'work') {
+      const newCycle = hgCycleCount + 1;
+      setHgCycleCount(newCycle);
+      if (newCycle % 4 === 0) {
+        setHgTimerPhase('longBreak');
+        setHgTimerSeconds(hgLongBreakMinutes * 60);
+      } else {
+        setHgTimerPhase('shortBreak');
+        setHgTimerSeconds(hgBreakMinutes * 60);
+      }
+    } else {
+      setHgTimerPhase('work');
+      setHgTimerSeconds(hgWorkMinutes * 60);
     }
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [hgTimerRunning, hgTimerPhase, hgWorkMinutes, hgBreakMinutes, hgLongBreakMinutes, hgCycleCount, setHgCycleCount, setHgTimerPhase, setHgTimerSeconds]);
+  }, [hgTimerRunning, hgTimerSeconds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Session elapsed clock
   useEffect(() => {

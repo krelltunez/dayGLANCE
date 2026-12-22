@@ -79,7 +79,7 @@ import {
 import { trayReloadDebounceMs } from './trayReloadPolicy.js';
 import { decideRecovery } from './rendererRecovery.js';
 import { buildApplicationMenuTemplate, isApplicationMenuLabels, supportsCustomApplicationMenu, type ApplicationMenuLabels } from './applicationMenu.js';
-import { MENU_BAR_GLYPH_DROP_PT, MENU_BAR_GLYPH_PT, MENU_BAR_PT, padSquareBitmap } from './trayIcon.js';
+import { MENU_BAR_GLYPH_DROP_PT, MENU_BAR_GLYPH_PT, MENU_BAR_PT, padSquareBitmap, drawFocusBarBitmap, focusBarFilledPx, focusBarLayout, type FocusBarState } from './trayIcon.js';
 import { isClickAfterBlurHide, popupPosition, trayTooltip, WINDOWS_TRAY_SCALES } from './trayPopup.js';
 import type { AppUpdaterHandle } from './appUpdater.js';
 import {
@@ -171,6 +171,13 @@ let applicationMenuSignature: string | null = null;
 // Tray menu bar title: focus countdown takes priority over the reminder dot.
 let trayIndicatorOn = false;
 let trayFocusTitle = '';
+// The running focus session, for the menu bar's progress bar (#2623), and the
+// mark's padded pixels it is drawn beside (trayImage). trayBarKey is what the
+// image on show was drawn from, so it is redrawn only when that changes.
+let trayFocusState: FocusBarState | null = null;
+let trayBaseImage: Electron.NativeImage | null = null;
+let menuBarMark: Buffer | null = null;
+let trayBarKey: string | null = null;
 function refreshTrayTitle() {
   // Focus and reminder state only. The MCP tier deliberately does NOT reach
   // the menu-bar title: the §6.5 ambient signal is the in-app bolt button
@@ -178,10 +185,44 @@ function refreshTrayTitle() {
   // this title exists only on macOS.
   if (!tray || tray.isDestroyed()) return;
   if (process.platform === 'darwin') {
-    tray.setTitle(composeTrayTitle({ focusTitle: trayFocusTitle, reminderOn: trayIndicatorOn }));
+    if (trayFocusState && menuBarMark && showFocusBar(trayFocusState, menuBarMark)) {
+      // The bar says how far along; the time is in the tooltip and the popup.
+      tray.setTitle('');
+      tray.setToolTip(trayTooltip({ focusTitle: trayFocusTitle, reminderOn: trayIndicatorOn }));
+      return;
+    }
+    if (trayBarKey !== null && trayBaseImage) {
+      tray.setImage(trayBaseImage);
+      tray.setToolTip('dayGLANCE');
+      trayBarKey = null;
+    }
+    // Fixed-width digits, so a countdown shown as text (when the bar cannot be
+    // drawn) does not widen and narrow the menu bar item (#2623).
+    tray.setTitle(composeTrayTitle({ focusTitle: trayFocusTitle, reminderOn: trayIndicatorOn }), { fontType: 'monospacedDigit' });
   } else {
     // Windows has no tray title: the same focus/reminder state goes in the tooltip.
     tray.setToolTip(trayTooltip({ focusTitle: trayFocusTitle, reminderOn: trayIndicatorOn }));
+  }
+}
+
+// The menu bar image with the focus progress bar, redrawn only when the
+// filled part or the pause changes. False when it cannot be drawn, so the
+// countdown shows as text instead.
+function showFocusBar(state: FocusBarState, mark: Buffer): boolean {
+  const logoPx = MENU_BAR_PT * 2, dropPx = MENU_BAR_GLYPH_DROP_PT * 2;
+  const key = `${state.phase}:${focusBarFilledPx(state, focusBarLayout(logoPx, dropPx).inner.w)}:${state.running ? 'run' : 'pause'}`;
+  if (key === trayBarKey) return true;
+  try {
+    const { buffer, width, height } = drawFocusBarBitmap(mark, logoPx, dropPx, state);
+    const image = nativeImage.createFromBitmap(buffer, { width, height, scaleFactor: 2 });
+    if (image.isEmpty()) return false;
+    image.setTemplateImage(true);
+    tray?.setImage(image);
+    trayBarKey = key;
+    return true;
+  } catch (err) {
+    console.error('[tray] focus bar could not be drawn; showing the time', err);
+    return false;
   }
 }
 
@@ -620,8 +661,12 @@ function trayImage(): Electron.NativeImage {
   let icon = rawIcon;
   try {
     const glyph = rawIcon.resize({ width: glyphPx, height: glyphPx, quality: 'best' }).toBitmap();
-    const padded = nativeImage.createFromBitmap(padSquareBitmap(glyph, glyphPx, canvasPx, MENU_BAR_GLYPH_DROP_PT * 2), { width: canvasPx, height: canvasPx, scaleFactor: 2 });
-    if (!padded.isEmpty()) icon = padded;
+    const mark = padSquareBitmap(glyph, glyphPx, canvasPx, MENU_BAR_GLYPH_DROP_PT * 2);
+    const padded = nativeImage.createFromBitmap(mark, { width: canvasPx, height: canvasPx, scaleFactor: 2 });
+    if (!padded.isEmpty()) {
+      icon = padded;
+      menuBarMark = mark;
+    }
   } catch (err) {
     console.error('[tray] menu-bar icon could not be sized; using the app icon as is', err);
   }
@@ -630,7 +675,8 @@ function trayImage(): Electron.NativeImage {
 }
 
 function createTray(): void {
-  tray = new Tray(trayImage());
+  trayBaseImage = trayImage();
+  tray = new Tray(trayBaseImage);
   tray.setToolTip('dayGLANCE');
   trayWindow = createTrayWindow();
 
@@ -1138,6 +1184,14 @@ ipcMain.on('set-badge-count', (_event, count: number) => {
   if (process.platform === 'darwin') app.setBadgeCount(count);
 });
 
+// A running focus or HyperGlance countdown (src/utils/backgroundTimers.js) asks
+// for its window's timers at full speed while hidden or covered, and gives them
+// back when it stops (#2623). Only the sender's own window.
+ipcMain.on('window:set-background-throttling', (event, allowed: unknown) => {
+  const contents = event.sender;
+  if (!contents.isDestroyed()) contents.setBackgroundThrottling(allowed !== false);
+});
+
 // Escape → leave native (green-button) fullscreen. macOS doesn't do this by
 // default; the renderer sends this only for an Escape no modal/editor consumed
 // (see src/hooks/useFullscreenEscape.js). No-op when the window isn't fullscreen.
@@ -1246,13 +1300,20 @@ ipcMain.on('tray:push-current-task', (_event, task: unknown) => {
 });
 
 // Focus state: update menu bar countdown and forward to tray popup.
-ipcMain.on('tray:push-focus-state', (_event, state: { active: boolean; secondsRemaining: number }) => {
+ipcMain.on('tray:push-focus-state', (_event, state: { active: boolean; secondsRemaining: number; phase?: string; running?: boolean; totalSeconds?: number }) => {
   if (state.active) {
     const m = Math.floor(state.secondsRemaining / 60);
     const s = state.secondsRemaining % 60;
     trayFocusTitle = `${m}:${s.toString().padStart(2, '0')}`;
+    trayFocusState = {
+      phase: state.phase ?? 'work',
+      secondsRemaining: state.secondsRemaining,
+      totalSeconds: state.totalSeconds ?? state.secondsRemaining,
+      running: state.running !== false,
+    };
   } else {
     trayFocusTitle = '';
+    trayFocusState = null;
   }
   refreshTrayTitle();
   live(trayWindow)?.webContents.send('tray:focus-state', state);
