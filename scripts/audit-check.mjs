@@ -108,10 +108,16 @@ const ACK = {
   // installer step) is overridden to 14: rimraf 2 only globs a path that has
   // wildcards and does not exist, and temp names its own paths. Revisit when
   // electron-builder moves to asar 4.
-  'GHSA-c6wh-w8c3-cv3g': {
-    disposition: 'defer', pkg: 'glob (via electron-builder: app-builder-lib, @electron/asar)',
-    reason: "An absolute `ignore` pattern is silently skipped when the root or cwd path contains braces. Build-only (`npm ls glob --omit=dev` finds none): asar globs only the app directory it is handed, for the Mac universal merge, with no ignore pattern of ours. Fixed only in glob 14.0.6, which these callers cannot take (see above).",
-    review: '2026-12-31',
+  // plist, published 2026-12-21: the binary property-list parser recurses
+  // without a limit, so a crafted file can exhaust the stack. Deferred, not
+  // forced with an override: the fix is 5.0.1, and plist 5 is ESM-only, while
+  // the Mac packager and signer load it with require() and read its default
+  // export (app-builder-lib, @electron/osx-sign, @electron/universal), which a
+  // Mac build is the only way to check. Moves when electron-builder takes it.
+  'GHSA-rwwr-mcmf-whxp': {
+    disposition: 'defer', pkg: 'plist (via electron-builder: app-builder-lib, @electron/osx-sign, @electron/universal)',
+    reason: "A crafted binary plist can exhaust the parser's stack. Build-only (`npm ls plist --omit=dev` finds none): the Mac packager parses only Electron's own Info.plist, the repo's entitlements files and our provisioning profile, all on the build machine; at worst a build crashes. Fixed only in plist 5, which is ESM-only and which these callers cannot load yet.",
+    review: '2027-01-31',
   },
   'GHSA-25mm-r35j-6hgm': {
     disposition: 'accept', pkg: 'tar (via electron-builder: app-builder-lib, @electron/rebuild node-gyp)',
