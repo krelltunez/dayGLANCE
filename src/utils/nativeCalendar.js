@@ -85,6 +85,40 @@ export const electronRequestCalendarAccess = async () => {
 };
 
 /**
+ * Whether macOS lets the app read calendars, as the helper reports it:
+ * 'notDetermined', 'denied', 'restricted', 'writeOnly', 'fullAccess'
+ * ('authorized' before macOS 14), 'unavailable' or 'unknown'. 'unknown' when
+ * the bridge is absent.
+ */
+export const electronCalendarAuthStatus = async () => {
+  if (!window.electronAPI?.getCalendarAuthStatus) return 'unknown';
+  try {
+    const res = await window.electronAPI.getCalendarAuthStatus();
+    return typeof res?.status === 'string' ? res.status : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+};
+
+/**
+ * True when macOS has said no to reading calendars, which empties the device
+ * calendar list with no other sign (#2607). Add Events Only ('writeOnly') reads
+ * nothing either. 'notDetermined' is not a refusal: Refresh asks again.
+ */
+export const calendarAccessMissing = (status) =>
+  status === 'denied' || status === 'restricted' || status === 'writeOnly';
+
+/** Opens System Settings > Privacy & Security > Calendars. */
+export const electronOpenCalendarPrivacySettings = async () => {
+  if (!window.electronAPI?.openCalendarPrivacySettings) return false;
+  try {
+    return !!(await window.electronAPI.openCalendarPrivacySettings());
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Fetches the device calendar list from the Electron helper.
  *
  * The main process caches the list (5 min TTL) so a tray-popup reload doesn't

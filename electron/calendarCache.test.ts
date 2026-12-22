@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   createCalendarCache,
+  normalizeCalendarAuthStatus,
   isFresh,
   accessTtlMs,
   shouldCacheCalendars,
@@ -272,5 +273,19 @@ describe('createCalendarCache — shared across renderers', () => {
 
     expect(accessSpawn).toHaveBeenCalledTimes(1);
     expect(calendarsSpawn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('normalizeCalendarAuthStatus (#2607)', () => {
+  it('keeps every status the helper reports', () => {
+    for (const status of ['notDetermined', 'restricted', 'denied', 'fullAccess', 'writeOnly', 'authorized']) {
+      expect(normalizeCalendarAuthStatus(status)).toBe(status);
+    }
+  });
+
+  it('turns anything else into unknown', () => {
+    for (const status of [undefined, null, '', 'granted', 42, { status: 'denied' }]) {
+      expect(normalizeCalendarAuthStatus(status)).toBe('unknown');
+    }
   });
 });

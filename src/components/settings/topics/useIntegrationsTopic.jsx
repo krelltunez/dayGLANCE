@@ -2,7 +2,7 @@
 // Moved verbatim from SettingsModal.jsx. Returns `{ key: { show, node, ... } }`
 // for the keys this topic lists in settingsTopics.js; the dialog builds
 // its topic list, search and page from them.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Activity, AlertCircle, BookOpen, CheckCircle, CheckSquare, Cloud, FolderOpen, Key, LayoutGrid, Loader, Lock, Plug, RefreshCw, Server, Settings, Upload, Wifi, Zap } from 'lucide-react';
 import SettingsCard from '../SettingsCard.jsx';
 import LocalIntegrationsSettings from '../../LocalIntegrationsSettings.jsx';
@@ -15,7 +15,7 @@ import useDirectAccessStatus from '../../../hooks/useDirectAccessStatus.js';
 import { isNativeAndroid, isNativeApp, nativePickVault, nativeGetCalendars, nativeGetAutomationIntentsEnabled, nativeSetAutomationIntentsEnabled } from '../../../native.js';
 import { eventCalendarProvider } from '../../../utils/eventCalendarUrl.js';
 import { clearsTaskCalendarUrl } from '../../../utils/taskCalendarItems.js';
-import { hasNativeCalendar, electronCalendarAvailable, electronGetCalendars, CALENDAR_FILTER_NONE, isCalendarFilterNone, isCalendarShown, toggleCalendarInFilter } from '../../../utils/nativeCalendar.js';
+import { hasNativeCalendar, electronCalendarAvailable, electronGetCalendars, electronRequestCalendarAccess, electronCalendarAuthStatus, electronOpenCalendarPrivacySettings, calendarAccessMissing, CALENDAR_FILTER_NONE, isCalendarFilterNone, isCalendarShown, toggleCalendarInFilter } from '../../../utils/nativeCalendar.js';
 import { isFileSystemAccessSupported, requestVaultAccess, disconnectVault, formatDatePattern } from '../../../obsidian.js';
 import { validateDailyNotePattern, validateVaultFolderSetting } from '../../../utils/obsidianFilename.js';
 import { describeDailyNotePath } from '../../../utils/obsidianFolderCheck.js';
@@ -98,6 +98,17 @@ export default function useIntegrationsTopic({ intentForm, setIntentForm }) {
 
   const directAccessStatus = useDirectAccessStatus();
 
+  // macOS calendar permission, read when the device calendar list is empty so
+  // Settings can say that access is missing instead of showing a bare empty
+  // list (#2607). null until read.
+  const [calendarAccess, setCalendarAccess] = useState(null);
+  const deviceCalendarsEmpty = availableCalendars.length === 0;
+  useEffect(() => {
+    if (!deviceCalendarsEmpty || !electronCalendarAvailable()) return undefined;
+    let cancelled = false;
+    electronCalendarAuthStatus().then((status) => { if (!cancelled) setCalendarAccess(status); });
+    return () => { cancelled = true; };
+  }, [deviceCalendarsEmpty]);
   const [intentSaved, setIntentSaved] = useState(false);
   // null | 'passphrase-needed' | 'running' | { error: string }
   const [intentSetupPhase, setIntentSetupPhase] = useState(null);
@@ -292,14 +303,34 @@ export default function useIntegrationsTopic({ intentForm, setIntentForm }) {
                   <div className="flex items-center justify-between">
                     <p className={`text-sm font-medium ${textPrimary}`}>{t('settings.deviceCalendars')}</p>
                     <button onClick={async () => {
-                      // force: this button is the documented recovery path for an
+                      if (!electronCalendarAvailable()) {
+                        const cals = nativeGetCalendars();
+                        if (cals.length > 0) setAvailableCalendars(cals);
+                        return;
+                      }
+                      // Asks macOS if it never has (a no-op once answered), then
+                      // reads the answer, so the message below says why the list
+                      // is empty. force: this button is the recovery path for an
                       // empty list, so it must bypass the main-process cache.
-                      const cals = electronCalendarAvailable() ? await electronGetCalendars({ force: true }) : nativeGetCalendars();
+                      await electronRequestCalendarAccess();
+                      setCalendarAccess(await electronCalendarAuthStatus());
+                      const cals = await electronGetCalendars({ force: true });
                       if (cals.length > 0) setAvailableCalendars(cals);
                     }} className={`text-xs ${textSecondary} underline`}>{t('common.refresh')}</button>
                   </div>
-                  {availableCalendars.length === 0 ? (
-                    <p className={`text-xs ${textSecondary}`}>{t('settings.noDeviceCalendars', { defaultValue: 'No calendars loaded — tap Refresh, or rebuild the app if this persists.' })}</p>
+                  {availableCalendars.length === 0 && calendarAccessMissing(calendarAccess) ? (
+                    <div className="space-y-2">
+                      <p className={`text-xs ${textSecondary} flex items-start gap-1.5`}>
+                        <AlertCircle size={14} className="flex-shrink-0 mt-px text-amber-500" />
+                        <span>{t('settings.calendarAccessMissing', { defaultValue: 'dayGLANCE doesn\'t have access to your calendars. In System Settings, under Privacy & Security › Calendars, give dayGLANCE Full Access, then press Refresh.' })}</span>
+                      </p>
+                      <button
+                        onClick={() => electronOpenCalendarPrivacySettings()}
+                        className={`px-3 py-1.5 text-xs rounded-lg border ${borderClass} ${textPrimary} hover:bg-blue-500/10`}
+                      >{t('settings.openCalendarPrivacySettings', { defaultValue: 'Open Calendar privacy settings' })}</button>
+                    </div>
+                  ) : availableCalendars.length === 0 ? (
+                    <p className={`text-xs ${textSecondary}`}>{t('settings.noDeviceCalendars', { defaultValue: 'No calendars found. Tap Refresh to look again.' })}</p>
                   ) : (<>
                     <p className={`text-xs ${textSecondary}`}>{t('settings.deviceCalendarFilterHint', { defaultValue: 'Uncheck a calendar to hide its events. Uncheck all to hide every device calendar.' })}</p>
                     <div className="flex items-center gap-3">

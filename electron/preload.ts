@@ -366,6 +366,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Returns a per-day map { "YYYY-MM-DD": Event[] } covering [startDate, endDate] inclusive.
   getCalendarEvents: (startDate: string, endDate: string): Promise<Record<string, unknown[]>> =>
     ipcRenderer.invoke('calendar:get-events', startDate, endDate),
+  // Whether macOS lets the app read calendars: notDetermined, denied,
+  // restricted, writeOnly, fullAccess (authorized before macOS 14), or
+  // unavailable / unknown.
+  getCalendarAuthStatus: (): Promise<{ status: string }> =>
+    ipcRenderer.invoke('calendar:auth-status'),
+  // Opens System Settings > Privacy & Security > Calendars.
+  openCalendarPrivacySettings: (): Promise<boolean> =>
+    ipcRenderer.invoke('calendar:open-privacy-settings'),
 
   // On-device speech recognition (macOS): a signed Swift helper wrapping
   // SFSpeechRecognizer, spawned and driven by the main process
