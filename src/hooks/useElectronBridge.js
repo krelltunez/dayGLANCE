@@ -354,10 +354,12 @@ export default function useElectronBridge({
       active: showFocusMode && !focusShowStats && !focusShowSettings,
       phase: focusPhase,
       secondsRemaining: focusTimerSeconds,
+      // The phase's full length, for the menu bar's progress bar (#2623).
+      totalSeconds: (focusPhase === 'longBreak' ? focusLongBreakMinutes : focusPhase === 'shortBreak' ? focusBreakMinutes : focusWorkMinutes) * 60,
       running: focusTimerRunning,
       cycleCount: focusCycleCount,
     });
-  }, [showFocusMode, focusShowStats, focusShowSettings, focusPhase, focusTimerSeconds, focusTimerRunning, focusCycleCount]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [showFocusMode, focusShowStats, focusShowSettings, focusPhase, focusTimerSeconds, focusTimerRunning, focusCycleCount, focusWorkMinutes, focusBreakMinutes, focusLongBreakMinutes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Push currently-in-progress task to tray popup whenever it changes. Guarded to main window only.
   useEffect(() => {
