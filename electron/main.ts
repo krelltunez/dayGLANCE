@@ -178,7 +178,9 @@ function refreshTrayTitle() {
   // this title exists only on macOS.
   if (!tray || tray.isDestroyed()) return;
   if (process.platform === 'darwin') {
-    tray.setTitle(composeTrayTitle({ focusTitle: trayFocusTitle, reminderOn: trayIndicatorOn }));
+    // Fixed-width digits, so the countdown does not widen and narrow the menu
+    // bar item as it ticks (#2623).
+    tray.setTitle(composeTrayTitle({ focusTitle: trayFocusTitle, reminderOn: trayIndicatorOn }), { fontType: 'monospacedDigit' });
   } else {
     // Windows has no tray title: the same focus/reminder state goes in the tooltip.
     tray.setToolTip(trayTooltip({ focusTitle: trayFocusTitle, reminderOn: trayIndicatorOn }));
@@ -1136,6 +1138,14 @@ ipcMain.handle('sync-proxy:set', async (event, raw: unknown) => {
 // Dock badge — macOS only
 ipcMain.on('set-badge-count', (_event, count: number) => {
   if (process.platform === 'darwin') app.setBadgeCount(count);
+});
+
+// A running focus or HyperGlance countdown (src/utils/backgroundTimers.js) asks
+// for its window's timers at full speed while hidden or covered, and gives them
+// back when it stops (#2623). Only the sender's own window.
+ipcMain.on('window:set-background-throttling', (event, allowed: unknown) => {
+  const contents = event.sender;
+  if (!contents.isDestroyed()) contents.setBackgroundThrottling(allowed !== false);
 });
 
 // Escape → leave native (green-button) fullscreen. macOS doesn't do this by

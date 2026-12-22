@@ -219,6 +219,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Main window pushes live focus state to main process (every second when active).
   pushFocusState: (state: unknown) => ipcRenderer.send('tray:push-focus-state', state),
+  // While a focus or HyperGlance countdown runs, this window's timers keep full
+  // speed behind other apps, so a phase ends on time (#2623).
+  setBackgroundThrottling: (allowed: boolean) => ipcRenderer.send('window:set-background-throttling', !!allowed),
 
   // Tray popup receives live focus state forwarded from the main window.
   onFocusState: (callback: (state: unknown) => void) => {
