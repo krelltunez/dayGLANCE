@@ -572,6 +572,12 @@ behind the Experimental switch. The rules:
 - **The mottos stand in a strip over the fan** (`MottoStrip.jsx`), where the
   Projects tab's deadline strip stands: every motto whole, not drawn when
   none is written, and pressed it opens the notebook.
+- **The Roadmap groups by Area or by wish** (`src/utils/roadmapGroups.js`,
+  "Group by" beside the Range, this device's choice): by wish only with the
+  switch on, the stored choice kept (`shownRoadmapGroup`). A wish's header is
+  drawn whole and wraps, the rows giving way; goals with no wish this user
+  holds come last under "No wish yet", and a wish with no goal in the chart
+  has no header. `test/layout/roadmapWishGroups.layout.js` holds it.
 - **A removed line is one undo step** (`src/utils/wishUndo.js`): the
   tombstone holds no text, so the step holds the row as it was and
   `restoreWish` puts it back under its own id with a new stamp, which

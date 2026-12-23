@@ -2229,6 +2229,7 @@
     "list": "Lista",
     "roadmap": "Mapa drogowa",
     "range": "Zakres",
+    "groupBy": "Grupuj według",
     "noGoalsInRange": "Żaden cel nie mieści się w tym zakresie.",
     "goalsOutsideRange_one": "Cel poza tym zakresem: {{count}} (zakończony przed bieżącym miesiącem lub zaczynający się poza oknem).",
     "goalsOutsideRange_few": "Cele poza tym zakresem: {{count}} (zakończone przed bieżącym miesiącem lub zaczynające się poza oknem).",

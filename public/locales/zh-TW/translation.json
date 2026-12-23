@@ -2130,6 +2130,7 @@
     "list": "清單",
     "roadmap": "路線圖",
     "range": "範圍",
+    "groupBy": "分組依據",
     "noGoalsInRange": "此範圍內沒有任何目標。",
     "goalsOutsideRange_one": "有 {{count}} 個目標在此範圍之外（在本月之前結束，或開始時間超出時間範圍）。",
     "goalsOutsideRange_other": "有 {{count}} 個目標在此範圍之外（在本月之前結束，或開始時間超出時間範圍）。",

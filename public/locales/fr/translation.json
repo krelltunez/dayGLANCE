@@ -2135,6 +2135,7 @@
     "list": "Liste",
     "roadmap": "Feuille de route",
     "range": "Période",
+    "groupBy": "Grouper par",
     "noGoalsInRange": "Aucun objectif dans cette période.",
     "goalsOutsideRange_one": "{{count}} objectif hors de cette période (terminé avant le mois en cours ou commençant au-delà de la fenêtre).",
     "goalsOutsideRange_other": "{{count}} objectifs hors de cette période (terminés avant le mois en cours ou commençant au-delà de la fenêtre).",

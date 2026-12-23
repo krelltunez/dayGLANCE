@@ -4,6 +4,7 @@ import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { TAILWIND_TO_HEX } from '../../utils/colorUtils.js';
 import { calculateGoalProgress } from '../../utils/goalProgress.js';
 import { formatLocalizedDate } from '../../utils/localeFormatting.js';
+import { DEFAULT_ROADMAP_GROUP, ROADMAP_GROUPS, roadmapGroups } from '../../utils/roadmapGroups.js';
 import { axisMinStep, axisMonthTicks, planAxisLabels } from '../../utils/roadmapAxis.js';
 import { onFontsChange, textMeasurer } from '../../utils/textMeasure.js';
 
@@ -69,11 +70,41 @@ export const GoalRangeToggle = ({ value, onChange }) => {
   );
 };
 
+/**
+ * Group by: Area or Wish (#1686). Offered only behind the Aspire switch, by
+ * the caller; beside the Range wherever that is drawn.
+ */
+export const GoalGroupToggle = ({ value, onChange }) => {
+  const { darkMode, textSecondary } = useDayPlannerCtx();
+  const { t } = useTranslation();
+  return (
+    <div className="flex items-center gap-1.5" data-goal-group role="group" aria-label={t('goals.groupBy')}>
+      <span className={`text-xs font-medium ${textSecondary} mr-1 whitespace-nowrap`}>{t('goals.groupBy')}</span>
+      {ROADMAP_GROUPS.map(key => (
+        <button
+          key={key}
+          type="button"
+          data-goal-group-by={key}
+          aria-pressed={key === value}
+          onClick={() => onChange(key)}
+          className={`px-2.5 py-1 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${
+            key === value
+              ? 'bg-blue-600 text-white'
+              : darkMode ? 'bg-gray-700 text-gray-300 hover:bg-gray-600' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+          }`}
+        >
+          {t(key === 'wish' ? 'goals.wish' : 'goals.area')}
+        </button>
+      ))}
+    </div>
+  );
+};
+
 const TOP_PAD = 12;     // space above the first row
 const BOTTOM_PAD = 30;  // space for the month labels below the last row
 const ROW_H = 44;       // per-goal row height (px)
 const BAR_H = 28;       // bar height (px)
-const HEADER_H = 30;    // area group header height (px)
+const HEADER_H = 30;    // group header height (px); a wish that wraps is taller
 const CHAR_PX = 5.7;    // rough width of a pill character, for label-fit estimates
 const AXIS_FONT_PX = 10; // the month labels' size (text-[10px])
 
@@ -85,13 +116,14 @@ const goalStartMs = (goal) => {
 const goalEndMs = (goal) => (goal.targetDate ? new Date(goal.targetDate + 'T00:00:00').getTime() : null);
 
 /**
- * Temporal (Gantt/roadmap) view of goals grouped by Area. Each goal is a bar
+ * Temporal (Gantt/roadmap) view of goals grouped by Area, or by the wish
+ * they answer (`groupBy`, utils/roadmapGroups.js). Each goal is a bar
  * from its start → target date: the remaining portion is a light tint of the
  * goal's colour and the completed portion is the full swatch colour (a fuel
  * gauge). Labels ride in darker pills so they stay legible on any bar. The left
  * edge is fixed at the current month; the period selector zooms out (1M–2Y).
  */
-const GoalTimeline = ({ goals, projects, areas = [], selectedGoalId, onSelectGoal, periodKey: periodProp, onPeriodChange, showRange = true }) => {
+const GoalTimeline = ({ goals, projects, areas = [], selectedGoalId, onSelectGoal, periodKey: periodProp, onPeriodChange, showRange = true, groupBy = DEFAULT_ROADMAP_GROUP, onGroupByChange = null, wishes = [] }) => {
   const { darkMode, textPrimary, textSecondary, tasks, unscheduledTasks, isMobile } = useDayPlannerCtx();
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage || i18n.language || 'en';
@@ -194,22 +226,11 @@ const GoalTimeline = ({ goals, projects, areas = [], selectedGoalId, onSelectGoa
     return built.sort((a, b) => (goalStartMs(a.goal) ?? leftEdge) - (goalStartMs(b.goal) ?? leftEdge));
   }, [goals, projects, allTasks, leftEdge, span]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Group rows by area (ordered), with an unassigned group last.
-  const groups = useMemo(() => {
-    const sortedAreas = [...areas].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    const byArea = new Map();
-    const noArea = [];
-    for (const r of rows) {
-      const aid = r.goal.areaId;
-      const area = aid && sortedAreas.find(a => a.id === aid);
-      if (area) { if (!byArea.has(aid)) byArea.set(aid, []); byArea.get(aid).push(r); }
-      else noArea.push(r);
-    }
-    const gs = [];
-    for (const a of sortedAreas) { const rs = byArea.get(a.id); if (rs && rs.length) gs.push({ area: a, rows: rs }); }
-    if (noArea.length) gs.push({ area: null, rows: noArea });
-    return gs;
-  }, [rows, areas]);
+  // The rows under their Areas, or under their wishes, the rest last.
+  const groups = useMemo(
+    () => roadmapGroups({ rows, by: groupBy, areas, wishes }),
+    [rows, groupBy, areas, wishes],
+  );
 
   const hiddenCount = goals.length - rows.length;
   const gridColor = darkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
@@ -323,7 +344,12 @@ const GoalTimeline = ({ goals, projects, areas = [], selectedGoalId, onSelectGoa
   return (
     <div className="flex flex-col gap-3">
       {/* Period selector — in the space's toolbar on desktop */}
-      {showRange && <GoalRangeToggle value={periodKey} onChange={setPeriodKey} />}
+      {showRange && (
+        <div className="flex items-center gap-x-4 gap-y-2 flex-wrap">
+          <GoalRangeToggle value={periodKey} onChange={setPeriodKey} />
+          {onGroupByChange && <GoalGroupToggle value={groupBy} onChange={onGroupByChange} />}
+        </div>
+      )}
 
       {rows.length === 0 ? (
         <div className={`text-sm ${textSecondary} opacity-60 py-8 text-center`}>
@@ -354,18 +380,31 @@ const GoalTimeline = ({ goals, projects, areas = [], selectedGoalId, onSelectGoa
           {/* Grouped rows */}
           <div style={{ paddingTop: TOP_PAD, paddingBottom: BOTTOM_PAD }}>
             {groups.map((g) => (
-              <div key={g.area?.id || '__none__'}>
+              <div key={g.key} data-roadmap-group={g.kind}>
+                {/* A wish is drawn whole: it wraps, and the rows give way. */}
                 <div
-                  className="relative z-10 flex items-center gap-1.5 transition-opacity duration-200"
-                  style={{ height: HEADER_H, opacity: selectedGoalId && !g.rows.some(r => r.goal.id === selectedGoalId) ? 0.32 : 1 }}
+                  data-roadmap-group-header
+                  className={`relative z-10 flex gap-1.5 transition-opacity duration-200 ${g.kind === 'wish' ? 'items-start py-1.5' : 'items-center'}`}
+                  style={{ minHeight: HEADER_H, opacity: selectedGoalId && !g.rows.some(r => r.goal.id === selectedGoalId) ? 0.32 : 1 }}
                 >
                   <span
                     className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    style={{ background: g.area ? toHex(g.area.color) : (darkMode ? '#6b7280' : '#9ca3af') }}
+                    style={{
+                      background: g.kind === 'area' ? toHex(g.area.color) : g.kind === 'wish' ? '#f59e0b' : (darkMode ? '#6b7280' : '#9ca3af'),
+                      ...(g.kind === 'wish' ? { marginTop: 4 } : {}),
+                    }}
                   />
-                  <span className={`text-xs font-semibold ${textPrimary} truncate`}>
-                    {g.area ? (g.area.name || t('goals.untitledArea')) : t('goals.noDefinedArea')}
-                  </span>
+                  {g.kind === 'wish' ? (
+                    <span data-roadmap-wish className={`font-brand italic text-sm leading-snug ${textPrimary} min-w-0 break-words`}>
+                      {g.wish.text}
+                    </span>
+                  ) : (
+                    <span className={`text-xs font-semibold ${textPrimary} truncate`}>
+                      {g.kind === 'area'
+                        ? (g.area.name || t('goals.untitledArea'))
+                        : t(groupBy === 'wish' ? 'aspire.noWishYet' : 'goals.noDefinedArea')}
+                    </span>
+                  )}
                 </div>
                 {g.rows.map(renderBar)}
               </div>

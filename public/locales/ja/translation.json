@@ -2135,6 +2135,7 @@
     "list": "リスト",
     "roadmap": "ロードマップ",
     "range": "期間",
+    "groupBy": "グループ化",
     "noGoalsInRange": "この期間に入る目標はありません。",
     "goalsOutsideRange_one": "この期間の外に目標が{{count}}件あります（現在の月より前に終了したか、表示期間より後に始まります）。",
     "goalsOutsideRange_other": "この期間の外に目標が{{count}}件あります（現在の月より前に終了したか、表示期間より後に始まります）。",

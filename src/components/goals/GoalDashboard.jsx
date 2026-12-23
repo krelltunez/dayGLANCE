@@ -51,7 +51,8 @@ import { getActiveHGInstance } from '../../hooks/useHyperGlance.js';
 import GoalCard from './GoalCard.jsx';
 import { autoSizeTextarea } from '../../utils/autoSizeTextarea.js';
 import GoalNotes from './GoalNotes.jsx';
-import GoalTimeline, { DEFAULT_PERIOD, GoalRangeToggle } from './GoalTimeline.jsx';
+import GoalTimeline, { DEFAULT_PERIOD, GoalGroupToggle, GoalRangeToggle } from './GoalTimeline.jsx';
+import { ROADMAP_GROUP_KEY, readRoadmapGroup, shownRoadmapGroup } from '../../utils/roadmapGroups.js';
 import useProjectDrag from './useProjectDrag.js';
 import { useTranslation } from 'react-i18next';
 import GoalProgress from './GoalProgress.jsx';
@@ -2888,6 +2889,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
     plannerProjectId, setPlannerProjectId,
     isVisibleForUser,
     aspireEnabled = false,
+    wishes = [],
   } = useFeaturesCtx();
   // Workspace creation (companion §4.3, rulings D and E): the plugin creates and links the note.
   const { createProjectNote, linkProjectNote } = useSyncCtx();
@@ -2904,6 +2906,14 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
   const [showManageAreas, setShowManageAreas] = useState(false);
   const [selectedRoadmapGoalId, setSelectedRoadmapGoalId] = useState(null); // roadmap detail panel
   const [roadmapPeriod, setRoadmapPeriod] = useState(DEFAULT_PERIOD); // Range: the toolbar's on desktop
+  // The Roadmap's groups: this device's choice, kept. By wish only with
+  // Aspire on; the stored choice stays for when it is on again.
+  const [storedRoadmapGroup, setStoredRoadmapGroup] = useState(readRoadmapGroup);
+  const roadmapGroup = shownRoadmapGroup(storedRoadmapGroup, aspireEnabled);
+  const chooseRoadmapGroup = (key) => {
+    setStoredRoadmapGroup(key);
+    try { localStorage.setItem(ROADMAP_GROUP_KEY, key); } catch { /* kept for the session */ }
+  };
   // Desktop space: which sidebar tab is up, which goal is selected, and the
   // project a "Move to…" picker is open for.
   const [sidebarTab, setSidebarTab] = useState(initialSidebarTab);
@@ -3334,6 +3344,9 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
         periodKey={roadmapPeriod}
         onPeriodChange={setRoadmapPeriod}
         showRange={!desktop}
+        groupBy={roadmapGroup}
+        onGroupByChange={aspireEnabled ? chooseRoadmapGroup : null}
+        wishes={wishes}
       />
       {selectedRoadmapGoal && (
         <GoalDetailPanel
@@ -3613,7 +3626,12 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
           {/* Right side: the Roadmap's Range, or the card size where there
               are cards to size (List and Projects). */}
           {goalsTab && goalsViewMode === 'timeline'
-            ? <GoalRangeToggle value={roadmapPeriod} onChange={setRoadmapPeriod} />
+            ? (
+              <div className="flex items-center gap-4">
+                {aspireEnabled && <GoalGroupToggle value={roadmapGroup} onChange={chooseRoadmapGroup} />}
+                <GoalRangeToggle value={roadmapPeriod} onChange={setRoadmapPeriod} />
+              </div>
+            )
             : goalsTab && goalsViewMode === 'aspire' ? null
             : <CardSizeToggle />}
         </div>

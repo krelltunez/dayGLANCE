@@ -2130,6 +2130,7 @@
     "list": "列表",
     "roadmap": "路线图",
     "range": "范围",
+    "groupBy": "分组依据",
     "noGoalsInRange": "此时间范围内没有目标。",
     "goalsOutsideRange_one": "有 {{count}} 个目标在范围外（在本月之前结束，或在当前窗口之后开始）。",
     "goalsOutsideRange_other": "有 {{count}} 个目标在范围外（在本月之前结束，或在当前窗口之后开始）。",

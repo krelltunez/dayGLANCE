@@ -2135,6 +2135,7 @@
     "list": "Liste",
     "roadmap": "Roadmap",
     "range": "Zeitraum",
+    "groupBy": "Gruppieren nach",
     "noGoalsInRange": "Keine Ziele in diesem Zeitraum.",
     "goalsOutsideRange_one": "{{count}} Ziel außerhalb dieses Zeitraums (vor dem aktuellen Monat beendet oder beginnt nach dem Fenster).",
     "goalsOutsideRange_other": "{{count}} Ziele außerhalb dieses Zeitraums (vor dem aktuellen Monat beendet oder beginnen nach dem Fenster).",

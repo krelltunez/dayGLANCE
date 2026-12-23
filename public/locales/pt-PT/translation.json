@@ -2135,6 +2135,7 @@
     "list": "Lista",
     "roadmap": "Roteiro",
     "range": "Intervalo",
+    "groupBy": "Agrupar por",
     "noGoalsInRange": "Nenhum objetivo se enquadra neste intervalo.",
     "goalsOutsideRange_one": "{{count}} objetivo fora deste intervalo (terminou antes do mês atual ou começa além da janela).",
     "goalsOutsideRange_other": "{{count}} objetivos fora deste intervalo (terminaram antes do mês atual ou começam além da janela).",
