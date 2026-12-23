@@ -81,6 +81,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
     setOnboardingComplete,
     todayAgenda,
     agendaNowMarker,
+    isEventSkipped,
     glanceAhead,
     incompleteTodayTasks,
     undoToast, setUndoToast,
@@ -952,6 +953,9 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
       let timeLabel = '';
       let relativeLabel = '';
       let relativeState = '';
+      // A skipped event (#2554): faded, struck through and labelled, and said
+      // to be neither coming up nor in progress.
+      const eventSkipped = !!isEventSkipped?.(task);
       if (task._agendaType === 'allday') {
         timeLabel = t('task.allDay');
       } else if (task._agendaType === 'deadline') {
@@ -966,7 +970,9 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
           // The end as a real clock time, "+1" past midnight (#2278).
           : <TimeRange startTime={task.startTime} duration={task.duration || 0} formatTime={formatTime} separator={'\u00A0–\u00A0'} />;
         const diff = startMin - nowMin;
-        if (diff > 0) {
+        if (eventSkipped) {
+          // Its time alone.
+        } else if (diff > 0) {
           relativeLabel = new Intl.RelativeTimeFormat(i18n.resolvedLanguage || i18n.language, { numeric: 'always', style: 'short' }).format(diff, 'minute');
         } else if (diff === 0) {
           relativeLabel = t('common.now');
@@ -994,7 +1000,8 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
               dateStr: task._continuation ? task.date : dateToString(new Date()),
             });
           }}
-          className={`flex gap-2.5 py-2.5 ${task.completed ? 'opacity-50' : ''} cursor-pointer active:bg-white/5 rounded-lg transition-colors`}
+          data-skipped={eventSkipped ? 'true' : undefined}
+          className={`flex gap-2.5 py-2.5 ${task.completed || eventSkipped ? 'opacity-50' : ''} cursor-pointer active:bg-white/5 rounded-lg transition-colors`}
           onClick={() => {
             setMobileActiveTab('timeline');
             setTimeout(() => {
@@ -1012,7 +1019,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
         >
           <div className={`w-1.5 rounded-full flex-shrink-0 ${colorClass} ${relativeState === 'inProgress' ? 'animate-pulse' : ''}`} style={task.isTaskCalendar ? getTaskCalendarStyle(task, darkMode) : task.nativeCalendarColor ? { backgroundColor: task.nativeCalendarColor } : {}}></div>
           <div className="min-w-0 flex-1">
-            <div className={`text-base font-semibold ${textPrimary} ${task.completed ? 'line-through' : ''} flex items-center gap-1.5`}>
+            <div className={`text-base font-semibold ${textPrimary} ${task.completed || eventSkipped ? 'line-through' : ''} flex items-center gap-1.5`}>
               {task.isRecurring && <RefreshCw size={13} className="flex-shrink-0 opacity-60" />}
               {task.importSource === 'obsidian' && <BookOpen size={13} className="flex-shrink-0 opacity-60" title={t('app.fromObsidian')} />}
               {task.obsidianRecurrence && <Repeat size={13} className="flex-shrink-0 opacity-60" title={t('app.obsidianRecurrenceHint')} />}
@@ -1023,6 +1030,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
               <span className="truncate">{renderTitle(task.title)}</span>
             </div>
             <div className={`text-sm ${textSecondary} flex flex-wrap items-center gap-x-1`}>
+              {eventSkipped && <span data-skipped-label className="text-xs font-bold uppercase tracking-wide">{t('timeline.skippedEvent')}</span>}
               {timeLabel}{relativeLabel ? <>{`, `}<span className={relativeState === 'overdue' ? 'text-orange-500 font-medium' : relativeState === 'inProgress' ? 'text-blue-500 font-medium' : ''}>{relativeLabel}</span></> : ''}
               {relativeState === 'inProgress' && focusModeAvailable && (
                 <button

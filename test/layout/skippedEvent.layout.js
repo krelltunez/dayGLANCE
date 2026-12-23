@@ -190,3 +190,31 @@ for (const { name, view, card } of CARD_VIEWS) {
     await context.close();
   });
 }
+
+// GLANCE draws a row, not a card: faded, struck through and labelled, on the
+// phone and in the desktop sidebar.
+const GLANCE_CASES = [
+  { screen: 'phone375', storage: {}, tab: 'dayglance' },
+  { screen: 'desktop1600', storage: { 'day-planner-default-view': '"day"' } },
+];
+for (const { screen, storage, tab } of GLANCE_CASES) {
+  test(`a skipped event is drawn as skipped · GLANCE · ${screen}`, async ({ browser }) => {
+    const { context, page } = await openApp(browser, {
+      viewport: VIEWPORTS[screen], now: new Date(2026, 6, 2, 7, 0), storage, after: seed,
+    });
+    if (tab) await page.locator(`[data-mobile-tab="${tab}"]`).click();
+    // Of the rows in view: a hidden layout may hold another copy.
+    const rows = page.locator('[data-ctx-menu][data-skipped="true"]').filter({ visible: true });
+    await expect(rows).toHaveCount(3);
+    await settle(page);
+    for (const title of ['Polnisch lesson', 'Team review', 'Hold']) {
+      const row = rows.filter({ hasText: title });
+      await expect(row.locator('[data-skipped-label]')).toHaveText('Skipped');
+      await expect(row).toHaveCSS('opacity', '0.5');
+      await expect(row.locator('.line-through')).toHaveCount(1);
+    }
+    const task = page.locator('[data-ctx-menu]').filter({ hasText: 'Write the report' }).filter({ visible: true }).first();
+    await expect(task).toHaveCSS('opacity', '1');
+    await context.close();
+  });
+}

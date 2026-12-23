@@ -5701,8 +5701,8 @@ const DayPlanner = () => {
 
   // Compute "now" marker position and inbox gap nudge for DayGlance agenda
   const agendaNowMarker = useMemo(() => buildAgendaNowMarker({
-    todayAgenda, now: currentTime, unscheduledTasks, isVisibleForUser,
-  }), [todayAgenda, currentTime, unscheduledTasks, isVisibleForUser]);
+    todayAgenda, now: currentTime, unscheduledTasks, isVisibleForUser, isEventSkipped,
+  }), [todayAgenda, currentTime, unscheduledTasks, isVisibleForUser, isEventSkipped]);
 
   // GLANCEahead: compute tomorrow's preview data
   const glanceAhead = useMemo(() => {

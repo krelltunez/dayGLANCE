@@ -126,13 +126,16 @@ export const agendaItemAsTodayRow = (item) => (item._continuation
  * Where GLANCE's "now" marker goes and the free time it announces ("You have
  * free time at …"): moved verbatim from App.jsx, with each item's block read
  * through agendaItemSpan, so the night before's task running at 00:08 is
- * "in progress" and the free time starts once it ends.
+ * "in progress" and the free time starts once it ends. A calendar event the
+ * user marked as skipped (#2554) takes none of that free time: it is neither
+ * what is running nor what the free time runs up to.
  *
  * @param {object} input
  * @param {Array} input.todayAgenda @param {Date} input.now
  * @param {Array} input.unscheduledTasks @param {Function} input.isVisibleForUser
+ * @param {Function} [input.isEventSkipped] hooks/useSkippedEvents.js
  */
-export function buildAgendaNowMarker({ todayAgenda, now, unscheduledTasks, isVisibleForUser }) {
+export function buildAgendaNowMarker({ todayAgenda, now, unscheduledTasks, isVisibleForUser, isEventSkipped = () => false }) {
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const nowH = String(now.getHours()).padStart(2, '0');
   const nowM = String(now.getMinutes()).padStart(2, '0');
@@ -150,6 +153,8 @@ export function buildAgendaNowMarker({ todayAgenda, now, unscheduledTasks, isVis
       const { start, end } = agendaItemSpan(t);
       if (nowMin >= end) {
         insertAfterIndex = i;
+      } else if (isEventSkipped(t)) {
+        continue;
       } else if (nowMin >= start) {
         // Currently within this task — place marker before it (it shows "In Progress")
         insertAfterIndex = i - 1;
@@ -171,7 +176,7 @@ export function buildAgendaNowMarker({ todayAgenda, now, unscheduledTasks, isVis
   }
   // Calculate gap to next scheduled task
   let gapMinutes = 0;
-  const nextScheduledIdx = todayAgenda.findIndex((t, i) => i > insertAfterIndex && t._agendaType === 'scheduled');
+  const nextScheduledIdx = todayAgenda.findIndex((t, i) => i > insertAfterIndex && t._agendaType === 'scheduled' && !isEventSkipped(t));
   if (nextScheduledIdx !== -1) {
     gapMinutes = agendaItemSpan(todayAgenda[nextScheduledIdx]).start - nowMin;
   } else {

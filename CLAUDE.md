@@ -518,6 +518,9 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
   card in the page's colour). LIST counts its time as free, as it does a
   frame's, and neither LIST nor SCHED shows it running or next.
   `test/layout/skippedEvent.layout.js` measures each.
+- **GLANCE fades it**, in the desktop sidebar and on the phone: half opacity,
+  struck through, labelled, with no "in progress" or "in 20 min". Its "free
+  time" marker (`buildAgendaNowMarker`) runs through it.
 - **The launcher draws it too**, from `tasks[].skipped` in its snapshot
   (`docs/launcher-integration.md`). The Android provider reads the device
   calendar itself, so it matches the same key in Kotlin
