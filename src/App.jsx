@@ -6661,6 +6661,7 @@ const DayPlanner = () => {
       // What the shell needs to re-read the calendar on every launcher query,
       // so an event added elsewhere shows while this app is closed.
       deviceCalendar: hasNativeCalendar() ? { filter: calendarFilter, overrides: readNativeTimeOverrides() } : null,
+      skippedEvents, skippedScopeId: multiUserEnabled ? meUserSyncId : null,
     });
     const fingerprint = launcherSnapshotFingerprint(snapshot);
     if (fingerprint === lastLauncherSnapshotRef.current) {
@@ -6681,6 +6682,7 @@ const DayPlanner = () => {
     projects, goals, goalsProjectsEnabled, isVisibleForUser, filteredUnscheduledTasks,
     todayRoutines, routineCompletions, routinesEnabled, weather, weatherTempUnit,
     getFrameInstancesForDate, getDayWindow, use24HourClock, currentTime, widgetNative, calendarFilter,
+    skippedEvents, multiUserEnabled, meUserSyncId,
   ]);
 
   // ── Native Android widget snapshot sync ──────────────────────────────────

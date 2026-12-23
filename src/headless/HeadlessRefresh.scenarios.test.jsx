@@ -323,6 +323,8 @@ describe('HeadlessRefresh', () => {
       [theirs]: remote[theirs],
       [third]: remote[third],
     });
+    // The launcher's snapshot is built from the merged marks, not the ones the run started with.
+    expect(calls.updateLauncherSnapshot.at(-1).deviceCalendar.skipped).toEqual([mine, third]);
     expect(calls.headlessDone[0]).toMatchObject({ outcome: 'ran' });
     root.unmount();
   });

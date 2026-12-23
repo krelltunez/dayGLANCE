@@ -13,8 +13,8 @@ import java.util.Locale
  * The device calendar read by the provider itself, on every launcher query,
  * so an event added in another app reaches the launcher while dayGLANCE is
  * closed. The snapshot (utils/launcherSnapshot.js) says which calendars are
- * shown, the user's edits to device events and the window
- * (`deviceCalendar`); this turns the calendar's events into exactly the task
+ * shown, the user's edits to device events, the occurrences marked as skipped
+ * and the window (`deviceCalendar`); this turns the calendar's events into exactly the task
  * rows the snapshot builds from the same events (nativeEventToTask,
  * nativeResultsToTasks and taskRow in the web layer), and puts them in place
  * of the snapshot's own `native` rows.
@@ -26,10 +26,11 @@ import java.util.Locale
  */
 object LauncherDeviceEvents {
 
-    /** The snapshot's `deviceCalendar`: calendars shown (empty: all), edits by event id, the window. */
+    /** The snapshot's `deviceCalendar`: calendars shown (empty: all), edits by event id, the occurrences the user skipped, the window. */
     data class Config(
         val filter: List<String>,
         val overrides: Map<String, JSONObject>,
+        val skipped: Set<String>,
         val daysBefore: Int,
         val daysAfter: Int,
     )
@@ -66,6 +67,9 @@ object LauncherDeviceEvents {
         "跑步", "散步", "瑜伽", "冥想", "放松", "早飯", "午飯", "晚飯", "吃飯", "睡覺", "放鬆",
     )
 
+    /** What JavaScript's `\s` and trim() match, which Kotlin's do not exactly. */
+    private val JS_WHITESPACE = Regex("[\\u0009-\\u000D\\u0020\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]+")
+
     private val NON_LETTERS = Regex("[^\\p{L}]+")
 
     fun config(root: JSONObject): Config? {
@@ -73,7 +77,9 @@ object LauncherDeviceEvents {
         val filter = block.optJSONArray("filter")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } } ?: emptyList()
         val overrides = HashMap<String, JSONObject>()
         block.optJSONObject("overrides")?.let { o -> for (k in o.keys()) o.optJSONObject(k)?.let { overrides[k] = it } }
-        return Config(filter, overrides, block.optInt("daysBefore", 1), block.optInt("daysAfter", 6))
+        // Absent in a snapshot pushed before the app sent it: nothing is skipped.
+        val skipped = block.optJSONArray("skipped")?.let { arr -> (0 until arr.length()).map { arr.optString(it) }.toSet() } ?: emptySet()
+        return Config(filter, overrides, skipped, block.optInt("daysBefore", 1), block.optInt("daysAfter", 6))
     }
 
     /** The window's dates, oldest first. */
@@ -141,7 +147,9 @@ object LauncherDeviceEvents {
                 if (shown != null && e.calendarId !in shown) continue
                 val row = row(e, date.toString())
                 if (!seen.add(row.getString("id"))) continue
-                tasks.add(applyOverride(row, config.overrides[e.id], e.color))
+                applyOverride(row, config.overrides[e.id], e.color)
+                // After the edits: the mark names the event as the app shows it.
+                tasks.add(row.put("skipped", isSkipped(row, config.skipped)))
             }
         }
         val out = ArrayList<JSONObject>()
@@ -201,6 +209,18 @@ object LauncherDeviceEvents {
         if (o.has("notes")) row.put("notes", o.opt("notes") as? String ?: "")
         if (eventColor.isEmpty() && o.has("colorHex")) row.put("colorHex", o.optString("colorHex", DEFAULT_COLOR))
         return row
+    }
+
+    /**
+     * Whether the user marked this occurrence as skipped (#2554): a timed
+     * calendar event whose skippedEventKey (packages/dayglance-vault
+     * skippedEvents.js: date, start, title with its spaces collapsed) is listed.
+     */
+    private fun isSkipped(row: JSONObject, skipped: Set<String>): Boolean {
+        if (skipped.isEmpty() || row.optString("source") != "calendar" || row.optBoolean("isAllDay")) return false
+        if (row.isNull("date") || row.isNull("startTime")) return false
+        val title = row.optString("title").replace(JS_WHITESPACE, " ").trim(' ')
+        return "${row.getString("date")}|${row.getString("startTime")}|$title" in skipped
     }
 
     /** deriveBlockEnergy for a row with no explicit energy: a restore keyword among the title's words, or a restore phrase anywhere in it. */

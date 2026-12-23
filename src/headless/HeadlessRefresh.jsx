@@ -117,7 +117,7 @@ export default function HeadlessRefresh({
   const { dayWindowsRef, getDayWindow, applyRemoteDayWindows } = useDayWindows();
   // Read and merged only: a run marks nothing, but it pushes the slice and
   // applies a pulled one like the app does.
-  const { skippedEventsRef, applyRemoteSkippedEvents } = useSkippedEvents();
+  const { skippedEvents, skippedEventsRef, applyRemoteSkippedEvents } = useSkippedEvents();
   // Aspire's notebook, read and merged only, for the same reason.
   const { wishesRef, applyRemoteWishes } = useWishes();
   const { joboRecords, joboLoaded, joboError, joboWritable, recordJobo, readJoboWorkingSet, applyRemoteJobo } = useJoboLedger({ store: joboStore });
@@ -400,6 +400,7 @@ export default function HeadlessRefresh({
           // cannot change anyway.
           carryDeviceEvents: true,
           deviceCalendar: { filter: readCalendarFilter(), overrides: readNativeTimeOverrides() },
+          skippedEvents, skippedScopeId: multiUserEnabled ? meUserSyncId : null,
         });
         if (shouldAbort()) return finish(HEADLESS_OUTCOMES.ABORTED, { reason: 'app opened' });
         bridge()?.updateLauncherSnapshot?.(JSON.stringify(snapshot));

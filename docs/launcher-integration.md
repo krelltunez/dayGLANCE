@@ -21,8 +21,9 @@ same trigger (every data change while the app runs), and pushes through
   inboxCount,                                   // the Inbox count as this app shows it (below)
   tasks:    [{ id, title, date, startTime, duration, isAllDay, completed, completedAt,
                colorHex, priority, notes, projectId, deadline, source: "dayglance"|"calendar",
-               energy, clientId, recurringId, native }],   // scheduled, Inbox (date null), recurring occurrences;
+               energy, clientId, recurringId, native, skipped }],   // scheduled, Inbox (date null), recurring occurrences;
                                                 // native: a device-calendar event, read live, never stored
+                                                // skipped: a calendar event the user marked as skipped (below)
   goals:    [{ id, title, description, colorHex, targetDate, status }],
   projects: [{ id, title, goalId, colorHex, description, status, targetDate }],   // targetDate: the project's own, as on a goal (null when unset);
                                                 // status: "active" | "on-hold" | "completed" | "archived" (below)
@@ -38,9 +39,16 @@ same trigger (every data change while the app runs), and pushes through
   seriesGroups: [{ id: "<projectId>:<date>", projectId, date, title, colorHex,
                mode: "summary"|"hidden", done, total, taskIds }],   // a repeating project's day, as one item (below)
   handledWrites: [{ clientId, taskId, action, at }],
-  deviceCalendar: { filter, overrides, daysBefore, daysAfter },   // how the provider reads the calendar itself (below)
+  deviceCalendar: { filter, overrides, skipped, daysBefore, daysAfter },   // how the provider reads the calendar itself (below)
   carryDeviceEvents: true }                       // headless only: this snapshot could not read the calendar
 ```
+
+**`tasks[].skipped`** is true on a timed calendar event the user marked as
+skipped (#2554, `CLAUDE.md` "Skipped calendar events"), so the launcher can
+draw it hatched and struck through, as SCHED does. Under multi-user only the
+member's own marks count. The mark itself is not on the event: it is matched by
+date, start and title, here for the snapshot's rows and by the provider for the
+ones it reads itself. The launcher cannot change it.
 
 **`projects[].status`** is the app's own value. `"on-hold"` is a project the
 user paused (`src/utils/projectStatus.js`): it stays listed and offered, after
@@ -172,7 +180,9 @@ app's recurring expansion reaches back to the same grid's first cell
 (`utils/recurringExpansionRange.js`) for the same reason. The read takes the
 snapshot's `deviceCalendar`: the
 calendars the user shows (`filter`, empty for all) and the user's edits to
-device events (`overrides`, by event id, colour resolved to hex). Those rows
+device events (`overrides`, by event id, colour resolved to hex), and the
+occurrences the user skipped (`skipped`, as `date|HH:MM|title`, matched after
+the edits). Those rows
 replace the snapshot's `native` ones, and a change to the calendar notifies
 the authority (after 1.5 s of quiet, for as long as the process lives), so the
 launcher re-reads. The launcher also re-reads on every return to Home. Without

@@ -96,6 +96,29 @@ describe('buildLauncherSnapshot', () => {
     expect(before.tasks.map(t => t.id)).toEqual(['n-stale', 't1']);
   });
 
+  it('marks the calendar events this user skipped, and only those', () => {
+    const at = '2026-10-18T10:00:00.000Z';
+    const ev = (id, title, extra = {}) => ({ id, title, date: TODAY, startTime: '09:00', duration: 30, imported: true, ...extra });
+    const tasks = [
+      ev('feed', 'Standup'), ev('native', 'Review', { _native: true }), ev('kept', 'Kept'),
+      ev('reminder', 'Standup', { isTaskCalendar: true }), ev('mine', 'Standup', { imported: false }),
+      ev('allday', 'Standup', { isAllDay: true, startTime: null }),
+    ];
+    const marks = (suffix = '') => ({
+      [`${TODAY}|09:00|Standup${suffix}`]: { skipped: true, at },
+      [`${TODAY}|09:00|Review${suffix}`]: { skipped: true, at },
+      [`${TODAY}|09:00|Kept${suffix}`]: { skipped: false, at },
+    });
+    const skippedIds = (extra) => buildLauncherSnapshot(base({ tasks, ...extra })).tasks.filter(t => t.skipped).map(t => t.id);
+    expect(skippedIds({})).toEqual([]);
+    expect(skippedIds({ skippedEvents: marks() })).toEqual(['feed', 'native']);
+    expect(skippedIds({ skippedEvents: marks('|@me'), skippedScopeId: 'me' })).toEqual(['feed', 'native']);
+    expect(skippedIds({ skippedEvents: marks('|@them'), skippedScopeId: 'me' })).toEqual([]);
+    // The provider's own read gets the same marks, in one order whatever the map's.
+    const block = buildLauncherSnapshot(base({ skippedEvents: marks('|@me'), skippedScopeId: 'me', deviceCalendar: {} })).deviceCalendar;
+    expect(block.skipped).toEqual([`${TODAY}|09:00|Review`, `${TODAY}|09:00|Standup`]);
+  });
+
   it('a headless snapshot asks the shell to carry the device events it cannot read', () => {
     expect(buildLauncherSnapshot(base({ carryDeviceEvents: true })).carryDeviceEvents).toBe(true);
   });
