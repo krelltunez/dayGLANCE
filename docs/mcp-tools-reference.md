@@ -303,8 +303,10 @@ Goals and projects with their fields and duration-weighted progress, matching wh
 | `window` | `'active'` \| `'all'` | no | Default `'active'` (everything not archived or completed, on-hold projects included); `'all'` includes archived/completed. |
 
 Each goal: `id`, `title`, `status`, `description`, `start_date`, `target_date` (null when unset),
-`progress_percent`, `projects`, plus when present `area_id` and `area_name`, `assignee_ids`
-(multi-user), and `obsidian_note` (`{ path, name, missing }`). Each project: `id`, `title`,
+`progress_percent`, `projects`, plus when present `area_id` and `area_name`, `wish_id` and `wish`
+(the wish from the Aspire notebook the goal answers, in the user's words: see
+`dayglance_list_wishes`; only with Aspire on, and only a wish the connected user holds),
+`assignee_ids` (multi-user), and `obsidian_note` (`{ path, name, missing }`). Each project: `id`, `title`,
 `status`, `description`, `progress_percent` (null when nothing is measurable), `tasks_done`,
 `tasks_total`, `task_order`, plus when present `goal_id`, `target_date` (the project's own due date,
 `YYYY-MM-DD`), `assignee_ids`, `obsidian_note`. Standalone projects are listed under
@@ -414,6 +416,29 @@ them. Each habit:
 In multi-user mode the list is the connected user's own habits. `habits_enabled` is `false` while
 Habits is turned off in Settings: the tracker is hidden in the app, but the habits are still listed.
 `dayglance_log_habit` changes a day's count. Streaks are not on the MCP surface yet.
+
+### `dayglance_list_wishes`
+The user's Aspire notebook: **wishes** and **mottos**, written in their own words. A wish is what
+they want from life, and why a goal matters ("Become a published author"); a motto is a line they
+live by. Both are free text: no status, no date, no progress, never a task or a block.
+
+No parameters. Returns `{ aspire_enabled, wishes, mottos }`:
+
+- `wishes`: `{ id, text, goal_ids }`, in the order the user keeps them. The order is the only rank
+  a wish has. `goal_ids` are the goals that answer the wish, among those the connected user sees,
+  archived ones left out: an empty list is a wish nothing is being worked on for yet.
+- `mottos`: `{ id, text }`, in the user's order. A motto links to nothing.
+
+Goals from `dayglance_get_goal_progress` carry the same link from their side, as `wish_id` and
+`wish`.
+
+**Read-only by design.** There is no tool that writes, edits, reorders or removes a wish or a
+motto, and none that sets a goal's wish: they are the user's own words, written in the notebook.
+
+`aspire_enabled` is `false` while Aspire is turned off in Settings (it is an Experimental
+switch), and then both lists are empty and no goal carries a wish: the switch gates what is read,
+not only what the app shows. In multi-user mode the notebook is the connected user's own, plus
+the lines written before the household had members.
 
 ### `dayglance_list_mcp_writes`
 The changes MCP clients made through this server **since dayGLANCE last started**, newest first:

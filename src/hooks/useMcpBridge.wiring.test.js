@@ -45,6 +45,25 @@ describe('App.jsx hands the MCP bridge buildMcpReadState\'s state', () => {
   });
 });
 
+// Aspire's notebook (#1686). The read model lists the map for the user and
+// reads nothing of it without the switch, so App hands it the whole map and
+// this device's switch. Each edit these guard against leaves the package's
+// tests green: the scoped `wishes` list in place of the map (mottos and the
+// member's scoping are lost), the switch left out (the surface reads off for
+// everyone), and either left out of the memo's inputs (a stale notebook).
+describe('App.jsx hands the MCP bridge the notebook and its switch', () => {
+  it('passes the whole map and the Aspire switch', () => {
+    expect(memo).toMatch(/\n\s*wishes: wishMap,/);
+    expect(memo).toMatch(/\n\s*aspireEnabled,/);
+  });
+
+  it('rebuilds the state when either changes', () => {
+    const deps = memo.slice(memo.lastIndexOf('}), ['));
+    expect(deps).toMatch(/\bwishMap\b/);
+    expect(deps).toMatch(/\baspireEnabled\b/);
+  });
+});
+
 describe('the UI frame wrapper is owner-scoped too', () => {
   it('pins getFrameInstancesForDate in App.jsx to an owner-scoped list', () => {
     // The UI path has the same exposure: getFrameInstancesForDate must filter

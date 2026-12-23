@@ -40,6 +40,7 @@ import { wireStamp } from './wireStamp.js';
 import { wirePlanHistory } from './planHistory.js';
 import { blockEnd } from './blockEnd.js';
 import { buildHabits } from './habits.js';
+import { buildWishes, wishOfGoal, wishesOf } from './wishes.js';
 
 export { expandRecurringForDate };
 
@@ -460,8 +461,11 @@ export function projectItem(p, progressTasks = []) {
   return item;
 }
 
-/** A goal as the goal tree reports it, without its projects. */
-export function goalItem(g, state, progressTasks = []) {
+/**
+ * A goal as the goal tree reports it, without its projects. `wishes` is the
+ * user's wishes (wishesOf), passed by a caller that lists many goals.
+ */
+export function goalItem(g, state, progressTasks = [], wishes = wishesOf(state)) {
   const item = {
     id: g.id,
     title: g.title,
@@ -477,6 +481,10 @@ export function goalItem(g, state, progressTasks = []) {
     if (area) item.area_name = area.name ?? '';
   }
   if (g.assignedUserSyncIds?.length) item.assignee_ids = [...g.assignedUserSyncIds];
+  // The wish the goal answers (#1686): its why, in the user's words. Only
+  // with Aspire on, and only a wish this user holds.
+  const wish = wishOfGoal(g, state, wishes);
+  if (wish) Object.assign(item, wish);
   const note = wireNote(g);
   if (note) item.obsidian_note = note;
   return item;
@@ -530,9 +538,10 @@ export function buildGoalProgress(state, params) {
   }
 
   const mapProject = (p) => projectItem(p, progressTasks);
+  const wishes = wishesOf(state);
 
   const result = selected.map((g) => ({
-    ...goalItem(g, state, progressTasks),
+    ...goalItem(g, state, progressTasks, wishes),
     projects: projects
       .filter((p) => p.goalId === g.id && isVisibleForUser(p) && inScope(p))
       .map(mapProject),
@@ -648,6 +657,8 @@ export function handleMcpRequest(state, request) {
       return { ok: true, data: buildBucketList(state) };
     case 'list_habits':
       return { ok: true, data: buildHabits(state, params) };
+    case 'list_wishes':
+      return { ok: true, data: buildWishes(state) };
     case 'list_project_tasks': {
       const r = buildProjectTasks(state, params);
       if (r.notFound) return { ok: false, error: { code: 'not_found', message: `No project with id ${JSON.stringify(params.project_id)}` } };

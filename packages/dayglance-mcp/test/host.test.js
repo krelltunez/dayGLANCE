@@ -183,6 +183,7 @@ describe('a host with no browser', () => {
     expect(tools).toEqual([
       'dayglance_get_day', 'dayglance_get_goal_progress', 'dayglance_get_today', 'dayglance_list_areas',
       'dayglance_list_bucket_list', 'dayglance_list_habits', 'dayglance_list_project_tasks', 'dayglance_list_unscheduled_tasks', 'dayglance_list_users',
+      'dayglance_list_wishes',
     ]);
     const resources = (await client.listResources()).resources.map((r) => r.uri).sort();
     expect(resources).toEqual(['dayglance://goals/tree', 'dayglance://schedule/today', 'dayglance://schedule/week/current']);

@@ -50,7 +50,9 @@ export function readClock(now, timeZone) {
  *   tasks, recurringTasks, unscheduledTasks, recycleBin, todayRoutines (every
  *   member's), routinesDate, routineCompletions, routinesEnabled, gtdFrames
  *   (every member's), frameSets, goals, projects, areas, dailyNotes, bucketConfig,
- *   users, multiUserEnabled, habits (every member's), habitLogs, habitsEnabled
+ *   users, multiUserEnabled, habits (every member's), habitLogs, habitsEnabled,
+ *   wishes (the notebook's map, every member's), aspireEnabled (the device's
+ *   Aspire switch, or a host's own setting; not a synced slice)
  * @param {object} opts  what the device (or the host's configuration) supplies:
  * @param {Date|number} opts.now  the current instant
  * @param {string} [opts.timeZone]  the user's IANA zone; omit only where this
@@ -99,6 +101,12 @@ export function buildMcpReadState(data, { now, timeZone, userSyncId, weekStartDa
     habits: ownedByUser(d.habits),
     habitLogs: d.habitLogs,
     habitsEnabled: d.habitsEnabled,
+    // Aspire's notebook (#1686): the whole map. wishes.js lists it for this
+    // user with the notebook's own rule; without the switch nothing is read.
+    // Only `true` is on: the switch gates what is read, so a stray value
+    // from a host's configuration must not open it.
+    wishes: d.wishes,
+    aspireEnabled: d.aspireEnabled === true,
     isVisibleForUser,
     weekStartDay,
     users: d.users,

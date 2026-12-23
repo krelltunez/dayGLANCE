@@ -6324,6 +6324,11 @@ const DayPlanner = () => {
     habits,
     habitLogs,
     habitsEnabled,
+    // ASPIRE (#1686, read-only): the notebook's whole map, listed for this
+    // user by the read model with the notebook's own rule, and this
+    // device's switch. With it off nothing of the notebook is read.
+    wishes: wishMap,
+    aspireEnabled,
   }, {
     // Today per the ticking clock, on this device's own (the user's) clock:
     // the read model requires that routinesDate really is today before
@@ -6338,7 +6343,7 @@ const DayPlanner = () => {
   }), [
     tasks, recurringTasks, unscheduledTasks, allTodayRoutines, routinesDate, routineCompletions,
     routinesEnabled, gtdFrames, frameSets, recycleBin, goals, projects, areas, dailyNotes, bucketConfig, users,
-    multiUserEnabled, habits, habitLogs, habitsEnabled, currentTime, meUserSyncId, weekStartDay,
+    multiUserEnabled, habits, habitLogs, habitsEnabled, wishMap, aspireEnabled, currentTime, meUserSyncId, weekStartDay,
   ]);
   useMcpBridge(mcpReadState, {
     // Write setters (Phase 3): handleMcpWrite applies the canonical shapes

@@ -282,7 +282,7 @@ payload names (`tasks`, `recurringTasks`, `unscheduledTasks`, `recycleBin`,
 `goals`, `projects`, `areas`, `dailyNotes`, `bucketConfig`, `users`,
 `multiUserEnabled`, `todayRoutines`, `routinesDate`, `routineCompletions`,
 `routinesEnabled`, `gtdFrames`, `frameSets`, `habits`, `habitLogs`,
-`habitsEnabled`), which come from the reassembled rows. The
+`habitsEnabled`, `wishes`), which come from the reassembled rows. The
 options are host configuration:
 
 - **Time zone and clock.** `todayDate` and `nowMinutes` are read in `timeZone`
@@ -291,6 +291,10 @@ options are host configuration:
   zone also rides the state, so `created_at`, `completed_at` and each
   `plan_trail` stop's `moved_at` are reported in it. The tools' own "today" (`deps.timeZone()`) must be the same zone.
 - **`weekStartDay`** is a per-device setting (`day-planner-week-start-day`), not synced. Host config.
+- **`aspireEnabled`** is the device's Aspire switch (`day-planner-aspire-enabled`), not synced, and
+  it goes in `data` beside the slices. Absent it reads as off: `dayglance_list_wishes` answers
+  `aspire_enabled: false` with nothing in it and no goal carries a wish. A host that should show
+  the notebook sets it `true` from its own configuration.
 - **Settings the vault never hands over.** The adapter keeps the receiving
   device's value for `multiUserEnabled` always, and, while it is on, for the
   feature toggles (`routinesEnabled`, `habitsEnabled`, `goalsProjectsEnabled`)
