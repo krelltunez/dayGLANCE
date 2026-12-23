@@ -87,16 +87,16 @@ describe("useKeyboardShortcuts — the a key (Aspire's notebook)", () => {
   });
 
   it('does nothing with Aspire off, with Goals & Projects off, on a phone, with a modifier, or while typing', () => {
-    const ref = () => ({ current: false });
-    for (const overrides of [{ aspireEnabled: false }, { aspireEnabled: true, goalsProjectsEnabled: false }, { aspireEnabled: true, isMobile: true }]) {
-      const aspireOpenRequestRef = ref();
-      const p = useMounted({ aspireOpenRequestRef, ...overrides });
+    const aspireOpenRequestRef = { current: false };
+    const inert = (p) => {
       const e = press('a');
       expect(p.toggleDesktopSpace).not.toHaveBeenCalled();
       expect(aspireOpenRequestRef.current).toBe(false);
       expect(e.preventDefault).not.toHaveBeenCalled();
-    }
-    const aspireOpenRequestRef = ref();
+    };
+    inert(useMounted({ aspireOpenRequestRef, aspireEnabled: false }));
+    inert(useMounted({ aspireOpenRequestRef, aspireEnabled: true, goalsProjectsEnabled: false }));
+    inert(useMounted({ aspireOpenRequestRef, aspireEnabled: true, isMobile: true }));
     const p = useMounted({ aspireEnabled: true, aspireOpenRequestRef });
     press('a', { metaKey: true });
     press('a', { target: { tagName: 'TEXTAREA' } });
