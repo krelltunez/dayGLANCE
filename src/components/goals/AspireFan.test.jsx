@@ -196,6 +196,15 @@ describe('AspireFan: recorded time', () => {
     vi.unstubAllGlobals();
   });
 
+  // Node 25 has a localStorage object with no working getItem; CI runs on it.
+  it('falls back to the default range where storage cannot be read', async () => {
+    for (const broken of [{}, { getItem: () => { throw new Error('denied'); } }, { getItem: () => 'nonsense' }]) {
+      vi.stubGlobal('localStorage', broken);
+      expect(await html({}, withJobo)).toContain('data-fan-time-total="195"');
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('says so when nothing was recorded in the range', async () => {
     const out = await html({}, { joboEnabled: true, joboPastDayIndex: buildPastDayIndex({ records: [], taskLookup: tasks }) });
     expect(out).toContain('No time recorded in this range');

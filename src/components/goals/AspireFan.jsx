@@ -34,6 +34,17 @@ import { writeItem } from '../../utils/storageWrites.js';
  * thread is one width: no figures is not zero, and nothing says "0h".
  */
 export const FAN_RANGE_KEY = 'day-planner-aspire-range';
+
+// The kept range, or the default where storage is missing, refuses the read,
+// or is an object with no getItem (a server render).
+export function readFanRange() {
+  try {
+    const stored = localStorage.getItem(FAN_RANGE_KEY);
+    return FAN_RANGES.includes(stored) ? stored : DEFAULT_FAN_RANGE;
+  } catch {
+    return DEFAULT_FAN_RANGE;
+  }
+}
 export const FAN_MIN_PX = 640;
 
 const NEUTRAL = '#a8a29e';
@@ -147,10 +158,7 @@ export default function AspireFan({ goals, projects, todayStr, focus = null, onF
   const toggle = (kind, id) => onFocus?.(focus && focus.kind === kind && focus.id === id ? null : { kind, id });
 
   // The range the hours are read over: this device's choice, kept.
-  const [range, setRange] = useState(() => {
-    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(FAN_RANGE_KEY) : null;
-    return FAN_RANGES.includes(stored) ? stored : DEFAULT_FAN_RANGE;
-  });
+  const [range, setRange] = useState(readFanRange);
   const chooseRange = (key) => { setRange(key); writeItem(FAN_RANGE_KEY, key); };
   // Null with JOBO off or no ledger: then nothing below draws a figure.
   const time = useMemo(
