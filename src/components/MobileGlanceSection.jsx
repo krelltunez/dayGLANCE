@@ -1026,7 +1026,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
               {timeLabel}{relativeLabel ? <>{`, `}<span className={relativeState === 'overdue' ? 'text-orange-500 font-medium' : relativeState === 'inProgress' ? 'text-blue-500 font-medium' : ''}>{relativeLabel}</span></> : ''}
               {relativeState === 'inProgress' && focusModeAvailable && (
                 <button
-                  onClick={(e) => { e.stopPropagation(); enterFocusMode(); }}
+                  onClick={(e) => { e.stopPropagation(); enterFocusMode(task.id); }}
                   className="ml-1 p-1.5 rounded text-purple-500 hover:text-purple-400 hover:bg-purple-500/20 transition-colors"
                   title={t('shortcuts.focusMode')}
                 >

@@ -43,12 +43,15 @@ const HyperGlanceModeModal = () => {
     hgCompleted, setHgCompleted,
     exitHyperGlanceMode,
     completeHyperGlanceSession,
+    hgElapsedRef,
     aiConfig,
   } = useFeaturesCtx();
 
-  const sessionStartRef = useRef(null);
+  // A session come back to goes on from the time it had (#2629).
+  const sessionStartRef = useRef(hgElapsedRef.current > 0 ? Date.now() - hgElapsedRef.current * 1000 : null);
   const prevPhaseRef = useRef(null);
-  const [sessionElapsed, setSessionElapsed] = useState(0);
+  const [sessionElapsed, setSessionElapsed] = useState(hgElapsedRef.current);
+  useEffect(() => { hgElapsedRef.current = sessionElapsed; }, [sessionElapsed, hgElapsedRef]);
   // Set of expanded task IDs (allows multiple open at once)
   const [expandedTaskIds, setExpandedTaskIds] = useState(new Set());
 
@@ -67,8 +70,14 @@ const HyperGlanceModeModal = () => {
 
   const allDone = projectTasks.length > 0 && projectTasks.every(t => t.completed);
 
+  // A completed session entered again (#2629) may open with every task done:
+  // it completes when the last one is ticked from here, not on opening.
+  const reopened = (hg?.completions || []).some(c => c.date === hyperGlanceSessionDate);
+  const openedDoneRef = useRef(reopened && allDone);
+  if (!allDone) openedDoneRef.current = false;
+
   useEffect(() => {
-    if (allDone && !hgCompleted && !hgShowSettings) {
+    if (allDone && !openedDoneRef.current && !hgCompleted && !hgShowSettings) {
       setHgCompleted(true);
       completeHyperGlanceSession(buildSessionStats());
     }

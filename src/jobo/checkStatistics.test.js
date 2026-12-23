@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createDoRecord } from './core.js';
-import { aggregateCheckSummaries, statisticsDatesForScope, statisticsEvidenceDates } from './checkStatistics.js';
+import {
+  aggregateCheckSummaries, isPagedStatisticsScope, shiftStatisticsAnchor, STATISTICS_SCOPES,
+  statisticsDatesForScope, statisticsEvidenceDates, statisticsWeekDates,
+} from './checkStatistics.js';
 
 const priority = (total = 0, completed = 0, recordedMinutes = null) => ({
   total, completed, recordedMinutes,
@@ -41,6 +44,46 @@ describe('statistics date scopes', () => {
       scope: 'week', anchorDate: '2026-09-16',
       weekDates: [new Date(2026, 8, 14, 12), new Date(2026, 8, 15, 12)],
     })).toEqual(['2026-09-14', '2026-09-15']);
+  });
+
+  it('finds the week of any anchor as the WEEK view does', () => {
+    const rolling = { weekViewMode: 'rolling', weekStartDay: 0, today: '2026-07-02' };
+    // Today under the rolling setting: today and six days on.
+    expect(statisticsWeekDates({ anchorDate: '2026-07-02', week: rolling }))
+      .toEqual(['2026-07-02', '2026-07-03', '2026-07-04', '2026-07-05', '2026-07-06', '2026-07-07', '2026-07-08']);
+    // Any other day: its calendar week.
+    expect(statisticsWeekDates({ anchorDate: '2026-06-24', week: rolling })[0]).toBe('2026-06-21');
+    expect(statisticsWeekDates({ anchorDate: '2026-07-02', week: { weekViewMode: 'strict', weekStartDay: 1, today: '2026-07-02' } }))
+      .toEqual(['2026-06-29', '2026-06-30', '2026-07-01', '2026-07-02', '2026-07-03', '2026-07-04', '2026-07-05']);
+  });
+
+  it('steps the anchor by the scope\'s own period', () => {
+    const week = { weekViewMode: 'strict', weekStartDay: 0, today: '2026-07-02' };
+    const shift = (scope, anchorDate, direction, w = week) => shiftStatisticsAnchor({ scope, anchorDate, direction, week: w });
+    expect(shift('day', '2026-07-01', -1)).toBe('2026-06-30');
+    expect(shift('day', '2026-12-31', 1)).toBe('2027-01-01');
+    expect(shift('week', '2026-07-02', -1)).toBe('2026-06-25');
+    expect(shift('week', '2026-07-02', 1)).toBe('2026-07-09');
+    expect(shift('month', '2026-07-02', -1)).toBe('2026-06-02');
+    expect(shift('month', '2026-12-15', 1)).toBe('2027-01-15');
+    // Held to the shorter month's last day, never spilled into the next.
+    expect(shift('month', '2026-03-31', -1)).toBe('2026-02-28');
+    expect(shift('month', '2026-01-31', 1)).toBe('2026-02-28');
+    // All time has no period to step.
+    expect(shift('allTime', '2026-07-02', -1)).toBe('2026-07-02');
+    expect(STATISTICS_SCOPES.filter(isPagedStatisticsScope)).toEqual(['day', 'week', 'month']);
+  });
+
+  it('steps back from a rolling week onto the days just before it', () => {
+    const week = { weekViewMode: 'rolling', weekStartDay: 0, today: '2026-07-02' };
+    // Today is a Thursday: the rolling week is Jul 2-8. Seven days back is
+    // Jun 25, whose calendar week ends Jun 27 and would leave Jun 28-Jul 1
+    // never shown; the step lands on Jul 1 instead.
+    const back = shiftStatisticsAnchor({ scope: 'week', anchorDate: '2026-07-02', direction: -1, week });
+    expect(back).toBe('2026-07-01');
+    expect(statisticsWeekDates({ anchorDate: back, week })[0]).toBe('2026-06-28');
+    const again = shiftStatisticsAnchor({ scope: 'week', anchorDate: back, direction: -1, week });
+    expect(statisticsWeekDates({ anchorDate: again, week }).at(-1)).toBe('2026-06-27');
   });
 
   it('builds a complete calendar month', () => {

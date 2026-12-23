@@ -24,7 +24,7 @@ function setup(ids = ['a'], enabled = true) {
     static now() { return now; }
   }
   const d = { Date: ClockDate, joboEnabled: enabled, showFocusMode: true, focusShowSettings: false, focusShowStats: false,
-    focusEndedRef: { current: false }, focusExitBoundaryRef: { current: null }, focusPhase: 'work', focusTimerRunning: true,
+    focusEndedRef: { current: false }, focusExitBoundaryRef: { current: null }, focusPhase: 'work', focusTimerRunning: true, focusAway: false, focusAwayMs: 0,
     focusTimerSeconds: 1500, focusWorkMinutes: 25, focusBreakMinutes: 5, focusLongBreakMinutes: 15,
     focusCycleCount: 0, focusSessionStart: new ClockDate(), focusCompletedTasks: new Set(), focusTaskMinutes: {}, focusLog: {},
     focusTimerRef: { current: null }, wakeLockSentinel: { current: null }, FOCUS_SPANS_PER_DAY: 60,
@@ -37,7 +37,7 @@ function setup(ids = ['a'], enabled = true) {
   d.tasks = ids.map(id => ({ id, title: id, date: '2026-10-09', startTime: '09:00', duration: 60, completed: false, focusMinutes: 0 }));
   d.focusBlockTasks = d.tasks;
   d.computeFocusBlockTasks = d.getTasksForDate = () => d.tasks;
-  for (const key of ['Tasks', 'FocusBlockTasks', 'ShowFocusMode', 'FocusShowSettings', 'FocusShowStats', 'FocusSessionStart', 'FocusCompletedTasks', 'FocusTaskMinutes', 'FocusLog', 'FocusTimerSeconds', 'FocusCycleCount', 'FocusWorkMinutes', 'FocusBreakMinutes', 'FocusLongBreakMinutes']) {
+  for (const key of ['Tasks', 'FocusBlockTasks', 'ShowFocusMode', 'FocusShowSettings', 'FocusShowStats', 'FocusSessionStart', 'FocusCompletedTasks', 'FocusTaskMinutes', 'FocusLog', 'FocusTimerSeconds', 'FocusCycleCount', 'FocusWorkMinutes', 'FocusBreakMinutes', 'FocusLongBreakMinutes', 'FocusAway', 'FocusAwayMs']) {
     const field = key[0].toLowerCase() + key.slice(1);
     d[`set${key}`] = value => { d[field] = typeof value === 'function' ? value(d[field]) : value; };
   }
@@ -205,5 +205,69 @@ describe('extracted Focus entry and exit lifecycle', () => {
     h.call('enterFocusMode'); h.call('startFocusTimer');
     h.at(4); h.d.focusTimerSeconds = 1380; h.call('exitFocusMode', false); h.session.dismiss();
     expect(log(h).sessions).toBe(2); expect(h.d.showFocusMode).toBe(false);
+  });
+});
+
+describe('to the calendar and back (#2629)', () => {
+  it('keeps the session, paused, and counts none of the time away', async () => {
+    const h = setup(); h.at(10); h.d.focusTimerSeconds = 900; h.call('leaveFocusMode');
+    expect(h.d).toMatchObject({ showFocusMode: true, focusAway: true, focusTimerRunning: false, focusPhase: 'work', focusTimerSeconds: 900 });
+    expect(h.review()).toBeNull(); expect(log(h)).toBeUndefined();
+    h.at(40); h.call('returnToFocus');
+    expect(h.d).toMatchObject({ focusAway: false, focusTimerRunning: true, focusTimerSeconds: 900, focusAwayMs: 30 * 60000 });
+    h.at(45); h.d.focusTimerSeconds = 600; h.call('exitFocusMode'); await h.session.save('a', false);
+    expect(h.records.map(r => [r.startTime, r.endTime])).toEqual([['09:00', '09:10'], ['09:40', '09:45']]);
+    expect(h.d.tasks[0].focusMinutes).toBe(15);
+    expect(log(h)).toMatchObject({ totalMinutes: 15, sessions: 1, spans: [{ start: 540, end: 550 }, { start: 580, end: 585 }] });
+  });
+  it('comes back paused when it was left paused', () => {
+    const h = setup(); h.at(5); h.d.setFocusTimerRunning(false); h.call('leaveFocusMode');
+    h.at(6); h.call('returnToFocus');
+    expect(h.d.focusTimerRunning).toBe(false); expect(h.d.focusAway).toBe(false);
+  });
+  it('every way in goes back to the waiting session instead of starting over', () => {
+    for (const enabled of [true, false]) {
+      const h = setup(['a'], enabled); h.d.focusCycleCount = 2; h.at(5); h.d.focusTimerSeconds = 1200; h.call('leaveFocusMode');
+      h.at(6); h.call('enterFocusMode');
+      expect(h.d).toMatchObject({ focusAway: false, focusTimerSeconds: 1200, focusCycleCount: 2, focusShowSettings: false });
+    }
+  });
+  it('takes the tasks as they are now: notes edited, one moved away, the next one joining', async () => {
+    const h = setup(['a', 'b']); h.at(5); h.call('leaveFocusMode');
+    const next = { ...h.d.tasks[0], id: 'c', title: 'c' };
+    h.d.tasks = [{ ...h.d.tasks[0], notes: 'for tomorrow' }, next];
+    h.at(9); h.call('enterFocusMode', 'c');
+    expect(h.d.focusBlockTasks.map(t => [t.id, t.notes])).toEqual([['a', 'for tomorrow'], ['c', undefined]]);
+    // The one that joined can be chosen for the phase under way.
+    h.at(10); h.call('exitFocusMode'); await h.session.save('c', false);
+    expect(h.records.map(r => r.taskId)).toEqual(['c', 'c']);
+  });
+  it('Stop from outside while away ends it with the time it had', () => {
+    const h = setup(['a'], false); h.at(10); h.d.focusTimerSeconds = 900; h.call('leaveFocusMode');
+    h.at(60); h.call('exitFocusMode', true);
+    expect(h.d).toMatchObject({ focusAway: false, focusShowStats: true, focusAwayMs: 50 * 60000 });
+    expect(log(h)).toMatchObject({ totalMinutes: 10, spans: [{ start: 540, end: 550 }] });
+  });
+  it('a settlement opened while away is come back to, not resumed over', () => {
+    const h = setup(['a', 'b']); h.at(10); h.call('leaveFocusMode');
+    h.at(20); h.call('exitFocusMode', false);
+    expect(h.review()).not.toBeNull(); expect(h.d.focusAway).toBe(true);
+    h.call('returnToFocus');
+    expect(h.d.focusAway).toBe(false); expect(h.d.focusTimerRunning).toBe(false);
+    h.session.dismiss();
+    expect(h.d.showFocusMode).toBe(false); expect(log(h).totalMinutes).toBe(10);
+  });
+});
+
+describe('a completed task taken up again (#2629)', () => {
+  it('starts a session on it and records its work', async () => {
+    const h = setup(); h.complete('a'); h.d.showFocusMode = false; h.d.computeFocusBlockTasks = () => [];
+    h.call('enterFocusMode', 'a');
+    expect(h.d.focusBlockTasks).toMatchObject([{ id: 'a', completed: true, refocused: true }]);
+    h.call('startFocusTimer');
+    h.at(25); h.d.focusTimerSeconds = 0; h.call('handleFocusTimerEnd'); await Promise.resolve();
+    expect(h.records).toMatchObject([{ taskId: 'a', startTime: '09:00', endTime: '09:25' }]);
+    expect(h.d.focusTaskMinutes).toEqual({ a: 25 });
+    expect(h.d.tasks[0].refocused).toBeUndefined();
   });
 });

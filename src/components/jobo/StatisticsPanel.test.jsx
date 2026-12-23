@@ -22,7 +22,7 @@ async function render(lng = 'en', overrides = {}) {
   await i18n.init({ lng, fallbackLng: false, resources: { [lng]: { translation: bundle(lng) } }, interpolation: { escapeValue: false } });
   const buildReports = vi.fn(days => days.map(day => buildStatisticsDayReport({ date: day, records: [record] })));
   const html = renderToStaticMarkup(<I18nextProvider i18n={i18n}><StatisticsPanel anchorDate={date}
-    weekDates={[date]} evidenceDates={[date]} buildReports={buildReports} loaded onClose={vi.fn()} {...overrides} /></I18nextProvider>);
+    evidenceDates={[date]} buildReports={buildReports} loaded onClose={vi.fn()} {...overrides} /></I18nextProvider>);
   return { html, buildReports, t: i18n.t.bind(i18n) };
 }
 
@@ -131,6 +131,24 @@ describe('Statistics panel as a sheet', () => {
     // One dialog: the sheet's, not the desktop frame inside it.
     expect(html.match(/role="dialog"/g)).toHaveLength(1);
     expect(html).not.toContain('max-w-4xl');
+  });
+});
+
+// The period and its arrows sit in the body, so the dialog and the sheet
+// share them (test/layout/joboStatistics.layout.js presses them).
+describe('Statistics panel period', () => {
+  it.each([false, true])('names the period once, between an earlier and a later arrow (sheet: %s)', async sheet => {
+    const { html, t } = await render('en', { sheet });
+    expect(html.match(/Sep 28, 2026/g)).toHaveLength(1);
+    const range = html.slice(html.indexOf('data-jobo-statistics-range'));
+    const previous = range.indexOf('data-jobo-statistics-step="previous"');
+    const label = range.indexOf('Sep 28, 2026');
+    const next = range.indexOf('data-jobo-statistics-step="next"');
+    expect(previous).toBeGreaterThan(-1);
+    expect(label).toBeGreaterThan(previous);
+    expect(next).toBeGreaterThan(label);
+    expect(html).toContain(`aria-label="${t('jobo.statistics.previousPeriod')}"`);
+    expect(html).toContain(`aria-label="${t('jobo.statistics.nextPeriod')}"`);
   });
 });
 

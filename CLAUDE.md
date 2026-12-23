@@ -369,6 +369,26 @@ last in the view lists: the first view still on is where a device with no
 default lands, and that must not become ONE for someone who turned MULTI
 off. `test/layout/oneView.layout.js` measures it and drives the keys.
 
+# Focus Mode and hyperGLANCE
+
+Two session modes with one set of expectations: a change to one is made to the
+other wherever it applies (#2623, #2629). They share the countdown
+(`useEndTimeCountdown`), the screen (`src/utils/focusScreen.js`) and the menu
+bar and tray state (`src/utils/trayFocusState.js`, `mode` says which). The rules:
+
+- **Focus is offered on whatever is in progress**, however little is left
+  (`src/utils/focusBlock.js`), completed or not. `refocused` marks a completed
+  task taken up again: on the session's own copy only, never on the task.
+- **Leaving is not ending.** Focus Mode goes to the calendar and back
+  (`leaveFocusMode`, `returnToFocus`, `focusAway`), always paused while away,
+  and every way in goes back to a waiting session, never over it. A
+  hyperGLANCE left is entered again where it was (`useHyperGlanceSession`).
+- **A session come back to takes its tasks as they are now**
+  (`refreshFocusBlock`): a stale copy's notes would be written over the edit
+  made in the calendar.
+- **Time away counts nowhere**: not in the elapsed time, the focus log, its
+  spans on the Day Dial, or JOBO.
+
 # JOBO ledger
 
 `src/jobo/` holds the plan-versus-actual ledger (#1726). The design is
@@ -821,6 +841,7 @@ every method looked up; extend it when the allowlist or the slices change.
 - **Focus orchestration** → `src/hooks/useFocusOrchestration.js` (#2015): entering, starting, advancing, skipping and exiting a session, and settling each work phase into JOBO Do (`src/jobo/focusSession.js`, with tests)
 - **Cloud sync after an edit** → `src/hooks/useCloudSyncAfterEdit.js` (with tests): the 5-second debounce runs a full cycle, never a bare upload (#2065)
 - **Text shared from another app** → `src/hooks/useSharedText.js` (with tests): the queue the share sheet fills, one surface at a time, and which surface (`src/brainDump/share.js`): the Add-task form, or the brain dump dialog for a long text
+- **hyperGLANCE session** → `src/hooks/useHyperGlanceSession.js` (with tests, #2629): entering, leaving, coming back, completing, skipping a phase
 - **Undo toast** → `src/components/UndoToast.jsx` (with tests); its state, timing (`toastDelay`) and wording stay in `src/hooks/useUndo.js` and `src/utils/undoLabels.js`
 - **Recycle Bin sheet** → `src/components/RecycleBinSheet.jsx` (with tests, #2406): one sheet for the phone and the desktop, which were two copies (the other in `MobileBottomSheets.jsx`) and had drifted; each task has Restore and a permanent delete (`deleteFromBin` in `useRecycleBin`, the same tombstone path as emptying)
 - **Sync payload and apply** → `src/hooks/useSyncEngineData.js` (`buildSyncPayload`, `applyEngineData`, moved verbatim behind a deps object so the headless root can supply its own state; `src/headless/HeadlessRefresh.scenarios.test.jsx` walks payload → apply → state); the slice initialisers it depends on → `src/utils/storedSlices.js` and `userScope.js` (now in `@glance-apps/agenda-core`)

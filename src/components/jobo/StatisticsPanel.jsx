@@ -1,11 +1,14 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, CircleHelp, X } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, CircleHelp, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import JoboSheet from './JoboSheet.jsx';
 import { formatLocalizedDate } from '../../utils/localeFormatting.js';
 import { formatDuration } from '../../utils/formatDuration.js';
-import { aggregateCheckSummaries, STATISTICS_SCOPES, statisticsDatesForScope } from '../../jobo/checkStatistics.js';
+import {
+  aggregateCheckSummaries, isPagedStatisticsScope, shiftStatisticsAnchor, STATISTICS_SCOPES,
+  statisticsDatesForScope, statisticsWeekDates,
+} from '../../jobo/checkStatistics.js';
 
 const parseDate = (value) => {
   const [year, month, day] = value.split('-').map(Number);
@@ -214,7 +217,7 @@ function Summary({ summary, textSecondary, borderClass }) {
 }
 
 export default function StatisticsPanel({
-  anchorDate, weekDates, evidenceDates, buildReports, loaded, error, onClose,
+  anchorDate, week, evidenceDates, buildReports, loaded, error, onClose,
   cardBg = 'bg-white', textPrimary = '', textSecondary = '', borderClass = '', darkMode = false,
   // The phone's form (JOBO slice 8): the same tabs and figures in a sheet
   // (JoboSheet), which owns dismissal; no focus trap, since a phone has no
@@ -229,8 +232,15 @@ export default function StatisticsPanel({
   const close = useRef(onClose);
   close.current = onClose;
 
-  const dates = useMemo(() => statisticsDatesForScope({ scope, anchorDate, weekDates, evidenceDates }),
-    [scope, anchorDate, weekDates, evidenceDates]);
+  // The day the figures are read from. It starts on the day being viewed and
+  // the arrows step it by the tab's own period; the timeline behind the panel
+  // stays where it is, and the panel opens on the viewed day again next time.
+  const [anchor, setAnchor] = useState(anchorDate);
+  const weekDates = useMemo(() => statisticsWeekDates({ anchorDate: anchor, week }), [anchor, week]);
+  const dates = useMemo(() => statisticsDatesForScope({ scope, anchorDate: anchor, weekDates, evidenceDates }),
+    [scope, anchor, weekDates, evidenceDates]);
+  const paged = isPagedStatisticsScope(scope);
+  const step = (direction) => setAnchor(current => shiftStatisticsAnchor({ scope, anchorDate: current, direction, week }));
   const reports = useMemo(() => {
     if (!loaded || error || typeof buildReports !== 'function') return null;
     return buildReports(dates, scope).filter(Boolean);
@@ -281,7 +291,8 @@ export default function StatisticsPanel({
     };
   }, [sheet]);
 
-  // The tabs and the figures, framed as a dialog on desktop and a sheet on
+  const stepButton = `shrink-0 p-2 rounded-lg ${darkMode ? 'hover:bg-white/10' : 'hover:bg-black/5'}`;
+  // The tabs, the period with its arrows, and the figures, framed as a dialog on desktop and a sheet on
   // the phone.
   const body = (
     <>
@@ -292,6 +303,15 @@ export default function StatisticsPanel({
           className={`px-3 py-2 text-sm font-medium whitespace-nowrap border-b-2 ${scope === key ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent ' + textSecondary}`}>
           {t(`jobo.statistics.${key}`)}
         </button>)}
+      </div>
+      <div data-jobo-statistics-range className={`shrink-0 px-3 py-1.5 border-b flex items-center gap-2 ${borderClass}`}>
+        {paged && <button type="button" data-jobo-statistics-step="previous" onClick={() => step(-1)}
+          aria-label={t('jobo.statistics.previousPeriod')} className={stepButton}>
+          <ChevronLeft size={18} aria-hidden="true" /></button>}
+        <p aria-live="polite" className="flex-1 min-w-0 truncate text-center text-sm font-medium tabular-nums">{rangeLabel}</p>
+        {paged && <button type="button" data-jobo-statistics-step="next" onClick={() => step(1)}
+          aria-label={t('jobo.statistics.nextPeriod')} className={stepButton}>
+          <ChevronRight size={18} aria-hidden="true" /></button>}
       </div>
       <div id={`${titleId}-panel`} tabIndex={0} role="tabpanel" aria-labelledby={`${titleId}-${scope}-tab`}
         className="overflow-y-auto px-5 py-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500">
@@ -304,7 +324,7 @@ export default function StatisticsPanel({
   );
   if (sheet) {
     return (
-      <JoboSheet historyKey="joboStatisticsSheet" title={t('jobo.statistics.title')} subtitle={rangeLabel} onClose={onClose} data-jobo-statistics-panel="sheet">
+      <JoboSheet historyKey="joboStatisticsSheet" title={t('jobo.statistics.title')} onClose={onClose} data-jobo-statistics-panel="sheet">
         {body}
       </JoboSheet>
     );
@@ -317,8 +337,7 @@ export default function StatisticsPanel({
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} data-jobo-statistics-panel
         className={`w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl border shadow-xl ${cardBg} ${textPrimary} ${borderClass}`}>
         <header className={`px-5 py-3 border-b flex-shrink-0 flex items-center justify-between gap-3 ${borderClass}`}>
-          <div className="min-w-0"><h2 id={titleId} className="font-semibold">{t('jobo.statistics.title')}</h2>
-            <p className={`text-xs truncate ${textSecondary}`}>{rangeLabel}</p></div>
+          <h2 id={titleId} className="min-w-0 truncate font-semibold">{t('jobo.statistics.title')}</h2>
           <button type="button" onClick={onClose} aria-label={t('common.close')}
             className={`p-2 rounded-lg ${darkMode ? 'hover:bg-white/10' : 'hover:bg-black/5'}`}><X size={18} /></button>
         </header>
