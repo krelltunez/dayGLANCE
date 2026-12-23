@@ -51,6 +51,8 @@ const ACK = {
   // GHSA-4h7h-rv7c-7m2v, GHSA-3gg2-335m-rxc6: mount(), RegExpRouter, csrf(),
   // validator('form') and the css helper, none of which the SDK's request
   // listener loads) are FIXED by the direct dependency's floor, ^4.13.16.
+  // GHSA-fchq-xxfc-3c5m (the AWS Lambda adapters trust the Host header, seen
+  // 2026-12-23; those adapters are not used here either) raised it to ^4.13.28.
   // GHSA-3cmx-xjww-583x and GHSA-9jhj-wvmw-cfx5 (i18next-http-backend
   // query injection through lng, and a protocol-relative URL from ns) are gone
   // with the package: it loaded translations over HTTP for one day in June

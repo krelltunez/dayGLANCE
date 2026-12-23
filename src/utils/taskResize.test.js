@@ -158,3 +158,42 @@ describe('resizeBlockByPixels', () => {
     expect(resizeBlockByPixels({ startMinutes: 540, duration: 60, edge: 'top', deltaY: -80, hourHeight: ROW }).startMinutes).toBe(510);
   });
 });
+
+// A resized edge sticks to the other blocks' starts and ends (#2430).
+describe('resizing near another block\'s edge', () => {
+  const px = (minutes) => (minutes / 60) * ROW;
+  const nineToTen = { startMinutes: 540, duration: 60, hourHeight: ROW };
+
+  it('lands the end on the start of the block below', () => {
+    // Next block at 10:37; the pointer is at 10:34.
+    expect(resizeBlockByPixels({ ...nineToTen, edge: 'bottom', deltaY: px(34), edges: [637] }))
+      .toEqual({ startMinutes: 540, duration: 97 });
+  });
+
+  it('brings an off-grid end onto a start on the grid', () => {
+    // 09:00-10:07 towards 10:30, which whole steps from 10:07 never reach.
+    expect(resizeBlockByPixels({ startMinutes: 540, duration: 67, edge: 'bottom', deltaY: px(21), hourHeight: ROW, edges: [630] }).duration).toBe(90);
+  });
+
+  it('lands the start on the end of the block above and keeps the end', () => {
+    expect(resizeBlockByPixels({ ...nineToTen, edge: 'top', deltaY: px(-20), edges: [517] }))
+      .toEqual({ startMinutes: 517, duration: 83 });
+  });
+
+  it('keeps the grid away from any edge', () => {
+    expect(resizeBlockByPixels({ ...nineToTen, edge: 'bottom', deltaY: px(29), edges: [637] }).duration).toBe(90);
+  });
+
+  it('takes the nearest of two edges', () => {
+    expect(resizeBlockByPixels({ ...nineToTen, edge: 'bottom', deltaY: px(34), edges: [630, 636] }).duration).toBe(96);
+  });
+
+  it('a press that barely moves changes nothing, even beside an edge', () => {
+    expect(resizeBlockByPixels({ ...nineToTen, edge: 'bottom', deltaY: 0, edges: [603] }).duration).toBe(60);
+    expect(resizeBlockByPixels({ ...nineToTen, edge: 'bottom', deltaY: px(1), edges: [603] }).duration).toBe(60);
+  });
+
+  it('never goes under the minimum length for an edge', () => {
+    expect(resizeBlockByPixels({ ...nineToTen, edge: 'bottom', deltaY: px(-50), edges: [548] }).duration).toBe(MIN_BLOCK_MINUTES);
+  });
+});
