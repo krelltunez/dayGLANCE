@@ -565,7 +565,7 @@
     "enableJoboHint": "Planeado versus realizado. Uma sexta vista, na tecla 6, que regista o que foi feito face ao planeado.",
     "enableJoboHintPhone": "Plano versus realidade. Uma vista no seletor de vistas da linha temporal que regista o que foi feito face ao planeado.",
     "enableAspire": "Aspire",
-    "enableAspireHint": "Um caderno para os seus desejos e lemas, aberto a partir do espaço Objetivos e projetos. Um objetivo pode indicar o desejo a que responde.",
+    "enableAspireHint": "Um caderno para os seus desejos e lemas, aberto a partir do espaço Objetivos e projetos. Um objetivo pode indicar o desejo a que responde, e a vista Aspire mostra desejos, objetivos e projetos em conjunto. Com o JOBO ativado, mostra o tempo registado em cada um.",
     "inbox": "Caixa de entrada",
     "defaultDuration": "Duração predefinida das tarefas",
     "defaultDurationHint": "Quanto dura uma nova tarefa quando não indica a duração, incluindo tarefas da caixa de entrada arrastadas para a agenda. Neste dispositivo.",

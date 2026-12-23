@@ -592,7 +592,7 @@
     "enableJoboHint": "Plan kontra rzeczywistość. Szósty widok, pod klawiszem 6, który rejestruje, co faktycznie wykonano, na tle planu.",
     "enableJoboHintPhone": "Plan kontra rzeczywistość. Widok w przełączniku widoków osi czasu, który zapisuje, co zrobiono względem planu.",
     "enableAspire": "Aspire",
-    "enableAspireHint": "Notatnik na twoje życzenia i motta, otwierany z przestrzeni Cele i projekty. Cel może wskazywać życzenie, któremu służy.",
+    "enableAspireHint": "Notatnik na twoje życzenia i motta, otwierany z przestrzeni Cele i projekty. Cel może wskazywać życzenie, któremu służy, a widok Aspire pokazuje razem życzenia, cele i projekty. Przy włączonym JOBO pokazuje czas zapisany przy każdym z nich.",
     "inbox": "Skrzynka",
     "defaultDuration": "Domyślny czas trwania zadań",
     "defaultDurationHint": "Jak długo trwa nowe zadanie, gdy nie podasz czasu trwania, także zadania ze Skrzynki przeciągnięte na oś czasu. Na tym urządzeniu.",
