@@ -6,6 +6,8 @@
 // another block's start or end on the same date lands exactly on it; anywhere
 // else it keeps the grid.
 //
+// A resized edge sticks to the same edges (resizeDelta in taskResize.js).
+//
 // The threshold stays under half the grid, so every grid point is still
 // reachable a little way from any edge.
 
