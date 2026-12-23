@@ -530,6 +530,9 @@ behind the Experimental switch. The rules:
   that opens the goal form on that wish. A line reserves room only for the
   controls it draws (`actionsWidth`): a fixed reserve wrapped a short wish
   on a phone.
+- **A written line starts with a mark in the margin and its text hangs from
+  it**, so a wish that wraps reads as one wish, not one per ruled line. The
+  count of goals wears the Goals tab's flag: the target is Focus Mode's.
 - **The fan is the Goals space's third view** (`goalsViewMode` `aspire`,
   `src/components/goals/AspireFan.jsx`), offered only with the switch on:
   with it off a device left on the fan shows the List, and the stored choice

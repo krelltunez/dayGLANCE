@@ -46,6 +46,8 @@ const measure = (page) => page.evaluate(() => {
     clipped: el.scrollHeight - el.clientHeight,
     wide: el.scrollWidth - el.clientWidth,
     rows: Math.round(el.clientHeight / 36),
+    textLeft: el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft),
+    marks: [...el.closest('[data-notebook-line]').querySelectorAll('[data-notebook-mark]')].map(box),
   }));
   const headings = [...dialog.querySelectorAll('h3')].map((el) => ({ ...box(el), wide: el.scrollWidth - el.clientWidth }));
   return { dialog: box(dialog), pages, lines, headings, vw: window.innerWidth, vh: window.innerHeight };
@@ -78,6 +80,20 @@ for (const screen of ['phone375', 'desktop1600']) {
     // The long wish wraps onto more ruled lines; a short one keeps to one.
     expect(m.lines.find((l) => l.id === 'w2').rows).toBeGreaterThan(1);
     expect(m.lines.find((l) => l.id === 'w1').rows).toBe(1);
+    // One mark per written line, in the margin beside its FIRST ruled line,
+    // and the text hangs clear of it: a wish on three lines reads as one.
+    for (const line of m.lines) {
+      expect(line.marks, `line ${line.id}`).toHaveLength(line.id === 'new' ? 0 : 1);
+      for (const mark of line.marks) {
+        expect(mark.right, `line ${line.id}: its text starts under its mark`).toBeLessThanOrEqual(line.textLeft - 4);
+        expect(mark.left).toBeGreaterThanOrEqual(m.pages[line.kind].left);
+        expect(mark.top).toBeGreaterThanOrEqual(line.top);
+        expect(mark.bottom, `line ${line.id}: its mark is not on its first line`).toBeLessThanOrEqual(line.top + 36);
+      }
+    }
+    // On a desktop the notebook is a spread, not a slip: two thirds of a
+    // 1600px screen at the least.
+    if (viewport.layout !== 'phone') expect(m.dialog.right - m.dialog.left).toBeGreaterThanOrEqual(1000);
     // No line stands on another.
     const wishes = m.lines.filter((l) => l.kind === 'wish');
     for (let i = 1; i < wishes.length; i++) expect(wishes[i].top).toBeGreaterThanOrEqual(wishes[i - 1].bottom - 1);
