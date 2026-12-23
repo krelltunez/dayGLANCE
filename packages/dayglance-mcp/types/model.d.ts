@@ -32,6 +32,8 @@ export interface McpReadData {
   /** { [YYYY-MM-DD]: { [habitId]: count } } */
   habitLogs?: Record<string, Record<string, number>>;
   habitsEnabled?: boolean;
+  /** Skipped calendar events (#2554): the whole map, every member's marks. */
+  skippedEvents?: Record<string, unknown>;
   /** Aspire's notebook: the whole map, every member's rows. wishes.js lists it for the user. */
   wishes?: Record<string, unknown>;
   /** JOBO's ledger rows, tombstones included; omit (never []) while the ledger has not loaded. */
@@ -91,6 +93,8 @@ export interface McpReadState {
   habits?: unknown[];
   habitLogs?: Record<string, Record<string, number>>;
   habitsEnabled?: boolean;
+  /** Skipped calendar events' map, unscoped; a day's blocks and frames read this user's marks. */
+  skippedEvents?: Record<string, unknown>;
   /** Aspire's notebook map, unscoped; read through wishesOf / buildWishes. */
   wishes?: Record<string, unknown>;
   /** JOBO's ledger rows, or undefined while not loaded; read through jobo.js. */

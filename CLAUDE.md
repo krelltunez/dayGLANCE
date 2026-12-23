@@ -518,6 +518,16 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
   card in the page's colour). LIST counts its time as free, as it does a
   frame's, and neither LIST nor SCHED shows it running or next.
   `test/layout/skippedEvent.layout.js` measures each.
+- **The launcher draws it too**, from `tasks[].skipped` in its snapshot
+  (`docs/launcher-integration.md`). The Android provider reads the device
+  calendar itself, so it matches the same key in Kotlin
+  (`LauncherDeviceEvents.kt`): a change to `skippedEventKey` changes both, and
+  the shared fixture holds them equal.
+- **Its time is free in a frame.** `useDayReads` leaves it out of a frame's
+  free time, which every readout, scheduling into a frame, the dial and the
+  widgets take from there, and `launcherSnapshot.js` out of `frames[].slots`.
+  MCP's day reads say the same (`packages/dayglance-mcp/src/dayRows.js`): the
+  block carries `skipped: true`, and a frame's `available_slots` ignore it.
 - **A skipped event is not moved by the timelines.** A move changes its
   start, which the key holds, and the skip would be lost: un-skip it first.
   `useDragDrop` refuses a drag of it (the desktop's card, the phone's long

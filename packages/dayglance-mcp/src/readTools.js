@@ -72,6 +72,8 @@ const NATIVE_NOTE =
   'dayGLANCE cannot modify, move, resize, or complete them. Items with type "calendar_event" ' +
   'are events imported from a calendar feed (ICS or CalDAV), read-only the same way; a task with ' +
   'source "caldav_tasks" comes from a CalDAV task calendar and cannot be edited or completed here. ' +
+  'An event with skipped: true is one the user marked as skipped (they will not attend, or did not): ' +
+  'it stays on the day, but treat its time as free, as each frame\'s available_slots already does. ' +
   'Blocks carry assignee_id when assigned (multi-user). ' + LINK_NOTE + ' The response also carries daily_note, the ' +
   "user's note for that day as dayGLANCE shows it (text and last_modified), or null; it is read-only over MCP.";
 

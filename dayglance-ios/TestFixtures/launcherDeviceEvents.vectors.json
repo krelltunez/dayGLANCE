@@ -489,6 +489,7 @@
             "date": "2026-10-22"
           }
         },
+        "skipped": [],
         "daysBefore": 37,
         "daysAfter": 42
       },
@@ -511,7 +512,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-102-2026-10-19",
@@ -531,7 +533,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-103-2026-10-20",
@@ -551,7 +554,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-101-2026-10-20",
@@ -571,7 +575,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-103-2026-10-21",
@@ -591,7 +596,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-101-2026-10-21",
@@ -611,7 +617,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-104-2026-10-21",
@@ -631,7 +638,8 @@
           "energy": "restore",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-105-2026-10-21",
@@ -651,7 +659,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-108-2026-10-21",
@@ -671,7 +680,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-103-2026-10-22",
@@ -691,7 +701,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-106-2026-10-22",
@@ -711,7 +722,8 @@
           "energy": "restore",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-110-2026-10-22",
@@ -731,7 +743,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-task-106-2026-10-22",
@@ -751,7 +764,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-109-2026-10-27",
@@ -771,7 +785,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-111-2026-10-27",
@@ -791,7 +806,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-109-2026-10-28",
@@ -811,7 +827,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-109-2026-10-29",
@@ -831,7 +848,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         },
         {
           "id": "native-cal-109-2026-10-30",
@@ -851,7 +869,8 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         }
       ]
     },
@@ -883,6 +902,7 @@
           "__none__"
         ],
         "overrides": {},
+        "skipped": [],
         "daysBefore": 37,
         "daysAfter": 42
       },
@@ -912,6 +932,7 @@
       "deviceCalendar": {
         "filter": [],
         "overrides": {},
+        "skipped": [],
         "daysBefore": 37,
         "daysAfter": 42
       },
@@ -934,9 +955,483 @@
           "energy": "effort",
           "clientId": null,
           "recurringId": null,
-          "native": true
+          "native": true,
+          "skipped": false
         }
       ]
+    },
+    {
+      "name": "skipped occurrences: the day's own only, after edits, spaces collapsed, timed events only",
+      "today": "2026-10-21",
+      "filter": [],
+      "overrides": {
+        "205": {
+          "startTime": "15:30",
+          "title": "Dentist (moved)"
+        },
+        "206": {
+          "startTime": "16:30"
+        }
+      },
+      "skippedEvents": {
+        "2026-10-21|09:00|Standup": {
+          "skipped": true,
+          "at": "2026-10-20T10:00:00.000Z"
+        },
+        "2026-10-21|10:00|Team sync": {
+          "skipped": true,
+          "at": "2026-10-20T10:00:00.000Z"
+        },
+        "2026-10-21|11:00|Review": {
+          "skipped": false,
+          "at": "2026-10-20T10:00:00.000Z"
+        },
+        "2026-10-21|15:30|Dentist (moved)": {
+          "skipped": true,
+          "at": "2026-10-20T10:00:00.000Z"
+        },
+        "2026-10-21|16:00|Haircut": {
+          "skipped": true,
+          "at": "2026-10-20T10:00:00.000Z"
+        },
+        "2026-10-21|17:00|Pay rent": {
+          "skipped": true,
+          "at": "2026-10-20T10:00:00.000Z"
+        },
+        "2026-10-21|00:00|Holiday": {
+          "skipped": true,
+          "at": "2026-10-20T10:00:00.000Z"
+        }
+      },
+      "events": {
+        "2026-10-21": [
+          {
+            "id": "207",
+            "title": "Holiday",
+            "start": "2026-10-21",
+            "end": "2026-10-21",
+            "allDay": true,
+            "notes": "",
+            "location": "",
+            "calendarId": "1",
+            "calendarName": "Work",
+            "color": "#039BE5"
+          },
+          {
+            "id": "201",
+            "title": "Standup",
+            "start": "2026-10-21T09:00:00",
+            "end": "2026-10-21T09:15:00",
+            "allDay": false,
+            "notes": "",
+            "location": "",
+            "calendarId": "1",
+            "calendarName": "Work",
+            "color": "#039BE5"
+          },
+          {
+            "id": "202",
+            "title": "  Team 　 sync﻿",
+            "start": "2026-10-21T10:00:00",
+            "end": "2026-10-21T10:30:00",
+            "allDay": false,
+            "notes": "",
+            "location": "",
+            "calendarId": "1",
+            "calendarName": "Work",
+            "color": "#039BE5"
+          },
+          {
+            "id": "203",
+            "title": "Review",
+            "start": "2026-10-21T11:00:00",
+            "end": "2026-10-21T12:00:00",
+            "allDay": false,
+            "notes": "",
+            "location": "",
+            "calendarId": "1",
+            "calendarName": "Work",
+            "color": "#039BE5"
+          },
+          {
+            "id": "205",
+            "title": "Dentist",
+            "start": "2026-10-21T14:00:00",
+            "end": "2026-10-21T15:00:00",
+            "allDay": false,
+            "notes": "",
+            "location": "",
+            "calendarId": "1",
+            "calendarName": "Work",
+            "color": "#039BE5"
+          },
+          {
+            "id": "206",
+            "title": "Haircut",
+            "start": "2026-10-21T16:00:00",
+            "end": "2026-10-21T16:30:00",
+            "allDay": false,
+            "notes": "",
+            "location": "",
+            "calendarId": "1",
+            "calendarName": "Work",
+            "color": "#039BE5"
+          },
+          {
+            "id": "task-208",
+            "title": "Pay rent",
+            "start": "2026-10-21T17:00:00",
+            "end": "2026-10-21T17:15:00",
+            "allDay": false,
+            "notes": "",
+            "location": "",
+            "calendarId": "1",
+            "calendarName": "Work",
+            "color": "#039BE5"
+          }
+        ],
+        "2026-10-22": [
+          {
+            "id": "201",
+            "title": "Standup",
+            "start": "2026-10-22T09:00:00",
+            "end": "2026-10-22T09:15:00",
+            "allDay": false,
+            "notes": "",
+            "location": "",
+            "calendarId": "1",
+            "calendarName": "Work",
+            "color": "#039BE5"
+          }
+        ]
+      },
+      "rows": [
+        {
+          "id": "native-cal-207-2026-10-21",
+          "title": "Holiday",
+          "date": "2026-10-21",
+          "startTime": null,
+          "duration": 60,
+          "isAllDay": true,
+          "completed": false,
+          "completedAt": null,
+          "colorHex": "#039BE5",
+          "priority": 0,
+          "notes": "",
+          "projectId": null,
+          "deadline": null,
+          "source": "calendar",
+          "energy": "effort",
+          "clientId": null,
+          "recurringId": null,
+          "native": true,
+          "skipped": false
+        },
+        {
+          "id": "native-cal-201-2026-10-21",
+          "title": "Standup",
+          "date": "2026-10-21",
+          "startTime": "09:00",
+          "duration": 15,
+          "isAllDay": false,
+          "completed": false,
+          "completedAt": null,
+          "colorHex": "#039BE5",
+          "priority": 0,
+          "notes": "",
+          "projectId": null,
+          "deadline": null,
+          "source": "calendar",
+          "energy": "effort",
+          "clientId": null,
+          "recurringId": null,
+          "native": true,
+          "skipped": true
+        },
+        {
+          "id": "native-cal-202-2026-10-21",
+          "title": "  Team 　 sync﻿",
+          "date": "2026-10-21",
+          "startTime": "10:00",
+          "duration": 30,
+          "isAllDay": false,
+          "completed": false,
+          "completedAt": null,
+          "colorHex": "#039BE5",
+          "priority": 0,
+          "notes": "",
+          "projectId": null,
+          "deadline": null,
+          "source": "calendar",
+          "energy": "effort",
+          "clientId": null,
+          "recurringId": null,
+          "native": true,
+          "skipped": true
+        },
+        {
+          "id": "native-cal-203-2026-10-21",
+          "title": "Review",
+          "date": "2026-10-21",
+          "startTime": "11:00",
+          "duration": 60,
+          "isAllDay": false,
+          "completed": false,
+          "completedAt": null,
+          "colorHex": "#039BE5",
+          "priority": 0,
+          "notes": "",
+          "projectId": null,
+          "deadline": null,
+          "source": "calendar",
+          "energy": "effort",
+          "clientId": null,
+          "recurringId": null,
+          "native": true,
+          "skipped": false
+        },
+        {
+          "id": "native-cal-205-2026-10-21",
+          "title": "Dentist (moved)",
+          "date": "2026-10-21",
+          "startTime": "15:30",
+          "duration": 60,
+          "isAllDay": false,
+          "completed": false,
+          "completedAt": null,
+          "colorHex": "#039BE5",
+          "priority": 0,
+          "notes": "",
+          "projectId": null,
+          "deadline": null,
+          "source": "calendar",
+          "energy": "effort",
+          "clientId": null,
+          "recurringId": null,
+          "native": true,
+          "skipped": true
+        },
+        {
+          "id": "native-cal-206-2026-10-21",
+          "title": "Haircut",
+          "date": "2026-10-21",
+          "startTime": "16:30",
+          "duration": 30,
+          "isAllDay": false,
+          "completed": false,
+          "completedAt": null,
+          "colorHex": "#039BE5",
+          "priority": 0,
+          "notes": "",
+          "projectId": null,
+          "deadline": null,
+          "source": "calendar",
+          "energy": "effort",
+          "clientId": null,
+          "recurringId": null,
+          "native": true,
+          "skipped": false
+        },
+        {
+          "id": "native-cal-task-208-2026-10-21",
+          "title": "Pay rent",
+          "date": "2026-10-21",
+          "startTime": "17:00",
+          "duration": 15,
+          "isAllDay": false,
+          "completed": false,
+          "completedAt": null,
+          "colorHex": "#039BE5",
+          "priority": 0,
+          "notes": "",
+          "projectId": null,
+          "deadline": null,
+          "source": "dayglance",
+          "energy": "effort",
+          "clientId": null,
+          "recurringId": null,
+          "native": true,
+          "skipped": false
+        },
+        {
+          "id": "native-cal-201-2026-10-22",
+          "title": "Standup",
+          "date": "2026-10-22",
+          "startTime": "09:00",
+          "duration": 15,
+          "isAllDay": false,
+          "completed": false,
+          "completedAt": null,
+          "colorHex": "#039BE5",
+          "priority": 0,
+          "notes": "",
+          "projectId": null,
+          "deadline": null,
+          "source": "calendar",
+          "energy": "effort",
+          "clientId": null,
+          "recurringId": null,
+          "native": true,
+          "skipped": false
+        }
+      ],
+      "deviceCalendar": {
+        "filter": [],
+        "overrides": {
+          "205": {
+            "startTime": "15:30",
+            "title": "Dentist (moved)"
+          },
+          "206": {
+            "startTime": "16:30"
+          }
+        },
+        "skipped": [
+          "2026-10-21|00:00|Holiday",
+          "2026-10-21|09:00|Standup",
+          "2026-10-21|10:00|Team sync",
+          "2026-10-21|15:30|Dentist (moved)",
+          "2026-10-21|16:00|Haircut",
+          "2026-10-21|17:00|Pay rent"
+        ],
+        "daysBefore": 37,
+        "daysAfter": 42
+      }
+    },
+    {
+      "name": "under multi-user only the member's own marks count",
+      "today": "2026-10-21",
+      "filter": [],
+      "overrides": {},
+      "skippedScopeId": "me-1",
+      "skippedEvents": {
+        "2026-10-21|09:00|Standup|@me-1": {
+          "skipped": true,
+          "at": "2026-10-20T10:00:00.000Z"
+        },
+        "2026-10-21|10:00|Review|@other-2": {
+          "skipped": true,
+          "at": "2026-10-20T10:00:00.000Z"
+        },
+        "2026-10-21|11:00|Lunch": {
+          "skipped": true,
+          "at": "2026-10-20T10:00:00.000Z"
+        }
+      },
+      "events": {
+        "2026-10-21": [
+          {
+            "id": "201",
+            "title": "Standup",
+            "start": "2026-10-21T09:00:00",
+            "end": "2026-10-21T09:15:00",
+            "allDay": false,
+            "notes": "",
+            "location": "",
+            "calendarId": "1",
+            "calendarName": "Work",
+            "color": "#039BE5"
+          },
+          {
+            "id": "202",
+            "title": "Review",
+            "start": "2026-10-21T10:00:00",
+            "end": "2026-10-21T10:30:00",
+            "allDay": false,
+            "notes": "",
+            "location": "",
+            "calendarId": "1",
+            "calendarName": "Work",
+            "color": "#039BE5"
+          },
+          {
+            "id": "203",
+            "title": "Lunch",
+            "start": "2026-10-21T11:00:00",
+            "end": "2026-10-21T12:00:00",
+            "allDay": false,
+            "notes": "",
+            "location": "",
+            "calendarId": "1",
+            "calendarName": "Work",
+            "color": "#039BE5"
+          }
+        ]
+      },
+      "rows": [
+        {
+          "id": "native-cal-201-2026-10-21",
+          "title": "Standup",
+          "date": "2026-10-21",
+          "startTime": "09:00",
+          "duration": 15,
+          "isAllDay": false,
+          "completed": false,
+          "completedAt": null,
+          "colorHex": "#039BE5",
+          "priority": 0,
+          "notes": "",
+          "projectId": null,
+          "deadline": null,
+          "source": "calendar",
+          "energy": "effort",
+          "clientId": null,
+          "recurringId": null,
+          "native": true,
+          "skipped": true
+        },
+        {
+          "id": "native-cal-202-2026-10-21",
+          "title": "Review",
+          "date": "2026-10-21",
+          "startTime": "10:00",
+          "duration": 30,
+          "isAllDay": false,
+          "completed": false,
+          "completedAt": null,
+          "colorHex": "#039BE5",
+          "priority": 0,
+          "notes": "",
+          "projectId": null,
+          "deadline": null,
+          "source": "calendar",
+          "energy": "effort",
+          "clientId": null,
+          "recurringId": null,
+          "native": true,
+          "skipped": false
+        },
+        {
+          "id": "native-cal-203-2026-10-21",
+          "title": "Lunch",
+          "date": "2026-10-21",
+          "startTime": "11:00",
+          "duration": 60,
+          "isAllDay": false,
+          "completed": false,
+          "completedAt": null,
+          "colorHex": "#039BE5",
+          "priority": 0,
+          "notes": "",
+          "projectId": null,
+          "deadline": null,
+          "source": "calendar",
+          "energy": "restore",
+          "clientId": null,
+          "recurringId": null,
+          "native": true,
+          "skipped": false
+        }
+      ],
+      "deviceCalendar": {
+        "filter": [],
+        "overrides": {},
+        "skipped": [
+          "2026-10-21|09:00|Standup"
+        ],
+        "daysBefore": 37,
+        "daysAfter": 42
+      }
     }
   ],
   "restorePhrases": [

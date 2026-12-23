@@ -282,7 +282,7 @@ payload names (`tasks`, `recurringTasks`, `unscheduledTasks`, `recycleBin`,
 `goals`, `projects`, `areas`, `dailyNotes`, `bucketConfig`, `users`,
 `multiUserEnabled`, `todayRoutines`, `routinesDate`, `routineCompletions`,
 `routinesEnabled`, `gtdFrames`, `frameSets`, `habits`, `habitLogs`,
-`habitsEnabled`, `wishes`, `joboRecords`), which come from the reassembled rows. The
+`habitsEnabled`, `skippedEvents`, `wishes`, `joboRecords`), which come from the reassembled rows. The
 options are host configuration:
 
 - **Time zone and clock.** `todayDate` and `nowMinutes` are read in `timeZone`

@@ -29,13 +29,14 @@ const windowDates = (today) => {
 };
 
 /** The app's own path: the per-day fetch, the shared conversion, the snapshot's native rows. */
-function jsRows({ today, filter, overrides, events }) {
+function jsRows({ today, filter, overrides, events, skippedEvents, skippedScopeId }) {
   const dates = windowDates(today);
   const { tasks } = nativeResultsToTasks(dates.map((d) => events[d] ?? []), dates, { calendarFilter: filter, overrides });
   const snapshot = buildLauncherSnapshot({
     now: new Date(`${today}T12:00:00`), todayStr: today, timezone: 'UTC', updatedAt: 0,
     deviceEvents: groupWidgetNativeEvents(dates, tasks),
     deviceCalendar: { filter, overrides },
+    skippedEvents, skippedScopeId,
   });
   return { rows: snapshot.tasks.filter((t) => t.native), deviceCalendar: snapshot.deviceCalendar };
 }
@@ -69,7 +70,7 @@ describe('launcherDeviceEvents fixture', () => {
 
   it('the overrides block resolves the colour and drops what the conversion ignores', () => {
     expect(launcherDeviceCalendar({ filter: [1], overrides: { 7: { color: 'bg-emerald-500', foo: 1, startTime: null } } })).toEqual({
-      filter: ['1'], overrides: { 7: { colorHex: expect.stringMatching(/^#/), startTime: null } },
+      filter: ['1'], overrides: { 7: { colorHex: expect.stringMatching(/^#/), startTime: null } }, skipped: [],
       daysBefore: DEVICE_EVENT_WINDOW.daysBefore, daysAfter: DEVICE_EVENT_WINDOW.daysAfter,
     });
   });

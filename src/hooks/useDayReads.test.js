@@ -35,7 +35,7 @@ const tasksByDate = {
 };
 const PROJECTS = [{ id: 'household', title: 'Household' }, { id: 'work', title: 'Work' }];
 
-function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY], byDate = tasksByDate, projects = PROJECTS } = {}) {
+function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY], byDate = tasksByDate, projects = PROJECTS, isEventSkipped } = {}) {
   const { filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf } = useComputedViews({
     tasks: [], unscheduledTasks: [], recurringTasks: [], selectedDate: at(DAY),
     selectedTags, hiddenProjects,
@@ -43,7 +43,7 @@ function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY
     inboxTagFilter: [], inboxProjectFilter: [], projects, goalsProjectsEnabled: true, isVisibleForUser: () => true,
   });
   return useDayReads({
-    tasksByDate: byDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy: {}, calendarFilterDateStrs: dates,
+    tasksByDate: byDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy: {}, calendarFilterDateStrs: dates, isEventSkipped,
   });
 }
 
@@ -84,6 +84,29 @@ describe('a hidden task still occupies its time', () => {
   it('keeps the dial\'s frame slots as they were', () => {
     expect(hidden.dialFrameSlots(frame, at(DAY))).toEqual(shown.dialFrameSlots(frame, at(DAY)));
     expect(slots(hidden.dialFrameSlots(frame, at(DAY)))).toEqual(['09:00-10:00', '11:00-13:00', '14:00-17:00']);
+  });
+});
+
+describe('a skipped calendar event leaves its time free (#2554)', () => {
+  const byDate = {
+    [PREV]: [row('gig', { date: PREV, startTime: '23:00', duration: 120, imported: true })],
+    [DAY]: [row('standup', { imported: true }), row('meeting', { startTime: '13:00', imported: true })],
+  };
+  const reads = useReads({ byDate, isEventSkipped: (t) => t.id === 'standup' || t.id === 'gig' });
+
+  it('in a frame, and in the dial\'s frame slots, while an event not skipped stays busy', () => {
+    expect(slots(reads.computeAvailableSlots(frame, at(DAY)))).toEqual(['09:00-13:00', '14:00-17:00']);
+    expect(slots(reads.dialFrameSlots(frame, at(DAY)))).toEqual(['09:00-13:00', '14:00-17:00']);
+    expect(slots(useReads({ byDate }).computeAvailableSlots(frame, at(DAY)))).toEqual(['09:00-10:00', '11:00-13:00', '14:00-17:00']);
+  });
+
+  it('after midnight too, for one that began the night before', () => {
+    expect(slots(reads.computeAvailableSlots(nightFrame, at(DAY)))).toEqual(['00:00-02:00']);
+    expect(slots(reads.dialFrameSlots(nightFrame, at(DAY)))).toEqual(['00:00-02:00']);
+  });
+
+  it('but it stays in the day', () => {
+    expect(ids(reads.getTasksForDate(at(DAY)))).toEqual(['standup', 'meeting']);
   });
 });
 

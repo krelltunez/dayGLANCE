@@ -64,6 +64,15 @@ describe('App.jsx hands the MCP bridge the notebook and its switch', () => {
   });
 });
 
+// Skipped calendar events (#2554). Without the map every skipped event reads
+// as busy over MCP, and without it in the memo's inputs a new skip is not seen.
+describe('App.jsx hands the MCP bridge the skipped events', () => {
+  it('passes the whole map, and rebuilds the state when it changes', () => {
+    expect(memo).toMatch(/\n\s*skippedEvents,\n/);
+    expect(memo.slice(memo.lastIndexOf('}), ['))).toMatch(/\bskippedEvents\b/);
+  });
+});
+
 // JOBO (#1726). The read model tells three answers apart: off, not loaded,
 // and loaded. App holds `joboRecords` as undefined until the ledger loads,
 // and that is what it must hand over. Each edit these guard against leaves

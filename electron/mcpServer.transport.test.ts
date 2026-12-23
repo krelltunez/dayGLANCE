@@ -1205,6 +1205,33 @@ describe('habits over the wire (#2609)', () => {
   });
 });
 
+// #2554: a calendar event the user marked as skipped crosses the wire marked,
+// its time free in the frame it falls in.
+describe('a skipped calendar event, over the wire (#2554)', () => {
+  it('get_today marks it, counts its time as free, and the tools say what it means', async () => {
+    const state = buildMcpReadState({
+      tasks: [{ id: 'standup', title: 'Standup', date: TODAY, startTime: '01:00', duration: 60, completed: false, isAllDay: false, imported: true }],
+      gtdFrames: [{ id: 'f1', label: 'Early', enabled: true, days: [0, 1, 2, 3, 4, 5, 6], start: '00:00', end: '03:00', bufferMinutes: 0 }],
+      skippedEvents: { [`${TODAY}|01:00|Standup`]: { skipped: true, at: `${TODAY}T00:00:00.000Z` } },
+    }, { now: Date.parse(`${TODAY}T00:00:00Z`), timeZone: TZ });
+    const bridge = fakeBridge({ get_day: (params) => handleMcpRequest(state, { method: 'get_day', params }) as RendererResult });
+    const h = await start({ readDeps: readDeps(bridge.bridge) });
+    try {
+      const client = await h.connect();
+      const data = body(await client.callTool({ name: 'dayglance_get_today', arguments: {} })) as { blocks: Array<Record<string, unknown>>; frames: Array<Record<string, unknown>> };
+      expect(data.blocks[0]).toMatchObject({ id: 'standup', type: 'calendar_event', skipped: true });
+      expect(data.frames[0]).toMatchObject({ available_minutes: 180 });
+      const { tools } = await client.listTools();
+      for (const name of ['dayglance_get_today', 'dayglance_get_day']) {
+        expect(tools.find((t) => t.name === name)!.description).toContain('skipped: true');
+      }
+      expect(reference).toContain('**`skipped`');
+    } finally {
+      await h.close();
+    }
+  });
+});
+
 // #2278: a task that runs past midnight is the previous date's; the next
 // date's get_day carries the part after midnight as a block marked
 // continues_from, and the frames there are net of it. The renderer here

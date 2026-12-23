@@ -34,7 +34,7 @@ import {
   blockEnergySource,
 } from '@glance-apps/agenda-core';
 import { buildFrames } from './frames.js';
-import { expandRecurringForDate, rowsForDate } from './dayRows.js';
+import { expandRecurringForDate, isEventSkipped, rowsForDate } from './dayRows.js';
 import { recurrenceToWire } from './repeat.js';
 import { wireStamp } from './wireStamp.js';
 import { wirePlanHistory } from './planHistory.js';
@@ -292,15 +292,18 @@ export function continuationBlock(continuation, date, { timeZone } = {}) {
  * recurring instances expanded for it, and (when include_native) device
  * calendar events. Sorted all-day first, then by wall-clock start. A task
  * from the previous date that runs past midnight leads the timed blocks as a
- * continuation (continuationBlock).
+ * continuation (continuationBlock). An event the user marked as skipped
+ * (#2554) carries `skipped: true`, on its continuation too; the field is
+ * omitted on every other block.
  */
 export function buildDayBlocks(state, params) {
   const { date, include_native: includeNative = false } = params;
 
   const { concrete, recurring } = rowsForDate(state, date, includeNative);
   const prev = rowsForDate(state, shiftDateStr(date, -1), includeNative);
+  const skippedMark = (t) => (isEventSkipped(state, t) ? { skipped: true } : {});
   const continuations = continuationsFromPreviousDay([...prev.concrete, ...prev.recurring])
-    .map((c) => continuationBlock(c, date, { timeZone: state.timeZone }));
+    .map((c) => ({ ...continuationBlock(c, date, { timeZone: state.timeZone }), ...skippedMark(c.task) }));
 
   // Routines are already block-shaped and already owner-scoped (the renderer
   // passes the filtered list, since isVisibleForUser cannot judge them), so
@@ -315,7 +318,7 @@ export function buildDayBlocks(state, params) {
     const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm ?? '');
     return m ? Number(m[1]) * 60 + Number(m[2]) : Number.MAX_SAFE_INTEGER;
   };
-  const blocks = continuations.concat([...concrete, ...recurring].map((t) => toBlock(t, { timeZone: state.timeZone }))).concat(routines).sort((a, b) => {
+  const blocks = continuations.concat([...concrete, ...recurring].map((t) => ({ ...toBlock(t, { timeZone: state.timeZone }), ...skippedMark(t) }))).concat(routines).sort((a, b) => {
     if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;
     return toMinutes(a.start_time) - toMinutes(b.start_time);
   });

@@ -96,6 +96,29 @@ describe('buildLauncherSnapshot', () => {
     expect(before.tasks.map(t => t.id)).toEqual(['n-stale', 't1']);
   });
 
+  it('marks the calendar events this user skipped, and only those', () => {
+    const at = '2026-10-18T10:00:00.000Z';
+    const ev = (id, title, extra = {}) => ({ id, title, date: TODAY, startTime: '09:00', duration: 30, imported: true, ...extra });
+    const tasks = [
+      ev('feed', 'Standup'), ev('native', 'Review', { _native: true }), ev('kept', 'Kept'),
+      ev('reminder', 'Standup', { isTaskCalendar: true }), ev('mine', 'Standup', { imported: false }),
+      ev('allday', 'Standup', { isAllDay: true, startTime: null }),
+    ];
+    const marks = (suffix = '') => ({
+      [`${TODAY}|09:00|Standup${suffix}`]: { skipped: true, at },
+      [`${TODAY}|09:00|Review${suffix}`]: { skipped: true, at },
+      [`${TODAY}|09:00|Kept${suffix}`]: { skipped: false, at },
+    });
+    const skippedIds = (extra) => buildLauncherSnapshot(base({ tasks, ...extra })).tasks.filter(t => t.skipped).map(t => t.id);
+    expect(skippedIds({})).toEqual([]);
+    expect(skippedIds({ skippedEvents: marks() })).toEqual(['feed', 'native']);
+    expect(skippedIds({ skippedEvents: marks('|@me'), skippedScopeId: 'me' })).toEqual(['feed', 'native']);
+    expect(skippedIds({ skippedEvents: marks('|@them'), skippedScopeId: 'me' })).toEqual([]);
+    // The provider's own read gets the same marks, in one order whatever the map's.
+    const block = buildLauncherSnapshot(base({ skippedEvents: marks('|@me'), skippedScopeId: 'me', deviceCalendar: {} })).deviceCalendar;
+    expect(block.skipped).toEqual([`${TODAY}|09:00|Review`, `${TODAY}|09:00|Standup`]);
+  });
+
   it('a headless snapshot asks the shell to carry the device events it cannot read', () => {
     expect(buildLauncherSnapshot(base({ carryDeviceEvents: true })).carryDeviceEvents).toBe(true);
   });
@@ -175,6 +198,25 @@ describe('buildLauncherSnapshot', () => {
     const byDate = Object.fromEntries(snap.frames.map(f => [f.date, f.slots]));
     expect(byDate[TODAY]).toEqual([{ start: '11:00', end: '11:30' }, { start: '11:45', end: '12:00' }]);
     expect(byDate['2026-10-20']).toEqual([{ start: '09:30', end: '12:00' }]);
+  });
+
+  it("leaves a skipped event's time free in a frame, after midnight too (#2554)", () => {
+    const ev = (id, date, startTime, duration) => ({ id, title: id, date, startTime, duration, imported: true });
+    const day = { frameId: 'f1', start: '09:00', end: '12:00', label: 'Work', color: '#c8c8d2' };
+    const night = { frameId: 'f2', start: '00:00', end: '03:00', label: 'Night', color: '#c8c8d2' };
+    const at = '2026-10-18T10:00:00.000Z';
+    const slotsWith = (skippedEvents) => {
+      const { frames } = buildLauncherSnapshot(base({
+        tasks: [ev('Standup', TODAY, '09:00', 60), ev('Review', TODAY, '11:00', 60), ev('Gig', TODAY, '23:00', 120)],
+        frameInstancesForDate: (date) => (date.getDate() === 19 ? [day] : date.getDate() === 20 ? [night] : []),
+        skippedEvents,
+      }));
+      return ['f1', 'f2'].map(id => frames.find(f => f.frameId === id).slots);
+    };
+    expect(slotsWith(null)).toEqual([[{ start: '10:00', end: '11:00' }], [{ start: '01:00', end: '03:00' }]]);
+    expect(slotsWith({
+      [`${TODAY}|09:00|Standup`]: { skipped: true, at }, [`${TODAY}|23:00|Gig`]: { skipped: true, at },
+    })).toEqual([[{ start: '09:00', end: '11:00' }], [{ start: '00:00', end: '03:00' }]]);
   });
 
   it("counts last night's task running past midnight as busy in the next day's frame (#2278)", () => {

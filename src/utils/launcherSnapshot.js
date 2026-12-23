@@ -15,6 +15,7 @@ import { getSunTimes } from './solar.js';
 import { dateToString } from './taskUtils.js';
 import { computeAvailableSlots } from './dayOccupancy.js';
 import { shiftDateStr } from '@glance-apps/agenda-core';
+import { isSkippedKey, normalizeSkippedEvents, skippedEventKey } from '@glance-apps/dayglance-vault';
 import { sortProjectsByOrder } from './projectOrder.js';
 import { liveSeriesModes, seriesSummaries, SERIES_OFF_AGENDA } from './calendarFilter.js';
 import { dialSeriesChips } from './dayDial.js';
@@ -51,8 +52,11 @@ export const DEVICE_EVENT_WINDOW = { daysBefore: 37, daysAfter: 42 };
  *
  * Overrides keep only the fields nativeResultsToTasks applies, with the colour
  * resolved to hex (a device event's own colour still wins, as in taskRow).
+ *
+ * `skipped` is the user's skipped occurrences (skippedOccurrenceKeys), so an
+ * event the provider reads itself is marked as this app marks it.
  */
-export function launcherDeviceCalendar({ filter = [], overrides = {} } = {}) {
+export function launcherDeviceCalendar({ filter = [], overrides = {} } = {}, skipped = []) {
   const out = {};
   for (const [id, o] of Object.entries(overrides || {})) {
     if (!o || typeof o !== 'object') continue;
@@ -66,9 +70,26 @@ export function launcherDeviceCalendar({ filter = [], overrides = {} } = {}) {
   return {
     filter: Array.isArray(filter) ? filter.map(String) : [],
     overrides: out,
+    skipped,
     daysBefore: DEVICE_EVENT_WINDOW.daysBefore,
     daysAfter: DEVICE_EVENT_WINDOW.daysAfter,
   };
+}
+
+/**
+ * The occurrences this user marked as skipped (#2554), as keys with no member
+ * scope (`date|HH:MM|title`), sorted so a merge's order is not a change.
+ * Under multi-user only the marks ending with `scopeId` are this user's
+ * (skippedEventKey); the suffix is dropped here, so the provider matches a row
+ * by its date, start and title and needs to know nothing about members.
+ */
+export function skippedOccurrenceKeys(skippedEvents, scopeId = null) {
+  const map = normalizeSkippedEvents(skippedEvents);
+  const suffix = scopeId ? `|@${scopeId}` : '';
+  return Object.keys(map)
+    .filter(key => isSkippedKey(map, key) && key.endsWith(suffix))
+    .map(key => (suffix ? key.slice(0, -suffix.length) : key))
+    .sort();
 }
 
 const timeToMinutes = (time) => {
@@ -81,7 +102,7 @@ const RECURRING_ID = /^recurring-(.+)-\d{4}-\d{2}-\d{2}$/;
 
 // A device event's row is also built by the Android provider's own read
 // (launcherDeviceCalendar below); a change to the fields regenerates the shared fixture.
-function taskRow(t, source) {
+function taskRow(t, source, skippedKeys) {
   const isEvent = !!t.imported && !t.isTaskCalendar;
   const recurring = typeof t.id === 'string' ? RECURRING_ID.exec(t.id) : null;
   return {
@@ -106,6 +127,9 @@ function taskRow(t, source) {
     // A device-calendar event (CalendarContract), read live and never stored:
     // a headless refresh cannot read it, so the shell carries these rows over.
     native: !!t._native,
+    // A calendar event the user marked as skipped (#2554), as isEventSkipped
+    // (hooks/useSkippedEvents.js) has it: timed events only.
+    skipped: isEvent && skippedKeys.has(skippedEventKey(t)),
   };
 }
 
@@ -192,6 +216,8 @@ const keep = (t, isVisibleForUser) => t && !t.archived && !t.isExample && isVisi
  * @param {?{filter:string[], overrides:object}} [input.deviceCalendar]  the calendar filter and
  *   'day-planner-native-time-overrides', for the shell's own read (launcherDeviceCalendar).
  *   Null on a device without a device calendar.
+ * @param {?object} [input.skippedEvents]  the skipped-event marks (useSkippedEvents' map)
+ * @param {?string} [input.skippedScopeId]  the member's sync id under multi-user, else null
  */
 export function buildLauncherSnapshot({
   now, todayStr,
@@ -207,14 +233,18 @@ export function buildLauncherSnapshot({
   deviceEvents = null,
   carryDeviceEvents = false,
   deviceCalendar = null,
+  skippedEvents = null,
+  skippedScopeId = null,
 }) {
+  const skipped = skippedOccurrenceKeys(skippedEvents, skippedScopeId);
+  const skippedKeys = new Set(skipped);
   const seen = new Set();
   const rows = [];
   // The tasks behind the dated rows, for the series groups.
   const kept = [];
   const push = (t, source) => {
     if (!keep(t, isVisibleForUser)) return;
-    const row = taskRow(t, source);
+    const row = taskRow(t, source, skippedKeys);
     if (seen.has(row.id)) return;
     seen.add(row.id);
     rows.push(row);
@@ -272,10 +302,11 @@ export function buildLauncherSnapshot({
   // computeAvailableSlots over the day's timed rows (the ones the launcher
   // draws) and today's routines, with no now floor, so the launcher takes
   // "still available" at its own minute. A row without a duration counts the
-  // default 30 minutes, as the app's occupancy does.
+  // default 30 minutes, as the app's occupancy does. A skipped event takes
+  // none of it (#2554), as in useDayReads.
   const timedByDate = new Map();
   for (const r of rows) {
-    if (!r.date || !r.startTime) continue;
+    if (!r.date || !r.startTime || r.skipped) continue;
     if (!timedByDate.has(r.date)) timedByDate.set(r.date, []);
     timedByDate.get(r.date).push(r.duration > 0 ? r : { ...r, duration: undefined });
   }
@@ -363,7 +394,7 @@ export function buildLauncherSnapshot({
     weather: weatherRows,
     seriesGroups: seriesGroupRows(kept, { projects, goals, enabled: goalsProjectsEnabled }),
     ...(carryDeviceEvents ? { carryDeviceEvents: true } : {}),
-    ...(deviceCalendar ? { deviceCalendar: launcherDeviceCalendar(deviceCalendar) } : {}),
+    ...(deviceCalendar ? { deviceCalendar: launcherDeviceCalendar(deviceCalendar, skipped) } : {}),
     handledWrites: handledWrites.map(h => ({ clientId: h.clientId, taskId: h.taskId ?? null, action: h.action, at: h.at })),
   };
 }
