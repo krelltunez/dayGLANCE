@@ -329,5 +329,8 @@ export function joboRange(
  * `{ jobo_enabled: true, loaded: false, date }` while the ledger has not loaded.
  */
 export function buildJoboDay(state: Partial<McpReadState> | null | undefined, params?: { date?: string }): Record<string, unknown>;
-/** Measured minutes by project and by goal over `from`..`to`; the same two answers when there are no figures. */
+/**
+ * Measured minutes by project and by goal over `from`..`to`, and with Aspire on by wish
+ * (`wishes`, `no_wish_minutes`); the same two answers when there are no figures.
+ */
 export function buildJoboTimeSummary(state: Partial<McpReadState> | null | undefined, params?: { from?: string; to?: string }): Record<string, unknown>;

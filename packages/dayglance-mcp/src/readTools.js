@@ -419,7 +419,9 @@ export function registerReadTools(server, deps) {
         'Where the time went over a range of days, from JOBO: the measured minutes on each project, and on the ' +
         'goal each project belongs to. Returns total_minutes, projects as { project_id, title, goal_id, minutes } ' +
         'and goals as { goal_id, title, minutes }, largest first, plus no_project_minutes (tasks in no project) ' +
-        'and no_task_minutes (records whose task is gone). Only measured time counts: a completion with no ' +
+        'and no_task_minutes (records whose task is gone). With Aspire on it also returns wishes as ' +
+        '{ wish_id, text, minutes }: the same minutes summed by the wish each goal answers, every wish listed ' +
+        '(one with no time at 0), and no_wish_minutes for goals that answer no wish. Only measured time counts: a completion with no ' +
         'interval and an estimated one add nothing, so these are the hours the user recorded, not the hours ' +
         'they planned or worked. Overlapping records of one task count once. Default range: the last 28 days, ' +
         `today included; at most ${JOBO_MAX_RANGE_DAYS} days. Read-only. jobo_enabled is false while JOBO is ` +

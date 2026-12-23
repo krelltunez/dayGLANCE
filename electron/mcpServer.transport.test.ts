@@ -988,6 +988,23 @@ describe('JOBO over the wire (#1726)', () => {
     });
   });
 
+  it('get_time_summary: with Aspire on, the same minutes by wish; with it off, no word of wishes', async () => {
+    const AT2 = '2026-10-01T08:00:00.000Z';
+    const notebook = {
+      wishes: { w1: { id: 'w1', kind: 'wish', text: 'Become a published author', order: 1, createdAt: AT2, updatedAt: AT2 } },
+      goals: [{ id: 'g1', title: 'Publish my first book', status: 'active', wishId: 'w1' }],
+    };
+    await over({ joboRecords: [record], joboEnabled: true, ...notebook, aspireEnabled: true }, async (client) => {
+      const sum = body(await client.callTool({ name: 'dayglance_get_time_summary', arguments: {} }));
+      expect(sum).toMatchObject({ wishes: [{ wish_id: 'w1', text: 'Become a published author', minutes: 90 }], no_wish_minutes: 0, total_minutes: 90 });
+    });
+    await over({ joboRecords: [record], joboEnabled: true, ...notebook, aspireEnabled: false }, async (client) => {
+      const r = await client.callTool({ name: 'dayglance_get_time_summary', arguments: {} });
+      expect(body(r)).toMatchObject({ total_minutes: 90 });
+      expect(JSON.stringify(r)).not.toContain('wish');
+    });
+  });
+
   it('refuses a bad date or range with its own message, and does not ask the app', async () => {
     await over({ joboRecords: [record], joboEnabled: true }, async (client, bridge) => {
       const cases: Array<[string, Record<string, string>, RegExp]> = [
