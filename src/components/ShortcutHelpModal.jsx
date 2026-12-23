@@ -2,9 +2,12 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
+import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { cyclerStates, shortcutLabel, VIEW_LABEL_KEYS } from '../constants/views.js';
 
 const ShortcutHelpModal = () => {
+  // Aspire's key is listed only while the switch is on (Experimental).
+  const { aspireEnabled = false } = useFeaturesCtx() || {};
   const { t } = useTranslation();
   const {
     setShowShortcutHelp,
@@ -69,6 +72,7 @@ const ShortcutHelpModal = () => {
                 ['#', t('shortcuts.manageTags')],
                 ['F', t('shortcuts.focusMode')],
                 ['G', t('shortcuts.goalsProjects')],
+                ...(aspireEnabled ? [['A', t('shortcuts.aspireNotebook')]] : []),
                 ['H', t('shortcuts.habitsShortcut')],
                 ['U', t('bucket.title')],
                 ['O', t('shortcuts.dayDial', { defaultValue: 'Day Dial' })],

@@ -106,6 +106,9 @@ export default function useKeyboardShortcuts({
   // Goals & Projects space sidebar: { moveSelection(delta), setTab(tab) } while
   // the space is active (registered by GoalDashboard), else null
   goalsSpaceKeysRef,
+  // Aspire's notebook ('a'): asked for from the Calendar space, the Goals
+  // space opens it when it comes up (GoalDashboard reads and clears the ref)
+  aspireEnabled = false, aspireOpenRequestRef = null,
   // reschedule ('e')
   gtdFrames, setShowRescheduleModal, setRescheduleResults, setRescheduleError,
   // settings ('s')
@@ -396,6 +399,22 @@ export default function useKeyboardShortcuts({
         } else {
           toggleDesktopSpace();
         }
+      }
+
+      // 'a' opens Aspire's notebook (and closes it), on the desktop, with
+      // the Aspire switch and Goals & Projects both on. The notebook lives in
+      // the Goals space: there the space toggles it; from the Calendar the
+      // key goes to that space and leaves word for it to open the notebook.
+      if (e.key === 'a' && noModifiers) {
+        if (!aspireEnabled || !goalsProjectsEnabled || isMobile) return;
+        e.preventDefault();
+        const toggleNotebook = goalsSpaceActive ? goalsSpaceKeysRef?.current?.toggleNotebook : null;
+        if (toggleNotebook) toggleNotebook();
+        else if (!goalsSpaceActive) {
+          if (aspireOpenRequestRef) aspireOpenRequestRef.current = true;
+          toggleDesktopSpace();
+        }
+        return;
       }
 
       // 'h' for habits modal

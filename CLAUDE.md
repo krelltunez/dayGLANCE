@@ -496,6 +496,105 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
   press) and its top edge (`holdsStart`); the timelines draw it with no drag
   tab and no top handle. Its bottom edge moves only the end, and stays.
 
+# Aspire notebook
+
+Aspire (#1686) is the layer above goals: wishes and mottos, written in a
+notebook opened from the Goals space (`src/components/AspireModal.jsx`),
+behind the Experimental switch. The rules:
+
+- **The notebook is a synced slice of its own, `wishes`**: a map of rows,
+  each with its own `updatedAt`, so two devices that wrote different rows keep
+  both. The shape, merge and order are one module,
+  `packages/dayglance-vault/src/wishes.js`, used by both tiers and by
+  `useWishes`; the hook is the only writer.
+- **A removed row is a tombstone row, never pruned.** Per id the newer stamp
+  wins, a removal on a tie. No sync horizon reaches the slice.
+- **The flag gates the interface, never the data.** A device with Aspire off
+  still loads, stores, pushes, pulls and merges the notebook, and so does the
+  headless root.
+- **A wish is free text.** No status, date or progress, and a blank page is
+  not an empty state. A line is saved when it is left; emptied, it is removed.
+- **Under multi-user a member's rows are their own** (`owner`); rows written
+  before the household had members show to everyone.
+- The dialog reads the theme from the planner context and the notebook from
+  the features context. `test/layout/aspireNotebook.layout.js` opens the real
+  app, which is what caught the two being confused.
+- **A goal names its wish with `goal.wishId`** (`src/utils/goalWish.js`),
+  on the goal row, which both tiers carry whole on its `updatedAt`. The wish
+  gains nothing. The goal form saves the field only when the user changed
+  the choice (`wishFieldForSave`): a link to a wish this user cannot see,
+  another member's or one not yet pulled, is not cleared by an unrelated
+  edit. A link that resolves to nothing shows no why and is left alone.
+- **The why is drawn whole.** The goal card shows the wish under the area,
+  never truncated, and the notebook shows a wish's count of goals and a "+"
+  that opens the goal form on that wish. A line reserves room only for the
+  controls it draws (`actionsWidth`): a fixed reserve wrapped a short wish
+  on a phone.
+- **A written line starts with a mark in the margin and its text hangs from
+  it**, so a wish that wraps reads as one wish, not one per ruled line. The
+  count of goals wears the Goals tab's flag: the target is Focus Mode's.
+- **The fan is the Goals space's third view** (`goalsViewMode` `aspire`,
+  `src/components/goals/AspireFan.jsx`), offered only with the switch on:
+  with it off a device left on the fan shows the List, and the stored choice
+  is kept (`shownGoalsViewMode`). Its whole model is `src/utils/aspireFan.js`:
+  wishes, the goals that answer them, each goal's projects, and the threads
+  between. The view decides nothing.
+- **A band is a view over target dates, never a kind of goal** (`goalBand`):
+  within a year, within five years, beyond, and "no target date" only when a
+  goal has none. A goal carries no field for it. Goals with no wish this
+  user holds hang from "No wish yet", drawn only when there is one.
+- **The threads are drawn from measured boxes, and measured again when the
+  view changes size.** Never from an assumed row height. Under
+  `FAN_MIN_PX` of its own width (a phone) the fan is an outline with no
+  threads. `test/layout/aspireFan.layout.js` holds every thread to the two
+  boxes it joins, and the outline's last line clear of the floating buttons
+  (`goalsFabClearance`).
+- **With JOBO on, a thread is as wide as the time recorded on it**
+  (`src/utils/aspireTime.js`), over the last four weeks or this year, and
+  each wish, goal and project says its hours. It reads the ledger through
+  JOBO's own index (`joboPastDayIndex`, `jobo/pastDay.js`), so only measured
+  time counts, cut to the days it fell on; overlapping records of one task
+  count once. Nothing is stored.
+- **Time that cannot be placed is counted as outside, never shared out**: a
+  record whose task is gone, has no project, or whose project hangs from no
+  goal on the fan. The summary names it. Another member's task's time is
+  left out whole.
+- **No figures is not zero.** With JOBO off or the ledger not loaded the fan
+  draws no hours, no range and no summary, and every thread is one width.
+- The notebook offers the way to the fan (`onOpenFan`), worded for time only
+  with JOBO on. It is offered, never asked: no prompt, no schedule.
+- **A motto takes a turn in the desktop header's daily content slot**
+  (`headerContentItem` in `src/utils/headerContent.js`), first in the cycle
+  and a different motto each pass. Each switch brings its own: with Daily
+  Content off and Aspire on the mottos show alone, and with neither there is
+  no slot. The rotation is a counter that only goes up (`useAppInit`), never
+  an index into a fixed four. A motto links to nothing else.
+- **The mottos stand in a strip over the fan** (`MottoStrip.jsx`), where the
+  Projects tab's deadline strip stands: every motto whole, not drawn when
+  none is written, and pressed it opens the notebook.
+- **The Roadmap groups by Area or by wish** (`src/utils/roadmapGroups.js`,
+  "Group by" beside the Range, this device's choice): by wish only with the
+  switch on, the stored choice kept (`shownRoadmapGroup`). A wish's header is
+  drawn whole and wraps, the rows giving way; goals with no wish this user
+  holds come last under "No wish yet", and a wish with no goal in the chart
+  has no header. `test/layout/roadmapWishGroups.layout.js` holds it.
+- **A line is moved by its mark in the margin, among the lines of its own
+  page**, or with Alt+Up and Alt+Down on the line being written. `order` is
+  a number between the neighbours', not a position (`moveWish` in the vault
+  package): a move writes the one row, so two devices that each moved a
+  different row keep both. The list is numbered again only where the
+  neighbours leave no number between them. A carried line lands by its
+  leading edge (`dropIndex`): by its middle it never reached the first place.
+- **A removed line is one undo step** (`src/utils/wishUndo.js`): the
+  tombstone holds no text, so the step holds the row as it was and
+  `restoreWish` puts it back under its own id with a new stamp, which
+  outranks the tombstone on every device and gives a goal its wish back. A
+  line emptied is a removal too. The step's redo removes it `quiet`ly, so it
+  records no second step.
+- **`A` opens and closes the notebook** on the desktop with the switch on.
+  From the Calendar it goes to the Goals space and leaves word
+  (`aspireOpenRequestRef`) for the space to open it when it comes up.
+
 # Repeating projects
 
 A project can carry a cadence, `project.recurrence` (a task's recurrence

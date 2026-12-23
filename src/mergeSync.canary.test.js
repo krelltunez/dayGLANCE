@@ -93,6 +93,8 @@ const REPRESENTATIVE = {
   // Skipped calendar events (#2554), dated from now: the merge prunes a
   // fixed window back from today.
   skippedEvents: { [`${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}|09:30|Standup`]: { skipped: true, at: ISO } },
+  // Aspire's notebook (#1686): its own wrapper block in mergeSync.js.
+  wishes: { 'wish-1': { id: 'wish-1', kind: 'wish', text: 'Become a published author', order: 1, createdAt: ISO, updatedAt: ISO } },
   habits: [{ id: 'h1', name: 'walk', lastModified: ISO }],
   habitLogs: { '2026-08-01': { h1: 1 } },
   habitLogTimestamps: { '2026-08-01:h1': ISO },

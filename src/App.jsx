@@ -170,6 +170,7 @@ import useTagManager from './hooks/useTagManager.js';
 import TagManagerModal from './components/TagManagerModal.jsx';
 import useOnboarding from './hooks/useOnboarding.js';
 import useDailyContent from './hooks/useDailyContent.js';
+import { wishRemovalStep } from './utils/wishUndo.js';
 import useHabits from './hooks/useHabits.js';
 import useRoutines, { sanitizeMergedRoutineCompletions, startOfTodayIso } from './hooks/useRoutines.js';
 import useGoalsProjects from './hooks/useGoalsProjects.js';
@@ -230,6 +231,7 @@ import useTaskDerived from './hooks/useTaskDerived.js';
 import useDeadlinePriority from './hooks/useDeadlinePriority.js';
 import useDayWindows from './hooks/useDayWindows.js';
 import useSkippedEvents from './hooks/useSkippedEvents.js';
+import useWishes from './hooks/useWishes.js';
 import { eventObstacles } from './utils/eventObstacles.js';
 import useConflictDetection from './hooks/useConflictDetection.js';
 import useNewTaskInput from './hooks/useNewTaskInput.js';
@@ -2143,6 +2145,19 @@ const DayPlanner = () => {
   const {
     skippedEvents, skippedEventsRef, isEventSkipped, setEventSkipped, applyRemoteSkippedEvents,
   } = useSkippedEvents({ scopeId: multiUserEnabled ? meUserSyncId : null });
+  const wishRemovedRef = useRef(null);
+  // Aspire's notebook (#1686): wishes and mottos, synced on their own and a
+  // member's own under multi-user. Loaded whether or not the Aspire switch
+  // is on. See src/hooks/useWishes.js.
+  const {
+    wishMap, wishesRef, wishes, mottos, addWish, editWish, removeWish, restoreWish, moveWish, applyRemoteWishes,
+  } = useWishes({ scopeId: multiUserEnabled ? meUserSyncId : null, onRemovedRef: wishRemovedRef });
+  // A removed line is one undo step, with the toast's Undo (utils/wishUndo.js).
+  wishRemovedRef.current = (row) => {
+    const step = wishRemovalStep({ row, readMap: () => wishesRef.current, restoreWish, removeWish, t });
+    pushUndoAction(step.action, step.said);
+    setUndoToast({ message: step.said, actionable: true });
+  };
   // Day-window menu visibility lives here (not in SummaryStrip) so the START/
   // END marker chips on the grid can open the same popover the strip owns.
   const [dayWindowMenuOpen, setDayWindowMenuOpen] = useState(false);
@@ -2757,7 +2772,7 @@ const DayPlanner = () => {
     enabled: !isTrayMode && !!cloudSyncConfig?.enabled,
     dataLoaded, syncKeyReady, syncKeyReadyRef,
     suppressCloudUploadRef, cloudSyncDebounceRef, cloudSyncDownloadRef,
-    changeKeys: [tasks, unscheduledTasks, recycleBin, taskCalendarUrl, completedTaskUids, recurringTasks, routineDefinitions, allTodayRoutines, routinesDate, routineCompletions, removedTodayRoutineIds, use24HourClock, habits, habitLogs, habitsEnabled, routinesEnabled, dailyNotes, dayWindows, skippedEvents, gtdFrames, frameSets, bucketConfig, multiUserEnabled, users],
+    changeKeys: [tasks, unscheduledTasks, recycleBin, taskCalendarUrl, completedTaskUids, recurringTasks, routineDefinitions, allTodayRoutines, routinesDate, routineCompletions, removedTodayRoutineIds, use24HourClock, habits, habitLogs, habitsEnabled, routinesEnabled, dailyNotes, dayWindows, skippedEvents, wishMap, gtdFrames, frameSets, bucketConfig, multiUserEnabled, users],
   });
 
   // ── GLANCEvault DB transport ─────────────────────────────────────────────
@@ -3779,6 +3794,8 @@ const DayPlanner = () => {
   // setTab } here while the space is active so the global handler can drive its
   // sidebar (Up/Down, ',' and '.') under the same modal guard as every shortcut.
   const goalsSpaceKeysRef = useRef(null);
+  // 'a' pressed in the Calendar space: the Goals space opens the notebook when it comes up.
+  const aspireOpenRequestRef = useRef(false);
   // MONTH view registers its "open the sheet for this day" here while mounted,
   // so Enter in the keyboard shortcuts can open the selected day.
   const openMonthDaySheetRef = useRef(null);
@@ -3866,6 +3883,7 @@ const DayPlanner = () => {
     showBucketList, setShowBucketList,
     habitsEnabled, setHabitsEnabled, setShowHabitModal,
     goalsProjectsEnabled, showGoalsDashboard, toggleDesktopSpace, goalsSpaceKeysRef,
+    aspireEnabled, aspireOpenRequestRef,
     gtdFrames: myFrames, setShowRescheduleModal, setRescheduleResults, setRescheduleError,
     setMobileActiveTab, setMobileSettingsView, setShowSettings,
     changeDate, setSelectedDate,
@@ -4859,6 +4877,9 @@ const DayPlanner = () => {
         goals: JSON.parse(localStorage.getItem('day-planner-goals') || '[]'),
         projects: JSON.parse(localStorage.getItem('day-planner-projects') || '[]'),
         areas: JSON.parse(localStorage.getItem('day-planner-areas') || '[]'),
+        // Aspire's notebook (#1686, hooks/useWishes.js). An automatic backup
+        // holds it among the device's stored keys.
+        wishes: wishesRef.current,
         ...(joboRecordsRef.current !== undefined ? { joboRecords: joboRecordsRef.current } : {}),
         goalsProjectsEnabled: JSON.parse(localStorage.getItem('day-planner-goals-projects-enabled') || 'false'),
         autoBackupConfig: JSON.parse(localStorage.getItem('day-planner-auto-backup-config') || 'null'),
@@ -5167,6 +5188,7 @@ const DayPlanner = () => {
     if (data.goals) localStorage.setItem('day-planner-goals', JSON.stringify(data.goals));
     if (data.projects) localStorage.setItem('day-planner-projects', JSON.stringify(data.projects));
     if (data.areas) localStorage.setItem('day-planner-areas', JSON.stringify(data.areas));
+    if (data.wishes && typeof data.wishes === 'object' && !Array.isArray(data.wishes)) localStorage.setItem('day-planner-wishes', JSON.stringify(data.wishes));
     if (data.goalsProjectsEnabled !== undefined) localStorage.setItem('day-planner-goals-projects-enabled', JSON.stringify(data.goalsProjectsEnabled));
     if (data.autoBackupConfig) localStorage.setItem('day-planner-auto-backup-config', JSON.stringify(data.autoBackupConfig));
     // Onboarding flags: the Getting Started checklist can also be re-enabled
@@ -5351,6 +5373,7 @@ const DayPlanner = () => {
     setTasks, setTodayRoutines, setUnscheduledOrderTimestamp, setUnscheduledTasks, setUse24HourClock, setUsers,
     setWeatherTempUnit, setWeatherZip, applyingRemoteDataRef, suppressClearPendingRef, suppressCloudUploadRef, suppressTimestampRef,
     applyRemoteDayWindows, applyRemoteJobo, applyRemoteSkippedEvents, stampTaskTimestamps, skippedEventsRef,
+    applyRemoteWishes, wishesRef,
   });
 
   // Refresh the engine's callback dereferences every render so they always
@@ -7726,7 +7749,12 @@ const DayPlanner = () => {
     habitsEnabled, setHabitsEnabled,
     joboEnabled, setJoboEnabled,
     aspireEnabled, setAspireEnabled,
+    // Aspire's notebook (#1686, hooks/useWishes.js).
+    wishes, mottos, addWish, editWish, removeWish, moveWish,
     joboRecords, joboLoaded, joboWritable, joboError, recordJobo, reloadJobo, recordJoboUndo,
+    // JOBO's measured time by day, for the Aspire fan (utils/aspireTime.js):
+    // null with JOBO off or the ledger not loaded.
+    joboPastDayIndex: pastDayIndex,
     showHabitModal, setShowHabitModal,
     editingHabit, setEditingHabit,
     draggedHabitIdx, setDraggedHabitIdx,
@@ -7836,7 +7864,7 @@ const DayPlanner = () => {
     goalsViewMode, setGoalsViewMode,
     showCompletedGoals, setShowCompletedGoals,
     hgVisibleProjects,
-    desktopSpace, setDesktopSpace, toggleDesktopSpace, goalsSpaceKeysRef,
+    desktopSpace, setDesktopSpace, toggleDesktopSpace, goalsSpaceKeysRef, aspireOpenRequestRef,
     showGoalsDashboard, setShowGoalsDashboard,
     goalsDashboardFocusId, setGoalsDashboardFocusId,
     goalsDashboardFocusProjectId, setGoalsDashboardFocusProjectId,

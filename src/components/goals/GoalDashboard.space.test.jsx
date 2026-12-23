@@ -537,3 +537,41 @@ describe('completed goals in the Goals view', () => {
   });
 });
 
+// The Aspire fan (#1686): the space's third view, behind the Aspire switch.
+describe('GoalDashboard: the Aspire view', () => {
+  const views = (html) => [...html.matchAll(/<button[^>]*data-goals-view="([^"]+)"[^>]*>/g)].map((m) => `${m[1]}${m[0].includes('aria-pressed="true"') ? '*' : ''}`);
+  const desktopHtml = (feat) => render({ desktop: true, isActive: true }, feat);
+  const wishes = [{ id: 'w1', kind: 'wish', text: 'Ship things' }];
+
+  it('is offered only with the switch on', () => {
+    expect(views(desktopHtml({}))).toEqual(['list*', 'timeline']);
+    expect(views(desktopHtml({ aspireEnabled: true }))).toEqual(['list*', 'timeline', 'aspire']);
+    expect(views(render({ embedded: true, isActive: true }, { aspireEnabled: true }))).toEqual(['list*', 'timeline', 'aspire']);
+  });
+
+  it('draws the fan over the filtered goals in place of the cards, with no card size control', () => {
+    const html = desktopHtml({ aspireEnabled: true, goalsViewMode: 'aspire', wishes });
+    const main = section(html, 'data-goals-main');
+    expect(views(html)).toEqual(['list', 'timeline', 'aspire*']);
+    expect(main).toContain('data-aspire-fan="fan"');
+    expect([...main.matchAll(/data-fan-goal="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(['electron', 'ios']);
+    expect([...main.matchAll(/data-fan-project="([^"]+)"/g)].map((m) => m[1])).toEqual(['asc', 'billing']);
+    expect(cards(main)).toEqual([]);
+    expect(main).not.toContain('data-card-size');
+  });
+
+  it('draws the outline on the phone', () => {
+    const html = render({ embedded: true, isActive: true }, { aspireEnabled: true, goalsViewMode: 'aspire', wishes });
+    expect(html).toContain('data-aspire-fan="outline"');
+    expect(html).not.toContain('goal-carousel');
+  });
+
+  // MUTATION: use the stored mode as it is, and a device left on the fan
+  // draws it with the switch off.
+  it('a device left on the fan shows the List while the switch is off', () => {
+    const html = desktopHtml({ aspireEnabled: false, goalsViewMode: 'aspire', wishes });
+    expect(views(html)).toEqual(['list*', 'timeline']);
+    expect(html).not.toContain('data-aspire-fan');
+    expect(cards(section(html, 'data-goals-main')).length).toBeGreaterThan(0);
+  });
+});

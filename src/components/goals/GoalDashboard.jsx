@@ -51,7 +51,8 @@ import { getActiveHGInstance } from '../../hooks/useHyperGlance.js';
 import GoalCard from './GoalCard.jsx';
 import { autoSizeTextarea } from '../../utils/autoSizeTextarea.js';
 import GoalNotes from './GoalNotes.jsx';
-import GoalTimeline, { DEFAULT_PERIOD, GoalRangeToggle } from './GoalTimeline.jsx';
+import GoalTimeline, { DEFAULT_PERIOD, GoalGroupToggle, GoalRangeToggle } from './GoalTimeline.jsx';
+import { ROADMAP_GROUP_KEY, readRoadmapGroup, shownRoadmapGroup } from '../../utils/roadmapGroups.js';
 import useProjectDrag from './useProjectDrag.js';
 import { useTranslation } from 'react-i18next';
 import GoalProgress from './GoalProgress.jsx';
@@ -70,6 +71,9 @@ import { groupArchivedProjects, restoredStatus } from '../../utils/archiveCascad
 import { hyperGlanceRuns, isOnHold, pausedLast } from '../../utils/projectStatus.js';
 import { goalsForView, goalRevealFilters } from '../../utils/goalFilters.js';
 import AspireModal from '../AspireModal.jsx';
+import AspireFan from './AspireFan.jsx';
+import MottoStrip from './MottoStrip.jsx';
+import { wishForGoal, wishFieldForSave } from '../../utils/goalWish.js';
 import GoalsAddMenu from './GoalsAddMenu.jsx';
 import UserAssignmentPicker from '../UserAssignmentPicker.jsx';
 import { emitGoalCreate } from '../../intents/emitGoalCreate.js';
@@ -139,13 +143,18 @@ function findDefaultActiveIdx(sortedGoals) {
 
 // ─── Goal form (create / edit) ────────────────────────────────────────────────
 
-export const GoalForm = ({ initial, childProjects = [], onSave, onCancel, onDelete, mobile, showLifeGlanceCheckbox = false }) => {
+export const GoalForm = ({ initial, presetWishId = '', childProjects = [], onSave, onCancel, onDelete, mobile, showLifeGlanceCheckbox = false }) => {
   const { darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg, isMobile } =
     useDayPlannerCtx();
-  const { multiUserEnabled, users, areas = [], goals: allGoals = [], projects: allProjects = [] } = useFeaturesCtx();
+  const { multiUserEnabled, users, areas = [], goals: allGoals = [], projects: allProjects = [], aspireEnabled = false, wishes = [] } = useFeaturesCtx();
   const { t } = useTranslation();
 
   const [title, setTitle] = useState(initial?.title || '');
+  // The wish this goal answers (#1686, utils/goalWish.js). A new goal made
+  // from the notebook starts on that wish. Only a choice the user makes here
+  // is saved: a link to a wish this user cannot see is left as it is.
+  const [wishId, setWishId] = useState(() => (wishForGoal(initial ?? { wishId: presetWishId }, wishes)?.id ?? ''));
+  const [wishTouched, setWishTouched] = useState(false);
   // The New task defaults this goal holds for its NEW projects (#2336), as
   // typed (utils/projectTaskDefaults.js, seedTaskDefaults).
   const [taskDefaults, setTaskDefaults] = useState(() => taskDefaultsForm(initial));
@@ -195,7 +204,7 @@ export const GoalForm = ({ initial, childProjects = [], onSave, onCancel, onDele
     const fromTitle = noteLinkFromTitle(title);
     const savedTitle = fromTitle ? fromTitle.title : title.trim();
     const linkNotePath = fromTitle?.path;
-    onSave({ title: savedTitle, ...(initial ? {} : { description: description.trim() }), areaId: areaId || undefined, startDate: startDate || undefined, targetDate: targetDate || undefined, color, status, assignedUserSyncIds, hideStalled, taskDefaults: taskDefaultsFromForm(taskDefaults), applyToProjects, trackInLifeGlance: showLifeGlanceCheckbox && !alreadyShared && trackInLifeGlance, createNote: !initial && createNote && !linkNotePath, linkNotePath });
+    onSave({ title: savedTitle, ...(initial ? {} : { description: description.trim() }), areaId: areaId || undefined, startDate: startDate || undefined, targetDate: targetDate || undefined, color, status, assignedUserSyncIds, hideStalled, taskDefaults: taskDefaultsFromForm(taskDefaults), applyToProjects, trackInLifeGlance: showLifeGlanceCheckbox && !alreadyShared && trackInLifeGlance, createNote: !initial && createNote && !linkNotePath, linkNotePath, ...wishFieldForSave({ touched: wishTouched, wishId, isNew: !initial }) });
   };
   const applyCount = initial ? applyTargets({ scope: 'goal', id: initial.id, goals: allGoals, projects: allProjects }).length : 0;
 
@@ -264,6 +273,26 @@ export const GoalForm = ({ initial, childProjects = [], onSave, onCancel, onDele
           ))}
         </select>
       </div>
+
+      {/* Wish (Aspire): why this goal is wanted. Offered once there is a wish to choose. */}
+      {aspireEnabled && wishes.length > 0 && (
+        <div className="flex flex-col gap-1" data-goal-wish-field>
+          <label htmlFor="goal-form-wish" className={`text-xs font-medium ${textSecondary}`}>{t('goals.wish')}</label>
+          <select
+            id="goal-form-wish"
+            value={wishId}
+            onChange={e => { setWishId(e.target.value); setWishTouched(true); }}
+            className={`px-3 py-2 text-sm rounded-lg border ${borderClass} focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+              darkMode ? 'bg-gray-700 text-gray-100' : 'bg-white text-stone-900'
+            }`}
+          >
+            <option value="">{t('goals.noWish')}</option>
+            {wishes.map(w => (
+              <option key={w.id} value={w.id}>{w.text}</option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {/* Start / Target dates — one row */}
       <div className="grid grid-cols-2 gap-3">
@@ -2348,20 +2377,38 @@ export const AreaFilter = ({ onManageAreas, iconOnly = false, completedGoalsCoun
   );
 };
 
+// The view the space shows. The Aspire fan is stored like the other two, but
+// shown only while the Aspire switch is on: with it off, a device left on the
+// fan is on the List, and the stored choice is not rewritten (the switch gates
+// the interface; turning it back on returns to the fan).
+export const shownGoalsViewMode = (stored, aspireEnabled) => (
+  stored === 'aspire' && !aspireEnabled ? 'list' : stored
+);
+
+// The room a scroll area keeps under the space's floating buttons, from how
+// many are stacked: each is 56px, 8px apart, 16px off the bottom, and a
+// little air above. The fan has two (Aspire and "+"); a constant sized for
+// one left its last line under the second.
+export const goalsFabClearance = (count) => 16 + count * 56 + Math.max(0, count - 1) * 8 + 12;
+
 // `compact` drops the icons (the words stay): the phone's area row.
 export const ViewToggle = ({ className = '', compact = false }) => {
   const { darkMode, textSecondary, borderClass } = useDayPlannerCtx();
-  const { goalsViewMode, setGoalsViewMode } = useFeaturesCtx();
+  const { goalsViewMode: storedViewMode, setGoalsViewMode, aspireEnabled = false } = useFeaturesCtx();
+  const goalsViewMode = shownGoalsViewMode(storedViewMode, aspireEnabled);
   const { t } = useTranslation();
   return (
-    <div role="group" aria-label={t('goals.list')} className={`shrink-0 flex rounded-lg border ${borderClass} overflow-hidden ${className}`}>
+    <div role="group" aria-label={t('goals.list')} data-goals-view-toggle className={`shrink-0 flex rounded-lg border ${borderClass} overflow-hidden ${className}`}>
       {[
         { key: 'list', label: t('goals.list'), Icon: LayoutDashboard },
         { key: 'timeline', label: t('goals.roadmap'), Icon: LineChart },
+        // The fan (#1686): offered only behind the Aspire switch.
+        ...(aspireEnabled ? [{ key: 'aspire', label: t('aspire.title'), Icon: Compass }] : []),
       ].map(({ key, label, Icon }) => (
         <button
           key={key}
           type="button"
+          data-goals-view={key}
           aria-pressed={goalsViewMode === key}
           onClick={() => setGoalsViewMode(key)}
           className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
@@ -2832,7 +2879,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
   } = useDayPlannerCtx();
   const {
     goals, projects, setProjects,
-    areas = [], goalsAreaFilter, setGoalsAreaFilter, goalsViewMode,
+    areas = [], goalsAreaFilter, setGoalsAreaFilter, goalsViewMode: storedGoalsViewMode, setGoalsViewMode,
     showCompletedGoals, setShowCompletedGoals,
     goalsDashboardFocusId, setGoalsDashboardFocusId,
     goalsDashboardFocusProjectId, setGoalsDashboardFocusProjectId,
@@ -2842,10 +2889,15 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
     plannerProjectId, setPlannerProjectId,
     isVisibleForUser,
     aspireEnabled = false,
+    wishes = [],
   } = useFeaturesCtx();
   // Workspace creation (companion §4.3, rulings D and E): the plugin creates and links the note.
   const { createProjectNote, linkProjectNote } = useSyncCtx();
   const { t } = useTranslation();
+
+  const goalsViewMode = shownGoalsViewMode(storedGoalsViewMode, aspireEnabled);
+  // The fan's thread in focus: { kind: 'wish' | 'goal', id }, or none.
+  const [fanFocus, setFanFocus] = useState(null);
 
   const [goalForm, setGoalForm] = useState(null);
   const [projectForm, setProjectForm] = useState(null);
@@ -2854,6 +2906,14 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
   const [showManageAreas, setShowManageAreas] = useState(false);
   const [selectedRoadmapGoalId, setSelectedRoadmapGoalId] = useState(null); // roadmap detail panel
   const [roadmapPeriod, setRoadmapPeriod] = useState(DEFAULT_PERIOD); // Range: the toolbar's on desktop
+  // The Roadmap's groups: this device's choice, kept. By wish only with
+  // Aspire on; the stored choice stays for when it is on again.
+  const [storedRoadmapGroup, setStoredRoadmapGroup] = useState(readRoadmapGroup);
+  const roadmapGroup = shownRoadmapGroup(storedRoadmapGroup, aspireEnabled);
+  const chooseRoadmapGroup = (key) => {
+    setStoredRoadmapGroup(key);
+    try { localStorage.setItem(ROADMAP_GROUP_KEY, key); } catch { /* kept for the session */ }
+  };
   // Desktop space: which sidebar tab is up, which goal is selected, and the
   // project a "Move to…" picker is open for.
   const [sidebarTab, setSidebarTab] = useState(initialSidebarTab);
@@ -3013,6 +3073,8 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
     // In Roadmap the sidebar does not switch the view; it opens that goal's
     // detail panel under the chart instead.
     if (goalsViewMode === 'timeline') setSelectedRoadmapGoalId(id);
+    // In the fan it lights that goal's thread.
+    if (goalsViewMode === 'aspire') setFanFocus({ kind: 'goal', id });
   };
 
   // The goal the Goals tab's "+" offers to add a project to: the one on
@@ -3022,6 +3084,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
   // adds a goal directly, as it always did, with no menu in the way.
   const fabGoal = sidebarTab !== 'goals' ? null
     : goalsViewMode === 'timeline' ? selectedRoadmapGoal
+    : goalsViewMode === 'aspire' ? null
       : embedded ? (sortedGoals.find(g => g.id === mobilePageGoalId) || sortedGoals[findDefaultActiveIdx(sortedGoals)] || null)
         : selectedGoal;
   // A menu naming a goal that is no longer on screen is closed, not retargeted.
@@ -3090,7 +3153,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
   // The handlers close over the current render (tab, lists, selection), so they
   // live in a ref refreshed every render; the registration effect only runs when
   // the space's active state changes and calls through that ref.
-  const { goalsSpaceKeysRef } = useFeaturesCtx();
+  const { goalsSpaceKeysRef, aspireOpenRequestRef } = useFeaturesCtx();
   const keysImplRef = useRef(null);
   keysImplRef.current = {
       // ',' and '.' point at the sidebar, so it has to be on screen (#2407).
@@ -3138,9 +3201,16 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
       focusFilter: () => keysImplRef.current?.focusFilter(),
       moveSelection: (delta) => keysImplRef.current?.moveSelection(delta),
       openSelected: () => keysImplRef.current?.openSelected() ?? false,
+      // 'a': Aspire's notebook, opened and closed
+      toggleNotebook: () => setShowAspire((open) => !open),
     };
+    // 'a' was pressed in the Calendar space: this is the space coming up for it.
+    if (aspireOpenRequestRef?.current) {
+      aspireOpenRequestRef.current = false;
+      setShowAspire(true);
+    }
     return () => { goalsSpaceKeysRef.current = null; };
-  }, [desktop, isActive, goalsSpaceKeysRef]);
+  }, [desktop, isActive, goalsSpaceKeysRef, aspireOpenRequestRef]);
 
   const handleSaveGoal = (fields) => {
     const { trackInLifeGlance, createNote, linkNotePath, applyToProjects, ...goalFields } = fields;
@@ -3256,6 +3326,10 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
   if (!embedded && !desktop) return null;
 
   const onEditGoal = goal => setGoalForm({ editing: goal });
+  // From the notebook: on to the fan (not offered while it is what is behind the notebook).
+  const openFan = () => { setShowAspire(false); setSidebarTab('goals'); setGoalsViewMode('aspire'); };
+  // From the notebook: a new goal that starts on that wish.
+  const addGoalForWish = wishId => { setShowAspire(false); setGoalForm({ editing: null, wishId }); };
   const onEditProject = proj => setProjectForm({ editing: proj, defaultGoalId: null });
   const onNewProject = defaultGoalId => setProjectForm({ editing: null, defaultGoalId: defaultGoalId ?? null });
 
@@ -3270,6 +3344,9 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
         periodKey={roadmapPeriod}
         onPeriodChange={setRoadmapPeriod}
         showRange={!desktop}
+        groupBy={roadmapGroup}
+        onGroupByChange={aspireEnabled ? chooseRoadmapGroup : null}
+        wishes={wishes}
       />
       {selectedRoadmapGoal && (
         <GoalDetailPanel
@@ -3288,12 +3365,30 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
     ? <HiddenCompletedGoals count={hiddenCompletedCount} />
     : roadmap;
 
+  // The Aspire fan (#1686): the filtered goals, as the List and the Roadmap
+  // draw them. Opening a goal goes to the List on that goal, by the same
+  // focus request a ring or a link makes.
+  const fanView = (stacked) => (
+    <AspireFan
+      goals={filteredGoals}
+      projects={activeProjects}
+      todayStr={todayStr}
+      stacked={stacked}
+      focus={fanFocus}
+      onFocus={setFanFocus}
+      onOpenGoal={(goal) => { setGoalsViewMode('list'); setGoalsDashboardFocusId(goal.id); }}
+      onOpenProject={(project) => setPlannerProjectId(project.id)}
+      onOpenNotebook={() => setShowAspire(true)}
+    />
+  );
+
   const formOverlays = (
     <>
       {goalForm && (
         <FormOverlay onClose={() => setGoalForm(null)} mobile={!desktop} cardBg={cardBg}>
           <GoalForm
             initial={goalForm.editing}
+            presetWishId={goalForm.wishId}
             childProjects={goalForm.editing ? projects.filter(p => p.goalId === goalForm.editing.id) : []}
             onSave={handleSaveGoal}
             onCancel={() => setGoalForm(null)}
@@ -3425,6 +3520,13 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
             <div className="flex-1 overflow-y-auto px-3 pb-24">
               {roadmapView}
             </div>
+          ) : goalsTab && goalsViewMode === 'aspire' ? (
+            <>
+              <MottoStrip onOpenNotebook={() => setShowAspire(true)} insetClass="px-4" className={`border-b mb-2 ${borderClass}`} />
+              <div className="flex-1 min-h-0 overflow-y-auto px-3" style={{ paddingBottom: goalsFabClearance(2) }} data-fan-scroll>
+                {fanView(true)}
+              </div>
+            </>
           ) : (
             <MobileDashboard
               tab={sidebarTab}
@@ -3459,7 +3561,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
           <ArchivedSection archivedGoals={archivedGoals} archivedProjects={archivedProjects} onReviewProject={setReviewProjectId} stacked />
         </div>
         {formOverlays}
-        {showAspire && <AspireModal onClose={() => setShowAspire(false)} />}
+        {showAspire && <AspireModal onClose={() => setShowAspire(false)} onAddGoal={addGoalForWish} onOpenFan={goalsTab && goalsViewMode === 'aspire' ? undefined : openFan} />}
       </>
     );
   }
@@ -3524,7 +3626,13 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
           {/* Right side: the Roadmap's Range, or the card size where there
               are cards to size (List and Projects). */}
           {goalsTab && goalsViewMode === 'timeline'
-            ? <GoalRangeToggle value={roadmapPeriod} onChange={setRoadmapPeriod} />
+            ? (
+              <div className="flex items-center gap-4">
+                {aspireEnabled && <GoalGroupToggle value={roadmapGroup} onChange={chooseRoadmapGroup} />}
+                <GoalRangeToggle value={roadmapPeriod} onChange={setRoadmapPeriod} />
+              </div>
+            )
+            : goalsTab && goalsViewMode === 'aspire' ? null
             : <CardSizeToggle />}
         </div>
 
@@ -3541,6 +3649,10 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
             className={`border-b ${borderClass}`}
           />
         )}
+        {/* Aspire view: the notebook's mottos, in the same place. */}
+        {goalsTab && goalsViewMode === 'aspire' && (
+          <MottoStrip onOpenNotebook={() => setShowAspire(true)} className={`border-b ${borderClass}`} />
+        )}
 
         {/* The main area scrolls on its own; the sidebar, header and the
             Archived footer stay put. The FAB column floats over the scroll
@@ -3552,6 +3664,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
           <div className="p-6 pb-28">
             {goalsTab ? (
               goalsViewMode === 'timeline' ? roadmapView
+              : goalsViewMode === 'aspire' ? fanView(false)
               : selectedGoal ? (
                 <GoalListView
                   goal={selectedGoal}
@@ -3609,7 +3722,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
 
       {formOverlays}
 
-      {showAspire && <AspireModal onClose={() => setShowAspire(false)} />}
+      {showAspire && <AspireModal onClose={() => setShowAspire(false)} onAddGoal={addGoalForWish} onOpenFan={goalsTab && goalsViewMode === 'aspire' ? undefined : openFan} />}
 
       {/* "Move to…" picker (desktop presentation of the phone's bottom sheet) */}
       {moveToProject && (

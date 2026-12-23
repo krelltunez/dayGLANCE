@@ -116,6 +116,36 @@ export function mergeDayWindowMaps(local: DayWindowMap | null | undefined, remot
 export function dayWindowMapsEqual(a: DayWindowMap | null | undefined, b: DayWindowMap | null | undefined): boolean;
 export function resolveDayWindow(map: DayWindowMap | null | undefined, dateStr: string): { start: string | null; stop: string | null } | null;
 
+// ── wishes.js ────────────────────────────────────────────────────────────────
+
+export type WishKind = 'wish' | 'motto';
+export interface WishRow {
+  id: string; kind: WishKind; text: string; order: number;
+  createdAt: string; updatedAt: string; owner?: string; deleted?: true;
+}
+export type WishMap = Record<string, WishRow>;
+export const WISHES_STORAGE_KEY: string;
+export const WISH_KINDS: readonly WishKind[];
+export const WISH_TEXT_MAX: number;
+export function normalizeWish(raw: unknown, id: string): WishRow | null;
+export function normalizeWishes(raw: unknown): WishMap;
+export function wishesEqual(a: WishMap | null | undefined, b: WishMap | null | undefined): boolean;
+export function mergeWishes(local: unknown, remote: unknown): WishMap;
+export function listWishes(map: unknown, kind: WishKind, scopeId?: string | null): WishRow[];
+export function addWish(
+  map: WishMap | null | undefined,
+  row: { id: string; kind: WishKind; text: string; owner?: string | null; at?: string },
+): WishMap;
+export function editWish(map: WishMap | null | undefined, id: string, text: string, at?: string): WishMap;
+export function removeWish(map: WishMap | null | undefined, id: string, at?: string): WishMap;
+/** The undo of a removal: a removed row put back as it was, with a new stamp. */
+export function restoreWish(map: WishMap | null | undefined, row: WishRow | null | undefined, at?: string): WishMap;
+/** One row moved to an index among the rows of its kind that `scopeId` sees. */
+export function moveWish(
+  map: WishMap | null | undefined, id: string, toIndex: number,
+  options?: { scopeId?: string | null; at?: string },
+): WishMap;
+
 // ── skippedEvents.js ─────────────────────────────────────────────────────────
 
 export interface SkippedEventEntry { skipped: boolean; at: string }

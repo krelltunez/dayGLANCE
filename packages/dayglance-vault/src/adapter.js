@@ -41,6 +41,7 @@ import { carriedCompletedAt } from './completedAt.js';
 import { carriedObsidianTitle } from './obsidianTitle.js';
 import { TOMBSTONE_BUNDLE_KEYS, tombstoneCutoff, pruneCompletedTaskUids } from './tombstoneRetention.js';
 import { mergeSkippedEvents } from './skippedEvents.js';
+import { mergeWishes } from './wishes.js';
 import { mergeRetiredTaskIds } from './retiredTaskIds.js';
 import { mergeDayWindowMaps } from './dayWindowSync.js';
 import { pickJoboRecord } from './jobo.js';
@@ -694,6 +695,12 @@ function mergeBundle(data, key, value, extra) {
       // (./skippedEvents.js). An un-skip is an entry, not a deletion, so it
       // travels like a skip.
       data.skippedEvents = mergeSkippedEvents(data.skippedEvents || {}, value || {});
+      return;
+    case 'wishes':
+      // Aspire's notebook (#1686), {id → row}: per-row newer updatedAt, a
+      // removal on a tie. Same shared merge as the file tier (./wishes.js). A
+      // removed row is a tombstone row, so it travels like an edit.
+      data.wishes = mergeWishes(data.wishes || {}, value || {});
       return;
     case 'bucketConfig': {
       // Whole-object LWW by the config's embedded updatedAt (stamped on every

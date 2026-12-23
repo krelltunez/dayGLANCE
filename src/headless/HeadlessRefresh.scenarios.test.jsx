@@ -327,6 +327,40 @@ describe('HeadlessRefresh', () => {
     root.unmount();
   });
 
+  it("pushes Aspire's notebook from storage and applies a pulled merge to storage (#1686)", async () => {
+    seedStorage(ls);
+    const at = '2026-12-14T10:00:00.000Z';
+    const later = '2026-12-14T11:00:00.000Z';
+    const wish = (id, text, updatedAt = at, extra = {}) => ({ id, kind: 'wish', text, order: 1, createdAt: at, updatedAt, ...extra });
+    const local = { a: wish('a', 'Become a published author'), b: wish('b', 'Hike with my kids at 60') };
+    ls.setItem('day-planner-wishes', JSON.stringify(local));
+    // The other device removed one wish later, and wrote a third.
+    const remote = {
+      b: wish('b', '', later, { deleted: true }),
+      c: wish('c', 'A home that is paid off', later),
+    };
+    const { bridge, calls } = fakeBridge();
+    globalThis.window.DayGlanceNative = bridge;
+    const seen = [];
+    const factory = vi.fn((callbacks) => ({
+      sync: async () => {
+        const payload = await callbacks.buildPayload();
+        seen.push(payload.data);
+        const { data } = mergeSyncData(payload.data, { ...payload.data, wishes: remote }, 0);
+        await callbacks.applyPayload(data, { allowEmpty: true });
+      },
+      getLastSynced: () => '2026-10-19T10:00:00.000Z',
+    }));
+    const root = await mount({ bridge: () => bridge, createFileEngine: factory, createVaultEngine: () => null, now: () => new Date('2026-10-19T12:00:00') });
+    await until(() => calls.headlessDone.length > 0);
+
+    // The slice is read as the app reads it: pushed as stored, not as {}.
+    expect(seen[0].wishes).toEqual(local);
+    expect(JSON.parse(ls.getItem('day-planner-wishes'))).toEqual({ a: local.a, b: remote.b, c: remote.c });
+    expect(calls.headlessDone[0]).toMatchObject({ outcome: 'ran' });
+    root.unmount();
+  });
+
   it('leaves unreadable frame sets out of the payload rather than pushing []', async () => {
     seedStorage(ls);
     ls.setItem('day-planner-frame-sets', '{not json');

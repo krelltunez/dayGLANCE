@@ -60,6 +60,7 @@ function device(overrides = {}) {
     // day windows or the JOBO ledger.
     dayWindowsRef: { current: null },
     skippedEventsRef: { current: {} },
+    wishesRef: { current: {} },
     joboRecordsRef: { current: undefined },
     applyingRemoteDataRef: { current: false },
     suppressClearPendingRef: { current: false },
@@ -87,6 +88,7 @@ function device(overrides = {}) {
       deps.allTodayRoutines = state.todayRoutines;
       deps.dayWindowsRef = refs.dayWindowsRef;
       deps.skippedEventsRef = refs.skippedEventsRef;
+      deps.wishesRef = refs.wishesRef;
       deps.joboRecordsRef = refs.joboRecordsRef;
       deps.tasksLiveRef = refs.tasksLiveRef;
       deps.unscheduledLiveRef = refs.unscheduledLiveRef;
@@ -94,6 +96,7 @@ function device(overrides = {}) {
       for (const key of SYNC_ENGINE_DATA_DEPS.refs) deps[key] = refs[key];
       deps.applyRemoteDayWindows = vi.fn();
       deps.applyRemoteSkippedEvents = vi.fn();
+      deps.applyRemoteWishes = vi.fn();
       deps.applyRemoteJobo = vi.fn();
       deps.stampTaskTimestamps = (list) => list;
       // The hook holds no React state of its own (the deps object carries every

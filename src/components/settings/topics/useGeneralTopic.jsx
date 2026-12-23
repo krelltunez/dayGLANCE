@@ -12,6 +12,7 @@ import MissedLogHeadingSetting from '../../MissedLogHeadingSetting.jsx';
 import LanguagePicker from '../../LanguagePicker.jsx';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../../context/DayPlannerContext.jsx';
+import { useFeaturesCtx } from '../../../context/FeaturesContext.jsx';
 import { BIN_AUTO_EMPTY_CHOICES } from '../../../utils/recycleBinRetention.js';
 
 export default function useGeneralTopic() {
@@ -24,6 +25,7 @@ export default function useGeneralTopic() {
     setWeatherTempUnit, weatherEnabled, setWeatherEnabled, dailyContentEnabled,
     setDailyContentEnabled, binAutoEmptyDays, setBinAutoEmptyDays,
   } = useDayPlannerCtx();
+  const { aspireEnabled = false } = useFeaturesCtx() || {};
   const [trayHotkey, setTrayHotkey] = useState(() => localStorage.getItem('dg-tray-hotkey') || '');
   const [mainWindowHotkey, setMainWindowHotkey] = useState(() => localStorage.getItem('dg-main-window-hotkey') || '');
 
@@ -394,6 +396,11 @@ export default function useGeneralTopic() {
                 </div>
                 <span className={`text-sm ${textPrimary}`}>{t('settings.showDailyContent')}</span>
               </label>
+              {/* The slot is shared: with Aspire on, the user's mottos show
+                  there whatever this switch says (utils/headerContent.js). */}
+              {aspireEnabled && (
+                <p className={`text-xs ${textSecondary}`} data-daily-content-mottos-hint>{t('settings.dailyContentMottosHint')}</p>
+              )}
             </div>
 
             </>)}

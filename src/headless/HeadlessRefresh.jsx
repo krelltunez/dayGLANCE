@@ -45,6 +45,7 @@ import useDataPersistence from '../hooks/useDataPersistence.js';
 import useSaveOnChange from '../hooks/useSaveOnChange.js';
 import useDayWindows from '../hooks/useDayWindows.js';
 import useSkippedEvents from '../hooks/useSkippedEvents.js';
+import useWishes from '../hooks/useWishes.js';
 import useJoboLedger from '../hooks/useJoboLedger.js';
 import useJoboDetector from '../hooks/useJoboDetector.js';
 import useSyncEngineData from '../hooks/useSyncEngineData.js';
@@ -117,6 +118,8 @@ export default function HeadlessRefresh({
   // Read and merged only: a run marks nothing, but it pushes the slice and
   // applies a pulled one like the app does.
   const { skippedEventsRef, applyRemoteSkippedEvents } = useSkippedEvents();
+  // Aspire's notebook, read and merged only, for the same reason.
+  const { wishesRef, applyRemoteWishes } = useWishes();
   const { joboRecords, joboLoaded, joboError, joboWritable, recordJobo, readJoboWorkingSet, applyRemoteJobo } = useJoboLedger({ store: joboStore });
   const joboRecordsRef = useRef(joboRecords);
   joboRecordsRef.current = joboRecords;
@@ -163,9 +166,9 @@ export default function HeadlessRefresh({
   const { buildSyncPayload, applyEngineData } = useSyncEngineData({
     ...store,
     allTodayRoutines,
-    dayWindowsRef, joboRecordsRef, tasksLiveRef, unscheduledLiveRef, skippedEventsRef,
+    dayWindowsRef, joboRecordsRef, tasksLiveRef, unscheduledLiveRef, skippedEventsRef, wishesRef,
     applyingRemoteDataRef, suppressClearPendingRef, suppressCloudUploadRef, suppressTimestampRef,
-    applyRemoteDayWindows, applyRemoteJobo, applyRemoteSkippedEvents, stampTaskTimestamps,
+    applyRemoteDayWindows, applyRemoteJobo, applyRemoteSkippedEvents, applyRemoteWishes, stampTaskTimestamps,
   });
   // The engines call through this ref so they always run the latest closures
   // (the same shape App gives them, hooks/useSyncEngines.js).
