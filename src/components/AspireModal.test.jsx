@@ -17,9 +17,9 @@ const { default: AspireModal, NOTEBOOK_MIN_LINES } = await import('./AspireModal
 
 const base = { darkMode: false, borderClass: '', textSecondary: '', hoverBg: '', addWish: () => {}, editWish: () => {}, removeWish: () => {} };
 const row = (id, kind, text) => ({ id, kind, text, order: 1, createdAt: '', updatedAt: '' });
-const render = (extra = {}) => {
+const render = (extra = {}, props = {}) => {
   ctx = { ...base, ...extra };
-  return renderToStaticMarkup(<AspireModal onClose={() => {}} />);
+  return renderToStaticMarkup(<AspireModal onClose={() => {}} {...props} />);
 };
 const page = (html, kind) => html.slice(html.indexOf(`data-notebook-page="${kind}"`)).split('</section>')[0];
 const lines = (html) => [...html.matchAll(/data-notebook-line="([^"]+)"/g)].map((m) => m[1]);
@@ -52,6 +52,34 @@ describe('AspireModal notebook', () => {
     expect(html).toContain('aria-label="aspire.wishLabel:1"');
     expect(html).toContain('aria-label="aspire.newWish"');
     expect(html.match(/aria-label="aspire.removeLine"/g)).toHaveLength(1);
+  });
+
+  it('shows how many goals answer a wish, leaving out archived goals, and offers a new one', () => {
+    const html = page(render({
+      wishes: [row('w1', 'wish', 'One'), row('w2', 'wish', 'Two')],
+      mottos: [row('m1', 'motto', 'Motto')],
+      goals: [
+        { id: 'a', wishId: 'w1', status: 'active' },
+        { id: 'b', wishId: 'w1', status: 'completed' },
+        { id: 'c', wishId: 'w1', status: 'archived' },
+      ],
+    }, { onAddGoal: () => {} }), 'wish');
+    expect([...html.matchAll(/data-wish-goal-count="(\d+)"/g)].map((m) => m[1])).toEqual(['2']);
+    expect(html).toContain('aria-label="aspire.linkedGoals"');
+    // One per written wish; the blank line has none.
+    expect(html.match(/data-wish-add-goal/g)).toHaveLength(2);
+  });
+
+  it('counts only the goals this user sees, and gives a motto neither a count nor a goal button', () => {
+    const html = render({
+      wishes: [row('w1', 'wish', 'One')],
+      mottos: [row('m1', 'motto', 'Motto')],
+      goals: [{ id: 'a', wishId: 'w1', status: 'active' }, { id: 'b', wishId: 'w1', status: 'active', hidden: true }],
+      isVisibleForUser: (g) => !g.hidden,
+    }, { onAddGoal: () => {} });
+    expect(page(html, 'wish')).toContain('data-wish-goal-count="1"');
+    expect(page(html, 'motto')).not.toContain('data-wish-goal-count');
+    expect(page(html, 'motto')).not.toContain('data-wish-add-goal');
   });
 
   it('renders before the notebook reaches the context', () => {

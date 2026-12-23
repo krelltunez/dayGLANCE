@@ -1,11 +1,12 @@
 import React, { forwardRef } from 'react';
-import { AlertTriangle, BookOpen, Calendar, CircleCheckBig, Edit2, FileText, FolderOpen, Layers, Link2, Plus } from 'lucide-react';
+import { AlertTriangle, BookOpen, Calendar, CircleCheckBig, Compass, Edit2, FileText, FolderOpen, Layers, Link2, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
 import { useSyncCtx } from '../../context/SyncContext.jsx';
 import { noteLinkOf } from '../../utils/obsidianProjectNotes.js';
 import { calculateGoalProgress } from '../../utils/goalProgress.js';
+import { wishForGoal } from '../../utils/goalWish.js';
 import { hasStalledChild } from '../../utils/stalledBadge.js';
 import GoalProgress from './GoalProgress.jsx';
 import GoalNotes from './GoalNotes.jsx';
@@ -37,7 +38,9 @@ const GoalCard = forwardRef(
       darkMode,
       borderClass, textPrimary, textSecondary, hoverBg,
     } = useDayPlannerCtx();
-    const { updateGoal, isVisibleForUser, areas = [] } = useFeaturesCtx();
+    const { updateGoal, isVisibleForUser, areas = [], aspireEnabled = false, wishes } = useFeaturesCtx();
+    // The wish this goal answers (#1686): its why, kept in sight on the card.
+    const wish = aspireEnabled ? wishForGoal(goal, wishes) : null;
     const { openInObsidian } = useSyncCtx();
     // Goal note (companion §4.3, ruling E): open the linked note, or warn while it is missing.
     const noteLink = noteLinkOf(goal);
@@ -125,6 +128,14 @@ const GoalCard = forwardRef(
               <span className={`text-[11px] font-medium ${textSecondary} truncate`}>
                 {area.name || t('goals.untitledArea')}
               </span>
+            </div>
+          )}
+
+          {/* The goal's wish, whole: it is the reason, and a cut reason is no reason */}
+          {wish && (
+            <div className="flex items-start gap-1.5 min-w-0" data-goal-why={goal.id} aria-label={`${t('goals.wish')}: ${wish.text}`}>
+              <Compass size={12} className={`flex-shrink-0 mt-[3px] ${darkMode ? 'text-amber-300' : 'text-amber-600'}`} aria-hidden="true" />
+              <span className={`font-brand italic text-[13px] leading-snug min-w-0 break-words ${textPrimary}`}>{wish.text}</span>
             </div>
           )}
 

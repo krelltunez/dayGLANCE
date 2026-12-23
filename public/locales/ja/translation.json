@@ -568,7 +568,7 @@
     "enableJoboHint": "計画と実績の比較です。キー6で開く6つ目の表示で、計画に対して実際に行ったことを記録します。",
     "enableJoboHintPhone": "計画と実績の比較です。タイムラインの表示切り替えに加わる表示で、計画に対して実際に行ったことを記録します。",
     "enableAspire": "Aspire",
-    "enableAspireHint": "願いとモットーを書くノートです。「目標とプロジェクト」スペースから開きます。目標との関連付けは今後追加されます。",
+    "enableAspireHint": "願いとモットーを書くノートです。「目標とプロジェクト」スペースから開きます。目標には、そのもとになる願いを設定できます。",
     "inbox": "インボックス",
     "defaultDuration": "タスクの既定の長さ",
     "defaultDurationHint": "長さを指定しない新しいタスクの長さです。インボックスのタスクをタイムラインにドラッグしたときも同じです。このデバイスで有効です。",
@@ -2116,6 +2116,8 @@
     "trackedInLifeGlance": "lifeGLANCEで追跡中",
     "fromLifeGlance": "lifeGLANCEから",
     "area": "領域",
+    "wish": "願い",
+    "noWish": "願いなし",
     "noDefinedArea": "領域なし",
     "allAreas": "すべての領域",
     "manageAreas": "領域の管理",
@@ -2629,7 +2631,9 @@
     "mottoLabel": "モットー {{n}}",
     "newWish": "新しい願い",
     "newMotto": "新しいモットー",
-    "removeLine": "この行を削除"
+    "removeLine": "この行を削除",
+    "linkedGoals": "この願いの目標: {{count}}",
+    "addGoalForWish": "この願いの目標を追加"
   },
   "jobo": {
     "stats": {

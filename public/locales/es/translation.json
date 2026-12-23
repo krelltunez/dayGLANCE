@@ -565,7 +565,7 @@
     "enableJoboHint": "Plan frente a realidad. Una sexta vista, en la tecla 6, que registra lo hecho frente a lo planificado.",
     "enableJoboHintPhone": "Plan frente a realidad. Una vista en el selector de vistas de la línea de tiempo que registra lo hecho frente a lo planificado.",
     "enableAspire": "Aspire",
-    "enableAspireHint": "Un cuaderno para tus deseos y lemas, que se abre desde el espacio Objetivos y proyectos. Los vínculos con los objetivos llegarán más adelante.",
+    "enableAspireHint": "Un cuaderno para tus deseos y lemas, que se abre desde el espacio Objetivos y proyectos. Un objetivo puede indicar el deseo al que responde.",
     "inbox": "Bandeja de entrada",
     "defaultDuration": "Duración predeterminada de las tareas",
     "defaultDurationHint": "Cuánto dura una tarea nueva si no le indicas una duración, incluidas las tareas de la bandeja de entrada que arrastras a la agenda. En este dispositivo.",
@@ -2116,6 +2116,8 @@
     "trackedInLifeGlance": "Seguido en lifeGLANCE",
     "fromLifeGlance": "De lifeGLANCE",
     "area": "Área",
+    "wish": "Deseo",
+    "noWish": "Ningún deseo",
     "noDefinedArea": "Sin área definida",
     "allAreas": "Todas las áreas",
     "manageAreas": "Gestionar áreas",
@@ -2629,7 +2631,9 @@
     "mottoLabel": "Lema {{n}}",
     "newWish": "Nuevo deseo",
     "newMotto": "Nuevo lema",
-    "removeLine": "Quitar esta línea"
+    "removeLine": "Quitar esta línea",
+    "linkedGoals": "Objetivos de este deseo: {{count}}",
+    "addGoalForWish": "Añadir un objetivo para este deseo"
   },
   "jobo": {
     "stats": {

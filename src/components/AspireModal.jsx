@@ -1,9 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Compass, X } from 'lucide-react';
+import { Compass, Plus, Target, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { autoSizeTextarea } from '../utils/autoSizeTextarea.js';
+import { goalCountsByWish } from '../utils/goalWish.js';
 
 /**
  * Aspire's notebook (#1686): wishes on one page, mottos on the other. Behind
@@ -15,18 +16,32 @@ import { autoSizeTextarea } from '../utils/autoSizeTextarea.js';
  * complete, and blank ruled lines are paper rather than an empty state. A
  * line is saved when it is left; emptied, it is removed. The rows and every
  * write are useWishes' (hooks/useWishes.js), the slice's only writer.
+ *
+ * A wish shows how many goals answer it (utils/goalWish.js) and can start a
+ * new one: `onAddGoal(wishId)` closes the notebook on the goal form with that
+ * wish chosen. The wish stays a wish either way; nothing here marks it done.
  */
 
 // The ruled lines a page shows at least, written or not.
 export const NOTEBOOK_MIN_LINES = 8;
 const LINE_PX = 36;
 
+// The room a line keeps for what stands at its right end, so the text never
+// runs under it: a button is 22px, the count up to 40 with two digits. No more than is
+// drawn: on a phone a reserve for controls that are not there wraps a wish.
+const BUTTON_PX = 22;
+const COUNT_PX = 40;
+const actionsWidth = (goals, onRemove) => 4
+  + (onRemove ? BUTTON_PX : 0)
+  + (goals?.onAdd ? BUTTON_PX : 0)
+  + (goals && goals.count > 0 ? COUNT_PX : 0);
+
 /**
  * One ruled line. `value` is the saved text ('' for the blank line a new row
  * is written on); `onCommit` gets the text when the line is left or Enter is
  * pressed, and only when it differs.
  */
-function NotebookLine({ value, onCommit, onRemove, placeholder, label, removeLabel, keepFocus, colors, testId }) {
+function NotebookLine({ value, onCommit, onRemove, placeholder, label, removeLabel, keepFocus, colors, testId, goals = null }) {
   const [draft, setDraft] = useState(value);
   const ref = useRef(null);
   // What an unmount has to save: Escape closes the notebook without a blur.
@@ -66,25 +81,52 @@ function NotebookLine({ value, onCommit, onRemove, placeholder, label, removeLab
           e.preventDefault();
           if (keepFocus) commit(); else e.currentTarget.blur();
         }}
-        className={`font-brand flex-1 min-w-0 resize-none bg-transparent outline-none text-[17px] px-1 pr-8 rounded-sm focus-visible:ring-2 focus-visible:ring-amber-500/60 ${colors.text} ${colors.placeholder}`}
-        style={{ lineHeight: `${LINE_PX}px` }}
+        className={`font-brand flex-1 min-w-0 resize-none bg-transparent outline-none text-[17px] pl-1 rounded-sm focus-visible:ring-2 focus-visible:ring-amber-500/60 ${colors.text} ${colors.placeholder}`}
+        style={{ lineHeight: `${LINE_PX}px`, paddingRight: actionsWidth(goals, onRemove) }}
       />
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={removeLabel}
-          title={removeLabel}
-          className={`absolute right-0 top-1.5 p-1 rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 ${colors.remove}`}
-        >
-          <X size={14} />
-        </button>
+      {(onRemove || goals) && (
+        <div className="absolute right-0 top-1.5 flex items-center gap-0.5" data-notebook-line-actions>
+          {goals && goals.count > 0 && (
+            <span
+              className={`flex items-center gap-1 px-1 text-xs font-medium tabular-nums ${colors.count}`}
+              aria-label={goals.countLabel}
+              title={goals.countLabel}
+              data-wish-goal-count={goals.count}
+            >
+              <Target size={12} aria-hidden="true" />
+              {goals.count}
+            </span>
+          )}
+          {goals?.onAdd && (
+            <button
+              type="button"
+              onClick={goals.onAdd}
+              aria-label={goals.addLabel}
+              title={goals.addLabel}
+              data-wish-add-goal
+              className={`p-1 rounded opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 ${colors.remove}`}
+            >
+              <Plus size={14} />
+            </button>
+          )}
+          {onRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={removeLabel}
+              title={removeLabel}
+              className={`p-1 rounded opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 ${colors.remove}`}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
-function NotebookPage({ kind, title, rows, onAdd, onEdit, onRemove, placeholder, newLabel, lineLabel, removeLabel, colors }) {
+function NotebookPage({ kind, title, rows, onAdd, onEdit, onRemove, placeholder, newLabel, lineLabel, removeLabel, colors, goalsFor }) {
   // Blank ruled lines under the writing, so a short page still reads as paper.
   const spare = Math.max(0, NOTEBOOK_MIN_LINES - rows.length - 1);
   const ruled = {
@@ -103,6 +145,7 @@ function NotebookPage({ kind, title, rows, onAdd, onEdit, onRemove, placeholder,
             removeLabel={removeLabel}
             onCommit={(text) => onEdit(row.id, text)}
             onRemove={() => onRemove(row.id)}
+            goals={goalsFor ? goalsFor(row) : null}
             colors={colors}
           />
         ))}
@@ -121,13 +164,21 @@ function NotebookPage({ kind, title, rows, onAdd, onEdit, onRemove, placeholder,
   );
 }
 
-export default function AspireModal({ onClose }) {
+export default function AspireModal({ onClose, onAddGoal }) {
   const { darkMode, borderClass, textSecondary, hoverBg } = useDayPlannerCtx();
-  const { wishes = [], mottos = [], addWish, editWish, removeWish } = useFeaturesCtx();
+  const { wishes = [], mottos = [], addWish, editWish, removeWish, goals = [], isVisibleForUser } = useFeaturesCtx();
   const { t } = useTranslation();
   const colors = darkMode
-    ? { paper: 'bg-stone-900', text: 'text-stone-100', placeholder: 'placeholder:text-stone-400', rule: 'rgba(214, 211, 209, 0.16)', remove: 'text-stone-300 hover:bg-stone-700', fold: 'border-stone-700' }
-    : { paper: 'bg-[#fffdf7]', text: 'text-stone-900', placeholder: 'placeholder:text-stone-500', rule: '#e9e3d2', remove: 'text-stone-600 hover:bg-stone-200', fold: 'border-[#e9e3d2]' };
+    ? { paper: 'bg-stone-900', text: 'text-stone-100', placeholder: 'placeholder:text-stone-400', rule: 'rgba(214, 211, 209, 0.16)', remove: 'text-stone-300 hover:bg-stone-700', count: 'text-stone-300', fold: 'border-stone-700' }
+    : { paper: 'bg-[#fffdf7]', text: 'text-stone-900', placeholder: 'placeholder:text-stone-500', rule: '#e9e3d2', remove: 'text-stone-600 hover:bg-stone-200', count: 'text-stone-600', fold: 'border-[#e9e3d2]' };
+  // The goals this user sees that answer each wish.
+  const goalCounts = goalCountsByWish(isVisibleForUser ? goals.filter(isVisibleForUser) : goals);
+  const goalsFor = (row) => ({
+    count: goalCounts[row.id] || 0,
+    countLabel: t('aspire.linkedGoals', { count: goalCounts[row.id] || 0 }),
+    onAdd: onAddGoal ? () => onAddGoal(row.id) : null,
+    addLabel: t('aspire.addGoalForWish'),
+  });
   const page = { onAdd: addWish, onEdit: editWish, onRemove: removeWish, removeLabel: t('aspire.removeLine'), colors };
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={onClose} data-aspire-modal>
@@ -156,6 +207,7 @@ export default function AspireModal({ onClose }) {
             kind="wish"
             title={t('aspire.wishes')}
             rows={wishes}
+            goalsFor={goalsFor}
             placeholder={t('aspire.wishPlaceholder')}
             newLabel={t('aspire.newWish')}
             lineLabel={(n) => t('aspire.wishLabel', { n })}

@@ -125,3 +125,71 @@ test('the page headings fit in every language, on a phone', async ({ browser }) 
     await context.close();
   }
 });
+
+// Step two (#1686): a goal's wish. The wish stands whole on the goal's card
+// as its why, inside the card, and a wish line's count and buttons stand
+// clear of its text. The notebook's "+" opens the goal form on that wish.
+function seedLinkedGoal() {
+  const goals = JSON.parse(localStorage.getItem('day-planner-goals') || '[]');
+  goals[0].wishId = 'w2';
+  localStorage.setItem('day-planner-goals', JSON.stringify(goals));
+  localStorage.setItem('lr-linked-goal', goals[0].id);
+}
+
+for (const screen of ['phone375', 'desktop1600']) {
+  test(`a goal shows its wish whole, inside its card, ${screen}`, async ({ browser }) => {
+    const viewport = VIEWPORTS[screen];
+    const { context, page } = await openApp(browser, { viewport, now: NOW, storage: STORAGE, after: seedLinkedGoal });
+    if (viewport.layout === 'phone') await page.locator('[data-mobile-tab="goals"]').click();
+    else await page.locator('[data-space-switcher] button').nth(1).click();
+    const goalId = await page.evaluate(() => localStorage.getItem('lr-linked-goal'));
+    const row = page.locator(`[data-goal-row="${goalId}"]`);
+    if (await row.count()) await row.first().click();
+    const why = page.locator(`[data-goal-why="${goalId}"]`).first();
+    await why.scrollIntoViewIfNeeded();
+    await settle(page);
+    const m = await why.evaluate((el) => {
+      const text = el.querySelector('span');
+      const box = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+      // The card: the nearest ancestor that clips or rounds, up from the line.
+      let card = el.parentElement;
+      while (card.parentElement && getComputedStyle(card).borderTopLeftRadius === '0px' && getComputedStyle(card).overflow === 'visible') card = card.parentElement;
+      return { why: box(el), text: box(text), card: box(card), cut: text.scrollWidth - text.clientWidth, shown: text.textContent, vw: window.innerWidth };
+    });
+    expect(m.shown).toBe(LONG);
+    expect(m.cut, 'the wish is cut off').toBeLessThanOrEqual(1);
+    expect(m.text.left).toBeGreaterThanOrEqual(m.card.left);
+    expect(m.text.right).toBeLessThanOrEqual(m.card.right + 1);
+    expect(m.text.right).toBeLessThanOrEqual(m.vw);
+    expect(m.text.bottom).toBeLessThanOrEqual(m.card.bottom + 1);
+    await context.close();
+  });
+}
+
+test("a wish line's count and buttons stand clear of its text, and + opens the goal form on that wish", async ({ browser }) => {
+  const goals = [{ id: 'lg1', title: 'Walk the Dolomites', status: 'active', color: 'bg-blue-500', wishId: 'w2', createdAt: AT, updatedAt: AT }];
+  const { context, page } = await openNotebook(browser, 'desktop1600', 'en', { ...STORAGE, 'day-planner-goals': JSON.stringify(goals) });
+  const line = page.locator('[data-notebook-line="w2"]');
+  await line.hover();
+  const m = await line.evaluate((el) => {
+    const ta = el.querySelector('textarea');
+    const style = getComputedStyle(ta);
+    const textRight = ta.getBoundingClientRect().right - parseFloat(style.paddingRight);
+    const actions = el.querySelector('[data-notebook-line-actions]').getBoundingClientRect();
+    return { textRight, actionsLeft: actions.left, actionsRight: actions.right, lineRight: el.getBoundingClientRect().right, count: el.querySelector('[data-wish-goal-count]')?.dataset.wishGoalCount };
+  });
+  expect(m.count).toBe('1');
+  expect(m.actionsLeft, 'the count and buttons stand on the text').toBeGreaterThanOrEqual(m.textRight - 1);
+  expect(m.actionsRight).toBeLessThanOrEqual(m.lineRight + 1);
+
+  await line.locator('[data-wish-add-goal]').click();
+  await expect(page.locator('[data-aspire-modal]')).toHaveCount(0);
+  const select = page.locator('#goal-form-wish');
+  await expect(select).toHaveValue('w2');
+  const title = page.locator('form').filter({ has: select }).locator('input').first();
+  await title.fill('Run a 10K');
+  await title.press('Enter');
+  // The new goal carries the wish, and its card says why.
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('day-planner-goals')).find((g) => g.title === 'Run a 10K')?.wishId)).toBe('w2');
+  await context.close();
+});

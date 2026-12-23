@@ -70,6 +70,7 @@ import { groupArchivedProjects, restoredStatus } from '../../utils/archiveCascad
 import { hyperGlanceRuns, isOnHold, pausedLast } from '../../utils/projectStatus.js';
 import { goalsForView, goalRevealFilters } from '../../utils/goalFilters.js';
 import AspireModal from '../AspireModal.jsx';
+import { wishForGoal, wishFieldForSave } from '../../utils/goalWish.js';
 import GoalsAddMenu from './GoalsAddMenu.jsx';
 import UserAssignmentPicker from '../UserAssignmentPicker.jsx';
 import { emitGoalCreate } from '../../intents/emitGoalCreate.js';
@@ -139,13 +140,18 @@ function findDefaultActiveIdx(sortedGoals) {
 
 // ─── Goal form (create / edit) ────────────────────────────────────────────────
 
-export const GoalForm = ({ initial, childProjects = [], onSave, onCancel, onDelete, mobile, showLifeGlanceCheckbox = false }) => {
+export const GoalForm = ({ initial, presetWishId = '', childProjects = [], onSave, onCancel, onDelete, mobile, showLifeGlanceCheckbox = false }) => {
   const { darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg, isMobile } =
     useDayPlannerCtx();
-  const { multiUserEnabled, users, areas = [], goals: allGoals = [], projects: allProjects = [] } = useFeaturesCtx();
+  const { multiUserEnabled, users, areas = [], goals: allGoals = [], projects: allProjects = [], aspireEnabled = false, wishes = [] } = useFeaturesCtx();
   const { t } = useTranslation();
 
   const [title, setTitle] = useState(initial?.title || '');
+  // The wish this goal answers (#1686, utils/goalWish.js). A new goal made
+  // from the notebook starts on that wish. Only a choice the user makes here
+  // is saved: a link to a wish this user cannot see is left as it is.
+  const [wishId, setWishId] = useState(() => (wishForGoal(initial ?? { wishId: presetWishId }, wishes)?.id ?? ''));
+  const [wishTouched, setWishTouched] = useState(false);
   // The New task defaults this goal holds for its NEW projects (#2336), as
   // typed (utils/projectTaskDefaults.js, seedTaskDefaults).
   const [taskDefaults, setTaskDefaults] = useState(() => taskDefaultsForm(initial));
@@ -195,7 +201,7 @@ export const GoalForm = ({ initial, childProjects = [], onSave, onCancel, onDele
     const fromTitle = noteLinkFromTitle(title);
     const savedTitle = fromTitle ? fromTitle.title : title.trim();
     const linkNotePath = fromTitle?.path;
-    onSave({ title: savedTitle, ...(initial ? {} : { description: description.trim() }), areaId: areaId || undefined, startDate: startDate || undefined, targetDate: targetDate || undefined, color, status, assignedUserSyncIds, hideStalled, taskDefaults: taskDefaultsFromForm(taskDefaults), applyToProjects, trackInLifeGlance: showLifeGlanceCheckbox && !alreadyShared && trackInLifeGlance, createNote: !initial && createNote && !linkNotePath, linkNotePath });
+    onSave({ title: savedTitle, ...(initial ? {} : { description: description.trim() }), areaId: areaId || undefined, startDate: startDate || undefined, targetDate: targetDate || undefined, color, status, assignedUserSyncIds, hideStalled, taskDefaults: taskDefaultsFromForm(taskDefaults), applyToProjects, trackInLifeGlance: showLifeGlanceCheckbox && !alreadyShared && trackInLifeGlance, createNote: !initial && createNote && !linkNotePath, linkNotePath, ...wishFieldForSave({ touched: wishTouched, wishId, isNew: !initial }) });
   };
   const applyCount = initial ? applyTargets({ scope: 'goal', id: initial.id, goals: allGoals, projects: allProjects }).length : 0;
 
@@ -264,6 +270,26 @@ export const GoalForm = ({ initial, childProjects = [], onSave, onCancel, onDele
           ))}
         </select>
       </div>
+
+      {/* Wish (Aspire): why this goal is wanted. Offered once there is a wish to choose. */}
+      {aspireEnabled && wishes.length > 0 && (
+        <div className="flex flex-col gap-1" data-goal-wish-field>
+          <label htmlFor="goal-form-wish" className={`text-xs font-medium ${textSecondary}`}>{t('goals.wish')}</label>
+          <select
+            id="goal-form-wish"
+            value={wishId}
+            onChange={e => { setWishId(e.target.value); setWishTouched(true); }}
+            className={`px-3 py-2 text-sm rounded-lg border ${borderClass} focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+              darkMode ? 'bg-gray-700 text-gray-100' : 'bg-white text-stone-900'
+            }`}
+          >
+            <option value="">{t('goals.noWish')}</option>
+            {wishes.map(w => (
+              <option key={w.id} value={w.id}>{w.text}</option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {/* Start / Target dates — one row */}
       <div className="grid grid-cols-2 gap-3">
@@ -3256,6 +3282,8 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
   if (!embedded && !desktop) return null;
 
   const onEditGoal = goal => setGoalForm({ editing: goal });
+  // From the notebook: a new goal that starts on that wish.
+  const addGoalForWish = wishId => { setShowAspire(false); setGoalForm({ editing: null, wishId }); };
   const onEditProject = proj => setProjectForm({ editing: proj, defaultGoalId: null });
   const onNewProject = defaultGoalId => setProjectForm({ editing: null, defaultGoalId: defaultGoalId ?? null });
 
@@ -3294,6 +3322,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
         <FormOverlay onClose={() => setGoalForm(null)} mobile={!desktop} cardBg={cardBg}>
           <GoalForm
             initial={goalForm.editing}
+            presetWishId={goalForm.wishId}
             childProjects={goalForm.editing ? projects.filter(p => p.goalId === goalForm.editing.id) : []}
             onSave={handleSaveGoal}
             onCancel={() => setGoalForm(null)}
@@ -3459,7 +3488,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
           <ArchivedSection archivedGoals={archivedGoals} archivedProjects={archivedProjects} onReviewProject={setReviewProjectId} stacked />
         </div>
         {formOverlays}
-        {showAspire && <AspireModal onClose={() => setShowAspire(false)} />}
+        {showAspire && <AspireModal onClose={() => setShowAspire(false)} onAddGoal={addGoalForWish} />}
       </>
     );
   }
@@ -3609,7 +3638,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
 
       {formOverlays}
 
-      {showAspire && <AspireModal onClose={() => setShowAspire(false)} />}
+      {showAspire && <AspireModal onClose={() => setShowAspire(false)} onAddGoal={addGoalForWish} />}
 
       {/* "Move to…" picker (desktop presentation of the phone's bottom sheet) */}
       {moveToProject && (

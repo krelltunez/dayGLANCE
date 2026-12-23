@@ -499,6 +499,17 @@ behind the Experimental switch. The rules:
 - The dialog reads the theme from the planner context and the notebook from
   the features context. `test/layout/aspireNotebook.layout.js` opens the real
   app, which is what caught the two being confused.
+- **A goal names its wish with `goal.wishId`** (`src/utils/goalWish.js`),
+  on the goal row, which both tiers carry whole on its `updatedAt`. The wish
+  gains nothing. The goal form saves the field only when the user changed
+  the choice (`wishFieldForSave`): a link to a wish this user cannot see,
+  another member's or one not yet pulled, is not cleared by an unrelated
+  edit. A link that resolves to nothing shows no why and is left alone.
+- **The why is drawn whole.** The goal card shows the wish under the area,
+  never truncated, and the notebook shows a wish's count of goals and a "+"
+  that opens the goal form on that wish. A line reserves room only for the
+  controls it draws (`actionsWidth`): a fixed reserve wrapped a short wish
+  on a phone.
 
 # Repeating projects
 
