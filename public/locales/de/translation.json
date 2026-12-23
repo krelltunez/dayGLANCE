@@ -1391,6 +1391,8 @@
     "elapsedDuration": "Verstrichene Zeit: {{duration}}",
     "endSession": "Sitzung beenden",
     "exitAndReturn": "Verlassen — ich komme später wieder",
+    "leaveForCalendar": "Pausieren und zum Kalender",
+    "returnToFocus": "Zurück zum Fokus",
     "longBreakEveryFourCycles": "Nach jeweils 4 Zyklen ersetzt eine lange Pause die normale Pause.",
     "noProjectTasks": "Keine Aufgaben — fügen Sie sie im Ziele-Dashboard hinzu.",
     "pause": "Pausieren",

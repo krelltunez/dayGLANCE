@@ -38,6 +38,11 @@ completion is stamped on its own clock too, so it closes its session the same
 way. Existing manual records are not removed or rewritten;
 overlapping intervals still count only once in the day-time union.
 
+Leaving a session for the calendar (#2629) is a pause: the phase stays open and
+unsettled, and coming back opens a new segment. Tasks that joined the block
+meanwhile can be chosen for the phase under way; those captured before keep
+their context. A completed task taken up again records its work like any other.
+
 ## Minute precision
 
 Do retains its existing civil `HH:mm` coordinates. Capture uses event instants

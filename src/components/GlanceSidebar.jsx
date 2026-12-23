@@ -1157,7 +1157,7 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
               <span className="whitespace-nowrap">{timeLabel}{relativeLabel ? ',' : ''}</span>{relativeLabel ? <span className={relativeState === 'overdue' ? 'text-orange-500 font-medium' : relativeState === 'inProgress' ? 'text-blue-500 font-medium' : ''}>{relativeLabel}</span> : ''}
               {relativeState === 'inProgress' && focusModeAvailable && (
                 <button
-                  onClick={(e) => { e.stopPropagation(); isTray ? openMainAt({ action: 'focus-mode' }) : enterFocusMode(); }}
+                  onClick={(e) => { e.stopPropagation(); isTray ? openMainAt({ action: 'focus-mode', taskId: task.id }) : enterFocusMode(task.id); }}
                   className="ml-1 p-1.5 rounded text-purple-500 ${isDesktop ? 'hover:text-purple-400 hover:bg-purple-500/20' : 'active:text-purple-400 active:bg-purple-500/20'} transition-colors"
                   title={t('shortcuts.focusMode')}
                 >

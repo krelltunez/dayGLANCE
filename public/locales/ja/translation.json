@@ -1391,6 +1391,8 @@
     "elapsedDuration": "{{duration}}経過",
     "endSession": "セッションを終了",
     "exitAndReturn": "終了して、あとで戻る",
+    "leaveForCalendar": "一時停止してカレンダーへ",
+    "returnToFocus": "集中に戻る",
     "longBreakEveryFourCycles": "4サイクルごとに、休憩が長い休憩に変わります。",
     "noProjectTasks": "タスクがありません。目標ダッシュボードで追加してください。",
     "pause": "一時停止",
