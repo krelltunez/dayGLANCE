@@ -2816,6 +2816,8 @@
       "week": "週",
       "month": "月",
       "allTime": "全部時間",
+      "previousPeriod": "上一時段",
+      "nextPeriod": "下一時段",
       "overview": "總覽",
       "comparison": "計畫與實際對照",
       "execution": "執行",

@@ -462,7 +462,7 @@ export default function MobileJoboView({ stickyHeaderRef, gutterW = HOUR_GUTTER_
         </JoboSheet>
       )}
       {sheet === 'statistics' && (
-        <StatisticsPanel sheet key={date} anchorDate={date} weekDates={statistics.weekDates} evidenceDates={statistics.evidenceDates}
+        <StatisticsPanel sheet key={date} anchorDate={date} week={statistics.week} evidenceDates={statistics.evidenceDates}
           buildReports={statistics.buildReports} loaded={statistics.loaded} error={statistics.error} onClose={closeSheet}
           cardBg={ctx.cardBg} textPrimary={ctx.textPrimary} textSecondary={ctx.textSecondary}
           borderClass={ctx.borderClass} darkMode={ctx.darkMode} />

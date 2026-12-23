@@ -10,6 +10,14 @@ date header and does not add task actions, reflection storage or tag grouping.
   and Not started rules.
 - Week uses the existing week strip's strict or rolling mode and configured
   first weekday. Month uses the selected calendar month.
+- The panel steps between periods itself: an earlier and a later arrow beside
+  the period it names, by the tab's own period (a day, a week, a month; All
+  time has none). The step moves the panel's own day, not the timeline's, and
+  the panel opens on the viewed day again next time. A week step is the WEEK
+  view's own page (`shiftWeekStripDate`), so one step back from a rolling
+  week is the calendar week just before it. A day stepped to is rebuilt from
+  saved history, as Week and Month are; only the viewed day uses the header's
+  live model.
 - All time ends today. It uses saved task dates, original and captured plan
   dates, occupied execution dates, completion marker dates, and saved recurring
   completions or exceptions. A midnight interval endpoint is not occupied;

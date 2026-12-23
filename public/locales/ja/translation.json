@@ -2822,6 +2822,8 @@
       "week": "週",
       "month": "月",
       "allTime": "全期間",
+      "previousPeriod": "前の期間",
+      "nextPeriod": "次の期間",
       "overview": "概要",
       "comparison": "計画と実績",
       "execution": "実行",
