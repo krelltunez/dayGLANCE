@@ -28,6 +28,7 @@ import {
 } from '@glance-apps/jobo-core';
 import { shiftDateStr } from '@glance-apps/agenda-core';
 import { rowsForDate } from './dayRows.js';
+import { wishesOf, wishOfGoal } from './wishes.js';
 
 /** The longest range one call sums: a year and a day, both ends inside. */
 export const JOBO_MAX_RANGE_DAYS = 367;
@@ -186,6 +187,11 @@ function unionMinutes(intervals) {
  * is a task with no project, `no_task_minutes` a record whose task is gone
  * or that never named one. A project with no goal is listed with
  * `goal_id: null`, and its minutes are in no goal's.
+ *
+ * WITH ASPIRE ON, the same minutes are summed once more, by the wish each
+ * goal answers (#1686): every wish this user holds, one with no time at 0,
+ * and `no_wish_minutes` for goals that answer none. With Aspire off the
+ * answer has neither key: nothing of the notebook is read (wishes.js).
  */
 export function buildJoboTimeSummary(state, params = {}) {
   const records = ledgerOf(state);
@@ -242,6 +248,25 @@ export function buildJoboTimeSummary(state, params = {}) {
   }
   const goals = [...minutesByGoal].map(([goalId, minutes]) => ({ goal_id: goalId, title: goalById.get(goalId).title ?? '', minutes }));
   const onProjects = projects.reduce((sum, p) => sum + p.minutes, 0);
+
+  // By wish, only with Aspire on. wishesOf is [] with it off, and then the
+  // answer says nothing of wishes at all, not a list of none.
+  let byWish = {};
+  if (state.aspireEnabled === true) {
+    const held = wishesOf(state);
+    const minutesByWish = new Map();
+    let noWish = 0;
+    for (const [goalId, minutes] of minutesByGoal) {
+      const wish = wishOfGoal(goalById.get(goalId), state, held);
+      if (wish) minutesByWish.set(wish.wish_id, (minutesByWish.get(wish.wish_id) || 0) + minutes);
+      else noWish += minutes;
+    }
+    // Largest first; the sort is stable, so wishes with equal time (those
+    // with none, above all) keep the order the user ranked them in.
+    const wishes = held.map((w) => ({ wish_id: w.id, text: w.text, minutes: minutesByWish.get(w.id) || 0 }))
+      .sort((a, b) => b.minutes - a.minutes);
+    byWish = { wishes, no_wish_minutes: noWish };
+  }
   return {
     jobo_enabled: true,
     loaded: true,
@@ -250,6 +275,7 @@ export function buildJoboTimeSummary(state, params = {}) {
     total_minutes: onProjects + noProject + noTask,
     projects: projects.sort(byMinutes),
     goals: goals.sort(byMinutes),
+    ...byWish,
     no_project_minutes: noProject,
     no_task_minutes: noTask,
   };

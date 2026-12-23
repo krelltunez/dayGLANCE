@@ -507,6 +507,13 @@ no_project_minutes, no_task_minutes }`:
 - `no_project_minutes`: time on tasks in no project. `no_task_minutes`: records whose task is gone,
   or that never named one. Time that cannot be placed is said, never shared out.
 - `total_minutes` is all of it: the projects, plus the two above.
+- `wishes` and `no_wish_minutes`, **only while Aspire is on**: the goals' minutes summed once more,
+  by the wish each goal answers. `wishes` is `{ wish_id, text, minutes }` for every wish the
+  connected user holds, largest first, one with no time at `0` and in the user's own order.
+  `no_wish_minutes` is the time on goals that answer no wish this user holds. They add nothing to
+  `total_minutes`: `wishes` plus `no_wish_minutes` is the sum of `goals`. A goal's time counts
+  toward its wish whatever the goal's status. With Aspire off the two keys are absent, as nothing
+  of the notebook is read.
 
 Only measured time counts. A completion with no interval has no length, and an estimated interval
 is not a fact, so these are the hours the user **recorded**, not the hours they planned or worked.

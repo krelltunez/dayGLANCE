@@ -443,7 +443,9 @@ bar and tray state (`src/utils/trayFocusState.js`, `mode` says which). The rules
   `null`, never 0. App passes `joboRecords` as it holds it, `undefined`
   until loaded, never defaulted to `[]`. Only measured time is summed;
   time that cannot be placed is said (`no_project_minutes`,
-  `no_task_minutes`), never shared out.
+  `no_task_minutes`), never shared out. With Aspire on the time summary
+  sums the goals' minutes once more by wish (`wishes`, `no_wish_minutes`);
+  with it off the two keys are absent, not empty.
 - **The JOBO view is built from the app's timeline, not beside it.** The Plan
   side is DAY's own `DayViewColumn` over 24 hours, so drag and drop, the hover
   line, click-to-add, the context menu, Frames and the real task cards come

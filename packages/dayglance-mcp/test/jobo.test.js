@@ -219,6 +219,82 @@ describe('buildJoboTimeSummary', () => {
   });
 });
 
+describe('hours per wish (#1686)', () => {
+  const AT = '2026-12-01T00:00:00.000Z';
+  const wish = (id, text, order, extra = {}) => ({ id, kind: 'wish', text, order, createdAt: AT, updatedAt: AT, ...extra });
+  const WISHES = {
+    author: wish('author', 'Become a published author', 1),
+    italian: wish('italian', 'Speak Italian', 2),
+    strong: wish('strong', 'Stay strong into old age', 3),
+    motto: { ...wish('motto', 'Done beats perfect', 1), kind: 'motto' },
+  };
+  const goals = [
+    { id: 'g-book', title: 'Publish my first book', status: 'active', wishId: 'author' },
+    { id: 'g-fit', title: 'Run a 5k', status: 'active' },
+  ];
+  const projects = [PROJECTS[0], { id: 'p-fit', title: 'Couch to 5k', goalId: 'g-fit' }];
+  const withWishes = (data = {}, opts) => state({ wishes: WISHES, aspireEnabled: true, goals, projects, ...data }, opts);
+
+  it('sums the goals\' minutes by the wish each answers, every wish listed, and says what answers none', () => {
+    const out = buildJoboTimeSummary(withWishes(), { from: DAY, to: DAY });
+    expect(out.wishes).toEqual([
+      { wish_id: 'author', text: 'Become a published author', minutes: 90 },
+      // No time: listed at 0, in the user's order. A motto is not a wish.
+      { wish_id: 'italian', text: 'Speak Italian', minutes: 0 },
+      { wish_id: 'strong', text: 'Stay strong into old age', minutes: 0 },
+    ]);
+    // The 5k goal answers no wish: its 30 minutes are said, not shared out.
+    expect(out.no_wish_minutes).toBe(30);
+    // The same minutes, counted again: nothing is added to the total.
+    expect(out.total_minutes).toBe(140);
+    expect(out.wishes.reduce((n, w) => n + w.minutes, 0) + out.no_wish_minutes).toBe(out.goals.reduce((n, g) => n + g.minutes, 0));
+  });
+
+  it('puts the wish with the most time first', () => {
+    const both = goals.map((g) => (g.id === 'g-fit' ? { ...g, wishId: 'strong' } : g));
+    const records = [...RECORDS, timed('more-run', 'run', '17:00', '19:00')];
+    const out = buildJoboTimeSummary(withWishes({ goals: both, joboRecords: records }), { from: DAY, to: DAY });
+    expect(out.wishes.map((w) => [w.wish_id, w.minutes])).toEqual([['strong', 150], ['author', 90], ['italian', 0]]);
+    expect(out.no_wish_minutes).toBe(0);
+  });
+
+  it('with Aspire off, or never said, the answer says nothing of wishes', () => {
+    for (const aspireEnabled of [false, undefined, 'yes']) {
+      const out = buildJoboTimeSummary(withWishes({ aspireEnabled }), { from: DAY, to: DAY });
+      expect(out).not.toHaveProperty('wishes');
+      expect(out).not.toHaveProperty('no_wish_minutes');
+      expect(JSON.stringify(out)).not.toContain('published author');
+      expect(out.goals).toHaveLength(2);
+    }
+  });
+
+  it('a state built by hand: still only `true` turns the sum by wish on', () => {
+    const out = buildJoboTimeSummary({ ...withWishes(), aspireEnabled: 'yes' }, { from: DAY, to: DAY });
+    expect(out.loaded).toBe(true);
+    expect(out).not.toHaveProperty('wishes');
+    expect(out).not.toHaveProperty('no_wish_minutes');
+  });
+
+  it('with JOBO off or the ledger not loaded there are no hours on any wish', () => {
+    expect(buildJoboTimeSummary(withWishes({ joboEnabled: false }), { from: DAY, to: DAY })).toEqual({ jobo_enabled: false, loaded: false });
+    expect(buildJoboTimeSummary(withWishes({ joboRecords: undefined }), { from: DAY, to: DAY })).not.toHaveProperty('wishes');
+  });
+
+  it("a goal that names another member's wish, or one that is gone, answers none here", () => {
+    const wishes = { ...WISHES, author: wish('author', 'Become a published author', 1, { owner: 'you' }) };
+    const out = buildJoboTimeSummary(withWishes({ wishes, multiUserEnabled: true }, { userSyncId: 'me' }), { from: DAY, to: DAY });
+    expect(out.wishes.map((w) => w.wish_id)).toEqual(['italian', 'strong']);
+    expect(out.no_wish_minutes).toBe(120);
+    expect(JSON.stringify(out)).not.toContain('published author');
+  });
+
+  it('an empty notebook is an empty list, with Aspire on', () => {
+    const out = buildJoboTimeSummary(withWishes({ wishes: undefined }), { from: DAY, to: DAY });
+    expect(out.wishes).toEqual([]);
+    expect(out.no_wish_minutes).toBe(120);
+  });
+});
+
 describe('joboRange', () => {
   it('defaults to the last 28 days, today included', () => {
     expect(joboRange({}, DAY)).toEqual({ from: '2026-11-19', to: DAY });
