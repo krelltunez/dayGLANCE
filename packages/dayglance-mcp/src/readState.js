@@ -52,7 +52,10 @@ export function readClock(now, timeZone) {
  *   (every member's), frameSets, goals, projects, areas, dailyNotes, bucketConfig,
  *   users, multiUserEnabled, habits (every member's), habitLogs, habitsEnabled,
  *   wishes (the notebook's map, every member's), aspireEnabled (the device's
- *   Aspire switch, or a host's own setting; not a synced slice)
+ *   Aspire switch, or a host's own setting; not a synced slice),
+ *   joboRecords (the JOBO ledger's rows, or undefined while it has not
+ *   loaded: never [] for a ledger that could not be read), joboEnabled (the
+ *   device's JOBO switch, or a host's own setting)
  * @param {object} opts  what the device (or the host's configuration) supplies:
  * @param {Date|number} opts.now  the current instant
  * @param {string} [opts.timeZone]  the user's IANA zone; omit only where this
@@ -107,6 +110,12 @@ export function buildMcpReadState(data, { now, timeZone, userSyncId, weekStartDa
     // from a host's configuration must not open it.
     wishes: d.wishes,
     aspireEnabled: d.aspireEnabled === true,
+    // JOBO's ledger (#1726), as the payload carries it: every row, tombstones
+    // included, or undefined while it has not loaded. jobo.js reads it with
+    // JOBO's own rules and tells "not loaded" from "nothing recorded"; it is
+    // never defaulted to [] here. Only `true` turns the read on.
+    joboRecords: Array.isArray(d.joboRecords) ? d.joboRecords : undefined,
+    joboEnabled: d.joboEnabled === true,
     isVisibleForUser,
     weekStartDay,
     users: d.users,

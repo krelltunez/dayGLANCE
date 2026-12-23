@@ -563,7 +563,7 @@
     "experimental": "Expérimental",
     "experimentalHint": "Fonctions encore en construction, livrées par étapes. Désactivées par défaut ; rien ne change tant que vous n'en activez pas une.",
     "enableJobo": "Vue JOBO",
-    "enableJoboHint": "Prévu contre réalisé. Une sixième vue, sur la touche 6, qui enregistre ce qui a été fait par rapport à ce qui était prévu.",
+    "enableJoboHint": "Prévu contre réalisé. Une sixième vue, sur la touche 6, qui enregistre ce qui a été fait par rapport à ce qui était prévu. Les applications que vous autorisez à lire dayGLANCE (Intégrations locales) peuvent lire ce que vous avez enregistré tant que cette option est activée.",
     "enableJoboHintPhone": "Prévu contre réalisé. Une vue du sélecteur de vues de la chronologie, qui enregistre ce qui a été fait par rapport au plan.",
     "enableAspire": "Aspire",
     "enableAspireHint": "Un carnet pour vos souhaits et vos devises, ouvert depuis l'espace Objectifs & Projets. Un objectif peut indiquer le souhait auquel il répond, et la vue Aspire réunit souhaits, objectifs et projets. Avec JOBO activé, elle affiche le temps enregistré pour chacun. Sur l'ordinateur, les applications que vous autorisez à lire dayGLANCE (Intégrations locales) peuvent lire vos souhaits et vos devises tant que cette option est activée.",

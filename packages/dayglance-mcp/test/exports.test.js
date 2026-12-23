@@ -54,10 +54,10 @@ describe('package.json', () => {
         if (spec.startsWith('./')) walk(spec.slice(2));
         // The notebook's one listing rule is dayglance-vault's wishes.js, a
         // module with no imports of its own: that file, never the package root.
-        else expect(['@glance-apps/agenda-core', '@glance-apps/mcp-host/dates', '@glance-apps/dayglance-vault/src/wishes.js'], `${f} imports ${spec}`).toContain(spec);
+        else expect(['@glance-apps/agenda-core', '@glance-apps/mcp-host/dates', '@glance-apps/dayglance-vault/src/wishes.js', '@glance-apps/jobo-core'], `${f} imports ${spec}`).toContain(spec);
       }
     };
     walk('model.js');
-    expect([...seen].sort()).toEqual(['blockEnd.js', 'dayRows.js', 'frames.js', 'habits.js', 'model.js', 'noteDescriptions.js', 'planHistory.js', 'readModel.js', 'readState.js', 'repeat.js', 'wireStamp.js', 'wishes.js']);
+    expect([...seen].sort()).toEqual(['blockEnd.js', 'dayRows.js', 'frames.js', 'habits.js', 'jobo.js', 'model.js', 'noteDescriptions.js', 'planHistory.js', 'readModel.js', 'readState.js', 'repeat.js', 'wireStamp.js', 'wishes.js']);
   });
 });

@@ -440,6 +440,82 @@ switch), and then both lists are empty and no goal carries a wish: the switch ga
 not only what the app shows. In multi-user mode the notebook is the connected user's own, plus
 the lines written before the household had members.
 
+### `dayglance_get_jobo_day`
+One day of **JOBO**, dayGLANCE's record of what was done against what was planned. It answers with
+the rules the JOBO view and its Check draw from, so a label or a minute here is the one the user
+sees in the app.
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `date` | string | no | Local calendar date, strict `YYYY-MM-DD`. Default: today. |
+
+Returns `{ jobo_enabled, loaded, date, timezone, plan, done, completed_without_time, summary,
+unreadable_records }`:
+
+- `plan`: the day's timed tasks, in order: `{ task_id, title, start_time, end_time,
+  duration_minutes, completed, historical, labels, progress, sessions, recorded_minutes }`.
+  `recorded_minutes` is the measured time of that task's whole execution (which can run past the
+  day), or `null` when nothing was measured. `historical` marks a plan whose task has since been
+  moved, renamed or removed: it is what was planned then, and carries no `completed`.
+- `labels` compare the record to the plan: `within_plan`, `late` (started or finished late),
+  `longer`, `split` (done in more than one session), `not_started` (the planned time has passed
+  with no record), `unplanned`. A plan still to come has no label.
+- `done`: what was recorded with a start and an end, cut to this day: `{ id, task_id, title,
+  start_time, end_time, minutes, source, progress, planned, labels }`. `source` is `completion`,
+  `manual` or `focus`; `progress` is `started`, `partial`, `mostly` or `completed`. `task_id` is
+  `null` for a record with no task. An interval that runs over midnight carries
+  `continues_next_day` or `continues_from_previous_day`. One marked `estimated` was given its
+  plan's length by the user: it is not a measurement and is in no sum.
+- `completed_without_time`: completions with no interval, `{ id, task_id, title, time, source,
+  progress, planned }`. `time` is when it was ticked. They have no length.
+- `summary`: `planned_tasks`, `planned_completed`, `planned_minutes`, `recorded_minutes` (measured,
+  overlaps counted once; `null` when nothing was measured, never 0), `compared` (the tasks that
+  could be compared), and `start`, `finish` and `duration`, which count those as `early` /
+  `on_time` / `late` and `shorter` / `on_estimate` / `longer`.
+- `unreadable_records`: records this version cannot read. With any, the comparisons are withheld
+  (`compared` is `null`) rather than drawn from part of the record.
+
+A recurring task is named by its series id. Occurrences skipped from the Check are not counted in
+`summary` here, which the app's own figures do count as planned and not done.
+
+**Read-only by design.** There is no tool that writes, edits or removes a record.
+
+**Three answers that are not the same.** `jobo_enabled` is `false` while JOBO is turned off in
+Settings (it is an Experimental switch): nothing is read. `loaded` is `false` while JOBO is on and
+the record has not loaded: there are no figures, which does not mean nothing was recorded. Only
+with both `true` are there figures, and an absent one is `null`. In multi-user mode another
+member's task's records are left out.
+
+### `dayglance_get_time_summary`
+Where the time went over a range of days, from JOBO: the **measured** minutes on each project, and
+on the goal each project belongs to.
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `from` | string | no | First local date, strict `YYYY-MM-DD`. Default: 27 days before `to`. |
+| `to` | string | no | Last local date, included. Default: today. |
+
+The default is the last 28 days, today included. A range longer than 367 days, or one that runs
+backwards, is refused with a `validation` error: it is never cut short.
+
+Returns `{ jobo_enabled, loaded, from, to, timezone, total_minutes, projects, goals,
+no_project_minutes, no_task_minutes }`:
+
+- `projects`: `{ project_id, title, goal_id, minutes }`, largest first. `goal_id` is `null` for a
+  project with no goal; its minutes are in no goal's.
+- `goals`: `{ goal_id, title, minutes }`, largest first: the sum of its projects.
+- `no_project_minutes`: time on tasks in no project. `no_task_minutes`: records whose task is gone,
+  or that never named one. Time that cannot be placed is said, never shared out.
+- `total_minutes` is all of it: the projects, plus the two above.
+
+Only measured time counts. A completion with no interval has no length, and an estimated interval
+is not a fact, so these are the hours the user **recorded**, not the hours they planned or worked.
+Overlapping records of one task count once, and an interval over midnight is cut to the days it
+fell on. Zero in a loaded answer means nothing was recorded in the range.
+
+Read-only, with the same three answers as `dayglance_get_jobo_day`: with `jobo_enabled` or
+`loaded` false there are no figures at all, which is not zero.
+
 ### `dayglance_list_mcp_writes`
 The changes MCP clients made through this server **since dayGLANCE last started**, newest first:
 what this assistant, or another one, already changed this session. It is the session write journal

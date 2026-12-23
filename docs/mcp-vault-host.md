@@ -282,7 +282,7 @@ payload names (`tasks`, `recurringTasks`, `unscheduledTasks`, `recycleBin`,
 `goals`, `projects`, `areas`, `dailyNotes`, `bucketConfig`, `users`,
 `multiUserEnabled`, `todayRoutines`, `routinesDate`, `routineCompletions`,
 `routinesEnabled`, `gtdFrames`, `frameSets`, `habits`, `habitLogs`,
-`habitsEnabled`, `wishes`), which come from the reassembled rows. The
+`habitsEnabled`, `wishes`, `joboRecords`), which come from the reassembled rows. The
 options are host configuration:
 
 - **Time zone and clock.** `todayDate` and `nowMinutes` are read in `timeZone`
@@ -295,6 +295,13 @@ options are host configuration:
   it goes in `data` beside the slices. Absent it reads as off: `dayglance_list_wishes` answers
   `aspire_enabled: false` with nothing in it and no goal carries a wish. A host that should show
   the notebook sets it `true` from its own configuration.
+- **`joboEnabled`** is the device's JOBO switch (`day-planner-jobo-enabled`), not synced, and goes
+  in `data` the same way. Absent it reads as off: `dayglance_get_jobo_day` and
+  `dayglance_get_time_summary` answer `jobo_enabled: false` and read nothing.
+- **`joboRecords`** is the JOBO ledger's rows as the vault holds them, tombstones included. Leave
+  the key out until the host has read them: an absent ledger answers `loaded: false`, and `[]`
+  answers "nothing was recorded", which a host that has not read the rows does not know. The read
+  needs `@glance-apps/jobo-core`, a peer dependency of `@glance-apps/dayglance-mcp`.
 - **Settings the vault never hands over.** The adapter keeps the receiving
   device's value for `multiUserEnabled` always, and, while it is on, for the
   feature toggles (`routinesEnabled`, `habitsEnabled`, `goalsProjectsEnabled`)

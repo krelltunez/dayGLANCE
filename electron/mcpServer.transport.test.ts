@@ -189,16 +189,16 @@ describe('the registered surface, read over the wire', () => {
   afterAll(() => h.close());
   afterEach(() => { multiUser = false; bridge.calls.length = 0; });
 
-  it('lists exactly the tools the reference documents: 26 without multi-user, 27 with', async () => {
+  it('lists exactly the tools the reference documents: 28 without multi-user, 29 with', async () => {
     const client = await h.connect();
     const without = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(without).toEqual(documentedTools.filter((n) => n !== 'dayglance_list_users'));
-    expect(without).toHaveLength(26);
+    expect(without).toHaveLength(28);
 
     multiUser = true;
     const withUsers = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(withUsers).toEqual(documentedTools);
-    expect(withUsers).toHaveLength(27);
+    expect(withUsers).toHaveLength(29);
   });
 
   it('a multi-user toggle changes the schema on the SAME connection\'s next request, no reconnect', async () => {
@@ -930,6 +930,108 @@ describe('wishes over the wire (#1686)', () => {
     }
     expect(reference).toContain('### `dayglance_list_wishes`');
     expect(reference).toContain('`wish_id` and `wish`');
+  });
+});
+
+// #1726: JOBO. Read-only, through the real read model and JOBO's own rules:
+// a day's record against its plan, where the time went, and the three
+// answers a client must be able to tell apart (off, not loaded, loaded).
+describe('JOBO over the wire (#1726)', () => {
+  const AT = '2026-10-04T08:00:00.000Z';
+  const WRITE = { id: 't-write', title: 'Write chapter one', date: TODAY, startTime: '09:00', duration: 60, projectId: 'p1' };
+  const record = {
+    id: 'do-1', taskId: 't-write', title: 'Write chapter one', source: 'manual', progress: 'completed', timing: 'timed',
+    date: TODAY, startTime: '09:30', endDate: TODAY, endTime: '11:00', deleted: false,
+    planSnapshot: { date: TODAY, startTime: '09:00', duration: 60 }, createdAt: AT, updatedAt: AT, observedAt: AT,
+  };
+  const data = {
+    tasks: [WRITE], unscheduledTasks: [], recurringTasks: [],
+    projects: [{ id: 'p1', title: 'First draft', goalId: 'g1' }],
+    goals: [{ id: 'g1', title: 'Publish my first book', status: 'active' }],
+  };
+  const bridgeOver = (extra: Record<string, unknown>) => {
+    const state = buildMcpReadState({ ...data, ...extra }, { now: NOW, timeZone: TZ });
+    return fakeBridge({
+      jobo_day: (params) => handleMcpRequest(state, { method: 'jobo_day', params }) as RendererResult,
+      jobo_time_summary: (params) => handleMcpRequest(state, { method: 'jobo_time_summary', params }) as RendererResult,
+    });
+  };
+  const over = async (extra: Record<string, unknown>, run: (client: Awaited<ReturnType<Awaited<ReturnType<typeof start>>['connect']>>, bridge: ReturnType<typeof fakeBridge>) => Promise<void>) => {
+    const bridge = bridgeOver(extra);
+    const h = await start({ readDeps: readDeps(bridge.bridge) });
+    try { await run(await h.connect(), bridge); } finally { await h.close(); }
+  };
+
+  it('get_jobo_day: today by default, the plan against the record, and the day\'s figures', async () => {
+    await over({ joboRecords: [record], joboEnabled: true }, async (client, bridge) => {
+      const day = body(await client.callTool({ name: 'dayglance_get_jobo_day', arguments: {} })) as Record<string, any>;
+      expect(bridge.calls.at(-1)).toMatchObject({ method: 'jobo_day', params: { date: TODAY } });
+      expect(day).toMatchObject({ jobo_enabled: true, loaded: true, date: TODAY, timezone: TZ });
+      expect(day.plan).toEqual([expect.objectContaining({
+        task_id: 't-write', start_time: '09:00', end_time: '10:00', labels: ['late', 'longer'], recorded_minutes: 90,
+      })]);
+      expect(day.done).toEqual([expect.objectContaining({ id: 'do-1', start_time: '09:30', end_time: '11:00', minutes: 90, planned: true })]);
+      expect(day.summary).toMatchObject({ planned_tasks: 1, planned_minutes: 60, recorded_minutes: 90, compared: 1 });
+    });
+  });
+
+  it('get_time_summary: the last 28 days by default, minutes by project and goal', async () => {
+    await over({ joboRecords: [record], joboEnabled: true }, async (client, bridge) => {
+      const sum = body(await client.callTool({ name: 'dayglance_get_time_summary', arguments: {} }));
+      expect(bridge.calls.at(-1)).toMatchObject({ method: 'jobo_time_summary', params: { from: '2026-09-07', to: TODAY } });
+      expect(sum).toEqual({
+        jobo_enabled: true, loaded: true, from: '2026-09-07', to: TODAY, timezone: TZ, total_minutes: 90,
+        projects: [{ project_id: 'p1', title: 'First draft', goal_id: 'g1', minutes: 90 }],
+        goals: [{ goal_id: 'g1', title: 'Publish my first book', minutes: 90 }],
+        no_project_minutes: 0, no_task_minutes: 0,
+      });
+    });
+  });
+
+  it('refuses a bad date or range with its own message, and does not ask the app', async () => {
+    await over({ joboRecords: [record], joboEnabled: true }, async (client, bridge) => {
+      const cases: Array<[string, Record<string, string>, RegExp]> = [
+        ['dayglance_get_jobo_day', { date: '2026-02-30' }, /real local calendar date/],
+        ['dayglance_get_time_summary', { from: 'last week' }, /from must be a real local calendar date/],
+        ['dayglance_get_time_summary', { from: '2026-10-05', to: TODAY }, /is after/],
+        ['dayglance_get_time_summary', { from: '2020-01-01', to: TODAY }, /longer than 367 days/],
+      ];
+      for (const [name, args, message] of cases) {
+        const r = await client.callTool({ name, arguments: args });
+        expect(r.isError, `${name} ${JSON.stringify(args)}`).toBe(true);
+        expect(JSON.stringify(r)).toMatch(message);
+      }
+      expect(bridge.calls).toHaveLength(0);
+    });
+  });
+
+  it('with JOBO off: jobo_enabled false and nothing of the ledger', async () => {
+    await over({ joboRecords: [record], joboEnabled: false }, async (client) => {
+      for (const name of ['dayglance_get_jobo_day', 'dayglance_get_time_summary']) {
+        const r = await client.callTool({ name, arguments: {} });
+        expect(body(r)).toEqual({ jobo_enabled: false, loaded: false, timezone: TZ });
+        expect(JSON.stringify(r)).not.toContain('chapter one');
+      }
+    });
+  });
+
+  it('with the ledger not loaded: loaded false and no figure, never a zero', async () => {
+    await over({ joboEnabled: true }, async (client) => {
+      const day = await client.callTool({ name: 'dayglance_get_jobo_day', arguments: {} });
+      expect(body(day)).toEqual({ jobo_enabled: true, loaded: false, date: TODAY, timezone: TZ });
+      const sum = await client.callTool({ name: 'dayglance_get_time_summary', arguments: {} });
+      expect(body(sum)).toEqual({ jobo_enabled: true, loaded: false, from: '2026-09-07', to: TODAY, timezone: TZ });
+      expect(JSON.stringify(sum)).not.toContain('minutes');
+    });
+  });
+
+  it('there is no tool that writes a record, and the reference documents both reads', async () => {
+    await over({ joboRecords: [record], joboEnabled: true }, async (client) => {
+      const names = (await client.listTools()).tools.map((t) => t.name).filter((n) => /jobo|time_summary|record/.test(n));
+      expect(names.sort()).toEqual(['dayglance_get_jobo_day', 'dayglance_get_time_summary']);
+    });
+    expect(reference).toContain('### `dayglance_get_jobo_day`');
+    expect(reference).toContain('### `dayglance_get_time_summary`');
   });
 });
 

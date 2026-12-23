@@ -12,3 +12,4 @@ export * from './planHistory.js';
 export * from './noteDescriptions.js';
 export * from './habits.js';
 export * from './wishes.js';
+export * from './jobo.js';

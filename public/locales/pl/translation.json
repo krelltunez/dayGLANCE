@@ -590,7 +590,7 @@
     "experimental": "Eksperymentalne",
     "experimentalHint": "Funkcje w trakcie tworzenia, wprowadzane etapami. Domyślnie wyłączone; nic się nie zmieni, dopóki którejś nie włączysz.",
     "enableJobo": "Widok JOBO",
-    "enableJoboHint": "Plan kontra rzeczywistość. Szósty widok, pod klawiszem 6, który rejestruje, co faktycznie wykonano, na tle planu.",
+    "enableJoboHint": "Plan kontra rzeczywistość. Szósty widok, pod klawiszem 6, który rejestruje, co faktycznie wykonano, na tle planu. Aplikacje, którym pozwalasz odczytywać dayGLANCE (Integracje lokalne), mogą odczytywać to, co zarejestrowano, gdy ta opcja jest włączona.",
     "enableJoboHintPhone": "Plan kontra rzeczywistość. Widok w przełączniku widoków osi czasu, który zapisuje, co zrobiono względem planu.",
     "enableAspire": "Aspire",
     "enableAspireHint": "Notatnik na twoje życzenia i motta, otwierany z przestrzeni Cele i projekty. Cel może wskazywać życzenie, któremu służy, a widok Aspire pokazuje razem życzenia, cele i projekty. Przy włączonym JOBO pokazuje czas zapisany przy każdym z nich. Na komputerze aplikacje, którym pozwalasz odczytywać dayGLANCE (Integracje lokalne), mogą odczytywać twoje życzenia i motta, gdy ta opcja jest włączona.",

@@ -45,6 +45,10 @@ function appBefore(s, { currentTime, meUserSyncId, weekStartDay }) {
     // user by wishes.js, and the device's switch as a strict boolean.
     wishes: s.wishes,
     aspireEnabled: s.aspireEnabled === true,
+    // Added with the JOBO read (#1726): the ledger's rows as loaded, or
+    // undefined while they are not, and the device's switch, strictly.
+    joboRecords: Array.isArray(s.joboRecords) ? s.joboRecords : undefined,
+    joboEnabled: s.joboEnabled === true,
   };
 }
 
@@ -102,6 +106,8 @@ const data = () => ({
   habitsEnabled: true,
   wishes: { w1: { id: 'w1', kind: 'wish', text: 'A wish', order: 1, createdAt: '2026-10-01T08:00:00.000Z', updatedAt: '2026-10-01T08:00:00.000Z' } },
   aspireEnabled: true,
+  joboRecords: [{ id: 'do-1' }],
+  joboEnabled: true,
 });
 
 // The suite runs with TZ=UTC: 09:30 local is the machine's clock.
@@ -111,14 +117,14 @@ const APP_BEFORE = { currentTime: NOW, meUserSyncId: ME, weekStartDay: 1 };
 
 const KEYS = [
   'areas', 'aspireEnabled', 'bucketConfig', 'dailyNotes', 'frameSets', 'frames', 'goals', 'habitLogs', 'habits', 'habitsEnabled',
-  'isVisibleForUser', 'multiUserEnabled',
+  'isVisibleForUser', 'joboEnabled', 'joboRecords', 'multiUserEnabled',
   'nowMinutes', 'projects', 'recurringTasks', 'recycleBin', 'routineCompletions', 'routines',
   'routinesDate', 'routinesEnabled', 'tasks', 'todayDate', 'unscheduledTasks', 'userSyncId', 'users', 'weekStartDay', 'wishes',
 ];
 const PASSED_THROUGH = [
   'tasks', 'recurringTasks', 'unscheduledTasks', 'recycleBin', 'routinesDate', 'routineCompletions',
   'routinesEnabled', 'goals', 'projects', 'areas', 'dailyNotes', 'bucketConfig', 'users', 'multiUserEnabled',
-  'frameSets', 'habitLogs', 'habitsEnabled', 'wishes', 'aspireEnabled',
+  'frameSets', 'habitLogs', 'habitsEnabled', 'wishes', 'aspireEnabled', 'joboRecords', 'joboEnabled',
 ];
 
 /** Everything observable about a state: its values, and its visibility predicate applied to every item. */

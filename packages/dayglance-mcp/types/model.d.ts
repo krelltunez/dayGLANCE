@@ -34,6 +34,10 @@ export interface McpReadData {
   habitsEnabled?: boolean;
   /** Aspire's notebook: the whole map, every member's rows. wishes.js lists it for the user. */
   wishes?: Record<string, unknown>;
+  /** JOBO's ledger rows, tombstones included; omit (never []) while the ledger has not loaded. */
+  joboRecords?: unknown[];
+  /** The device's JOBO switch, or a host's own setting. Only `true` turns the read on. */
+  joboEnabled?: boolean;
   /** The device's Aspire switch, or a host's own setting. Not a synced slice; absent reads as off. */
   aspireEnabled?: boolean;
 }
@@ -89,6 +93,9 @@ export interface McpReadState {
   habitsEnabled?: boolean;
   /** Aspire's notebook map, unscoped; read through wishesOf / buildWishes. */
   wishes?: Record<string, unknown>;
+  /** JOBO's ledger rows, or undefined while not loaded; read through jobo.js. */
+  joboRecords?: unknown[];
+  joboEnabled: boolean;
   /** True only when the data said so. */
   aspireEnabled?: boolean;
   /** Present only when one was given: the zone stamps are reported in. */
@@ -115,6 +122,8 @@ export type McpReadMethod =
   | 'list_bucket_list'
   | 'list_habits'
   | 'list_wishes'
+  | 'jobo_day'
+  | 'jobo_time_summary'
   | 'list_project_tasks'
   | 'goal_progress';
 
@@ -303,3 +312,22 @@ export function buildWishes(state: Partial<McpReadState> | null | undefined): {
   wishes: Array<{ id: string; text: string; goal_ids: unknown[] }>;
   mottos: Array<{ id: string; text: string }>;
 };
+
+// ── jobo.js ──────────────────────────────────────────────────────────────────
+
+/** The longest range one time summary covers, in days, both ends inside. */
+export const JOBO_MAX_RANGE_DAYS: number;
+/** The default range of a time summary, in days, ending today. */
+export const JOBO_DEFAULT_RANGE_DAYS: number;
+/** The range a summary covers from what the caller gave, or why it is refused. */
+export function joboRange(
+  range: { from?: string; to?: string } | undefined, today: string,
+): { from: string; to: string; invalid?: undefined } | { invalid: string };
+/**
+ * One day of JOBO: the timed plan, what was recorded, and the day's figures.
+ * `{ jobo_enabled: false, loaded: false }` while JOBO is off, and
+ * `{ jobo_enabled: true, loaded: false, date }` while the ledger has not loaded.
+ */
+export function buildJoboDay(state: Partial<McpReadState> | null | undefined, params?: { date?: string }): Record<string, unknown>;
+/** Measured minutes by project and by goal over `from`..`to`; the same two answers when there are no figures. */
+export function buildJoboTimeSummary(state: Partial<McpReadState> | null | undefined, params?: { from?: string; to?: string }): Record<string, unknown>;

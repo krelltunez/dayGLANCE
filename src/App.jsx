@@ -6329,6 +6329,13 @@ const DayPlanner = () => {
     // device's switch. With it off nothing of the notebook is read.
     wishes: wishMap,
     aspireEnabled,
+    // JOBO (#1726, read-only): the ledger as it is loaded, which is
+    // `undefined` until it is, and this device's switch. The read model
+    // tells "off", "not loaded" and "nothing recorded" apart; never default
+    // the ledger to an empty list here, which would report an unread one as
+    // a day with nothing recorded.
+    joboRecords,
+    joboEnabled,
   }, {
     // Today per the ticking clock, on this device's own (the user's) clock:
     // the read model requires that routinesDate really is today before
@@ -6343,7 +6350,7 @@ const DayPlanner = () => {
   }), [
     tasks, recurringTasks, unscheduledTasks, allTodayRoutines, routinesDate, routineCompletions,
     routinesEnabled, gtdFrames, frameSets, recycleBin, goals, projects, areas, dailyNotes, bucketConfig, users,
-    multiUserEnabled, habits, habitLogs, habitsEnabled, wishMap, aspireEnabled, currentTime, meUserSyncId, weekStartDay,
+    multiUserEnabled, habits, habitLogs, habitsEnabled, wishMap, aspireEnabled, joboRecords, joboEnabled, currentTime, meUserSyncId, weekStartDay,
   ]);
   useMcpBridge(mcpReadState, {
     // Write setters (Phase 3): handleMcpWrite applies the canonical shapes
