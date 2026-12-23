@@ -875,6 +875,8 @@ export default function useDragDrop({
     const isRecurringTask = task.isRecurring;
     const recurringInfo = isRecurringTask ? parseRecurringId(task.id) : null;
     const dateStr = recurringInfo?.dateStr || task.date || null;
+    // The date's other blocks, for the dragged edge to stick to (#2430).
+    const edges = snapEdgesFor(dateStr, task.id);
 
     const showGuides = ({ startMinutes, duration }) => setResizePreview({
       taskId: task.id, dateStr, edge,
@@ -883,7 +885,7 @@ export default function useDragDrop({
     showGuides(current);
 
     const move = (deltaY) => {
-      const next = resizeBlockByPixels({ startMinutes: origStart, duration: origDuration, edge, deltaY, hourHeight: rowHeight });
+      const next = resizeBlockByPixels({ startMinutes: origStart, duration: origDuration, edge, deltaY, hourHeight: rowHeight, edges });
       if (next.startMinutes === current.startMinutes && next.duration === current.duration) return;
       current = next;
       showGuides(next);

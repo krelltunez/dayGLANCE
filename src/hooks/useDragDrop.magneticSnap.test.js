@@ -130,3 +130,50 @@ describe('dropping a block near another block\'s edge', () => {
     expect(drop({ tasks: [before, mover], withEdges: false }, '10:04').startTime).toBe('10:00');
   });
 });
+
+// The resize handlers, through the real gesture: the report on #2430 was an
+// end dragged towards the task below that never met its start.
+describe('resizing a block near another block\'s edge', () => {
+  const after = { id: 'b', title: 'After', date: TUE, startTime: '15:07', duration: 30 };
+  const minutes = (n) => (n / 60) * ROW;
+  const resize = (opts, deltaMinutes, { edge = 'bottom', touch = false, id = 'm' } = {}) => {
+    const { state, render } = setup(opts);
+    const task = state.tasks.find((t) => t.id === id) || opts.occurrence;
+    const at = (clientY) => ({ preventDefault() {}, stopPropagation() {}, clientY, touches: [{ clientY }] });
+    const handlers = render();
+    (touch ? handlers.handleTouchResizeStart : handlers.handleResizeStart)(task, at(500), { edge, hourHeight: ROW });
+    docListeners[touch ? 'touchmove' : 'mousemove'][0](at(500 + minutes(deltaMinutes)));
+    const preview = render().resizePreview;
+    docListeners[touch ? 'touchend' : 'mouseup'][0](at(0));
+    return { state, preview, task: state.tasks.find((t) => t.id === id) };
+  };
+
+  it('lands its end on the start of the block after, guide line included', () => {
+    // 14:00-14:30 with the pointer at 15:04.
+    const { task, preview } = resize({ tasks: [mover, after] }, 34);
+    expect(task).toMatchObject({ startTime: '14:00', duration: 67 });
+    expect(preview.endMinutes).toBe(15 * 60 + 7);
+  });
+
+  it('does the same with a finger', () => {
+    expect(resize({ tasks: [mover, after] }, 34, { touch: true }).task.duration).toBe(67);
+  });
+
+  it('lands its start on the end of the block before', () => {
+    const late = { ...mover, startTime: '10:30' };
+    expect(resize({ tasks: [before, late] }, -20, { edge: 'top' }).task).toMatchObject({ startTime: '10:07', duration: 53 });
+  });
+
+  it('only sticks to blocks on its own date', () => {
+    expect(resize({ tasks: [mover, { ...after, date: WED }] }, 34).task.duration).toBe(60);
+  });
+
+  it('sticks for one occurrence of a series, on that occurrence\'s date', () => {
+    const occurrence = { ...mover, id: `recurring-r1-${TUE}`, isRecurring: true };
+    const { state } = resize({
+      tasks: [after], occurrence,
+      recurringTasks: [{ id: 'r1', title: 'Series', startTime: '14:00', duration: 30 }],
+    }, 34, { id: occurrence.id });
+    expect(state.recurringTasks[0].exceptions[TUE].duration).toBe(67);
+  });
+});

@@ -9,6 +9,7 @@
 // about twice as fast as the pointer.
 
 import { MAX_DURATION_MINUTES } from './taskDuration.js';
+import { MAGNET_MINUTES } from './magneticSnap.js';
 
 export const RESIZE_SNAP_MINUTES = 15;
 export const MIN_BLOCK_MINUTES = 15;
@@ -49,8 +50,27 @@ export function resizeBlock({ startMinutes, duration, edge, deltaMinutes }) {
   return { startMinutes, duration: Math.min(longest, Math.max(Math.min(MIN_BLOCK_MINUTES, duration), duration + delta)) };
 }
 
+// How far the dragged edge moves, in minutes: onto the nearest of the other
+// blocks' `edges` within the magnet (#2430), or else in whole steps of the
+// grid from where it was. A neighbour's edge has to be nearer to the pointer
+// than the place the edge was grabbed at, so a press that barely moves still
+// changes nothing.
+export function resizeDelta({ edgeMinutes, deltaY, hourHeight, edges = [] }) {
+  if (!Number.isFinite(deltaY) || !(hourHeight > 0)) return 0;
+  const raw = (deltaY / hourHeight) * 60;
+  let best = null;
+  let bestDist = Math.abs(raw);
+  for (const other of edges) {
+    const dist = Math.abs(edgeMinutes + raw - other);
+    if (dist <= MAGNET_MINUTES && dist < bestDist) { best = other - edgeMinutes; bestDist = dist; }
+  }
+  return best ?? pixelsToSnappedMinutes(deltaY, hourHeight);
+}
+
 // One step of a resize gesture: the pointer has moved `deltaY` pixels from
-// where the edge was grabbed, on rows `hourHeight` pixels tall.
-export function resizeBlockByPixels({ startMinutes, duration, edge, deltaY, hourHeight }) {
-  return resizeBlock({ startMinutes, duration, edge, deltaMinutes: pixelsToSnappedMinutes(deltaY, hourHeight) });
+// where the edge was grabbed, on rows `hourHeight` pixels tall. `edges` are
+// the starts and ends of the date's other blocks (magneticSnap.js blockEdges).
+export function resizeBlockByPixels({ startMinutes, duration, edge, deltaY, hourHeight, edges }) {
+  const edgeMinutes = edge === 'top' ? startMinutes : startMinutes + duration;
+  return resizeBlock({ startMinutes, duration, edge, deltaMinutes: resizeDelta({ edgeMinutes, deltaY, hourHeight, edges }) });
 }
