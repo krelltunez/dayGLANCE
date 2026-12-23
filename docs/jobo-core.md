@@ -1,5 +1,7 @@
 # JOBO pure core (slice 2)
 
+> The code this describes lives in `packages/jobo-core/src/` (`@glance-apps/jobo-core`). `src/jobo/core.js` and the other read modules of the view are re-export shims over it.
+
 Slice 2 defines the pure JOBO record and comparison rules used by the ledger.
 It imports no React, storage, sync engine, task store, or clock.
 

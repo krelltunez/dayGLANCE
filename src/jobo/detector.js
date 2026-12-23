@@ -32,6 +32,7 @@
 //   stamp has no source event to anchor to, and fabricating one from this
 //   device's clock would defeat convergence, so it is skipped.
 
+import { resolveOccurrence } from '@glance-apps/jobo-core/src/occurrence.js';
 import { completeDoAttempt, reassessDoProgress, pickJoboRecord, DO_PROGRESS, DO_TIMING } from './core.js';
 
 const isStamp = (value) => typeof value === 'string' && Number.isFinite(Date.parse(value));
@@ -92,21 +93,7 @@ export function planSnapshotOf(task, date = task?.date) {
   return { date, startTime: task.startTime, duration };
 }
 
-/**
- * The occurrence the user saw on one date: the template with that date's
- * exception applied, on the fallback the instance expansion uses everywhere
- * else (useTaskDerived, App). A one-off reschedule or rename must be what
- * the capture-once title and planSnapshot preserve.
- */
-export function resolveOccurrence(template, date) {
-  const exception = template?.exceptions?.[date] || {};
-  return {
-    title: exception.title ?? template?.title,
-    startTime: exception.startTime ?? template?.startTime,
-    duration: exception.duration ?? template?.duration,
-    isAllDay: exception.isAllDay ?? template?.isAllDay ?? false,
-  };
-}
+export { resolveOccurrence };
 
 const titleOf = (task) => String(task?.title ?? '').trim() || 'Untitled';
 
