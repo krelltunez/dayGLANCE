@@ -151,10 +151,16 @@ const DesktopHeader = () => {
           )}
 
           {/* Rotating Daily Content - 1 item at a time (3-col only to avoid header overlap) */}
-          {dailyContentEnabled && headerDays >= 3 && (() => {
-            // What the slot shows is headerContentItem's: with Aspire on, the
-            // user's own mottos take a turn among the day's items.
-            const item = headerContentItem({ dailyContent, mottos: aspireEnabled ? mottos : [], rotation: contentRotation });
+          {headerDays >= 3 && (() => {
+            // What the slot shows is headerContentItem's. Each switch brings
+            // its own: Daily Content the day's items, Aspire the user's
+            // mottos. With both on they take turns; with Daily Content off the
+            // mottos show alone; with neither there is no slot.
+            const item = headerContentItem({
+              dailyContent: dailyContentEnabled ? dailyContent : null,
+              mottos: aspireEnabled ? mottos : [],
+              rotation: contentRotation,
+            });
             if (!item) return null;
 
             return (

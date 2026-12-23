@@ -10,7 +10,7 @@ export const MOTTO_ICON = '🧭';
 
 /**
  * @param {object} args
- * @param {object} [args.dailyContent]  { dadJoke, funFact, quote: {text, author}, history: {year, text} }
+ * @param {object|null} [args.dailyContent]  { dadJoke, funFact, quote: {text, author}, history: {year, text} }; null with Daily Content off
  * @param {Array<{id: string, text: string}>} [args.mottos]  the notebook's mottos, in order; [] with Aspire off
  * @param {number} [args.rotation]
  * @returns {{ key: string, icon: string, label?: string, labelKey?: string, content: string } | null}

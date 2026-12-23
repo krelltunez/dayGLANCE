@@ -82,9 +82,24 @@ describe('DesktopHeader: mottos in the daily content slot', () => {
     expect(html).not.toContain('Done beats perfect');
   });
 
-  it('shows no motto with the daily content switch off', () => {
-    fixture.features = { ...fixture.features, aspireEnabled: true, mottos };
+  it('shows the mottos alone with the daily content switch off', () => {
+    fixture.features = { ...fixture.features, aspireEnabled: true, mottos: [...mottos, { id: 'm2', text: 'Place the next stone well' }] };
     fixture.planner.dailyContentEnabled = false;
+    const first = render();
+    expect(first).toContain('data-header-content="motto"');
+    expect(first).toContain('Done beats perfect');
+    expect(first).not.toContain('A sample daily item.');
+    fixture.planner.contentRotation = 1;
+    const second = render();
+    expect(second).toContain('Place the next stone well');
+    expect(second).not.toContain('A sample daily item.');
+  });
+
+  it('draws no slot with both switches off, or with Aspire on and no motto written', () => {
+    fixture.planner.dailyContentEnabled = false;
+    fixture.features = { ...fixture.features, aspireEnabled: false, mottos };
+    expect(render()).not.toContain('data-header-content');
+    fixture.features = { ...fixture.features, aspireEnabled: true, mottos: [] };
     expect(render()).not.toContain('data-header-content');
   });
 });

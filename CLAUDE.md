@@ -565,8 +565,9 @@ behind the Experimental switch. The rules:
   with JOBO on. It is offered, never asked: no prompt, no schedule.
 - **A motto takes a turn in the desktop header's daily content slot**
   (`headerContentItem` in `src/utils/headerContent.js`), first in the cycle
-  and a different motto each pass, with Aspire and the daily content switch
-  both on. The rotation is a counter that only goes up (`useAppInit`), never
+  and a different motto each pass. Each switch brings its own: with Daily
+  Content off and Aspire on the mottos show alone, and with neither there is
+  no slot. The rotation is a counter that only goes up (`useAppInit`), never
   an index into a fixed four. A motto links to nothing else.
 
 # Repeating projects
