@@ -140,6 +140,11 @@ export function editWish(map: WishMap | null | undefined, id: string, text: stri
 export function removeWish(map: WishMap | null | undefined, id: string, at?: string): WishMap;
 /** The undo of a removal: a removed row put back as it was, with a new stamp. */
 export function restoreWish(map: WishMap | null | undefined, row: WishRow | null | undefined, at?: string): WishMap;
+/** One row moved to an index among the rows of its kind that `scopeId` sees. */
+export function moveWish(
+  map: WishMap | null | undefined, id: string, toIndex: number,
+  options?: { scopeId?: string | null; at?: string },
+): WishMap;
 
 // ── skippedEvents.js ─────────────────────────────────────────────────────────
 

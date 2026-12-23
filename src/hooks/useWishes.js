@@ -9,6 +9,7 @@ import {
   editWish as editWishRow,
   removeWish as removeWishRow,
   restoreWish as restoreWishRow,
+  moveWish as moveWishRow,
 } from '@glance-apps/dayglance-vault';
 
 // Aspire's notebook (#1686): the wishes and mottos a person writes down.
@@ -92,6 +93,14 @@ export default function useWishes({ scopeId = null, onRemovedRef = null } = {}) 
   }, [write]);
 
   /**
+   * Move a row to an index among the rows of its kind this user sees: the
+   * list the notebook draws. Only the moved row is written.
+   */
+  const moveWish = useCallback((id, toIndex) => {
+    write((prev) => moveWishRow(prev, id, toIndex, { scopeId }));
+  }, [write, scopeId]);
+
+  /**
    * Merge a pulled map into local state. Called by the sync apply: not a user
    * edit, so it schedules no push.
    */
@@ -114,6 +123,7 @@ export default function useWishes({ scopeId = null, onRemovedRef = null } = {}) 
     editWish,
     removeWish,
     restoreWish,
+    moveWish,
     applyRemoteWishes,
   };
 }

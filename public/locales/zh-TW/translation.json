@@ -2631,6 +2631,7 @@
     "newWish": "新願望",
     "newMotto": "新座右銘",
     "removeLine": "刪除此行",
+    "moveLine": "拖曳以重新排序（Alt+↑、Alt+↓）",
     "linkedGoals": "此願望的目標：{{count}}",
     "addGoalForWish": "為此願望新增目標",
     "band": {

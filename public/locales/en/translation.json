@@ -2637,6 +2637,7 @@
     "newWish": "New wish",
     "newMotto": "New motto",
     "removeLine": "Remove this line",
+    "moveLine": "Drag to reorder (Alt+Up, Alt+Down)",
     "linkedGoals": "Goals for this wish: {{count}}",
     "addGoalForWish": "Add a goal for this wish",
     "band": {

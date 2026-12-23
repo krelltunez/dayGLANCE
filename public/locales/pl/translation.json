@@ -2751,6 +2751,7 @@
     "newWish": "Nowe życzenie",
     "newMotto": "Nowe motto",
     "removeLine": "Usuń ten wiersz",
+    "moveLine": "Przeciągnij, aby zmienić kolejność (Alt+Góra, Alt+Dół)",
     "linkedGoals": "Cele dla tego życzenia: {{count}}",
     "addGoalForWish": "Dodaj cel dla tego życzenia",
     "band": {

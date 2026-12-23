@@ -2150,7 +2150,7 @@ const DayPlanner = () => {
   // member's own under multi-user. Loaded whether or not the Aspire switch
   // is on. See src/hooks/useWishes.js.
   const {
-    wishMap, wishesRef, wishes, mottos, addWish, editWish, removeWish, restoreWish, applyRemoteWishes,
+    wishMap, wishesRef, wishes, mottos, addWish, editWish, removeWish, restoreWish, moveWish, applyRemoteWishes,
   } = useWishes({ scopeId: multiUserEnabled ? meUserSyncId : null, onRemovedRef: wishRemovedRef });
   // A removed line is one undo step, with the toast's Undo (utils/wishUndo.js).
   wishRemovedRef.current = (row) => {
@@ -7750,7 +7750,7 @@ const DayPlanner = () => {
     joboEnabled, setJoboEnabled,
     aspireEnabled, setAspireEnabled,
     // Aspire's notebook (#1686, hooks/useWishes.js).
-    wishes, mottos, addWish, editWish, removeWish,
+    wishes, mottos, addWish, editWish, removeWish, moveWish,
     joboRecords, joboLoaded, joboWritable, joboError, recordJobo, reloadJobo, recordJoboUndo,
     // JOBO's measured time by day, for the Aspire fan (utils/aspireTime.js):
     // null with JOBO off or the ledger not loaded.

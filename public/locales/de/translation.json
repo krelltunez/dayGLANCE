@@ -2637,6 +2637,7 @@
     "newWish": "Neuer Wunsch",
     "newMotto": "Neuer Leitsatz",
     "removeLine": "Diese Zeile entfernen",
+    "moveLine": "Zum Sortieren ziehen (Alt+Auf, Alt+Ab)",
     "linkedGoals": "Ziele zu diesem Wunsch: {{count}}",
     "addGoalForWish": "Ziel für diesen Wunsch hinzufügen",
     "band": {

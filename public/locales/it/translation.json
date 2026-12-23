@@ -2639,6 +2639,7 @@
     "newWish": "Nuovo desiderio",
     "newMotto": "Nuovo motto",
     "removeLine": "Rimuovi questa riga",
+    "moveLine": "Trascina per riordinare (Alt+Su, Alt+Giù)",
     "linkedGoals": "Obiettivi per questo desiderio: {{count}}",
     "addGoalForWish": "Aggiungi un obiettivo per questo desiderio",
     "band": {

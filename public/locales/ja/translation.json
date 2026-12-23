@@ -2637,6 +2637,7 @@
     "newWish": "新しい願い",
     "newMotto": "新しいモットー",
     "removeLine": "この行を削除",
+    "moveLine": "ドラッグして並べ替え（Alt+↑、Alt+↓）",
     "linkedGoals": "この願いの目標: {{count}}",
     "addGoalForWish": "この願いの目標を追加",
     "band": {

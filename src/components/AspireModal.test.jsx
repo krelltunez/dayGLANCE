@@ -13,7 +13,7 @@ let ctx;
 vi.mock('../context/DayPlannerContext.jsx', () => ({ useDayPlannerCtx: () => ctx }));
 vi.mock('../context/FeaturesContext.jsx', () => ({ useFeaturesCtx: () => ctx }));
 
-const { default: AspireModal, NOTEBOOK_MIN_LINES } = await import('./AspireModal.jsx');
+const { default: AspireModal, NOTEBOOK_MIN_LINES, dropIndex } = await import('./AspireModal.jsx');
 
 const base = { darkMode: false, borderClass: '', textSecondary: '', hoverBg: '', addWish: () => {}, editWish: () => {}, removeWish: () => {} };
 const row = (id, kind, text) => ({ id, kind, text, order: 1, createdAt: '', updatedAt: '' });
@@ -92,5 +92,27 @@ describe('AspireModal notebook', () => {
 
   it('renders before the notebook reaches the context', () => {
     expect(() => render({ wishes: undefined, mottos: undefined })).not.toThrow();
+  });
+});
+
+describe('dropIndex', () => {
+  // Four lines; the third is a wish that wraps onto three ruled lines.
+  const boxes = [{ top: 0, height: 36 }, { top: 36, height: 36 }, { top: 72, height: 108 }, { top: 180, height: 36 }];
+
+  it("stays where it is until its edge passes a neighbour's middle", () => {
+    expect(dropIndex(boxes, 1, 0)).toBe(1);
+    expect(dropIndex(boxes, 1, -17)).toBe(1);
+    expect(dropIndex(boxes, 1, -19)).toBe(0);
+    expect(dropIndex(boxes, 1, 53)).toBe(1);
+    expect(dropIndex(boxes, 1, 55)).toBe(2);
+  });
+
+  it("reaches the first and the last place at the page's edges", () => {
+    // The drag is held to the page: the last line's top can reach the first's.
+    expect(dropIndex(boxes, 3, -180)).toBe(0);
+    expect(dropIndex(boxes, 0, 180)).toBe(3);
+    // A tall line too, past lines shorter than itself.
+    expect(dropIndex(boxes, 2, -72)).toBe(0);
+    expect(dropIndex(boxes, 2, 36)).toBe(3);
   });
 });

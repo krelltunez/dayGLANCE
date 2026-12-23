@@ -246,3 +246,95 @@ test('a removed wish comes back with Undo, and a line emptied does too', async (
   expect(stored.m1.deleted).toBeUndefined();
   await context.close();
 });
+
+// A line is moved by its mark in the margin, or with Alt+Up and Alt+Down on
+// the line being written, among the lines of its own page. The handle is the
+// margin: it never lies over the text, and a drag carries the line with it.
+const wishTexts = (page) => page.locator('[data-notebook-page="wish"] [data-notebook-line]:not([data-notebook-line="new"]) textarea').evaluateAll((els) => els.map((el) => el.value));
+const storedOrder = (page) => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('day-planner-wishes')))
+  .filter((r) => r.kind === 'wish' && !r.deleted).sort((a, b) => a.order - b.order).map((r) => r.id));
+const MOVE_STORAGE = {
+  ...STORAGE,
+  'day-planner-wishes': JSON.stringify({
+    ...SEEDED, w3: row('w3', 'wish', 'Speak Italian', 3), w4: row('w4', 'wish', 'Sail to an island', 4),
+  }),
+};
+const centre = async (locator) => { const b = await locator.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+
+for (const screen of ['phone375', 'desktop1600']) {
+  test(`a wish is dragged by its mark to another place on its page, ${screen}`, async ({ browser }) => {
+    const { context, page } = await openNotebook(browser, screen, 'en', MOVE_STORAGE);
+    const before = await storedOrder(page);
+    expect(before.length).toBeGreaterThan(2);
+    const last = before[before.length - 1];
+    const handle = page.locator(`[data-notebook-line="${last}"] [data-notebook-handle]`);
+    // The handle is the margin, clear of the writing.
+    const boxes = await page.locator(`[data-notebook-line="${last}"]`).evaluate((el) => {
+      const h = el.querySelector('[data-notebook-handle]').getBoundingClientRect();
+      const area = el.querySelector('textarea');
+      return { handleRight: h.right, textLeft: area.getBoundingClientRect().left + parseFloat(getComputedStyle(area).paddingLeft) };
+    });
+    expect(boxes.handleRight).toBeLessThanOrEqual(boxes.textLeft + 0.5);
+
+    const from = await centre(handle);
+    const first = await page.locator(`[data-notebook-line="${before[0]}"]`).boundingBox();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y - 20, { steps: 4 });
+    // In the air the line follows the pointer.
+    const lifted = await page.locator(`[data-notebook-line="${last}"]`).boundingBox();
+    expect(lifted.y).toBeLessThan(from.y - 20);
+    await page.mouse.move(from.x, first.y + 2, { steps: 8 });
+    await page.mouse.up();
+    const after = [last, ...before.slice(0, -1)];
+    await expect.poll(() => storedOrder(page)).toEqual(after);
+    // Drawn in the new order, each line back on the ruled lines.
+    const tops = await page.locator('[data-notebook-page="wish"] [data-notebook-line]').evaluateAll((els) => els.map((el) => ({
+      id: el.dataset.notebookLine, top: el.getBoundingClientRect().top, transform: getComputedStyle(el).transform,
+    })));
+    expect(tops.map((l) => l.id)).toEqual([...after, 'new']);
+    for (let i = 1; i < tops.length; i += 1) expect(tops[i].top).toBeGreaterThan(tops[i - 1].top);
+    await settle(page, 300);
+    expect(await page.locator('[data-notebook-page="wish"] [data-notebook-line]').evaluateAll((els) => els.every((el) => getComputedStyle(el).transform === 'none'))).toBe(true);
+    // Kept, and the mottos untouched.
+    await page.reload();
+    expect(await storedOrder(page)).toEqual(after);
+    await context.close();
+  });
+}
+
+test('Alt+Down and Alt+Up move the line being written, and the writing stays on it', async ({ browser }) => {
+  const { context, page } = await openNotebook(browser, 'desktop1600', 'en', MOVE_STORAGE);
+  const before = await storedOrder(page);
+  const texts = await wishTexts(page);
+  const area = page.locator(`[data-notebook-line="${before[0]}"] textarea`);
+  await area.focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(() => storedOrder(page)).toEqual([before[1], before[0], ...before.slice(2)]);
+  await expect(area).toBeFocused();
+  expect(await wishTexts(page)).toEqual([texts[1], texts[0], ...texts.slice(2)]);
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect.poll(() => storedOrder(page)).toEqual(before);
+  await expect(area).toBeFocused();
+  // At the top there is nowhere further to go.
+  await page.keyboard.press('Alt+ArrowUp');
+  await settle(page, 200);
+  expect(await storedOrder(page)).toEqual(before);
+  await context.close();
+});
+
+test('a drag let go where it began, or a page with one line, moves nothing', async ({ browser }) => {
+  const { context, page } = await openNotebook(browser, 'desktop1600', 'en', MOVE_STORAGE);
+  const before = await page.evaluate(() => localStorage.getItem('day-planner-wishes'));
+  const order = await storedOrder(page);
+  const from = await centre(page.locator(`[data-notebook-line="${order[1]}"] [data-notebook-handle]`));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y + 4, { steps: 2 });
+  await page.mouse.up();
+  await settle(page, 200);
+  expect(await page.evaluate(() => localStorage.getItem('day-planner-wishes'))).toBe(before);
+  // The blank line has no handle.
+  await expect(page.locator('[data-notebook-line="new"] [data-notebook-handle]')).toHaveCount(0);
+  await context.close();
+});

@@ -113,6 +113,18 @@ describe('useWishes', () => {
     expect(onRemovedRef.current).toHaveBeenCalledTimes(2);
   });
 
+  it('moves a row among the ones this user sees, saved and pushed', () => {
+    useWishes().addWish('wish', 'One');
+    useWishes().addWish('wish', 'Two');
+    useWishes().addWish('wish', 'Three');
+    const [, , three] = useWishes().wishes;
+    schedulePush.mockClear();
+    useWishes().moveWish(three.id, 0);
+    expect(useWishes().wishes.map((w) => w.text)).toEqual(['Three', 'One', 'Two']);
+    expect(Object.values(stored(store)).sort((x, y) => x.order - y.order).map((w) => w.text)).toEqual(['Three', 'One', 'Two']);
+    expect(schedulePush).toHaveBeenCalled();
+  });
+
   it("is a member's own under multi-user", () => {
     useWishes({ scopeId: 'me' }).addWish('wish', 'Mine');
     expect(useWishes({ scopeId: 'me' }).wishes.map((w) => w.text)).toEqual(['Mine']);

@@ -12,6 +12,9 @@
 // SHAPE: { [id]: row }, a row being
 //   { id, kind: 'wish' | 'motto', text, order, createdAt, updatedAt,
 //     owner?: <member sync id>, deleted?: true }
+// `order` is any finite number, not a position: a row moved between two
+// others takes a number between theirs (`moveWish`), so a move stamps the one
+// row that moved and two devices that each moved a different row keep both.
 // Each row carries its own `updatedAt`, so two devices that each wrote a
 // different row keep both, and two that edited the same row keep the newer.
 //
@@ -170,4 +173,39 @@ export function restoreWish(map, row, at = new Date().toISOString()) {
   if (!clean || (held && !held.deleted)) return m;
   const { deleted: _deleted, ...rest } = row;
   return { ...m, [row.id]: { ...rest, text: clean, updatedAt: at } };
+}
+
+/**
+ * The map with one row moved to `toIndex` among the rows of its kind that
+ * `scopeId` sees (`listWishes`), the list a person reorders. Only the moved
+ * row is written: it takes an order between its new neighbours', or one
+ * before the first or after the last. A move to where the row already stands
+ * changes nothing.
+ *
+ * Where the neighbours leave no number between them (two devices each added
+ * a row and gave it the same order, or the gap has been halved away), the
+ * listed rows are numbered again in the new sequence, each with the stamp.
+ */
+export function moveWish(map, id, toIndex, { scopeId = null, at = new Date().toISOString() } = {}) {
+  const m = map || {};
+  const row = m[id];
+  if (!row || row.deleted || !WISH_KINDS.includes(row.kind)) return m;
+  const list = listWishes(m, row.kind, scopeId);
+  const from = list.findIndex((r) => r.id === id);
+  if (from < 0 || !Number.isFinite(toIndex)) return m;
+  const to = Math.max(0, Math.min(list.length - 1, Math.trunc(toIndex)));
+  if (to === from) return m;
+  const next = list.filter((r) => r.id !== id);
+  next.splice(to, 0, list[from]);
+  const before = next[to - 1];
+  const after = next[to + 1];
+  let order;
+  if (!before) order = after.order - 1;
+  else if (!after) order = before.order + 1;
+  else order = (before.order + after.order) / 2;
+  const fits = Number.isFinite(order) && (!before || order > before.order) && (!after || order < after.order);
+  if (fits) return { ...m, [id]: { ...row, order, updatedAt: at } };
+  const out = { ...m };
+  next.forEach((r, i) => { out[r.id] = { ...m[r.id], order: i + 1, updatedAt: at }; });
+  return out;
 }

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
-  normalizeWishes, mergeWishes, wishesEqual, listWishes, addWish, editWish, removeWish, restoreWish, WISH_TEXT_MAX,
+  normalizeWishes, mergeWishes, wishesEqual, listWishes, addWish, editWish, removeWish, restoreWish, WISH_TEXT_MAX, moveWish,
 } from '../src/wishes.js';
 
 const T1 = '2026-12-20T10:00:00.000Z';
@@ -203,5 +203,83 @@ describe('wishesEqual', () => {
     expect(wishesEqual({ a: row('a') }, { a: row('a', { deleted: true }) })).toBe(false);
     expect(wishesEqual({ a: row('a') }, {})).toBe(false);
     expect(wishesEqual(null, {})).toBe(true);
+  });
+});
+
+describe('moveWish', () => {
+  const T0 = '2026-01-01T00:00:00.000Z';
+  const T1 = '2026-02-01T00:00:00.000Z';
+  const T2 = '2026-03-01T00:00:00.000Z';
+  const r = (id, order, extra = {}) => ({ id, kind: 'wish', text: id, order, createdAt: T0, updatedAt: T0, ...extra });
+  const base = () => ({ a: r('a', 1), b: r('b', 2), c: r('c', 3), d: r('d', 4), m: r('m', 1, { kind: 'motto' }) });
+  const ids = (map, scope = null) => listWishes(map, 'wish', scope).map((x) => x.id);
+  const stamped = (map, at) => Object.values(map).filter((x) => x.updatedAt === at).map((x) => x.id).sort();
+
+  it('moves a row between two others and writes that row alone', () => {
+    const out = moveWish(base(), 'd', 1, { at: T1 });
+    expect(ids(out)).toEqual(['a', 'd', 'b', 'c']);
+    expect(stamped(out, T1)).toEqual(['d']);
+    expect(out.d.order).toBe(1.5);
+  });
+
+  it('moves to the first and the last place', () => {
+    expect(ids(moveWish(base(), 'c', 0, { at: T1 }))).toEqual(['c', 'a', 'b', 'd']);
+    expect(ids(moveWish(base(), 'a', 3, { at: T1 }))).toEqual(['b', 'c', 'd', 'a']);
+    expect(ids(moveWish(base(), 'a', 99, { at: T1 }))).toEqual(['b', 'c', 'd', 'a']);
+    expect(ids(moveWish(base(), 'd', -5, { at: T1 }))).toEqual(['d', 'a', 'b', 'c']);
+  });
+
+  it('down by one lands after the next row', () => {
+    expect(ids(moveWish(base(), 'a', 1, { at: T1 }))).toEqual(['b', 'a', 'c', 'd']);
+  });
+
+  it('changes nothing for the place it stands in, an unknown row or a removed one', () => {
+    const map = base();
+    expect(moveWish(map, 'b', 1)).toBe(map);
+    expect(moveWish(map, 'nope', 0)).toBe(map);
+    expect(moveWish(map, 'b', NaN)).toBe(map);
+    const gone = { ...map, b: { ...map.b, deleted: true, text: '' } };
+    expect(moveWish(gone, 'b', 0)).toBe(gone);
+  });
+
+  it('leaves the other kind alone', () => {
+    const out = moveWish(base(), 'd', 0, { at: T1 });
+    expect(out.m).toEqual(base().m);
+  });
+
+  it('numbers the list again where the neighbours leave no room between them', () => {
+    const map = { a: r('a', 1), b: r('b', 2), c: r('c', 2), d: r('d', 3) };
+    const out = moveWish(map, 'd', 2, { at: T1 });
+    expect(ids(out)).toEqual(['a', 'b', 'd', 'c']);
+    expect(Object.values(out).map((x) => x.order).sort()).toEqual([1, 2, 3, 4]);
+    expect(stamped(out, T1)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('moves among the rows the member sees, past another member\'s', () => {
+    const map = { a: r('a', 1, { owner: 'me' }), x: r('x', 2, { owner: 'you' }), b: r('b', 3, { owner: 'me' }), c: r('c', 4) };
+    const out = moveWish(map, 'c', 0, { scopeId: 'me', at: T1 });
+    expect(ids(out, 'me')).toEqual(['c', 'a', 'b']);
+    expect(stamped(out, T1)).toEqual(['c']);
+    expect(out.x).toEqual(map.x);
+  });
+
+  it('two devices that each moved a different row keep both moves, in either order', () => {
+    const one = moveWish(base(), 'd', 0, { at: T1 });
+    const two = moveWish(base(), 'a', 2, { at: T2 });
+    const ab = mergeWishes(one, two);
+    const ba = mergeWishes(two, one);
+    expect(ids(ab)).toEqual(ids(ba));
+    expect(ids(ab)).toEqual(['d', 'b', 'c', 'a']);
+    expect(ids(mergeWishes(ab, one))).toEqual(ids(ab));
+  });
+
+  it('a row moved many times between the same two still lands between them', () => {
+    let map = { a: r('a', 1), b: r('b', 2), c: r('c', 3) };
+    for (let i = 0; i < 200; i += 1) {
+      map = moveWish(map, 'c', 1, { at: T1 });
+      expect(ids(map)).toEqual(['a', 'c', 'b']);
+      map = moveWish(map, 'b', 1, { at: T1 });
+      expect(ids(map)).toEqual(['a', 'b', 'c']);
+    }
   });
 });

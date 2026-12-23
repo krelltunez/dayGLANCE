@@ -578,6 +578,13 @@ behind the Experimental switch. The rules:
   drawn whole and wraps, the rows giving way; goals with no wish this user
   holds come last under "No wish yet", and a wish with no goal in the chart
   has no header. `test/layout/roadmapWishGroups.layout.js` holds it.
+- **A line is moved by its mark in the margin, among the lines of its own
+  page**, or with Alt+Up and Alt+Down on the line being written. `order` is
+  a number between the neighbours', not a position (`moveWish` in the vault
+  package): a move writes the one row, so two devices that each moved a
+  different row keep both. The list is numbered again only where the
+  neighbours leave no number between them. A carried line lands by its
+  leading edge (`dropIndex`): by its middle it never reached the first place.
 - **A removed line is one undo step** (`src/utils/wishUndo.js`): the
   tombstone holds no text, so the step holds the row as it was and
   `restoreWish` puts it back under its own id with a new stamp, which
