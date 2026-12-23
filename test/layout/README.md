@@ -28,6 +28,11 @@ harness at that one: `LAYOUT_PORT=5173 npm run test:layout`.
   collapsed, then expanded by the handle, with and without the recycle bin's
   button. The last item must sit above every button showing
   (`glanceFabClearance` in `src/utils/glanceFabs.js`).
+- **`goalsFabs.layout.js`**: the Goals space scrolled to its end (a goal's
+  page in the List, the Roadmap, the Projects tab), against its floating
+  buttons, on the phone and the desktop: "+" alone, and Aspire above it with
+  the Experimental switch on. The last row must sit above the stack
+  (`goalsFabClearance` and `goalsFabCount` in `GoalDashboard.jsx`).
 - **`eventRail.layout.js`**: a task over a calendar event, in MULTI, DAY and
   WEEK on the desktop, on the tablet panel and on the phone's timeline. The
   event must be a rail with its name on it, and the task must start after it

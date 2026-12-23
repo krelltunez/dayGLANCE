@@ -59,6 +59,9 @@ check it fails with the fix removed. Two rules it holds today:
 - **A scroll container under the GLANCE buttons takes its bottom padding from
   `glanceFabClearance`** (`src/utils/glanceFabs.js`), from the same column
   lists the buttons are drawn from, at render time: never a constant.
+  The Goals space does the same under its own stack: `goalsFabClearance`
+  with `goalsFabCount` (`GoalDashboard.jsx`; two buttons with Aspire on),
+  held by `test/layout/goalsFabs.layout.js`.
 - **A timeline column draws as many lanes as its measured width holds**
   (`laneCapacity` and `laneOverflows` in `src/utils/conflictPosition.js`,
   `useLaneCapacity` in `LaneOverflowChip.jsx`), each at least `MIN_LANE_PX`
