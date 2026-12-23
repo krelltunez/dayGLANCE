@@ -510,6 +510,22 @@ behind the Experimental switch. The rules:
   that opens the goal form on that wish. A line reserves room only for the
   controls it draws (`actionsWidth`): a fixed reserve wrapped a short wish
   on a phone.
+- **The fan is the Goals space's third view** (`goalsViewMode` `aspire`,
+  `src/components/goals/AspireFan.jsx`), offered only with the switch on:
+  with it off a device left on the fan shows the List, and the stored choice
+  is kept (`shownGoalsViewMode`). Its whole model is `src/utils/aspireFan.js`:
+  wishes, the goals that answer them, each goal's projects, and the threads
+  between. The view decides nothing.
+- **A band is a view over target dates, never a kind of goal** (`goalBand`):
+  within a year, within five years, beyond, and "no target date" only when a
+  goal has none. A goal carries no field for it. Goals with no wish this
+  user holds hang from "No wish yet", drawn only when there is one.
+- **The threads are drawn from measured boxes, and measured again when the
+  view changes size.** Never from an assumed row height. Under
+  `FAN_MIN_PX` of its own width (a phone) the fan is an outline with no
+  threads. `test/layout/aspireFan.layout.js` holds every thread to the two
+  boxes it joins, and the outline's last line clear of the floating buttons
+  (`goalsFabClearance`).
 
 # Repeating projects
 

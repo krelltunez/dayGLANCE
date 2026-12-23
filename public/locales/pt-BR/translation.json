@@ -2633,7 +2633,19 @@
     "newMotto": "Novo lema",
     "removeLine": "Remover esta linha",
     "linkedGoals": "Objetivos deste desejo: {{count}}",
-    "addGoalForWish": "Adicionar um objetivo para este desejo"
+    "addGoalForWish": "Adicionar um objetivo para este desejo",
+    "band": {
+      "year": "Em até um ano",
+      "fiveYears": "Em até cinco anos",
+      "beyond": "Além",
+      "undated": "Sem data-alvo"
+    },
+    "noWishYet": "Ainda sem desejo",
+    "bandEmpty": "Nada aqui ainda",
+    "openNotebook": "Caderno",
+    "fanNoWishes": "Nenhum desejo escrito ainda. Abra o caderno para escrever o primeiro e depois escolha-o em um objetivo.",
+    "wishNoGoals": "Ainda sem objetivo",
+    "openGoal": "Abrir objetivo"
   },
   "jobo": {
     "stats": {

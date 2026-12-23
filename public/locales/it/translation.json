@@ -2635,7 +2635,19 @@
     "newMotto": "Nuovo motto",
     "removeLine": "Rimuovi questa riga",
     "linkedGoals": "Obiettivi per questo desiderio: {{count}}",
-    "addGoalForWish": "Aggiungi un obiettivo per questo desiderio"
+    "addGoalForWish": "Aggiungi un obiettivo per questo desiderio",
+    "band": {
+      "year": "Entro un anno",
+      "fiveYears": "Entro cinque anni",
+      "beyond": "Oltre",
+      "undated": "Senza data obiettivo"
+    },
+    "noWishYet": "Ancora nessun desiderio",
+    "bandEmpty": "Qui non c'è ancora nulla",
+    "openNotebook": "Taccuino",
+    "fanNoWishes": "Nessun desiderio scritto finora. Apri il taccuino per scrivere il primo, poi sceglilo in un obiettivo.",
+    "wishNoGoals": "Ancora nessun obiettivo",
+    "openGoal": "Apri obiettivo"
   },
   "jobo": {
     "stats": {

@@ -2627,7 +2627,19 @@
     "newMotto": "新座右铭",
     "removeLine": "删除此行",
     "linkedGoals": "此愿望的目标：{{count}}",
-    "addGoalForWish": "为此愿望添加目标"
+    "addGoalForWish": "为此愿望添加目标",
+    "band": {
+      "year": "一年内",
+      "fiveYears": "五年内",
+      "beyond": "更远",
+      "undated": "无目标日期"
+    },
+    "noWishYet": "尚无愿望",
+    "bandEmpty": "这里还没有内容",
+    "openNotebook": "笔记本",
+    "fanNoWishes": "还没有写下愿望。打开笔记本写下第一个，然后在目标中选择它。",
+    "wishNoGoals": "尚无目标",
+    "openGoal": "打开目标"
   },
   "jobo": {
     "stats": {

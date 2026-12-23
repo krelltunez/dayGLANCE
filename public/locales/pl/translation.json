@@ -2747,7 +2747,19 @@
     "newMotto": "Nowe motto",
     "removeLine": "Usuń ten wiersz",
     "linkedGoals": "Cele dla tego życzenia: {{count}}",
-    "addGoalForWish": "Dodaj cel dla tego życzenia"
+    "addGoalForWish": "Dodaj cel dla tego życzenia",
+    "band": {
+      "year": "W ciągu roku",
+      "fiveYears": "W ciągu pięciu lat",
+      "beyond": "Później",
+      "undated": "Bez daty docelowej"
+    },
+    "noWishYet": "Jeszcze bez życzenia",
+    "bandEmpty": "Na razie nic tu nie ma",
+    "openNotebook": "Notatnik",
+    "fanNoWishes": "Nie zapisano jeszcze żadnych życzeń. Otwórz notatnik, zapisz pierwsze, a potem wybierz je w celu.",
+    "wishNoGoals": "Jeszcze bez celu",
+    "openGoal": "Otwórz cel"
   },
   "jobo": {
     "stats": {

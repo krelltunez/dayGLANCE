@@ -2633,7 +2633,19 @@
     "newMotto": "Neuer Leitsatz",
     "removeLine": "Diese Zeile entfernen",
     "linkedGoals": "Ziele zu diesem Wunsch: {{count}}",
-    "addGoalForWish": "Ziel für diesen Wunsch hinzufügen"
+    "addGoalForWish": "Ziel für diesen Wunsch hinzufügen",
+    "band": {
+      "year": "Innerhalb eines Jahres",
+      "fiveYears": "Innerhalb von fünf Jahren",
+      "beyond": "Später",
+      "undated": "Kein Zieldatum"
+    },
+    "noWishYet": "Noch kein Wunsch",
+    "bandEmpty": "Hier ist noch nichts",
+    "openNotebook": "Notizbuch",
+    "fanNoWishes": "Noch keine Wünsche notiert. Öffne das Notizbuch, schreibe den ersten und wähle ihn dann bei einem Ziel aus.",
+    "wishNoGoals": "Noch kein Ziel",
+    "openGoal": "Ziel öffnen"
   },
   "jobo": {
     "stats": {

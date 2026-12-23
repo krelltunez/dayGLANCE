@@ -2633,7 +2633,19 @@
     "newMotto": "New motto",
     "removeLine": "Remove this line",
     "linkedGoals": "Goals for this wish: {{count}}",
-    "addGoalForWish": "Add a goal for this wish"
+    "addGoalForWish": "Add a goal for this wish",
+    "band": {
+      "year": "Within a year",
+      "fiveYears": "Within five years",
+      "beyond": "Beyond",
+      "undated": "No target date"
+    },
+    "noWishYet": "No wish yet",
+    "bandEmpty": "Nothing here yet",
+    "openNotebook": "Notebook",
+    "fanNoWishes": "No wishes written yet. Open the notebook to write the first, then choose it on a goal.",
+    "wishNoGoals": "No goal yet",
+    "openGoal": "Open goal"
   },
   "jobo": {
     "stats": {

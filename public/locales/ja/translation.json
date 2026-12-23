@@ -2633,7 +2633,19 @@
     "newMotto": "新しいモットー",
     "removeLine": "この行を削除",
     "linkedGoals": "この願いの目標: {{count}}",
-    "addGoalForWish": "この願いの目標を追加"
+    "addGoalForWish": "この願いの目標を追加",
+    "band": {
+      "year": "1年以内",
+      "fiveYears": "5年以内",
+      "beyond": "その先",
+      "undated": "目標日なし"
+    },
+    "noWishYet": "願いは未設定",
+    "bandEmpty": "まだ何もありません",
+    "openNotebook": "ノート",
+    "fanNoWishes": "まだ願いが書かれていません。ノートを開いて最初の願いを書き、目標で選んでください。",
+    "wishNoGoals": "目標はまだありません",
+    "openGoal": "目標を開く"
   },
   "jobo": {
     "stats": {

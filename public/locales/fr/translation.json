@@ -2633,7 +2633,19 @@
     "newMotto": "Nouvelle devise",
     "removeLine": "Supprimer cette ligne",
     "linkedGoals": "Objectifs pour ce souhait : {{count}}",
-    "addGoalForWish": "Ajouter un objectif pour ce souhait"
+    "addGoalForWish": "Ajouter un objectif pour ce souhait",
+    "band": {
+      "year": "D'ici un an",
+      "fiveYears": "D'ici cinq ans",
+      "beyond": "Au-delà",
+      "undated": "Sans date cible"
+    },
+    "noWishYet": "Pas encore de souhait",
+    "bandEmpty": "Rien ici pour l'instant",
+    "openNotebook": "Carnet",
+    "fanNoWishes": "Aucun souhait écrit pour l'instant. Ouvrez le carnet pour écrire le premier, puis choisissez-le dans un objectif.",
+    "wishNoGoals": "Pas encore d'objectif",
+    "openGoal": "Ouvrir l'objectif"
   },
   "jobo": {
     "stats": {
