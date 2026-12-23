@@ -7,7 +7,7 @@ import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 
 const FrameScheduleModal = () => {
-  const { unscheduledTasks, manuallyScheduleTask, darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg, inboxTagFilter, inboxProjectFilter } = useDayPlannerCtx();
+  const { unscheduledTasks, manuallyScheduleTask, darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg, inboxTagFilter, inboxProjectFilter, isMobile } = useDayPlannerCtx();
   const { frameScheduleModal, setFrameScheduleModal, computeAvailableSlots, isVisibleForUser, goalsProjectsEnabled } = useFeaturesCtx();
   const { t } = useTranslation();
 
@@ -45,7 +45,7 @@ const FrameScheduleModal = () => {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70]" onClick={() => setFrameScheduleModal(null)}>
-      <div className={`${cardBg} rounded-lg shadow-xl border ${borderClass} w-80 max-h-[70vh] flex flex-col`} onClick={(e) => e.stopPropagation()}>
+      <div data-frame-schedule className={`${cardBg} rounded-lg shadow-xl border ${borderClass} ${isMobile ? 'w-80' : 'w-[40rem]'} max-h-[70vh] flex flex-col`} onClick={(e) => e.stopPropagation()}>
         <div className={`p-4 border-b ${borderClass}`}>
           <h3 className={`font-semibold ${textPrimary}`}>{t('frames.manualSchedule')}</h3>
           <p className={`text-xs ${textSecondary} mt-1`}>
