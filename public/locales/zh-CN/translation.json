@@ -572,7 +572,7 @@
     "enableJoboHint": "计划与实际对照。第六个视图（按键 6），用于记录实际完成情况与计划的差异。",
     "enableJoboHintPhone": "计划与实际对比。时间轴视图切换中的一个视图，记录实际完成的内容与计划的对比。",
     "enableAspire": "Aspire",
-    "enableAspireHint": "人生规划：人生愿望清单、五年愿景和座右铭。目前为占位页面，从“目标与项目”空间打开。",
+    "enableAspireHint": "用来写下愿望和座右铭的笔记本，从“目标和项目”空间打开。与目标的关联将在以后加入。",
     "inbox": "收件箱",
     "defaultDuration": "默认任务时长",
     "defaultDurationHint": "未设置时长的新任务所使用的时长，包括从收件箱拖到时间线上的任务。仅适用于此设备。",
@@ -2614,8 +2614,16 @@
   },
   "aspire": {
     "title": "Aspire",
-    "placeholder": "你的人生愿望清单、五年愿景和座右铭将在这里呈现。",
-    "comingSoon": "即将推出"
+    "wishes": "愿望",
+    "mottos": "座右铭",
+    "hint": "用你自己的话写下对人生的期望。这里的内容都不是任务，留白也没关系。",
+    "wishPlaceholder": "写下一个愿望",
+    "mottoPlaceholder": "写下一句座右铭",
+    "wishLabel": "愿望 {{n}}",
+    "mottoLabel": "座右铭 {{n}}",
+    "newWish": "新愿望",
+    "newMotto": "新座右铭",
+    "removeLine": "删除此行"
   },
   "jobo": {
     "stats": {

@@ -565,7 +565,7 @@
     "enableJoboHint": "Plan frente a realidad. Una sexta vista, en la tecla 6, que registra lo hecho frente a lo planificado.",
     "enableJoboHintPhone": "Plan frente a realidad. Una vista en el selector de vistas de la línea de tiempo que registra lo hecho frente a lo planificado.",
     "enableAspire": "Aspire",
-    "enableAspireHint": "Planificación de vida: una lista de deseos, una visión a cinco años y lemas. Por ahora un marcador de posición, abierto desde el espacio Objetivos y proyectos.",
+    "enableAspireHint": "Un cuaderno para tus deseos y lemas, que se abre desde el espacio Objetivos y proyectos. Los vínculos con los objetivos llegarán más adelante.",
     "inbox": "Bandeja de entrada",
     "defaultDuration": "Duración predeterminada de las tareas",
     "defaultDurationHint": "Cuánto dura una tarea nueva si no le indicas una duración, incluidas las tareas de la bandeja de entrada que arrastras a la agenda. En este dispositivo.",
@@ -2620,8 +2620,16 @@
   },
   "aspire": {
     "title": "Aspire",
-    "placeholder": "Aquí vivirán tu lista de deseos, tu visión a cinco años y tus lemas.",
-    "comingSoon": "Próximamente"
+    "wishes": "Deseos",
+    "mottos": "Lemas",
+    "hint": "Escribe con tus propias palabras lo que quieres de la vida. Nada de esto es una tarea, y una página en blanco está bien.",
+    "wishPlaceholder": "Escribe un deseo",
+    "mottoPlaceholder": "Escribe un lema",
+    "wishLabel": "Deseo {{n}}",
+    "mottoLabel": "Lema {{n}}",
+    "newWish": "Nuevo deseo",
+    "newMotto": "Nuevo lema",
+    "removeLine": "Quitar esta línea"
   },
   "jobo": {
     "stats": {

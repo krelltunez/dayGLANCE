@@ -19,7 +19,7 @@ import {
 import { mergeRetiredTaskIds, pruneRetiredTaskIds, applyRetirementsToTaskLists } from './utils/retiredTaskIds.js';
 import { dropTombstonedObsidianTasks, dropTombstonedObsidianNotes } from './utils/obsidianDeletions.js';
 import { containObsidianGhostRows } from './utils/obsidianGhostRows.js';
-import { mergeDayWindowMaps, dayWindowMapsEqual, migrateDayWindows, mergeSkippedEvents, skippedEventsEqual } from '@glance-apps/dayglance-vault';
+import { mergeDayWindowMaps, dayWindowMapsEqual, migrateDayWindows, mergeSkippedEvents, skippedEventsEqual, mergeWishes, wishesEqual } from '@glance-apps/dayglance-vault';
 import { mergeJoboCollections } from './jobo/ledger.js';
 import { mergeHabitLogs, mergeRoutineCompletions, mergeCompletedDates } from '@glance-apps/dayglance-vault';
 
@@ -296,6 +296,19 @@ export const mergeSyncData = (local, remote, retentionDays) => {
     result.data.skippedEvents = mergedS;
     if (!skippedEventsEqual(mergedS, ls)) result.localChanged = true;
     if (!skippedEventsEqual(mergedS, rs)) result.remoteChanged = true;
+  }
+
+  // Aspire's notebook (#1686): per-row newer updatedAt, a removal on a tie,
+  // tombstones kept: the vault bundle's merge, through the same shared
+  // function. No sync horizon reaches it (a tombstone here is never pruned).
+  // The upstream merge drops unknown keys, hence the wrapper.
+  if (local?.wishes || remote?.wishes) {
+    const lw = local?.wishes || {};
+    const rw = remote?.wishes || {};
+    const mergedWishes = mergeWishes(lw, rw);
+    result.data.wishes = mergedWishes;
+    if (!wishesEqual(mergedWishes, lw)) result.localChanged = true;
+    if (!wishesEqual(mergedWishes, rw)) result.remoteChanged = true;
   }
 
   // Bucket List config (headings / secondListHidden / notes): whole-object LWW

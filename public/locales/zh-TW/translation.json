@@ -572,7 +572,7 @@
     "enableJoboHint": "計畫與實際對照。第六種檢視，快速鍵為 6，會記錄實際完成的事項與原本計畫的差異。",
     "enableJoboHintPhone": "計畫與實際對照。時間軸檢視切換器中的一種檢視，會記錄實際完成的事項與原本計畫的差異。",
     "enableAspire": "Aspire",
-    "enableAspireHint": "人生規劃：人生願望清單、五年願景與座右銘。目前僅是預留功能，從「目標與專案」空間開啟。",
+    "enableAspireHint": "用來寫下願望和座右銘的筆記本，從「目標與專案」空間開啟。與目標的關聯將於日後加入。",
     "inbox": "收件匣",
     "defaultDuration": "待辦事項預設時間長度",
     "defaultDurationHint": "新待辦事項在您未指定長度時的預設時間，包含拖曳到時間軸上的收件匣待辦事項。僅適用於此裝置。",
@@ -2614,8 +2614,16 @@
   },
   "aspire": {
     "title": "Aspire",
-    "placeholder": "您的人生願望清單、五年願景與座右銘將會放在這裡。",
-    "comingSoon": "即將推出"
+    "wishes": "願望",
+    "mottos": "座右銘",
+    "hint": "用你自己的話寫下對人生的期望。這裡的內容都不是任務，留白也沒關係。",
+    "wishPlaceholder": "寫下一個願望",
+    "mottoPlaceholder": "寫下一句座右銘",
+    "wishLabel": "願望 {{n}}",
+    "mottoLabel": "座右銘 {{n}}",
+    "newWish": "新願望",
+    "newMotto": "新座右銘",
+    "removeLine": "刪除此行"
   },
   "jobo": {
     "stats": {

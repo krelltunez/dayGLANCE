@@ -592,7 +592,7 @@
     "enableJoboHint": "Plan kontra rzeczywistość. Szósty widok, pod klawiszem 6, który rejestruje, co faktycznie wykonano, na tle planu.",
     "enableJoboHintPhone": "Plan kontra rzeczywistość. Widok w przełączniku widoków osi czasu, który zapisuje, co zrobiono względem planu.",
     "enableAspire": "Aspire",
-    "enableAspireHint": "Planowanie życia: lista życzeń, pięcioletnia wizja i motta. Na razie zaślepka, otwierana z przestrzeni Cele i projekty.",
+    "enableAspireHint": "Notatnik na twoje życzenia i motta, otwierany z przestrzeni Cele i projekty. Powiązania z celami pojawią się później.",
     "inbox": "Skrzynka",
     "defaultDuration": "Domyślny czas trwania zadań",
     "defaultDurationHint": "Jak długo trwa nowe zadanie, gdy nie podasz czasu trwania, także zadania ze Skrzynki przeciągnięte na oś czasu. Na tym urządzeniu.",
@@ -2734,8 +2734,16 @@
   },
   "aspire": {
     "title": "Aspire",
-    "placeholder": "Tutaj znajdą się twoja lista życzeń, pięcioletnia wizja i motta.",
-    "comingSoon": "Wkrótce"
+    "wishes": "Życzenia",
+    "mottos": "Motta",
+    "hint": "Napisz własnymi słowami, czego chcesz od życia. Nic tutaj nie jest zadaniem, a pusta strona jest w porządku.",
+    "wishPlaceholder": "Zapisz życzenie",
+    "mottoPlaceholder": "Zapisz motto",
+    "wishLabel": "Życzenie {{n}}",
+    "mottoLabel": "Motto {{n}}",
+    "newWish": "Nowe życzenie",
+    "newMotto": "Nowe motto",
+    "removeLine": "Usuń ten wiersz"
   },
   "jobo": {
     "stats": {

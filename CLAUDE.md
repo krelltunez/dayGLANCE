@@ -476,6 +476,30 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
   press) and its top edge (`holdsStart`); the timelines draw it with no drag
   tab and no top handle. Its bottom edge moves only the end, and stays.
 
+# Aspire notebook
+
+Aspire (#1686) is the layer above goals: wishes and mottos, written in a
+notebook opened from the Goals space (`src/components/AspireModal.jsx`),
+behind the Experimental switch. The rules:
+
+- **The notebook is a synced slice of its own, `wishes`**: a map of rows,
+  each with its own `updatedAt`, so two devices that wrote different rows keep
+  both. The shape, merge and order are one module,
+  `packages/dayglance-vault/src/wishes.js`, used by both tiers and by
+  `useWishes`; the hook is the only writer.
+- **A removed row is a tombstone row, never pruned.** Per id the newer stamp
+  wins, a removal on a tie. No sync horizon reaches the slice.
+- **The flag gates the interface, never the data.** A device with Aspire off
+  still loads, stores, pushes, pulls and merges the notebook, and so does the
+  headless root.
+- **A wish is free text.** No status, date or progress, and a blank page is
+  not an empty state. A line is saved when it is left; emptied, it is removed.
+- **Under multi-user a member's rows are their own** (`owner`); rows written
+  before the household had members show to everyone.
+- The dialog reads the theme from the planner context and the notebook from
+  the features context. `test/layout/aspireNotebook.layout.js` opens the real
+  app, which is what caught the two being confused.
+
 # Repeating projects
 
 A project can carry a cadence, `project.recurrence` (a task's recurrence

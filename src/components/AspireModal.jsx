@@ -1,17 +1,134 @@
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Compass, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
+import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
+import { autoSizeTextarea } from '../utils/autoSizeTextarea.js';
 
 /**
- * Aspire — placeholder for the life-planning view (life wish list, five-year
- * vision, mottos; prototype: Lcub3d/dayGLANCE `lifeplanner`). Behind the
- * Experimental "Aspire" switch, opened from the Goals & Projects space's FAB
- * stack. Escape is owned by GoalDashboard's chain; the backdrop and X close it.
+ * Aspire's notebook (#1686): wishes on one page, mottos on the other. Behind
+ * the Experimental "Aspire" switch, opened from the Goals & Projects space's
+ * FAB stack. Escape is owned by GoalDashboard's chain; the backdrop and X
+ * close it.
+ *
+ * It is a notebook, not a form: a line is free text, there is nothing to
+ * complete, and blank ruled lines are paper rather than an empty state. A
+ * line is saved when it is left; emptied, it is removed. The rows and every
+ * write are useWishes' (hooks/useWishes.js), the slice's only writer.
  */
+
+// The ruled lines a page shows at least, written or not.
+export const NOTEBOOK_MIN_LINES = 8;
+const LINE_PX = 36;
+
+/**
+ * One ruled line. `value` is the saved text ('' for the blank line a new row
+ * is written on); `onCommit` gets the text when the line is left or Enter is
+ * pressed, and only when it differs.
+ */
+function NotebookLine({ value, onCommit, onRemove, placeholder, label, removeLabel, keepFocus, colors, testId }) {
+  const [draft, setDraft] = useState(value);
+  const ref = useRef(null);
+  // What an unmount has to save: Escape closes the notebook without a blur.
+  const pending = useRef({ draft: value, value, onCommit });
+  pending.current = { draft, value, onCommit };
+
+  // A pulled edit replaces the text, unless this line is being written.
+  useEffect(() => {
+    if (document.activeElement !== ref.current) setDraft(value);
+  }, [value]);
+  useLayoutEffect(() => { autoSizeTextarea(ref.current, 0); }, [draft]);
+  useEffect(() => () => {
+    const p = pending.current;
+    if (p.draft.trim() !== p.value) p.onCommit(p.draft);
+  }, []);
+
+  const commit = () => {
+    if (draft.trim() === value) { setDraft(value); return; }
+    onCommit(draft);
+    // The blank line starts again for the next row; a written line shows
+    // what was saved once the row comes back through state.
+    if (value === '') setDraft('');
+  };
+
+  return (
+    <div className="group relative flex items-start" style={{ minHeight: LINE_PX }} data-notebook-line={testId}>
+      <textarea
+        ref={ref}
+        rows={1}
+        value={draft}
+        placeholder={placeholder}
+        aria-label={label}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent?.isComposing) return;
+          e.preventDefault();
+          if (keepFocus) commit(); else e.currentTarget.blur();
+        }}
+        className={`font-brand flex-1 min-w-0 resize-none bg-transparent outline-none text-[17px] px-1 pr-8 rounded-sm focus-visible:ring-2 focus-visible:ring-amber-500/60 ${colors.text} ${colors.placeholder}`}
+        style={{ lineHeight: `${LINE_PX}px` }}
+      />
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={removeLabel}
+          title={removeLabel}
+          className={`absolute right-0 top-1.5 p-1 rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 ${colors.remove}`}
+        >
+          <X size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function NotebookPage({ kind, title, rows, onAdd, onEdit, onRemove, placeholder, newLabel, lineLabel, removeLabel, colors }) {
+  // Blank ruled lines under the writing, so a short page still reads as paper.
+  const spare = Math.max(0, NOTEBOOK_MIN_LINES - rows.length - 1);
+  const ruled = {
+    backgroundImage: `repeating-linear-gradient(transparent 0 ${LINE_PX - 1}px, ${colors.rule} ${LINE_PX - 1}px ${LINE_PX}px)`,
+  };
+  return (
+    <section className="flex-1 min-w-0 px-5 pb-5" aria-labelledby={`aspire-${kind}`} data-notebook-page={kind}>
+      <h3 id={`aspire-${kind}`} className={`font-brand font-bold text-xl ${colors.text}`} style={{ lineHeight: `${LINE_PX * 1.5}px` }}>{title}</h3>
+      <div style={ruled}>
+        {rows.map((row, i) => (
+          <NotebookLine
+            key={row.id}
+            testId={row.id}
+            value={row.text}
+            label={lineLabel(i + 1)}
+            removeLabel={removeLabel}
+            onCommit={(text) => onEdit(row.id, text)}
+            onRemove={() => onRemove(row.id)}
+            colors={colors}
+          />
+        ))}
+        <NotebookLine
+          testId="new"
+          value=""
+          placeholder={placeholder}
+          label={newLabel}
+          keepFocus
+          onCommit={(text) => onAdd(kind, text)}
+          colors={colors}
+        />
+        <div aria-hidden="true" style={{ height: spare * LINE_PX }} />
+      </div>
+    </section>
+  );
+}
+
 export default function AspireModal({ onClose }) {
-  const { darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg } = useDayPlannerCtx();
+  const { darkMode, borderClass, textSecondary, hoverBg } = useDayPlannerCtx();
+  const { wishes = [], mottos = [], addWish, editWish, removeWish } = useFeaturesCtx();
   const { t } = useTranslation();
+  const colors = darkMode
+    ? { paper: 'bg-stone-900', text: 'text-stone-100', placeholder: 'placeholder:text-stone-400', rule: 'rgba(214, 211, 209, 0.16)', remove: 'text-stone-300 hover:bg-stone-700', fold: 'border-stone-700' }
+    : { paper: 'bg-[#fffdf7]', text: 'text-stone-900', placeholder: 'placeholder:text-stone-500', rule: '#e9e3d2', remove: 'text-stone-600 hover:bg-stone-200', fold: 'border-[#e9e3d2]' };
+  const page = { onAdd: addWish, onEdit: editWish, onRemove: removeWish, removeLabel: t('aspire.removeLine'), colors };
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={onClose} data-aspire-modal>
       <div
@@ -19,19 +136,40 @@ export default function AspireModal({ onClose }) {
         aria-modal="true"
         aria-labelledby="aspire-title"
         onClick={e => e.stopPropagation()}
-        className={`relative ${cardBg} rounded-2xl shadow-2xl border ${borderClass} w-full max-w-md p-6 flex flex-col items-center text-center gap-3`}
+        className={`relative ${colors.paper} rounded-2xl shadow-2xl border ${borderClass} w-full max-w-3xl max-h-full flex flex-col overflow-hidden`}
       >
-        <button type="button" onClick={onClose} className={`absolute top-3 right-3 p-1.5 rounded-lg ${hoverBg}`} aria-label={t('common.close')}>
-          <X size={16} className={textSecondary} />
-        </button>
-        <div className={`w-14 h-14 rounded-full flex items-center justify-center ${darkMode ? 'bg-amber-900/30 text-amber-300' : 'bg-amber-50 text-amber-500'}`}>
-          <Compass size={28} />
+        <div className="flex items-start gap-3 px-5 pt-5 pb-3">
+          <div className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${darkMode ? 'bg-amber-900/30 text-amber-300' : 'bg-amber-50 text-amber-600'}`}>
+            <Compass size={20} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h2 id="aspire-title" className={`text-lg font-semibold ${colors.text}`}>{t('aspire.title')}</h2>
+            <p className={`text-sm ${textSecondary} leading-relaxed`}>{t('aspire.hint')}</p>
+          </div>
+          <button type="button" onClick={onClose} className={`shrink-0 p-1.5 rounded-lg ${hoverBg}`} aria-label={t('common.close')}>
+            <X size={16} className={textSecondary} />
+          </button>
         </div>
-        <h2 id="aspire-title" className={`text-lg font-semibold ${textPrimary}`}>{t('aspire.title')}</h2>
-        <p className={`text-sm ${textSecondary} leading-relaxed`}>{t('aspire.placeholder')}</p>
-        <span className={`mt-1 text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ${darkMode ? 'bg-gray-700 text-gray-300' : 'bg-stone-100 text-stone-500'}`}>
-          {t('aspire.comingSoon')}
-        </span>
+        <div className={`flex flex-col sm:flex-row overflow-y-auto sm:divide-x ${darkMode ? 'divide-stone-700' : 'divide-[#e9e3d2]'}`}>
+          <NotebookPage
+            {...page}
+            kind="wish"
+            title={t('aspire.wishes')}
+            rows={wishes}
+            placeholder={t('aspire.wishPlaceholder')}
+            newLabel={t('aspire.newWish')}
+            lineLabel={(n) => t('aspire.wishLabel', { n })}
+          />
+          <NotebookPage
+            {...page}
+            kind="motto"
+            title={t('aspire.mottos')}
+            rows={mottos}
+            placeholder={t('aspire.mottoPlaceholder')}
+            newLabel={t('aspire.newMotto')}
+            lineLabel={(n) => t('aspire.mottoLabel', { n })}
+          />
+        </div>
       </div>
     </div>
   );

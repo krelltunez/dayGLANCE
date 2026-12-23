@@ -565,7 +565,7 @@
     "enableJoboHint": "Pianificato contro effettivo. Una sesta vista, sul tasto 6, che registra ciò che è stato fatto rispetto a quanto pianificato.",
     "enableJoboHintPhone": "Piano contro realtà. Una vista nel selettore di viste della timeline che registra ciò che è stato fatto rispetto al piano.",
     "enableAspire": "Aspire",
-    "enableAspireHint": "Pianificazione della vita: una lista dei desideri, una visione a cinque anni e motti. Per ora un segnaposto, aperto dallo spazio Obiettivi e progetti.",
+    "enableAspireHint": "Un taccuino per i tuoi desideri e i tuoi motti, aperto dallo spazio Obiettivi e progetti. I collegamenti con gli obiettivi arriveranno più avanti.",
     "inbox": "In arrivo",
     "defaultDuration": "Durata predefinita delle attività",
     "defaultDurationHint": "Quanto dura una nuova attività se non ne indichi la durata, comprese le attività In arrivo trascinate nell'agenda. Su questo dispositivo.",
@@ -2622,8 +2622,16 @@
   },
   "aspire": {
     "title": "Aspire",
-    "placeholder": "Qui vivranno la tua lista dei desideri, la tua visione a cinque anni e i tuoi motti.",
-    "comingSoon": "Prossimamente"
+    "wishes": "Desideri",
+    "mottos": "Motti",
+    "hint": "Scrivi con parole tue ciò che vuoi dalla vita. Niente qui è un'attività, e una pagina bianca va benissimo.",
+    "wishPlaceholder": "Scrivi un desiderio",
+    "mottoPlaceholder": "Scrivi un motto",
+    "wishLabel": "Desiderio {{n}}",
+    "mottoLabel": "Motto {{n}}",
+    "newWish": "Nuovo desiderio",
+    "newMotto": "Nuovo motto",
+    "removeLine": "Rimuovi questa riga"
   },
   "jobo": {
     "stats": {

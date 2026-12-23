@@ -35,10 +35,10 @@ import { sanitizeMergedRoutineCompletions, startOfTodayIso } from './useRoutines
 
 /** Every key the hook reads, by kind. */
 export const SYNC_ENGINE_DATA_DEPS = Object.freeze({
-  values: Object.freeze(['allTodayRoutines', 'areas', 'bucketConfig', 'completedTaskUids', 'dailyNotes', 'dayWindowsRef', 'frameSets', 'goals', 'goalsProjectsEnabled', 'gtdFrames', 'habitLogs', 'habits', 'habitsEnabled', 'icsCalendars', 'joboRecordsRef', 'minimizedSections', 'multiUserEnabled', 'obsidianCompletionDates', 'obsidianConfig', 'primaryCalendarMeta', 'projects', 'recurringTasks', 'recycleBin', 'removedTodayRoutineIds', 'routineCompletionTimestamps', 'routineCompletions', 'routineDefinitions', 'routinesDate', 'routinesEnabled', 'skippedEventsRef', 'syncUrl', 'taskCalendarUrl', 'tasks', 'tasksLiveRef', 'unscheduledLiveRef', 'unscheduledOrderTimestamp', 'unscheduledTasks', 'use24HourClock', 'users', 'weatherTempUnit', 'weatherZip']),
+  values: Object.freeze(['allTodayRoutines', 'areas', 'bucketConfig', 'completedTaskUids', 'dailyNotes', 'dayWindowsRef', 'frameSets', 'goals', 'goalsProjectsEnabled', 'gtdFrames', 'habitLogs', 'habits', 'habitsEnabled', 'icsCalendars', 'joboRecordsRef', 'minimizedSections', 'multiUserEnabled', 'obsidianCompletionDates', 'obsidianConfig', 'primaryCalendarMeta', 'projects', 'recurringTasks', 'recycleBin', 'removedTodayRoutineIds', 'routineCompletionTimestamps', 'routineCompletions', 'routineDefinitions', 'routinesDate', 'routinesEnabled', 'skippedEventsRef', 'syncUrl', 'taskCalendarUrl', 'tasks', 'tasksLiveRef', 'unscheduledLiveRef', 'unscheduledOrderTimestamp', 'unscheduledTasks', 'use24HourClock', 'users', 'weatherTempUnit', 'weatherZip', 'wishesRef']),
   setters: Object.freeze(['setAreas', 'setBucketConfig', 'setCompletedTaskUids', 'setDailyNotes', 'setFrameSets', 'setGoals', 'setGoalsProjectsEnabled', 'setGtdFrames', 'setHabitLogs', 'setHabits', 'setHabitsEnabled', 'setIcsCalendars', 'setMultiUserEnabled', 'setObsidianCompletionDates', 'setObsidianConfig', 'setPrimaryCalendarMeta', 'setProjects', 'setRecurringTasks', 'setRecycleBin', 'setRemovedTodayRoutineIds', 'setRoutineCompletionTimestamps', 'setRoutineCompletions', 'setRoutineDefinitions', 'setRoutinesDate', 'setRoutinesEnabled', 'setSyncUrl', 'setTaskCalendarAuth', 'setTaskCalendarUrl', 'setTasks', 'setTodayRoutines', 'setUnscheduledOrderTimestamp', 'setUnscheduledTasks', 'setUse24HourClock', 'setUsers', 'setWeatherTempUnit', 'setWeatherZip']),
   refs: Object.freeze(['applyingRemoteDataRef', 'suppressClearPendingRef', 'suppressCloudUploadRef', 'suppressTimestampRef']),
-  functions: Object.freeze(['applyRemoteDayWindows', 'applyRemoteJobo', 'applyRemoteSkippedEvents', 'stampTaskTimestamps']),
+  functions: Object.freeze(['applyRemoteDayWindows', 'applyRemoteJobo', 'applyRemoteSkippedEvents', 'applyRemoteWishes', 'stampTaskTimestamps']),
 });
 
 const ALL_DEPS = [...SYNC_ENGINE_DATA_DEPS.values, ...SYNC_ENGINE_DATA_DEPS.setters, ...SYNC_ENGINE_DATA_DEPS.refs, ...SYNC_ENGINE_DATA_DEPS.functions];
@@ -75,6 +75,7 @@ export default function useSyncEngineData(deps) {
     setTasks, setTodayRoutines, setUnscheduledOrderTimestamp, setUnscheduledTasks, setUse24HourClock, setUsers,
     setWeatherTempUnit, setWeatherZip, applyingRemoteDataRef, suppressClearPendingRef, suppressCloudUploadRef, suppressTimestampRef,
     applyRemoteDayWindows, applyRemoteJobo, applyRemoteSkippedEvents, stampTaskTimestamps, skippedEventsRef,
+    applyRemoteWishes, wishesRef,
   } = deps;
 
   const buildSyncPayload = () => {
@@ -178,6 +179,10 @@ export default function useSyncEngineData(deps) {
         // title: the events themselves are not synced, so the mark rides on
         // its own (useSkippedEvents.js).
         skippedEvents: skippedEventsRef.current,
+        // Aspire's notebook (#1686): wishes and mottos, one row per id with
+        // its own updatedAt (useWishes.js). Sent whether or not the Aspire
+        // switch is on: the flag gates the interface, never the data.
+        wishes: wishesRef.current,
         habits,
         habitLogs,
         habitLogTimestamps: JSON.parse(localStorage.getItem('day-planner-habit-log-timestamps') || '{}'),
@@ -505,6 +510,8 @@ export default function useSyncEngineData(deps) {
     if (data.dayWindows) applyRemoteDayWindows(data.dayWindows);
     // Skipped calendar events merge the same way (useSkippedEvents.js).
     if (data.skippedEvents) applyRemoteSkippedEvents(data.skippedEvents);
+    // Aspire's notebook merges per row too (useWishes.js).
+    if (data.wishes) applyRemoteWishes(data.wishes);
     if (data.habits) {
       localStorage.setItem('day-planner-habits', JSON.stringify(data.habits));
       setHabits(data.habits);

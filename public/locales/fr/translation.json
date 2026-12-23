@@ -565,7 +565,7 @@
     "enableJoboHint": "Prévu contre réalisé. Une sixième vue, sur la touche 6, qui enregistre ce qui a été fait par rapport à ce qui était prévu.",
     "enableJoboHintPhone": "Prévu contre réalisé. Une vue du sélecteur de vues de la chronologie, qui enregistre ce qui a été fait par rapport au plan.",
     "enableAspire": "Aspire",
-    "enableAspireHint": "Planification de vie : une liste de souhaits, une vision à cinq ans et des devises. Un simple espace réservé pour l'instant, ouvert depuis l'espace Objectifs et projets.",
+    "enableAspireHint": "Un carnet pour vos souhaits et vos devises, ouvert depuis l'espace Objectifs & Projets. Les liens avec les objectifs viendront plus tard.",
     "inbox": "Boîte de réception",
     "defaultDuration": "Durée par défaut des tâches",
     "defaultDurationHint": "La durée d'une nouvelle tâche quand vous n'en indiquez pas, y compris pour les tâches de la boîte de réception glissées dans l'agenda. Sur cet appareil.",
@@ -2620,8 +2620,16 @@
   },
   "aspire": {
     "title": "Aspire",
-    "placeholder": "Votre liste de souhaits, votre vision à cinq ans et vos devises vivront ici.",
-    "comingSoon": "Bientôt"
+    "wishes": "Souhaits",
+    "mottos": "Devises",
+    "hint": "Écrivez avec vos propres mots ce que vous attendez de la vie. Rien ici n'est une tâche, et une page blanche convient très bien.",
+    "wishPlaceholder": "Écrire un souhait",
+    "mottoPlaceholder": "Écrire une devise",
+    "wishLabel": "Souhait {{n}}",
+    "mottoLabel": "Devise {{n}}",
+    "newWish": "Nouveau souhait",
+    "newMotto": "Nouvelle devise",
+    "removeLine": "Supprimer cette ligne"
   },
   "jobo": {
     "stats": {
