@@ -553,6 +553,7 @@
     "locationHelp": "Le lever et le coucher du soleil, la lune et la météo horaire du cadran du jour et de son widget sont calculés pour ce lieu.",
     "dailyContent": "Contenu quotidien",
     "showDailyContent": "Afficher les conseils et citations du jour dans l'en-tête",
+    "dailyContentMottosHint": "Avec Aspire activé, vos devises s'affichent au même endroit, en alternance avec le contenu du jour. Elles s'affichent même si cette option est désactivée.",
     "goalsProjects": "Objectifs & Projets",
     "enableGoalsProjects": "Activer les objectifs & projets",
     "routines": "Routines",
@@ -1509,6 +1510,7 @@
     "backupMenu": "Menu de sauvegarde",
     "sidePanelGlance": "Panneau latéral : GLANCE",
     "sidePanelInbox": "Panneau latéral : Boîte de réception",
+    "aspireNotebook": "Carnet Aspire",
     "sidePanelToggle": "Panneau latéral : afficher ou masquer",
     "sidePanelHide": "Masquer le panneau latéral",
     "sidePanelShow": "Afficher le panneau latéral",
@@ -2658,7 +2660,8 @@
     "timeOutside": "{{time}} hors de ces objectifs",
     "noTimeRecorded": "Aucun temps enregistré sur cette période",
     "openFan": "Voir où va le temps",
-    "openFanPlain": "Voir où mènent vos souhaits"
+    "openFanPlain": "Voir où mènent vos souhaits",
+    "yourMotto": "Votre devise"
   },
   "jobo": {
     "stats": {

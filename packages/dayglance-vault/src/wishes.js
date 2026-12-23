@@ -154,3 +154,20 @@ export function removeWish(map, id, at = new Date().toISOString()) {
   if (!row || row.deleted) return m;
   return { ...m, [id]: { ...row, text: '', deleted: true, updatedAt: at } };
 }
+
+/**
+ * The map with a removed row put back as it was: the undo of a removal. `row`
+ * is the copy held from before it was removed. It comes back under its own
+ * id, so a goal that named the wish names it again, and with a new stamp, so
+ * the return outranks the tombstone on every device. A row that is not a
+ * tombstone here (written again meanwhile, or never removed) is left alone.
+ */
+export function restoreWish(map, row, at = new Date().toISOString()) {
+  const m = map || {};
+  if (!row || !row.id || row.deleted || !WISH_KINDS.includes(row.kind)) return m;
+  const clean = String(row.text ?? '').trim().slice(0, WISH_TEXT_MAX);
+  const held = m[row.id];
+  if (!clean || (held && !held.deleted)) return m;
+  const { deleted: _deleted, ...rest } = row;
+  return { ...m, [row.id]: { ...rest, text: clean, updatedAt: at } };
+}

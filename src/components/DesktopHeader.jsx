@@ -14,6 +14,7 @@ import SpaceSwitcher, { GoalsSpaceTitle } from './SpaceSwitcher.jsx';
 import { useSyncCtx } from '../context/SyncContext.jsx';
 import { runSyncNow } from '../utils/syncNowAction.js';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
+import { headerContentItem } from '../utils/headerContent.js';
 
 const DesktopHeader = () => {
   const {
@@ -46,7 +47,7 @@ const DesktopHeader = () => {
     obsidianConfig, obsidianSyncStatus, obsidianSyncError, obsidianLastSynced, obsidianVaultAccess,
     cloudSyncDownload, syncAll, performObsidianSync,
   } = useSyncCtx();
-  const { desktopSpace = 'calendar' } = useFeaturesCtx();
+  const { desktopSpace = 'calendar', aspireEnabled = false, mottos = [] } = useFeaturesCtx();
   const { t, i18n } = useTranslation();
   // The header is the same in both spaces (height, left widgets, right icon
   // cluster); only the centre swaps: date navigation in the Calendar space,
@@ -150,23 +151,22 @@ const DesktopHeader = () => {
           )}
 
           {/* Rotating Daily Content - 1 item at a time (3-col only to avoid header overlap) */}
-          {dailyContentEnabled && headerDays >= 3 && (() => {
-            const contentItems = [
-              { key: 'dadJoke', icon: '😄', label: 'Dad Joke', content: dailyContent.dadJoke },
-              { key: 'funFact', icon: '💡', label: 'Fun Fact', content: dailyContent.funFact },
-              { key: 'quote', icon: '💬', label: 'Quote', content: dailyContent.quote ? `"${dailyContent.quote.text}" — ${dailyContent.quote.author}` : null },
-              { key: 'history', icon: '📜', label: 'This Day in History', content: dailyContent.history ? `${dailyContent.history.year}: ${dailyContent.history.text}` : null }
-            ].filter(item => item.content);
-
-            if (contentItems.length === 0) return null;
-
-            const idx1 = contentRotation % contentItems.length;
-            const item = contentItems[idx1];
+          {headerDays >= 3 && (() => {
+            // What the slot shows is headerContentItem's. Each switch brings
+            // its own: Daily Content the day's items, Aspire the user's
+            // mottos. With both on they take turns; with Daily Content off the
+            // mottos show alone; with neither there is no slot.
+            const item = headerContentItem({
+              dailyContent: dailyContentEnabled ? dailyContent : null,
+              mottos: aspireEnabled ? mottos : [],
+              rotation: contentRotation,
+            });
+            if (!item) return null;
 
             return (
-              <div className={`flex-1 max-w-md px-3 py-1.5 ${darkMode ? 'bg-gray-700' : 'bg-stone-100'} rounded-lg overflow-hidden min-w-0 transition-opacity duration-500 hidden min-[2300px]:block`}>
-                <div className={`text-[10px] font-semibold ${textSecondary} mb-0.5`}>{item.icon} {item.label}</div>
-                <div className={`text-xs ${textPrimary} leading-snug line-clamp-2`}>{item.content}</div>
+              <div data-header-content={item.key} className={`flex-1 max-w-md px-3 py-1.5 ${darkMode ? 'bg-gray-700' : 'bg-stone-100'} rounded-lg overflow-hidden min-w-0 transition-opacity duration-500 hidden min-[2300px]:block`}>
+                <div className={`text-[10px] font-semibold ${textSecondary} mb-0.5`}>{item.icon} {item.labelKey ? t(item.labelKey) : item.label}</div>
+                <div className={`text-xs ${textPrimary} leading-snug line-clamp-2`} title={item.key === 'motto' ? item.content : undefined}>{item.content}</div>
               </div>
             );
           })()}

@@ -13,6 +13,7 @@ import { createDoRecord } from '../../src/jobo/core.js';
 const NOW = new Date(2026, 11, 16, 9, 0);
 const AT = '2026-12-01T00:00:00.000Z';
 const LONG_WISH = 'Be strong enough to hike hut to hut through the Dolomites with my children and their children when I am sixty';
+const LONG_MOTTO = 'Place the next stone well, and then the one after it, and do not look up at the whole wall until the day is done';
 const LONG_GOAL = 'Walk the whole Alta Via 1 from Lago di Braies to Belluno without a single rest day in between';
 const wish = (id, text, order) => ({ id, kind: 'wish', text, order, createdAt: AT, updatedAt: AT });
 const goal = (id, title, color, extra = {}) => ({ id, title, status: 'active', color, createdAt: AT, updatedAt: AT, ...extra });
@@ -37,7 +38,11 @@ const STORAGE = {
   'day-planner-aspire-enabled': 'true',
   'day-planner-goals-projects-enabled': 'true',
   'day-planner-goals-view-mode': 'aspire',
-  'day-planner-wishes': JSON.stringify({ w1: wish('w1', 'Become a published author', 1), w2: wish('w2', LONG_WISH, 2), w3: wish('w3', 'Speak Italian', 3) }),
+  'day-planner-wishes': JSON.stringify({
+    w1: wish('w1', 'Become a published author', 1), w2: wish('w2', LONG_WISH, 2), w3: wish('w3', 'Speak Italian', 3),
+    m1: { ...wish('m1', 'Done beats perfect', 1), kind: 'motto' },
+    m2: { ...wish('m2', LONG_MOTTO, 2), kind: 'motto' },
+  }),
   'day-planner-goals': JSON.stringify(GOALS),
   'day-planner-projects': JSON.stringify(PROJECTS),
 };
@@ -341,4 +346,98 @@ test('on a phone every box says its hours beside its title, in every language', 
     for (const r of range) { expect(r.right, `${locale}: the range leaves the screen`).toBeLessThanOrEqual(m.vw); expect(r.cut, locale).toBeLessThanOrEqual(1); }
     await context.close();
   }
+});
+
+// The notebook's mottos stand in a strip over the fan, where the Projects
+// tab's deadline strip stands: under the view toggle, over what scrolls,
+// every motto whole. It opens the notebook.
+const measureStrip = (page) => page.evaluate(() => {
+  const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+  const strip = document.querySelector('[data-motto-strip]');
+  if (!strip) return null;
+  return {
+    strip: box(strip),
+    clipped: strip.scrollHeight - strip.clientHeight,
+    mottos: [...strip.querySelectorAll('[data-motto-text]')].map((el) => ({ ...box(el), text: el.textContent, wide: el.scrollWidth - el.clientWidth, mark: box(el.previousElementSibling) })),
+    toggle: box(document.querySelector('[data-goals-view-toggle]')),
+    fan: box(document.querySelector('[data-aspire-fan]')),
+    vw: window.innerWidth,
+  };
+});
+
+for (const screen of ['desktop1600', 'phone375']) {
+  test(`the mottos stand in a strip over the fan, every one whole, ${screen}`, async ({ browser }) => {
+    const { context, page } = await openFan(browser, screen);
+    const m = await measureStrip(page);
+    expect(m.mottos.map((x) => x.text)).toEqual(['Done beats perfect', LONG_MOTTO]);
+    expect(m.strip.top).toBeGreaterThanOrEqual(m.toggle.bottom - 1);
+    expect(m.strip.bottom).toBeLessThanOrEqual(m.fan.top + 1);
+    expect(m.clipped, 'the strip cuts a motto off').toBeLessThanOrEqual(1);
+    for (const motto of m.mottos) {
+      expect(motto.left, motto.text).toBeGreaterThanOrEqual(m.strip.left);
+      expect(motto.right, motto.text).toBeLessThanOrEqual(Math.min(m.strip.right, m.vw) + 1);
+      expect(motto.top).toBeGreaterThanOrEqual(m.strip.top - 1);
+      expect(motto.bottom).toBeLessThanOrEqual(m.strip.bottom + 1);
+      expect(motto.wide, `${motto.text} is cut off`).toBeLessThanOrEqual(1);
+      // Its mark stands beside its first line, however many it runs to.
+      expect(motto.mark.bottom, `${motto.text}: its mark`).toBeLessThanOrEqual(motto.top + 20);
+      expect(motto.mark.right).toBeLessThanOrEqual(motto.left);
+    }
+    // The strip stays put while the fan scrolls under it.
+    await page.locator('[data-motto-strip]').click();
+    await expect(page.locator('[data-aspire-modal] [role="dialog"]')).toBeVisible();
+    await context.close();
+  });
+}
+
+test('there is no strip with no motto written, and none on the List', async ({ browser }) => {
+  const viewport = VIEWPORTS.desktop1600;
+  const wishes = JSON.parse(STORAGE['day-planner-wishes']);
+  delete wishes.m1; delete wishes.m2;
+  const { context, page } = await openApp(browser, { viewport, now: NOW, storage: { ...STORAGE, 'day-planner-wishes': JSON.stringify(wishes) } });
+  await page.locator('[data-space-switcher] button').nth(1).click();
+  await page.locator('[data-aspire-fan]').waitFor();
+  expect(await page.locator('[data-motto-strip]').count()).toBe(0);
+  await context.close();
+
+  const o = await openFan(browser, 'desktop1600');
+  expect(await o.page.locator('[data-motto-strip]').count()).toBe(1);
+  await o.page.locator('[data-goals-view="list"]').click();
+  await expect(o.page.locator('[data-motto-strip]')).toHaveCount(0);
+  await o.context.close();
+});
+
+// 'A' opens the notebook: in the Goals space it opens and closes it; from the
+// Calendar it goes to the Goals space first.
+test("A opens the notebook, from the Calendar too", async ({ browser }) => {
+  const viewport = VIEWPORTS.desktop1600;
+  const { context, page } = await openApp(browser, { viewport, now: NOW, storage: STORAGE });
+  const dialog = page.locator('[data-aspire-modal] [role="dialog"]');
+  // The app's key listener is up once the header is drawn and settled.
+  await page.locator('[data-space-switcher]').waitFor();
+  await settle(page, 1000);
+  await page.locator('body').press('a');
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('[data-aspire-fan]')).toHaveCount(1);
+  // Typing an "a" on a line is typing, not the shortcut.
+  await page.locator('[data-notebook-page="wish"] [data-notebook-line="new"] textarea').fill('a walk a day');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.locator('body').press('a');
+  await expect(dialog).toBeVisible();
+  await page.locator('[data-aspire-modal] h2').click();
+  await page.keyboard.press('a');
+  await expect(dialog).toHaveCount(0);
+  await context.close();
+
+  // With Aspire off the key does nothing.
+  const off = await openApp(browser, { viewport, now: NOW, storage: { ...STORAGE, 'day-planner-aspire-enabled': 'false' } });
+  await off.page.locator('[data-space-switcher]').waitFor();
+  await settle(off.page, 1000);
+  await off.page.locator('body').press('a');
+  await off.page.waitForTimeout(400);
+  await expect(off.page.locator('[data-aspire-modal]')).toHaveCount(0);
+  await expect(off.page.locator('[data-goals-view-toggle]')).toHaveCount(0);
+  await off.context.close();
 });

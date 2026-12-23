@@ -21,7 +21,9 @@ export default function useAppInit({
 
     // Rotate content every 15 minutes
     const rotationInterval = setInterval(() => {
-      setContentRotation(prev => (prev + 1) % 4);
+      // A counter, not an index: the header takes it modulo however many
+      // items it has (utils/headerContent.js), mottos included.
+      setContentRotation(prev => prev + 1);
     }, 15 * 60 * 1000);
 
     return () => {

@@ -170,6 +170,7 @@ import useTagManager from './hooks/useTagManager.js';
 import TagManagerModal from './components/TagManagerModal.jsx';
 import useOnboarding from './hooks/useOnboarding.js';
 import useDailyContent from './hooks/useDailyContent.js';
+import { wishRemovalStep } from './utils/wishUndo.js';
 import useHabits from './hooks/useHabits.js';
 import useRoutines, { sanitizeMergedRoutineCompletions, startOfTodayIso } from './hooks/useRoutines.js';
 import useGoalsProjects from './hooks/useGoalsProjects.js';
@@ -2144,12 +2145,19 @@ const DayPlanner = () => {
   const {
     skippedEvents, skippedEventsRef, isEventSkipped, setEventSkipped, applyRemoteSkippedEvents,
   } = useSkippedEvents({ scopeId: multiUserEnabled ? meUserSyncId : null });
+  const wishRemovedRef = useRef(null);
   // Aspire's notebook (#1686): wishes and mottos, synced on their own and a
   // member's own under multi-user. Loaded whether or not the Aspire switch
   // is on. See src/hooks/useWishes.js.
   const {
-    wishMap, wishesRef, wishes, mottos, addWish, editWish, removeWish, applyRemoteWishes,
-  } = useWishes({ scopeId: multiUserEnabled ? meUserSyncId : null });
+    wishMap, wishesRef, wishes, mottos, addWish, editWish, removeWish, restoreWish, applyRemoteWishes,
+  } = useWishes({ scopeId: multiUserEnabled ? meUserSyncId : null, onRemovedRef: wishRemovedRef });
+  // A removed line is one undo step, with the toast's Undo (utils/wishUndo.js).
+  wishRemovedRef.current = (row) => {
+    const step = wishRemovalStep({ row, readMap: () => wishesRef.current, restoreWish, removeWish, t });
+    pushUndoAction(step.action, step.said);
+    setUndoToast({ message: step.said, actionable: true });
+  };
   // Day-window menu visibility lives here (not in SummaryStrip) so the START/
   // END marker chips on the grid can open the same popover the strip owns.
   const [dayWindowMenuOpen, setDayWindowMenuOpen] = useState(false);
@@ -3786,6 +3794,8 @@ const DayPlanner = () => {
   // setTab } here while the space is active so the global handler can drive its
   // sidebar (Up/Down, ',' and '.') under the same modal guard as every shortcut.
   const goalsSpaceKeysRef = useRef(null);
+  // 'a' pressed in the Calendar space: the Goals space opens the notebook when it comes up.
+  const aspireOpenRequestRef = useRef(false);
   // MONTH view registers its "open the sheet for this day" here while mounted,
   // so Enter in the keyboard shortcuts can open the selected day.
   const openMonthDaySheetRef = useRef(null);
@@ -3873,6 +3883,7 @@ const DayPlanner = () => {
     showBucketList, setShowBucketList,
     habitsEnabled, setHabitsEnabled, setShowHabitModal,
     goalsProjectsEnabled, showGoalsDashboard, toggleDesktopSpace, goalsSpaceKeysRef,
+    aspireEnabled, aspireOpenRequestRef,
     gtdFrames: myFrames, setShowRescheduleModal, setRescheduleResults, setRescheduleError,
     setMobileActiveTab, setMobileSettingsView, setShowSettings,
     changeDate, setSelectedDate,
@@ -7853,7 +7864,7 @@ const DayPlanner = () => {
     goalsViewMode, setGoalsViewMode,
     showCompletedGoals, setShowCompletedGoals,
     hgVisibleProjects,
-    desktopSpace, setDesktopSpace, toggleDesktopSpace, goalsSpaceKeysRef,
+    desktopSpace, setDesktopSpace, toggleDesktopSpace, goalsSpaceKeysRef, aspireOpenRequestRef,
     showGoalsDashboard, setShowGoalsDashboard,
     goalsDashboardFocusId, setGoalsDashboardFocusId,
     goalsDashboardFocusProjectId, setGoalsDashboardFocusProjectId,

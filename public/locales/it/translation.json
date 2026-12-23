@@ -553,6 +553,7 @@
     "locationHelp": "Alba, tramonto, luna e meteo orario del quadrante del giorno e del suo widget sono calcolati per questo luogo.",
     "dailyContent": "Contenuto quotidiano",
     "showDailyContent": "Mostra consigli e citazioni del giorno nell'intestazione",
+    "dailyContentMottosHint": "Con Aspire attivo, i tuoi motti compaiono nello stesso punto, alternandosi ai contenuti del giorno. Compaiono anche con questa opzione disattivata.",
     "goalsProjects": "Obiettivi e progetti",
     "enableGoalsProjects": "Attiva obiettivi e progetti",
     "routines": "Routine",
@@ -1511,6 +1512,7 @@
     "backupMenu": "Menu backup",
     "sidePanelGlance": "Pannello laterale: GLANCE",
     "sidePanelInbox": "Pannello laterale: In arrivo",
+    "aspireNotebook": "Taccuino Aspire",
     "sidePanelToggle": "Pannello laterale: mostra o nascondi",
     "sidePanelHide": "Nascondi pannello laterale",
     "sidePanelShow": "Mostra pannello laterale",
@@ -2660,7 +2662,8 @@
     "timeOutside": "{{time}} fuori da questi obiettivi",
     "noTimeRecorded": "Nessun tempo registrato in questo periodo",
     "openFan": "Vedi dove va il tempo",
-    "openFanPlain": "Vedi dove portano i tuoi desideri"
+    "openFanPlain": "Vedi dove portano i tuoi desideri",
+    "yourMotto": "Il tuo motto"
   },
   "jobo": {
     "stats": {

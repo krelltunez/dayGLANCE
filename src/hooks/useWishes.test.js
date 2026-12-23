@@ -91,6 +91,28 @@ describe('useWishes', () => {
     expect(useWishes().wishMap[one.id].deleted).toBe(true);
   });
 
+  it('hands the row as it was to onRemovedRef, for a removal and for a line emptied, and puts it back', () => {
+    const onRemovedRef = { current: vi.fn() };
+    useWishes({ onRemovedRef }).addWish('wish', 'One');
+    useWishes({ onRemovedRef }).addWish('wish', 'Two');
+    const [one, two] = useWishes({ onRemovedRef }).wishes;
+    useWishes({ onRemovedRef }).removeWish(one.id);
+    useWishes({ onRemovedRef }).editWish(two.id, '   ');
+    expect(onRemovedRef.current.mock.calls.map(([row]) => row.text)).toEqual(['One', 'Two']);
+    expect(useWishes({ onRemovedRef }).wishes).toEqual([]);
+    // An edit that keeps text, and a removal of a row already gone, record nothing.
+    useWishes({ onRemovedRef }).removeWish(one.id);
+    expect(onRemovedRef.current).toHaveBeenCalledTimes(2);
+
+    useWishes({ onRemovedRef }).restoreWish(one);
+    expect(useWishes({ onRemovedRef }).wishes.map((w) => [w.id, w.text])).toEqual([[one.id, 'One']]);
+    expect(stored(store)[one.id].deleted).toBeUndefined();
+    // The step's own redo removes it again without recording a second step.
+    useWishes({ onRemovedRef }).removeWish(one.id, { quiet: true });
+    expect(useWishes({ onRemovedRef }).wishes).toEqual([]);
+    expect(onRemovedRef.current).toHaveBeenCalledTimes(2);
+  });
+
   it("is a member's own under multi-user", () => {
     useWishes({ scopeId: 'me' }).addWish('wish', 'Mine');
     expect(useWishes({ scopeId: 'me' }).wishes.map((w) => w.text)).toEqual(['Mine']);

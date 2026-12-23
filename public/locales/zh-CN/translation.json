@@ -560,6 +560,7 @@
     "locationHelp": "日程表盘及其主屏幕小组件上的日出、日落、月相和逐小时天气均按此位置计算。",
     "dailyContent": "每日内容",
     "showDailyContent": "在标题中显示每日提示和名言",
+    "dailyContentMottosHint": "开启 Aspire 后，你的座右铭会显示在同一位置，与每日内容轮流出现。即使关闭此项也会显示。",
     "goalsProjects": "目标和项目",
     "enableGoalsProjects": "启用目标和项目",
     "routines": "日常流程",
@@ -1507,6 +1508,7 @@
     "backupMenu": "备份菜单",
     "sidePanelGlance": "侧面板：GLANCE",
     "sidePanelInbox": "侧面板：收件箱",
+    "aspireNotebook": "Aspire 笔记本",
     "sidePanelToggle": "侧面板：显示或隐藏",
     "sidePanelHide": "隐藏侧面板",
     "sidePanelShow": "显示侧面板",
@@ -2652,7 +2654,8 @@
     "timeOutside": "这些目标之外 {{time}}",
     "noTimeRecorded": "此时间范围内没有记录时间",
     "openFan": "看看时间去了哪里",
-    "openFanPlain": "看看愿望通向哪里"
+    "openFanPlain": "看看愿望通向哪里",
+    "yourMotto": "你的座右铭"
   },
   "jobo": {
     "stats": {

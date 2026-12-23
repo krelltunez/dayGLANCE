@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, Compass, Plus, Target, X } from 'lucide-react';
+import { ArrowRight, Compass, Flag, Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
@@ -20,11 +20,20 @@ import { goalCountsByWish } from '../utils/goalWish.js';
  * A wish shows how many goals answer it (utils/goalWish.js) and can start a
  * new one: `onAddGoal(wishId)` closes the notebook on the goal form with that
  * wish chosen. The wish stays a wish either way; nothing here marks it done.
+ * The count wears the Goals tab's flag: the target is Focus Mode's.
+ *
+ * A written line starts with a mark in the margin and its text hangs from
+ * it, so a wish that wraps onto three ruled lines reads as one wish, not three.
  */
 
-// The ruled lines a page shows at least, written or not.
+// The ruled lines a page shows at least, written or not; a desktop's page
+// has room for more.
 export const NOTEBOOK_MIN_LINES = 8;
+export const NOTEBOOK_DESKTOP_MORE_LINES = 4;
 const LINE_PX = 36;
+// The margin a line's text hangs in, and the mark a written line starts with.
+const MARGIN_PX = 22;
+const MARK_PX = 6;
 
 // The room a line keeps for what stands at its right end, so the text never
 // runs under it: a button is 22px, the count up to 40 with two digits. No more than is
@@ -68,6 +77,14 @@ function NotebookLine({ value, onCommit, onRemove, placeholder, label, removeLab
 
   return (
     <div className="group relative flex items-start" style={{ minHeight: LINE_PX }} data-notebook-line={testId}>
+      {value !== '' && (
+        <span
+          aria-hidden="true"
+          data-notebook-mark
+          className={`absolute rounded-full ${colors.mark}`}
+          style={{ left: 6, top: (LINE_PX - MARK_PX) / 2, width: MARK_PX, height: MARK_PX }}
+        />
+      )}
       <textarea
         ref={ref}
         rows={1}
@@ -81,8 +98,8 @@ function NotebookLine({ value, onCommit, onRemove, placeholder, label, removeLab
           e.preventDefault();
           if (keepFocus) commit(); else e.currentTarget.blur();
         }}
-        className={`font-brand flex-1 min-w-0 resize-none bg-transparent outline-none text-[17px] pl-1 rounded-sm focus-visible:ring-2 focus-visible:ring-amber-500/60 ${colors.text} ${colors.placeholder}`}
-        style={{ lineHeight: `${LINE_PX}px`, paddingRight: actionsWidth(goals, onRemove) }}
+        className={`font-brand flex-1 min-w-0 resize-none bg-transparent outline-none text-[17px] rounded-sm focus-visible:ring-2 focus-visible:ring-amber-500/60 ${colors.text} ${colors.placeholder}`}
+        style={{ lineHeight: `${LINE_PX}px`, paddingLeft: MARGIN_PX, paddingRight: actionsWidth(goals, onRemove) }}
       />
       {(onRemove || goals) && (
         <div className="absolute right-0 top-1.5 flex items-center gap-0.5" data-notebook-line-actions>
@@ -93,7 +110,7 @@ function NotebookLine({ value, onCommit, onRemove, placeholder, label, removeLab
               title={goals.countLabel}
               data-wish-goal-count={goals.count}
             >
-              <Target size={12} aria-hidden="true" />
+              <Flag size={12} aria-hidden="true" />
               {goals.count}
             </span>
           )}
@@ -133,7 +150,7 @@ function NotebookPage({ kind, title, rows, onAdd, onEdit, onRemove, placeholder,
     backgroundImage: `repeating-linear-gradient(transparent 0 ${LINE_PX - 1}px, ${colors.rule} ${LINE_PX - 1}px ${LINE_PX}px)`,
   };
   return (
-    <section className="flex-1 min-w-0 px-5 pb-5" aria-labelledby={`aspire-${kind}`} data-notebook-page={kind}>
+    <section className="flex-1 min-w-0 px-5 xl:px-7 pb-5" aria-labelledby={`aspire-${kind}`} data-notebook-page={kind}>
       <h3 id={`aspire-${kind}`} className={`font-brand font-bold text-xl ${colors.text}`} style={{ lineHeight: `${LINE_PX * 1.5}px` }}>{title}</h3>
       <div style={ruled}>
         {rows.map((row, i) => (
@@ -159,6 +176,7 @@ function NotebookPage({ kind, title, rows, onAdd, onEdit, onRemove, placeholder,
           colors={colors}
         />
         <div aria-hidden="true" style={{ height: spare * LINE_PX }} />
+        <div aria-hidden="true" className="hidden sm:block" style={{ height: NOTEBOOK_DESKTOP_MORE_LINES * LINE_PX }} />
       </div>
     </section>
   );
@@ -169,8 +187,8 @@ export default function AspireModal({ onClose, onAddGoal, onOpenFan }) {
   const { wishes = [], mottos = [], addWish, editWish, removeWish, goals = [], isVisibleForUser, joboEnabled = false } = useFeaturesCtx();
   const { t } = useTranslation();
   const colors = darkMode
-    ? { paper: 'bg-stone-900', text: 'text-stone-100', placeholder: 'placeholder:text-stone-400', rule: 'rgba(214, 211, 209, 0.16)', remove: 'text-stone-300 hover:bg-stone-700', count: 'text-stone-300', fold: 'border-stone-700' }
-    : { paper: 'bg-[#fffdf7]', text: 'text-stone-900', placeholder: 'placeholder:text-stone-500', rule: '#e9e3d2', remove: 'text-stone-600 hover:bg-stone-200', count: 'text-stone-600', fold: 'border-[#e9e3d2]' };
+    ? { paper: 'bg-stone-900', text: 'text-stone-100', placeholder: 'placeholder:text-stone-400', rule: 'rgba(214, 211, 209, 0.16)', remove: 'text-stone-300 hover:bg-stone-700', count: 'text-stone-300', fold: 'border-stone-700', mark: 'bg-amber-400' }
+    : { paper: 'bg-[#fffdf7]', text: 'text-stone-900', placeholder: 'placeholder:text-stone-500', rule: '#e9e3d2', remove: 'text-stone-600 hover:bg-stone-200', count: 'text-stone-600', fold: 'border-[#e9e3d2]', mark: 'bg-amber-500' };
   // The goals this user sees that answer each wish.
   const goalCounts = goalCountsByWish(isVisibleForUser ? goals.filter(isVisibleForUser) : goals);
   const goalsFor = (row) => ({
@@ -187,7 +205,7 @@ export default function AspireModal({ onClose, onAddGoal, onOpenFan }) {
         aria-modal="true"
         aria-labelledby="aspire-title"
         onClick={e => e.stopPropagation()}
-        className={`relative ${colors.paper} rounded-2xl shadow-2xl border ${borderClass} w-full max-w-3xl max-h-full flex flex-col overflow-hidden`}
+        className={`relative ${colors.paper} rounded-2xl shadow-2xl border ${borderClass} w-full max-w-3xl xl:max-w-4xl 2xl:max-w-5xl max-h-full flex flex-col overflow-hidden`}
       >
         <div className="flex items-start gap-3 px-5 pt-5 pb-3">
           <div className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${darkMode ? 'bg-amber-900/30 text-amber-300' : 'bg-amber-50 text-amber-600'}`}>

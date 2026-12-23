@@ -71,6 +71,7 @@ import { hyperGlanceRuns, isOnHold, pausedLast } from '../../utils/projectStatus
 import { goalsForView, goalRevealFilters } from '../../utils/goalFilters.js';
 import AspireModal from '../AspireModal.jsx';
 import AspireFan from './AspireFan.jsx';
+import MottoStrip from './MottoStrip.jsx';
 import { wishForGoal, wishFieldForSave } from '../../utils/goalWish.js';
 import GoalsAddMenu from './GoalsAddMenu.jsx';
 import UserAssignmentPicker from '../UserAssignmentPicker.jsx';
@@ -3149,7 +3150,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
   // The handlers close over the current render (tab, lists, selection), so they
   // live in a ref refreshed every render; the registration effect only runs when
   // the space's active state changes and calls through that ref.
-  const { goalsSpaceKeysRef } = useFeaturesCtx();
+  const { goalsSpaceKeysRef, aspireOpenRequestRef } = useFeaturesCtx();
   const keysImplRef = useRef(null);
   keysImplRef.current = {
       // ',' and '.' point at the sidebar, so it has to be on screen (#2407).
@@ -3197,9 +3198,16 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
       focusFilter: () => keysImplRef.current?.focusFilter(),
       moveSelection: (delta) => keysImplRef.current?.moveSelection(delta),
       openSelected: () => keysImplRef.current?.openSelected() ?? false,
+      // 'a': Aspire's notebook, opened and closed
+      toggleNotebook: () => setShowAspire((open) => !open),
     };
+    // 'a' was pressed in the Calendar space: this is the space coming up for it.
+    if (aspireOpenRequestRef?.current) {
+      aspireOpenRequestRef.current = false;
+      setShowAspire(true);
+    }
     return () => { goalsSpaceKeysRef.current = null; };
-  }, [desktop, isActive, goalsSpaceKeysRef]);
+  }, [desktop, isActive, goalsSpaceKeysRef, aspireOpenRequestRef]);
 
   const handleSaveGoal = (fields) => {
     const { trackInLifeGlance, createNote, linkNotePath, applyToProjects, ...goalFields } = fields;
@@ -3508,9 +3516,12 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
               {roadmapView}
             </div>
           ) : goalsTab && goalsViewMode === 'aspire' ? (
-            <div className="flex-1 overflow-y-auto px-3" style={{ paddingBottom: goalsFabClearance(fabCount, PHONE_FAB_OFFSET) }} data-fan-scroll>
-              {fanView(true)}
-            </div>
+            <>
+              <MottoStrip onOpenNotebook={() => setShowAspire(true)} insetClass="px-4" className={`border-b mb-2 ${borderClass}`} />
+              <div className="flex-1 min-h-0 overflow-y-auto px-3" style={{ paddingBottom: goalsFabClearance(fabCount, PHONE_FAB_OFFSET) }} data-fan-scroll>
+                {fanView(true)}
+              </div>
+            </>
           ) : (
             <MobileDashboard
               tab={sidebarTab}
@@ -3628,6 +3639,10 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
             scale={spaceCardScale}
             className={`border-b ${borderClass}`}
           />
+        )}
+        {/* Aspire view: the notebook's mottos, in the same place. */}
+        {goalsTab && goalsViewMode === 'aspire' && (
+          <MottoStrip onOpenNotebook={() => setShowAspire(true)} className={`border-b ${borderClass}`} />
         )}
 
         {/* The main area scrolls on its own; the sidebar, header and the

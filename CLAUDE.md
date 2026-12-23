@@ -533,6 +533,9 @@ behind the Experimental switch. The rules:
   that opens the goal form on that wish. A line reserves room only for the
   controls it draws (`actionsWidth`): a fixed reserve wrapped a short wish
   on a phone.
+- **A written line starts with a mark in the margin and its text hangs from
+  it**, so a wish that wraps reads as one wish, not one per ruled line. The
+  count of goals wears the Goals tab's flag: the target is Focus Mode's.
 - **The fan is the Goals space's third view** (`goalsViewMode` `aspire`,
   `src/components/goals/AspireFan.jsx`), offered only with the switch on:
   with it off a device left on the fan shows the List, and the stored choice
@@ -563,6 +566,24 @@ behind the Experimental switch. The rules:
   draws no hours, no range and no summary, and every thread is one width.
 - The notebook offers the way to the fan (`onOpenFan`), worded for time only
   with JOBO on. It is offered, never asked: no prompt, no schedule.
+- **A motto takes a turn in the desktop header's daily content slot**
+  (`headerContentItem` in `src/utils/headerContent.js`), first in the cycle
+  and a different motto each pass. Each switch brings its own: with Daily
+  Content off and Aspire on the mottos show alone, and with neither there is
+  no slot. The rotation is a counter that only goes up (`useAppInit`), never
+  an index into a fixed four. A motto links to nothing else.
+- **The mottos stand in a strip over the fan** (`MottoStrip.jsx`), where the
+  Projects tab's deadline strip stands: every motto whole, not drawn when
+  none is written, and pressed it opens the notebook.
+- **A removed line is one undo step** (`src/utils/wishUndo.js`): the
+  tombstone holds no text, so the step holds the row as it was and
+  `restoreWish` puts it back under its own id with a new stamp, which
+  outranks the tombstone on every device and gives a goal its wish back. A
+  line emptied is a removal too. The step's redo removes it `quiet`ly, so it
+  records no second step.
+- **`A` opens and closes the notebook** on the desktop with the switch on.
+  From the Calendar it goes to the Goals space and leaves word
+  (`aspireOpenRequestRef`) for the space to open it when it comes up.
 
 # Repeating projects
 

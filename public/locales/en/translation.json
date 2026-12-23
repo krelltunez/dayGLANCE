@@ -556,6 +556,7 @@
     "locationHelp": "Sunrise, sunset, the moon and hourly weather on the Day Dial and its home-screen widget are worked out for this place.",
     "dailyContent": "Daily Content",
     "showDailyContent": "Show daily tips & quotes in header",
+    "dailyContentMottosHint": "With Aspire on, your mottos show in the same spot, taking turns with the daily items. They show even with this off.",
     "goalsProjects": "Goals & Projects",
     "enableGoalsProjects": "Enable goals & projects",
     "routines": "Routines",
@@ -1509,6 +1510,7 @@
     "backupMenu": "Backup menu",
     "sidePanelGlance": "Side panel: Glance",
     "sidePanelInbox": "Side panel: Inbox",
+    "aspireNotebook": "Aspire notebook",
     "sidePanelToggle": "Side panel: show or hide",
     "sidePanelHide": "Hide side panel",
     "sidePanelShow": "Show side panel",
@@ -2658,7 +2660,8 @@
     "timeOutside": "{{time}} outside these goals",
     "noTimeRecorded": "No time recorded in this range",
     "openFan": "See where the time goes",
-    "openFanPlain": "See where your wishes lead"
+    "openFanPlain": "See where your wishes lead",
+    "yourMotto": "Your motto"
   },
   "jobo": {
     "stats": {

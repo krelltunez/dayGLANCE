@@ -8,6 +8,7 @@ import {
   addWish as addWishRow,
   editWish as editWishRow,
   removeWish as removeWishRow,
+  restoreWish as restoreWishRow,
 } from '@glance-apps/dayglance-vault';
 
 // Aspire's notebook (#1686): the wishes and mottos a person writes down.
@@ -37,7 +38,7 @@ const readStored = () => {
 
 const newId = () => `wish-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
-export default function useWishes({ scopeId = null } = {}) {
+export default function useWishes({ scopeId = null, onRemovedRef = null } = {}) {
   const [wishMap, setWishMap] = useState(readStored);
 
   // buildSyncPayload runs from closures that can be a render stale.
@@ -66,13 +67,28 @@ export default function useWishes({ scopeId = null } = {}) {
     write((prev) => addWishRow(prev, { id: newId(), kind, text, owner: scopeId }));
   }, [write, scopeId]);
 
+  // A removal drops the row's text (the tombstone holds none), so the row as
+  // it was is handed to `onRemovedRef` for the undo step (utils/wishUndo.js).
+  // `quiet` is the step's own redo, which must not record a second step.
+  const removed = useCallback((id, quiet) => {
+    const row = wishesRef.current?.[id];
+    if (!quiet && row && !row.deleted) onRemovedRef?.current?.(row);
+  }, [onRemovedRef]);
+
   /** Change a row's text. Blank text removes the row. */
   const editWish = useCallback((id, text) => {
+    if (!String(text ?? '').trim()) removed(id, false);
     write((prev) => editWishRow(prev, id, text));
-  }, [write]);
+  }, [write, removed]);
 
-  const removeWish = useCallback((id) => {
+  const removeWish = useCallback((id, { quiet = false } = {}) => {
+    removed(id, quiet);
     write((prev) => removeWishRow(prev, id));
+  }, [write, removed]);
+
+  /** Put back a row that was removed, as it was (the undo of a removal). */
+  const restoreWish = useCallback((row) => {
+    write((prev) => restoreWishRow(prev, row));
   }, [write]);
 
   /**
@@ -97,6 +113,7 @@ export default function useWishes({ scopeId = null } = {}) {
     addWish,
     editWish,
     removeWish,
+    restoreWish,
     applyRemoteWishes,
   };
 }
