@@ -181,7 +181,7 @@ describe('a host with no browser', () => {
   it('lists the read tools and resources the desktop server registers', async () => {
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(tools).toEqual([
-      'dayglance_get_day', 'dayglance_get_goal_progress', 'dayglance_get_today', 'dayglance_list_areas',
+      'dayglance_get_day', 'dayglance_get_goal_progress', 'dayglance_get_jobo_day', 'dayglance_get_time_summary', 'dayglance_get_today', 'dayglance_list_areas',
       'dayglance_list_bucket_list', 'dayglance_list_habits', 'dayglance_list_project_tasks', 'dayglance_list_unscheduled_tasks', 'dayglance_list_users',
       'dayglance_list_wishes',
     ]);

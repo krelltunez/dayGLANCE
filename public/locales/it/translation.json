@@ -563,7 +563,7 @@
     "experimental": "Sperimentale",
     "experimentalHint": "Funzioni ancora in costruzione, in arrivo a tappe. Disattivate per impostazione predefinita; nulla cambia finché non ne attivi una.",
     "enableJobo": "Vista JOBO",
-    "enableJoboHint": "Pianificato contro effettivo. Una sesta vista, sul tasto 6, che registra ciò che è stato fatto rispetto a quanto pianificato.",
+    "enableJoboHint": "Pianificato contro effettivo. Una sesta vista, sul tasto 6, che registra ciò che è stato fatto rispetto a quanto pianificato. Le app a cui consenti di leggere dayGLANCE (Integrazioni locali) possono leggere ciò che hai registrato finché questa opzione è attiva.",
     "enableJoboHintPhone": "Piano contro realtà. Una vista nel selettore di viste della timeline che registra ciò che è stato fatto rispetto al piano.",
     "enableAspire": "Aspire",
     "enableAspireHint": "Un taccuino per i tuoi desideri e i tuoi motti, aperto dallo spazio Obiettivi e progetti. Un obiettivo può indicare il desiderio a cui risponde, e la vista Aspire mostra insieme desideri, obiettivi e progetti. Con JOBO attivo, mostra il tempo registrato per ciascuno. Sul desktop, le app a cui consenti di leggere dayGLANCE (Integrazioni locali) possono leggere i tuoi desideri e i tuoi motti finché questa opzione è attiva.",

@@ -566,7 +566,7 @@
     "experimental": "Experimental",
     "experimentalHint": "Features still being built, landing in slices. Off by default; nothing changes unless you turn one on.",
     "enableJobo": "JOBO view",
-    "enableJoboHint": "Plan versus actual. A sixth view, on key 6, that records what was done against what was planned.",
+    "enableJoboHint": "Plan versus actual. A sixth view, on key 6, that records what was done against what was planned. Apps you allow to read dayGLANCE (Local Integrations) can read what you recorded while this is on.",
     "enableJoboHintPhone": "Plan versus actual. A view in the timeline's view switcher that records what was done against what was planned.",
     "enableAspire": "Aspire",
     "enableAspireHint": "A notebook for your wishes and mottos, opened from the Goals & Projects space. A goal can name the wish it serves, and the Aspire view draws wishes, goals and projects together. With JOBO on, it shows the time recorded on each. On the desktop, apps you allow to read dayGLANCE (Local Integrations) can read your wishes and mottos while this is on.",

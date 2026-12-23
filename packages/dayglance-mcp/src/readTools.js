@@ -25,6 +25,7 @@ import {
   MAX_LIST_LIMIT,
 } from '@glance-apps/mcp-host';
 import { resolveInboxFilter } from './inboxFilter.js';
+import { joboRange, JOBO_MAX_RANGE_DAYS } from './jobo.js';
 
 /**
  * dayGLANCE's pagination cursor prefix ("dayGLANCE cursor, version 1"). Part
@@ -373,6 +374,76 @@ export function registerReadTools(server, deps) {
       const r = await deps.bridge.request('list_wishes', {});
       if (!r.ok) return bridgeError(r);
       return ok({ ...r.data });
+    },
+  );
+
+  server.registerTool(
+    'dayglance_get_jobo_day',
+    {
+      description:
+        "One day of JOBO, dayGLANCE's record of what was done against what was planned. plan is the day's " +
+        'timed tasks, each with start_time, end_time, duration_minutes, labels, progress, sessions and ' +
+        'recorded_minutes (measured minutes of that task, null when nothing was measured). labels compare the ' +
+        'record to the plan: "within_plan", "late", "longer", "split" (done in more than one session), ' +
+        '"not_started" (the planned time has passed with no record), "unplanned". done is what was recorded with ' +
+        'a start and an end, each with minutes, source ("completion", "manual" or "focus"), progress ("started", ' +
+        '"partial", "mostly", "completed") and planned; one marked estimated was given its plan\'s length by the ' +
+        'user and is not a measurement. completed_without_time lists completions with no interval: they have no ' +
+        'length. summary counts the day: planned_tasks, planned_completed, planned_minutes, recorded_minutes ' +
+        '(null when nothing was measured, never 0), and how the compared tasks started, finished and ran ' +
+        'against plan. Read-only. jobo_enabled is false while JOBO is turned off in dayGLANCE Settings, and ' +
+        'loaded is false while the record has not loaded: in both cases there are no figures, which is not the ' +
+        'same as nothing recorded.',
+      inputSchema: z.object({
+        date: z.string().optional().describe('Local calendar date, strict YYYY-MM-DD. Default: today.'),
+      }),
+    },
+    async ({ date }) => {
+      if (date !== undefined && !isValidLocalDate(date)) {
+        return toolError(
+          'validation',
+          `date must be a real local calendar date in strict YYYY-MM-DD form (no time, no timezone), got ${JSON.stringify(date)}`,
+        );
+      }
+      const resolved = date ?? localDateOf(deps.now(), deps.timeZone());
+      const r = await deps.bridge.request('jobo_day', { date: resolved });
+      if (!r.ok) return bridgeError(r);
+      return ok({ ...r.data, timezone: deps.timeZone() });
+    },
+  );
+
+  server.registerTool(
+    'dayglance_get_time_summary',
+    {
+      description:
+        'Where the time went over a range of days, from JOBO: the measured minutes on each project, and on the ' +
+        'goal each project belongs to. Returns total_minutes, projects as { project_id, title, goal_id, minutes } ' +
+        'and goals as { goal_id, title, minutes }, largest first, plus no_project_minutes (tasks in no project) ' +
+        'and no_task_minutes (records whose task is gone). Only measured time counts: a completion with no ' +
+        'interval and an estimated one add nothing, so these are the hours the user recorded, not the hours ' +
+        'they planned or worked. Overlapping records of one task count once. Default range: the last 28 days, ' +
+        `today included; at most ${JOBO_MAX_RANGE_DAYS} days. Read-only. jobo_enabled is false while JOBO is ` +
+        'turned off in dayGLANCE Settings, and loaded is false while the record has not loaded: in both cases ' +
+        'there are no figures, which is not zero.',
+      inputSchema: z.object({
+        from: z.string().optional().describe('First local date, strict YYYY-MM-DD. Default: 27 days before `to`.'),
+        to: z.string().optional().describe('Last local date, strict YYYY-MM-DD, included. Default: today.'),
+      }),
+    },
+    async ({ from, to }) => {
+      for (const [name, value] of [['from', from], ['to', to]]) {
+        if (value !== undefined && !isValidLocalDate(value)) {
+          return toolError(
+            'validation',
+            `${name} must be a real local calendar date in strict YYYY-MM-DD form (no time, no timezone), got ${JSON.stringify(value)}`,
+          );
+        }
+      }
+      const range = joboRange({ from, to }, localDateOf(deps.now(), deps.timeZone()));
+      if (range.invalid) return toolError('validation', range.invalid);
+      const r = await deps.bridge.request('jobo_time_summary', range);
+      if (!r.ok) return bridgeError(r);
+      return ok({ ...r.data, timezone: deps.timeZone() });
     },
   );
 

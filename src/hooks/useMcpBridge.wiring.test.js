@@ -64,6 +64,26 @@ describe('App.jsx hands the MCP bridge the notebook and its switch', () => {
   });
 });
 
+// JOBO (#1726). The read model tells three answers apart: off, not loaded,
+// and loaded. App holds `joboRecords` as undefined until the ledger loads,
+// and that is what it must hand over. Each edit these guard against leaves
+// the package's tests green: `joboRecords || []` (an unread ledger reported
+// as a day with nothing recorded), the switch left out (the read is off for
+// everyone), and either left out of the memo's inputs (a stale record).
+describe('App.jsx hands the MCP bridge the JOBO ledger and its switch', () => {
+  it('passes the ledger as it is loaded, with no default, and the switch', () => {
+    expect(memo).toMatch(/\n\s*joboRecords,\n/);
+    expect(memo).toMatch(/\n\s*joboEnabled,\n/);
+    expect(memo).not.toMatch(/joboRecords\s*(\|\||\?\?|:)/);
+  });
+
+  it('rebuilds the state when either changes', () => {
+    const deps = memo.slice(memo.lastIndexOf('}), ['));
+    expect(deps).toMatch(/\bjoboRecords\b/);
+    expect(deps).toMatch(/\bjoboEnabled\b/);
+  });
+});
+
 describe('the UI frame wrapper is owner-scoped too', () => {
   it('pins getFrameInstancesForDate in App.jsx to an owner-scoped list', () => {
     // The UI path has the same exposure: getFrameInstancesForDate must filter

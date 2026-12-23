@@ -563,7 +563,7 @@
     "experimental": "Experimentell",
     "experimentalHint": "Funktionen, die noch in Arbeit sind und schrittweise eintreffen. Standardmäßig aus; ohne Einschalten ändert sich nichts.",
     "enableJobo": "JOBO-Ansicht",
-    "enableJoboHint": "Plan gegen Ist. Eine sechste Ansicht auf Taste 6, die festhält, was gegenüber dem Plan tatsächlich getan wurde.",
+    "enableJoboHint": "Plan gegen Ist. Eine sechste Ansicht auf Taste 6, die festhält, was gegenüber dem Plan tatsächlich getan wurde. Apps, denen du das Lesen von dayGLANCE erlaubst (Lokale Integrationen), können deine Aufzeichnungen lesen, solange dies eingeschaltet ist.",
     "enableJoboHintPhone": "Plan gegen Ist. Eine Ansicht im Ansichtsumschalter der Zeitleiste, die festhält, was gegenüber dem Plan erledigt wurde.",
     "enableAspire": "Aspire",
     "enableAspireHint": "Ein Notizbuch für deine Wünsche und Leitsätze, erreichbar aus dem Bereich Ziele & Projekte. Ein Ziel kann den Wunsch nennen, dem es dient, und die Aspire-Ansicht zeigt Wünsche, Ziele und Projekte zusammen. Mit JOBO zeigt sie die jeweils erfasste Zeit. Auf dem Desktop können Apps, denen du das Lesen von dayGLANCE erlaubst (Lokale Integrationen), deine Wünsche und Leitsätze lesen, solange dies eingeschaltet ist.",

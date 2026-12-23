@@ -41,6 +41,7 @@ import { wirePlanHistory } from './planHistory.js';
 import { blockEnd } from './blockEnd.js';
 import { buildHabits } from './habits.js';
 import { buildWishes, wishOfGoal, wishesOf } from './wishes.js';
+import { buildJoboDay, buildJoboTimeSummary } from './jobo.js';
 
 export { expandRecurringForDate };
 
@@ -659,6 +660,10 @@ export function handleMcpRequest(state, request) {
       return { ok: true, data: buildHabits(state, params) };
     case 'list_wishes':
       return { ok: true, data: buildWishes(state) };
+    case 'jobo_day':
+      return { ok: true, data: buildJoboDay(state, params) };
+    case 'jobo_time_summary':
+      return { ok: true, data: buildJoboTimeSummary(state, params) };
     case 'list_project_tasks': {
       const r = buildProjectTasks(state, params);
       if (r.notFound) return { ok: false, error: { code: 'not_found', message: `No project with id ${JSON.stringify(params.project_id)}` } };

@@ -563,7 +563,7 @@
     "experimental": "Experimental",
     "experimentalHint": "Recursos ainda em construção, chegando em partes. Desativados por padrão; nada muda a menos que você ative um.",
     "enableJobo": "Visão JOBO",
-    "enableJoboHint": "Planejado versus realizado. Uma sexta visão, na tecla 6, que registra o que foi feito em relação ao planejado.",
+    "enableJoboHint": "Planejado versus realizado. Uma sexta visão, na tecla 6, que registra o que foi feito em relação ao planejado. Os aplicativos que você autoriza a ler o dayGLANCE (Integrações locais) podem ler o que você registrou enquanto isto estiver ativado.",
     "enableJoboHintPhone": "Plano versus realidade. Uma visão no seletor de visões da linha do tempo que registra o que foi feito em relação ao planejado.",
     "enableAspire": "Aspire",
     "enableAspireHint": "Um caderno para seus desejos e lemas, aberto pelo espaço Objetivos e projetos. Um objetivo pode indicar o desejo a que atende, e a visualização Aspire mostra desejos, objetivos e projetos juntos. Com o JOBO ativado, mostra o tempo registrado em cada um. No computador, os aplicativos que você autoriza a ler o dayGLANCE (Integrações locais) podem ler seus desejos e lemas enquanto isto estiver ativado.",

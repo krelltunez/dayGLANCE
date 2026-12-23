@@ -434,6 +434,16 @@ bar and tray state (`src/utils/trayFocusState.js`, `mode` says which). The rules
   stays pure (no storage, React, browser globals or clock). The ledger's
   storage, `useJoboLedger`, the detector and everything that writes stay in
   the app.
+- **MCP reads the ledger, and never writes it** (`dayglance_get_jobo_day`,
+  `dayglance_get_time_summary`; `packages/dayglance-mcp/src/jobo.js`), with
+  the package's rules, so a label or a minute is the app's. Three answers
+  are kept apart: JOBO off (`jobo_enabled: false`, nothing read: here the
+  switch gates what is read, and only `true` is on), the ledger not loaded
+  (`loaded: false`, no figures), and the figures, where an unknown one is
+  `null`, never 0. App passes `joboRecords` as it holds it, `undefined`
+  until loaded, never defaulted to `[]`. Only measured time is summed;
+  time that cannot be placed is said (`no_project_minutes`,
+  `no_task_minutes`), never shared out.
 - **The JOBO view is built from the app's timeline, not beside it.** The Plan
   side is DAY's own `DayViewColumn` over 24 hours, so drag and drop, the hover
   line, click-to-add, the context menu, Frames and the real task cards come

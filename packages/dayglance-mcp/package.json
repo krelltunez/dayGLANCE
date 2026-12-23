@@ -1,6 +1,6 @@
 {
   "name": "@glance-apps/dayglance-mcp",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "description": "dayGLANCE's MCP read surface: the read tools and resources, the read model that answers them, and the state it answers over, shared by the dayGLANCE desktop app and a GLANCEvault-client host.",
   "license": "MIT",
   "type": "module",
@@ -26,6 +26,7 @@
   "peerDependencies": {
     "@glance-apps/agenda-core": "^0.2.4",
     "@glance-apps/dayglance-vault": "^0.2.5",
+    "@glance-apps/jobo-core": "^0.1.0",
     "@glance-apps/mcp-host": "^0.1.0 || ^0.2.0",
     "@modelcontextprotocol/server": "^2.3.1",
     "zod": "^4.6.7"

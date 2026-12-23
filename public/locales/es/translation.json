@@ -563,7 +563,7 @@
     "experimental": "Experimental",
     "experimentalHint": "Funciones aún en construcción, que llegan por partes. Desactivadas por defecto; nada cambia si no activas una.",
     "enableJobo": "Vista JOBO",
-    "enableJoboHint": "Plan frente a realidad. Una sexta vista, en la tecla 6, que registra lo hecho frente a lo planificado.",
+    "enableJoboHint": "Plan frente a realidad. Una sexta vista, en la tecla 6, que registra lo hecho frente a lo planificado. Las aplicaciones a las que permites leer dayGLANCE (Integraciones locales) pueden leer lo que has registrado mientras esto esté activado.",
     "enableJoboHintPhone": "Plan frente a realidad. Una vista en el selector de vistas de la línea de tiempo que registra lo hecho frente a lo planificado.",
     "enableAspire": "Aspire",
     "enableAspireHint": "Un cuaderno para tus deseos y lemas, que se abre desde el espacio Objetivos y proyectos. Un objetivo puede indicar el deseo al que responde, y la vista Aspire muestra juntos deseos, objetivos y proyectos. Con JOBO activado, muestra el tiempo registrado en cada uno. En el escritorio, las aplicaciones a las que permites leer dayGLANCE (Integraciones locales) pueden leer tus deseos y lemas mientras esto esté activado.",
