@@ -2824,6 +2824,8 @@
       "week": "Semaine",
       "month": "Mois",
       "allTime": "Tout",
+      "previousPeriod": "Période précédente",
+      "nextPeriod": "Période suivante",
       "overview": "Vue d’ensemble",
       "comparison": "Plan vs réel",
       "execution": "Exécution",

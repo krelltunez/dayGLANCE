@@ -4,6 +4,7 @@ import { createJoboDayModelReader, buildJoboTaskResolver, projectJoboRecords, ti
 import { completionMarker } from './completionMarker.js';
 import { validCivilDate } from './viewDates.js';
 import { expandRecurringTasks, recurringTaskInstance } from '../utils/expandRecurringTasks.js';
+import { shiftWeekStripDate, weekViewDatesFor } from '../utils/weekViewDates.js';
 
 const dateKey = (value) => {
   if (typeof value !== 'string') return null;
@@ -190,6 +191,65 @@ export function statisticsDatesForScope({
   if (scope === 'month') return monthDates(anchor);
   const dates = [...new Set(evidenceDates.map(toDateKey).filter(Boolean))].sort();
   return dates.length ? dates : [anchor];
+}
+
+/** The scopes that cover a period one can step from: All time has no next. */
+export const isPagedStatisticsScope = (scope) => scope === 'day' || scope === 'week' || scope === 'month';
+
+/**
+ * The week the panel shows for an anchor: the WEEK view's own seven dates for
+ * that day (`weekViewDatesFor`), so today under the rolling setting is today
+ * and six days on, and any other day is its calendar week.
+ *
+ * @param opts.week  { weekViewMode, weekStartDay, today } with `today` as
+ *                   YYYY-MM-DD; absent, the device's own today.
+ * @returns {string[]} seven date keys.
+ */
+export function statisticsWeekDates({ anchorDate, week = {} } = {}) {
+  const anchor = dateKey(anchorDate);
+  if (!anchor) throw new TypeError('anchorDate must be YYYY-MM-DD');
+  const today = dateKey(week.today);
+  return weekViewDatesFor({
+    viewMode: 'week', selectedDate: localDate(anchor), weekViewMode: week.weekViewMode,
+    weekStartDay: week.weekStartDay ?? 0, today: today ? localDate(today) : new Date(),
+  }).map(toDateKey);
+}
+
+/**
+ * The anchor one period before or after, for the panel's arrows: a day, the
+ * WEEK view's own page (`shiftWeekStripDate`: stepping off a rolling week
+ * shows the calendar week holding the day just past its edge, never one
+ * further off), or
+ * the same day of the adjacent month, held to that month's last day. All
+ * time has no period and returns the anchor.
+ *
+ * @param opts.direction -1 (earlier) or 1 (later).
+ * @returns {string} YYYY-MM-DD.
+ */
+export function shiftStatisticsAnchor({ scope, anchorDate, direction, week = {} } = {}) {
+  if (!STATISTICS_SCOPES.includes(scope)) throw new TypeError('Unknown statistics scope');
+  const anchor = dateKey(anchorDate);
+  if (!anchor) throw new TypeError('anchorDate must be YYYY-MM-DD');
+  const step = direction < 0 ? -1 : 1;
+  const base = localDate(anchor);
+  if (scope === 'day') {
+    base.setDate(base.getDate() + step);
+    return toDateKey(base);
+  }
+  if (scope === 'week') {
+    const today = dateKey(week.today);
+    return toDateKey(shiftWeekStripDate({
+      direction: step, selectedDate: base, viewMode: 'week', weekViewMode: week.weekViewMode,
+      weekStartDay: week.weekStartDay ?? 0, today: today ? localDate(today) : new Date(),
+    }));
+  }
+  if (scope === 'month') {
+    const year = base.getFullYear();
+    const month = base.getMonth() + step;
+    const last = new Date(year, month + 1, 0, 12).getDate();
+    return toDateKey(new Date(year, month, Math.min(base.getDate(), last), 12));
+  }
+  return anchor;
 }
 
 const sum = (values) => values.reduce((total, value) => total + (Number(value) || 0), 0);

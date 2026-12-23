@@ -2948,6 +2948,8 @@
       "week": "Тиждень",
       "month": "Місяць",
       "allTime": "Увесь час",
+      "previousPeriod": "Попередній період",
+      "nextPeriod": "Наступний період",
       "overview": "Огляд",
       "comparison": "План і факт",
       "execution": "Виконання",

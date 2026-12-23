@@ -2824,6 +2824,8 @@
       "week": "Week",
       "month": "Month",
       "allTime": "All time",
+      "previousPeriod": "Previous period",
+      "nextPeriod": "Next period",
       "overview": "Overview",
       "comparison": "Plan vs actual",
       "execution": "Execution",

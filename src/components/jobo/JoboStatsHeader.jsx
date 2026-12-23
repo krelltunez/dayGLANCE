@@ -15,7 +15,7 @@ export default function JoboStatsHeader({ className = '' }) {
   const { textPrimary, textSecondary, borderClass } = planner;
   const [statisticsOpen, setStatisticsOpen] = useState(false);
   // The day's model and the panel's inputs, shared with the phone's sheet.
-  const { date, stats, weekDates, evidenceDates, buildReports, loaded: joboLoaded, error: joboError } = useJoboStatistics({ open: statisticsOpen });
+  const { date, stats, week, evidenceDates, buildReports, loaded: joboLoaded, error: joboError } = useJoboStatistics({ open: statisticsOpen });
   if (!stats) return null;
 
   const number = new Intl.NumberFormat(i18n?.resolvedLanguage || i18n?.language);
@@ -79,7 +79,7 @@ export default function JoboStatsHeader({ className = '' }) {
       <BarChart3 size={18} aria-hidden="true" />
     </button>
     </div>
-    {statisticsOpen && <StatisticsPanel key={date} anchorDate={date} weekDates={weekDates} evidenceDates={evidenceDates}
+    {statisticsOpen && <StatisticsPanel key={date} anchorDate={date} week={week} evidenceDates={evidenceDates}
       buildReports={buildReports} loaded={joboLoaded} error={joboError} onClose={() => setStatisticsOpen(false)}
       cardBg={planner.cardBg} textPrimary={textPrimary} textSecondary={textSecondary}
       borderClass={borderClass} darkMode={planner.darkMode} />}

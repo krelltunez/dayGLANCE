@@ -2942,6 +2942,8 @@
       "week": "Tydzień",
       "month": "Miesiąc",
       "allTime": "Całość",
+      "previousPeriod": "Poprzedni okres",
+      "nextPeriod": "Następny okres",
       "overview": "Przegląd",
       "comparison": "Plan a wykonanie",
       "execution": "Wykonanie",

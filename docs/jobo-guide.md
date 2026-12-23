@@ -238,7 +238,9 @@ Make a task adds.
 ## Statistics
 
 The figures in the date row describe the day. The chart button opens **JOBO
-statistics**, with **Day**, **Week**, **Month** and **All time** tabs:
+statistics**, with **Day**, **Week**, **Month** and **All time** tabs. The
+arrows beside the dates step to the day, week or month before or after, so
+you can look back without leaving the panel:
 
 | Section | What it shows |
 |---|---|
