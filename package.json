@@ -45,6 +45,7 @@
     "@glance-apps/dayglance-mcp": "file:packages/dayglance-mcp",
     "@glance-apps/dayglance-vault": "file:packages/dayglance-vault",
     "@glance-apps/intents": "1.7.0",
+    "@glance-apps/jobo-core": "file:packages/jobo-core",
     "@glance-apps/mcp-host": "file:packages/mcp-host",
     "@glance-apps/obsidian-format": "file:packages/obsidian-format",
     "@glance-apps/sync": "2.5.0",

@@ -425,6 +425,15 @@ bar and tray state (`src/utils/trayFocusState.js`, `mode` says which). The rules
   `workingSet()` (committed plus held), never `joboRecords`, so an uncheck of
   a completion still held for retry is not lost (#1826). The working set is
   never published as state.
+- **The read rules are a package, `packages/jobo-core`**
+  (`@glance-apps/jobo-core`): the Do record's rules (`core.js`), the day
+  model (`viewModel.js`), the past-day index, the day's figures and the
+  Check's summary, so the app and an MCP read answer with one copy. The
+  modules of those names in `src/jobo/` (and `utils/recurringSubtasks.js`)
+  are re-export shims: change a rule in the package, never beside it. It
+  stays pure (no storage, React, browser globals or clock). The ledger's
+  storage, `useJoboLedger`, the detector and everything that writes stay in
+  the app.
 - **The JOBO view is built from the app's timeline, not beside it.** The Plan
   side is DAY's own `DayViewColumn` over 24 hours, so drag and drop, the hover
   line, click-to-add, the context menu, Frames and the real task cards come
