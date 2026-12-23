@@ -17,10 +17,12 @@ function fmt(seconds) {
 export default function TrayFocus({ darkMode, focusState }) {
   const { textPrimary, textSecondary } = useDayPlannerCtx();
   const { t } = useTranslation();
-  const { phase, secondsRemaining, cycleCount } = focusState;
+  const { phase, secondsRemaining, cycleCount, mode, away } = focusState;
 
-  const stop = () => window.electronAPI?.backgroundAction({ action: 'focus-stop' });
-  const skip = () => window.electronAPI?.backgroundAction({ action: 'focus-skip' });
+  const stop = () => window.electronAPI?.backgroundAction({ action: 'focus-stop', mode });
+  const skip = () => window.electronAPI?.backgroundAction({ action: 'focus-skip', mode });
+  // Left for the calendar and paused (#2629): the next step is going back to it.
+  const goBack = () => window.electronAPI?.openMainAt?.({ action: 'focus-mode' });
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-4 pb-6 gap-4">
@@ -48,10 +50,10 @@ export default function TrayFocus({ darkMode, focusState }) {
           {t('focus.stop')}
         </button>
         <button
-          onClick={skip}
+          onClick={away ? goBack : skip}
           className="flex-1 py-2.5 rounded-lg text-sm font-semibold bg-blue-500 text-white transition-opacity hover:opacity-90"
         >
-          {t('common.skip')}
+          {away ? t('focus.returnToFocus') : t('common.skip')}
         </button>
       </div>
     </div>

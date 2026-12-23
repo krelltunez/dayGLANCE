@@ -5,14 +5,13 @@ import { dateToString } from '../utils/taskUtils.js';
 import { buildJoboDayModel } from '../jobo/viewModel.js';
 import { summarizeJoboDayModel } from '../jobo/dayStats.js';
 import { buildStatisticsReports, statisticsEvidenceDates, statisticsReportFromModel } from '../jobo/checkStatistics.js';
-import { weekViewDatesFor } from '../utils/weekViewDates.js';
 import { skippedOccurrences } from '../jobo/skipOccurrence.js';
 
 /**
  * What JOBO's statistics read for the selected date, shared by the desktop's
  * date-row tiles (JoboStatsHeader) and the phone's statistics sheet (slice
- * 8): the day's model and its summary, and for the full panel the week's
- * dates, the dates with evidence (only while `open`, since All time walks
+ * 8): the day's model and its summary, and for the full panel the week
+ * setting, the dates with evidence (only while `open`, since All time walks
  * the whole ledger) and the report builder. The pure day model, without
  * estimates, drag previews, ledger state or a writer. Not loaded is not an
  * empty ledger: the model is null until the ledger is.
@@ -43,10 +42,11 @@ export default function useJoboStatistics({ open = false } = {}) {
     ? skippedOccurrences(recurringTasks, date, { records: joboRecords, isVisibleForUser }) : []),
   [recurringTasks, date, joboRecords, isVisibleForUser]);
   const stats = useMemo(() => summarizeJoboDayModel(model, { skips }), [model, skips]);
-  const weekDates = useMemo(() => weekViewDatesFor({
-    viewMode: 'week', selectedDate, weekViewMode: planner.weekViewMode,
-    weekStartDay: planner.weekStartDay, today: new Date(`${nowDate}T12:00:00`),
-  }), [selectedDate, planner.weekViewMode, planner.weekStartDay, nowDate]);
+  // What the panel needs to find a week for whichever day it has stepped to:
+  // the WEEK view's own setting, so its Week tab and that view agree.
+  const week = useMemo(() => ({
+    weekViewMode: planner.weekViewMode, weekStartDay: planner.weekStartDay, today: nowDate,
+  }), [planner.weekViewMode, planner.weekStartDay, nowDate]);
   const evidenceDates = useMemo(() => open ? statisticsEvidenceDates({
     records: joboRecords, tasks: [...(tasks || []), ...(unscheduledTasks || [])],
     recurringTasks, anchorDate: date, throughDate: nowDate, isVisibleForUser,
@@ -56,13 +56,14 @@ export default function useJoboStatistics({ open = false } = {}) {
     // Day uses the selected header's actual model, including now/notStarted.
     // Wider scopes reconstruct only saved history, independently of whatever
     // recurrence dates App currently has expanded for its visible window.
-    if (scope === 'day') return [statisticsReportFromModel(model, {
+    // The panel can step to another day: that one is saved history too.
+    if (scope === 'day' && reportDates[0] === date) return [statisticsReportFromModel(model, {
       date: reportDates[0], inboxTasks: unscheduledTasks, isVisibleForUser, skips,
     })];
     return buildStatisticsReports({
       dates: reportDates, tasks, inboxTasks: unscheduledTasks, recurringTasks,
       records: joboRecords, isVisibleForUser, now: { date: nowDate, time: nowTime },
     });
-  }, [joboLoaded, joboError, joboRecords, model, skips, tasks, unscheduledTasks, recurringTasks, isVisibleForUser, nowDate, nowTime]);
-  return { date, model, stats, weekDates, evidenceDates, buildReports, loaded: joboLoaded, error: joboError };
+  }, [date, joboLoaded, joboError, joboRecords, model, skips, tasks, unscheduledTasks, recurringTasks, isVisibleForUser, nowDate, nowTime]);
+  return { date, model, stats, week, evidenceDates, buildReports, loaded: joboLoaded, error: joboError };
 }

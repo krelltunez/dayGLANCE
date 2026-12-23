@@ -16,6 +16,9 @@ const useFocusMode = ({ onTimerTransition } = {}) => {
   const [focusShowStats, setFocusShowStats] = useState(false);
   const [focusShowSettings, setFocusShowSettings] = useState(true);
   const [focusTimerRunning, applyFocusTimerRunning] = useState(false);
+  // Away: the session is kept, paused, while the user is in the calendar (#2629).
+  const [focusAway, setFocusAway] = useState(false);
+  const [focusAwayMs, setFocusAwayMs] = useState(0);
   const [focusTaskMinutes, setFocusTaskMinutes] = useState({});
   const [focusBlockTasks, setFocusBlockTasks] = useState([]);
   const [focusLog, setFocusLog] = useState(() => {
@@ -27,6 +30,10 @@ const useFocusMode = ({ onTimerTransition } = {}) => {
   const focusTimerRef = useRef(null);
   const handleFocusTimerEndRef = useRef(null);
   const exitFocusModeRef = useRef(null);
+  const returnToFocusRef = useRef(null);
+  // hyperGLANCE is on screen over a session left for the calendar: the
+  // notification's buttons are its own, so they are not taken here.
+  const focusActionsHeldRef = useRef(false);
   const focusModeAvailableRef = useRef(false);
 
   // Observe commands synchronously, including native notification and tray paths.
@@ -46,6 +53,12 @@ const useFocusMode = ({ onTimerTransition } = {}) => {
   }, []);
   const setFocusPhase = useCallback(value => updateTimer('phase', value), [updateTimer]);
   const setFocusTimerRunning = useCallback(value => updateTimer('running', value), [updateTimer]);
+
+  // A session away is paused. One resumed from elsewhere (the Android
+  // notification, a Stream Deck) is one the user has come back to.
+  useEffect(() => {
+    if (focusAway && focusTimerRunning) returnToFocusRef.current?.();
+  }, [focusAway, focusTimerRunning]);
 
   // Persist focusLog to localStorage
   useEffect(() => {
@@ -89,6 +102,7 @@ const useFocusMode = ({ onTimerTransition } = {}) => {
   useEffect(() => {
     if (!isNativeAndroid() || !showFocusMode || focusShowSettings || focusShowStats) return;
     const interval = setInterval(() => {
+      if (focusActionsHeldRef.current) return;
       const action = nativeGetFocusPendingAction();
       if (!action) return;
       if (action === 'focus-pause') setFocusTimerRunning(false);
@@ -111,6 +125,8 @@ const useFocusMode = ({ onTimerTransition } = {}) => {
     focusShowStats, setFocusShowStats,
     focusShowSettings, setFocusShowSettings,
     focusTimerRunning, setFocusTimerRunning,
+    focusAway, setFocusAway,
+    focusAwayMs, setFocusAwayMs,
     focusTaskMinutes, setFocusTaskMinutes,
     focusBlockTasks, setFocusBlockTasks,
     focusLog, setFocusLog,
@@ -119,6 +135,8 @@ const useFocusMode = ({ onTimerTransition } = {}) => {
     focusTimerRef,
     handleFocusTimerEndRef,
     exitFocusModeRef,
+    returnToFocusRef,
+    focusActionsHeldRef,
     focusModeAvailableRef,
   };
 };

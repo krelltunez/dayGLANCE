@@ -44,6 +44,14 @@ export function beginFocusCapture({ id, tasks = [] } = {}) {
   };
 }
 
+/** Tasks that join a phase under way can be chosen for it; those captured keep their context. */
+export function extendFocusCapture(capture, tasks = []) {
+  if (capture.sealed) return capture;
+  const known = new Set(capture.candidates.map((item) => String(item.actionId)));
+  const joining = captureFocusCandidates(tasks).filter((item) => !known.has(String(item.actionId)));
+  return joining.length ? { ...capture, candidates: [...capture.candidates, ...joining] } : capture;
+}
+
 /** Repeated resume events cannot move the start or mint another identity. */
 export function resumeFocusCapture(capture, at) {
   if (capture.sealed || capture.active) return capture;
