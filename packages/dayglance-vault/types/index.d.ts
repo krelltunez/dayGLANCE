@@ -138,6 +138,8 @@ export function addWish(
 ): WishMap;
 export function editWish(map: WishMap | null | undefined, id: string, text: string, at?: string): WishMap;
 export function removeWish(map: WishMap | null | undefined, id: string, at?: string): WishMap;
+/** The undo of a removal: a removed row put back as it was, with a new stamp. */
+export function restoreWish(map: WishMap | null | undefined, row: WishRow | null | undefined, at?: string): WishMap;
 
 // ── skippedEvents.js ─────────────────────────────────────────────────────────
 

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
-  normalizeWishes, mergeWishes, wishesEqual, listWishes, addWish, editWish, removeWish, WISH_TEXT_MAX,
+  normalizeWishes, mergeWishes, wishesEqual, listWishes, addWish, editWish, removeWish, restoreWish, WISH_TEXT_MAX,
 } from '../src/wishes.js';
 
 const T1 = '2026-12-20T10:00:00.000Z';
@@ -77,6 +77,32 @@ describe('addWish, editWish, removeWish', () => {
     expect(editWish(map, 'a', 'Back', T3)).toBe(map);
     expect(removeWish(map, 'a', T3)).toBe(map);
     expect(removeWish(map, 'nope', T3)).toBe(map);
+  });
+});
+
+describe('restoreWish', () => {
+  const live = addWish({}, { id: 'a', kind: 'wish', text: 'One', owner: 'me', at: T1 });
+  const row = live.a;
+  const gone = removeWish(live, 'a', T2);
+
+  it('puts a removed row back as it was, under its id, with a new stamp', () => {
+    const back = restoreWish(gone, row, T3);
+    expect(back.a).toEqual({ ...row, updatedAt: T3 });
+    expect(back.a.deleted).toBeUndefined();
+    expect(listWishes(back, 'wish').map((w) => w.text)).toEqual(['One']);
+  });
+
+  it('outranks the tombstone on a device that still holds it, in either order', () => {
+    const back = restoreWish(gone, row, T3);
+    expect(mergeWishes(gone, back).a.text).toBe('One');
+    expect(mergeWishes(back, gone).a.text).toBe('One');
+  });
+
+  it('leaves a row that is not a tombstone here, and restores nothing from a tombstone or a blank', () => {
+    expect(restoreWish(live, row, T3)).toBe(live);
+    expect(restoreWish(gone, gone.a, T3)).toBe(gone);
+    expect(restoreWish(gone, { ...row, text: '  ' }, T3)).toBe(gone);
+    expect(restoreWish(gone, null, T3)).toBe(gone);
   });
 });
 

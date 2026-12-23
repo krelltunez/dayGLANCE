@@ -66,6 +66,45 @@ function useMounted(overrides = {}) {
 beforeEach(() => { vi.stubGlobal('document', fakeDocument); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+describe("useKeyboardShortcuts — the a key (Aspire's notebook)", () => {
+  it('from the Calendar goes to the Goals space and leaves word to open the notebook', () => {
+    const aspireOpenRequestRef = { current: false };
+    const p = useMounted({ aspireEnabled: true, aspireOpenRequestRef });
+    const e = press('a');
+    expect(p.toggleDesktopSpace).toHaveBeenCalledTimes(1);
+    expect(aspireOpenRequestRef.current).toBe(true);
+    expect(e.preventDefault).toHaveBeenCalled();
+  });
+
+  it('in the Goals space toggles the notebook and stays in the space', () => {
+    const toggleNotebook = vi.fn();
+    const aspireOpenRequestRef = { current: false };
+    const p = useMounted({ aspireEnabled: true, aspireOpenRequestRef, showGoalsDashboard: true, goalsSpaceKeysRef: { current: { toggleNotebook } } });
+    press('a');
+    expect(toggleNotebook).toHaveBeenCalledTimes(1);
+    expect(p.toggleDesktopSpace).not.toHaveBeenCalled();
+    expect(aspireOpenRequestRef.current).toBe(false);
+  });
+
+  it('does nothing with Aspire off, with Goals & Projects off, on a phone, with a modifier, or while typing', () => {
+    const ref = () => ({ current: false });
+    for (const overrides of [{ aspireEnabled: false }, { aspireEnabled: true, goalsProjectsEnabled: false }, { aspireEnabled: true, isMobile: true }]) {
+      const aspireOpenRequestRef = ref();
+      const p = useMounted({ aspireOpenRequestRef, ...overrides });
+      const e = press('a');
+      expect(p.toggleDesktopSpace).not.toHaveBeenCalled();
+      expect(aspireOpenRequestRef.current).toBe(false);
+      expect(e.preventDefault).not.toHaveBeenCalled();
+    }
+    const aspireOpenRequestRef = ref();
+    const p = useMounted({ aspireEnabled: true, aspireOpenRequestRef });
+    press('a', { metaKey: true });
+    press('a', { target: { tagName: 'TEXTAREA' } });
+    expect(p.toggleDesktopSpace).not.toHaveBeenCalled();
+    expect(aspireOpenRequestRef.current).toBe(false);
+  });
+});
+
 describe('useKeyboardShortcuts — the g key', () => {
   it('toggles the desktop space from the Calendar space', () => {
     const p = useMounted();

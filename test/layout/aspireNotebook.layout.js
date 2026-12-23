@@ -209,3 +209,40 @@ test("a wish line's count and buttons stand clear of its text, and + opens the g
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('day-planner-goals')).find((g) => g.title === 'Run a 10K')?.wishId)).toBe('w2');
   await context.close();
 });
+
+// A removed line is one undo step: the toast offers Undo over the notebook,
+// the line comes back where it was, and it is still there after a reload.
+test('a removed wish comes back with Undo, and a line emptied does too', async ({ browser }) => {
+  const { context, page } = await openNotebook(browser, 'desktop1600');
+  const lines = () => page.locator('[data-notebook-page="wish"] [data-notebook-line] textarea').evaluateAll((els) => els.map((el) => el.value));
+  const line = page.locator('[data-notebook-line="w1"]');
+  await line.hover();
+  await line.locator('[data-notebook-line-actions] button').last().click();
+  expect(await lines()).toEqual([LONG, '']);
+
+  const toast = page.locator('[data-undo-toast]');
+  await expect(toast).toContainText('Become a published author');
+  // The toast stands over the notebook, where it can be pressed.
+  const hit = await toast.locator('[data-undo-action]').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  });
+  expect(hit).toBe(true);
+  await toast.locator('[data-undo-action]').click();
+  expect(await lines()).toEqual(['Become a published author', LONG, '']);
+
+  // Emptying a line removes it; Cmd/Ctrl+Z outside a text field brings it back.
+  await page.locator('[data-notebook-line="m1"] textarea').fill('');
+  await page.locator('[data-aspire-modal] h2').click();
+  await expect(page.locator('[data-notebook-line="m1"]')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('[data-notebook-line="m1"] textarea')).toHaveValue('Place the next stone well');
+
+  await page.waitForTimeout(600);
+  await page.reload();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('day-planner-wishes')));
+  expect(stored.w1).toMatchObject({ text: 'Become a published author' });
+  expect(stored.w1.deleted).toBeUndefined();
+  expect(stored.m1.deleted).toBeUndefined();
+  await context.close();
+});

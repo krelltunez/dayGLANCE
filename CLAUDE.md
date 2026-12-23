@@ -569,6 +569,18 @@ behind the Experimental switch. The rules:
   Content off and Aspire on the mottos show alone, and with neither there is
   no slot. The rotation is a counter that only goes up (`useAppInit`), never
   an index into a fixed four. A motto links to nothing else.
+- **The mottos stand in a strip over the fan** (`MottoStrip.jsx`), where the
+  Projects tab's deadline strip stands: every motto whole, not drawn when
+  none is written, and pressed it opens the notebook.
+- **A removed line is one undo step** (`src/utils/wishUndo.js`): the
+  tombstone holds no text, so the step holds the row as it was and
+  `restoreWish` puts it back under its own id with a new stamp, which
+  outranks the tombstone on every device and gives a goal its wish back. A
+  line emptied is a removal too. The step's redo removes it `quiet`ly, so it
+  records no second step.
+- **`A` opens and closes the notebook** on the desktop with the switch on.
+  From the Calendar it goes to the Goals space and leaves word
+  (`aspireOpenRequestRef`) for the space to open it when it comes up.
 
 # Repeating projects
 
