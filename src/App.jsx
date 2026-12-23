@@ -7808,6 +7808,9 @@ const DayPlanner = () => {
     // Aspire's notebook (#1686, hooks/useWishes.js).
     wishes, mottos, addWish, editWish, removeWish,
     joboRecords, joboLoaded, joboWritable, joboError, recordJobo, reloadJobo, recordJoboUndo,
+    // JOBO's measured time by day, for the Aspire fan (utils/aspireTime.js):
+    // null with JOBO off or the ledger not loaded.
+    joboPastDayIndex: pastDayIndex,
     showHabitModal, setShowHabitModal,
     editingHabit, setEditingHabit,
     draggedHabitIdx, setDraggedHabitIdx,

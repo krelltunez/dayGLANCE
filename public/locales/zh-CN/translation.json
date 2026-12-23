@@ -2639,7 +2639,18 @@
     "openNotebook": "笔记本",
     "fanNoWishes": "还没有写下愿望。打开笔记本写下第一个，然后在目标中选择它。",
     "wishNoGoals": "尚无目标",
-    "openGoal": "打开目标"
+    "openGoal": "打开目标",
+    "range": {
+      "weeks4": "最近 4 周",
+      "year": "今年"
+    },
+    "rangeLabel": "时间范围",
+    "timeRecorded": "已记录 {{time}}",
+    "timeNoWish": "无愿望 {{time}}",
+    "timeOutside": "这些目标之外 {{time}}",
+    "noTimeRecorded": "此时间范围内没有记录时间",
+    "openFan": "看看时间去了哪里",
+    "openFanPlain": "看看愿望通向哪里"
   },
   "jobo": {
     "stats": {

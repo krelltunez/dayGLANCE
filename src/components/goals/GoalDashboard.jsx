@@ -3308,6 +3308,8 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
   if (!embedded && !desktop) return null;
 
   const onEditGoal = goal => setGoalForm({ editing: goal });
+  // From the notebook: on to the fan (not offered while it is what is behind the notebook).
+  const openFan = () => { setShowAspire(false); setSidebarTab('goals'); setGoalsViewMode('aspire'); };
   // From the notebook: a new goal that starts on that wish.
   const addGoalForWish = wishId => { setShowAspire(false); setGoalForm({ editing: null, wishId }); };
   const onEditProject = proj => setProjectForm({ editing: proj, defaultGoalId: null });
@@ -3535,7 +3537,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
           <ArchivedSection archivedGoals={archivedGoals} archivedProjects={archivedProjects} onReviewProject={setReviewProjectId} stacked />
         </div>
         {formOverlays}
-        {showAspire && <AspireModal onClose={() => setShowAspire(false)} onAddGoal={addGoalForWish} />}
+        {showAspire && <AspireModal onClose={() => setShowAspire(false)} onAddGoal={addGoalForWish} onOpenFan={goalsTab && goalsViewMode === 'aspire' ? undefined : openFan} />}
       </>
     );
   }
@@ -3687,7 +3689,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
 
       {formOverlays}
 
-      {showAspire && <AspireModal onClose={() => setShowAspire(false)} onAddGoal={addGoalForWish} />}
+      {showAspire && <AspireModal onClose={() => setShowAspire(false)} onAddGoal={addGoalForWish} onOpenFan={goalsTab && goalsViewMode === 'aspire' ? undefined : openFan} />}
 
       {/* "Move to…" picker (desktop presentation of the phone's bottom sheet) */}
       {moveToProject && (

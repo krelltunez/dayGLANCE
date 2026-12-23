@@ -2759,7 +2759,18 @@
     "openNotebook": "Notatnik",
     "fanNoWishes": "Nie zapisano jeszcze żadnych życzeń. Otwórz notatnik, zapisz pierwsze, a potem wybierz je w celu.",
     "wishNoGoals": "Jeszcze bez celu",
-    "openGoal": "Otwórz cel"
+    "openGoal": "Otwórz cel",
+    "range": {
+      "weeks4": "Ostatnie 4 tygodnie",
+      "year": "Ten rok"
+    },
+    "rangeLabel": "Zakres czasu",
+    "timeRecorded": "Zarejestrowano {{time}}",
+    "timeNoWish": "{{time}} bez życzenia",
+    "timeOutside": "{{time}} poza tymi celami",
+    "noTimeRecorded": "Brak zarejestrowanego czasu w tym zakresie",
+    "openFan": "Zobacz, na co idzie czas",
+    "openFanPlain": "Zobacz, dokąd prowadzą twoje życzenia"
   },
   "jobo": {
     "stats": {

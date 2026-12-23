@@ -526,6 +526,20 @@ behind the Experimental switch. The rules:
   threads. `test/layout/aspireFan.layout.js` holds every thread to the two
   boxes it joins, and the outline's last line clear of the floating buttons
   (`goalsFabClearance`).
+- **With JOBO on, a thread is as wide as the time recorded on it**
+  (`src/utils/aspireTime.js`), over the last four weeks or this year, and
+  each wish, goal and project says its hours. It reads the ledger through
+  JOBO's own index (`joboPastDayIndex`, `jobo/pastDay.js`), so only measured
+  time counts, cut to the days it fell on; overlapping records of one task
+  count once. Nothing is stored.
+- **Time that cannot be placed is counted as outside, never shared out**: a
+  record whose task is gone, has no project, or whose project hangs from no
+  goal on the fan. The summary names it. Another member's task's time is
+  left out whole.
+- **No figures is not zero.** With JOBO off or the ledger not loaded the fan
+  draws no hours, no range and no summary, and every thread is one width.
+- The notebook offers the way to the fan (`onOpenFan`), worded for time only
+  with JOBO on. It is offered, never asked: no prompt, no schedule.
 
 # Repeating projects
 

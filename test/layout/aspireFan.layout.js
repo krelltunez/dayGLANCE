@@ -8,6 +8,7 @@
 // List | Roadmap | Aspire row fits in every language.
 import { expect, test } from '@playwright/test';
 import { VIEWPORTS, LOCALES, openApp, settle } from './app.js';
+import { createDoRecord } from '../../src/jobo/core.js';
 
 const NOW = new Date(2026, 11, 16, 9, 0);
 const AT = '2026-12-01T00:00:00.000Z';
@@ -41,9 +42,53 @@ const STORAGE = {
   'day-planner-projects': JSON.stringify(PROJECTS),
 };
 
-async function openFan(browser, screen, locale = 'en') {
+// Step four: time. Tasks in the projects, and JOBO records of work on them
+// inside the last four weeks (and one in March, for the year). The ledger
+// lives in IndexedDB, so the records ride in on a storage key and are put
+// there before the reload.
+const task = (id, projectId) => ({ id, title: id, projectId, date: '2026-12-10', startTime: '09:00', duration: 60, completed: false, lastModified: AT });
+const TASKS = [task('t1', 'p2'), task('t2', 'p1'), task('t3', 'p4'), task('t4', 'p5'), task('t5', undefined)];
+const record = (n, taskId, date, startTime, endTime) => createDoRecord({
+  id: `do:fan:${n}`, taskId, timing: 'timed', date, startTime, endDate: date, endTime, title: taskId, planSnapshot: null,
+  source: 'manual', progress: 'completed', createdAt: AT, updatedAt: AT, observedAt: AT, deleted: false,
+});
+const RECORDS = [
+  record(1, 't1', '2026-12-08', '09:00', '13:00'),   // p2 (draft): 4h
+  record(2, 't1', '2026-12-09', '09:00', '11:00'),   // p2: 2h more
+  record(3, 't2', '2026-12-09', '14:00', '15:00'),   // p1 (draft): 1h
+  record(4, 't3', '2026-12-10', '09:00', '10:30'),   // p4 (book): 1h 30m
+  record(5, 't4', '2026-12-11', '07:00', '07:30'),   // p5 (fit): 30m
+  record(6, 't5', '2026-12-11', '12:00', '12:45'),   // no project: outside
+  record(7, 't3', '2026-03-02', '09:00', '17:00'),   // p4, in March: the year only
+];
+const MINUTES = { goals: { draft: 420, book: 90, fit: 30, walk: 0, sail: 0 }, total: 585 };
+const TIME_STORAGE = {
+  ...STORAGE,
+  'day-planner-jobo-enabled': 'true',
+  'day-planner-tasks': JSON.stringify(TASKS),
+  'lr-jobo-seed': JSON.stringify(RECORDS),
+};
+async function seedLedger() {
+  const records = JSON.parse(localStorage.getItem('lr-jobo-seed'));
+  localStorage.removeItem('lr-jobo-seed');
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('dayglance-jobo', 1);
+    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('kv')) request.result.createObjectStore('kv'); };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(db.objectStoreNames[0], 'readwrite');
+    tx.objectStore(db.objectStoreNames[0]).put(records, 'records');
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+async function openFan(browser, screen, locale = 'en', { time = false } = {}) {
   const viewport = VIEWPORTS[screen];
-  const { context, page } = await openApp(browser, { viewport, locale, now: NOW, storage: STORAGE });
+  const { context, page } = await openApp(browser, { viewport, locale, now: NOW, storage: time ? TIME_STORAGE : STORAGE, after: time ? seedLedger : undefined });
   if (viewport.layout === 'phone') await page.locator('[data-mobile-tab="goals"]').click();
   else await page.locator('[data-space-switcher] button').nth(1).click();
   await page.locator('[data-aspire-fan]').waitFor();
@@ -57,17 +102,25 @@ const measure = (page) => page.evaluate(() => {
   const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left - base.left, right: r.right - base.left, top: r.top - base.top, bottom: r.bottom - base.top }; };
   const nodes = (attr, kind) => [...root.querySelectorAll(`[${attr}]`)].map((el) => {
     const text = el.querySelector('[data-fan-goal-title]') || el.querySelector('span.break-words') || el;
-    return { kind, id: el.getAttribute(attr), ...box(el), cut: text.scrollWidth - text.clientWidth, opacity: Number(getComputedStyle(el).opacity) };
+    const time = el.querySelector('[data-fan-time]');
+    return {
+      kind, id: el.getAttribute(attr), ...box(el), cut: text.scrollWidth - text.clientWidth, opacity: Number(getComputedStyle(el).opacity),
+      minutes: time ? Number(time.dataset.fanTime) : null,
+      time: time ? box(time) : null,
+      title: box(text),
+    };
   });
   const threads = [...root.querySelectorAll('[data-fan-thread]')].map((el) => {
     const n = el.getAttribute('d').match(/-?\d+(\.\d+)?/g).map(Number);
-    return { key: el.dataset.fanThread, kind: el.dataset.fanThreadKind, x1: n[0], y1: n[1], x2: n[6], y2: n[7] };
+    return { key: el.dataset.fanThread, kind: el.dataset.fanThreadKind, x1: n[0], y1: n[1], x2: n[6], y2: n[7], width: Number(el.getAttribute('stroke-width')) };
   });
   return {
     shape: root.dataset.aspireFan,
     width: base.width, rootLeft: base.left, rootRight: base.right,
     wishes: nodes('data-fan-wish', 'wish'), goals: nodes('data-fan-goal', 'goal'), projects: nodes('data-fan-project', 'project'),
     threads, vw: window.innerWidth,
+    total: Number(root.querySelector('[data-fan-time-total]')?.dataset.fanTimeTotal ?? NaN),
+    summary: root.querySelector('[data-fan-time-summary]') ? box(root.querySelector('[data-fan-time-summary]')) : null,
   };
 });
 
@@ -211,6 +264,81 @@ test('the List | Roadmap | Aspire row fits a phone in every language', async ({ 
     // The area select keeps its 9rem, beside the switch or above it.
     expect(m.select.right - m.select.left, `${locale}: the area select is squeezed`).toBeGreaterThanOrEqual(143);
     for (const cut of m.headings) expect(cut, `${locale}: a heading is cut off`).toBeLessThanOrEqual(1);
+    await context.close();
+  }
+});
+
+// Step four (#1686): with JOBO on, a thread is as wide as the time recorded
+// on it, and every box says its hours where they can be read.
+const wishThread = (m, goalId) => m.threads.find((t) => t.kind === 'wish' && t.key.endsWith(`>${goalId}`));
+function expectHoursReadable(m) {
+  for (const n of [...m.wishes, ...m.goals, ...m.projects]) {
+    expect(n.minutes, `${n.kind} ${n.id} says no hours`).not.toBeNull();
+    expect(n.time.left, `${n.kind} ${n.id}: its hours leave the box`).toBeGreaterThanOrEqual(n.left - 1);
+    expect(n.time.right, `${n.kind} ${n.id}: its hours leave the box`).toBeLessThanOrEqual(n.right + 1);
+    expect(n.time.bottom, `${n.kind} ${n.id}: its hours leave the box`).toBeLessThanOrEqual(n.bottom + 1);
+    expect(n.time.right - n.time.left, `${n.kind} ${n.id}: its hours are squeezed away`).toBeGreaterThan(8);
+  }
+}
+
+test('a thread is as wide as its hours, and every box says its hours', async ({ browser }) => {
+  const { context, page } = await openFan(browser, 'desktop1600', 'en', { time: true });
+  const m = await measure(page);
+  expect(m.total).toBe(MINUTES.total);
+  expect(Object.fromEntries(m.goals.map((n) => [n.id, n.minutes]))).toEqual(MINUTES.goals);
+  expect(Object.fromEntries(m.wishes.map((n) => [n.id, n.minutes]))).toEqual({ w1: 510, w2: 30, w3: 0, __none__: 0 });
+  // Widths follow the hours: the most time is the widest, none is a hairline.
+  const width = (goalId) => wishThread(m, goalId).width;
+  expect(width('draft')).toBe(14);
+  expect(width('book')).toBeGreaterThan(width('fit'));
+  expect(width('fit')).toBeGreaterThan(width('walk'));
+  expect(width('walk')).toBeLessThan(2);
+  expect(width('sail')).toBe(width('walk'));
+  // In proportion: 90 of 420 minutes sits between the least and the most by that share.
+  expect((width('book') - 2.5) / (14 - 2.5)).toBeCloseTo(90 / 420, 1);
+  expectHoursReadable(m);
+  expectColumnsApart(m);
+  expectThreadsMeetTheirBoxes(m);
+  // The summary stands in the wishes' column, above the first wish.
+  expect(m.summary.bottom).toBeLessThanOrEqual(m.wishes[0].top + 1);
+  expect(m.summary.right).toBeLessThanOrEqual(Math.max(...m.wishes.map((n) => n.right)) + 1);
+
+  // The year takes in March: the book's goal is now the widest.
+  await page.locator('[data-fan-range="year"]').click();
+  await settle(page, 400);
+  const year = await measure(page);
+  expect(year.total).toBe(MINUTES.total + 480);
+  expect(wishThread(year, 'book').width).toBe(14);
+  expect(wishThread(year, 'draft').width).toBeLessThan(14);
+  expectThreadsMeetTheirBoxes(year);
+  await context.close();
+});
+
+test('with JOBO off the fan says no hours and its threads are one width', async ({ browser }) => {
+  const { context, page } = await openFan(browser, 'desktop1600');
+  const m = await measure(page);
+  expect(m.summary).toBeNull();
+  expect([...m.wishes, ...m.goals, ...m.projects].every((n) => n.minutes === null)).toBe(true);
+  expect(new Set(m.threads.filter((t) => t.kind === 'wish').map((t) => t.width)).size).toBe(1);
+  await context.close();
+});
+
+test('on a phone every box says its hours beside its title, in every language', async ({ browser }) => {
+  for (const locale of LOCALES) {
+    const { context, page } = await openFan(browser, 'phone375', locale, { time: true });
+    const m = await measure(page);
+    expect(m.shape).toBe('outline');
+    expect(m.total, locale).toBe(MINUTES.total);
+    expectHoursReadable(m);
+    for (const n of [...m.wishes, ...m.goals, ...m.projects]) {
+      expect(n.right + m.rootLeft, `${locale}: ${n.kind} ${n.id} leaves the screen`).toBeLessThanOrEqual(m.vw);
+      expect(n.cut, `${locale}: ${n.kind} ${n.id} is cut off`).toBeLessThanOrEqual(1);
+    }
+    // A project's hours stand to the right of its title, never on it.
+    for (const n of m.projects) expect(n.time.left, `${locale}: ${n.id}`).toBeGreaterThanOrEqual(n.title.right - 1);
+    // The range switch and the summary stay inside the screen.
+    const range = await page.locator('[data-fan-range]').evaluateAll((els) => els.map((el) => ({ right: el.getBoundingClientRect().right, cut: el.scrollWidth - el.clientWidth })));
+    for (const r of range) { expect(r.right, `${locale}: the range leaves the screen`).toBeLessThanOrEqual(m.vw); expect(r.cut, locale).toBeLessThanOrEqual(1); }
     await context.close();
   }
 });

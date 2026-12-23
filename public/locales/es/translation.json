@@ -2645,7 +2645,18 @@
     "openNotebook": "Cuaderno",
     "fanNoWishes": "Aún no hay deseos escritos. Abre el cuaderno para escribir el primero y luego elígelo en un objetivo.",
     "wishNoGoals": "Aún sin objetivo",
-    "openGoal": "Abrir objetivo"
+    "openGoal": "Abrir objetivo",
+    "range": {
+      "weeks4": "Últimas 4 semanas",
+      "year": "Este año"
+    },
+    "rangeLabel": "Periodo",
+    "timeRecorded": "{{time}} registrado",
+    "timeNoWish": "{{time}} sin deseo",
+    "timeOutside": "{{time}} fuera de estos objetivos",
+    "noTimeRecorded": "No hay tiempo registrado en este periodo",
+    "openFan": "Ver adónde va el tiempo",
+    "openFanPlain": "Ver adónde llevan tus deseos"
   },
   "jobo": {
     "stats": {

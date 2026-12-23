@@ -2645,7 +2645,18 @@
     "openNotebook": "Carnet",
     "fanNoWishes": "Aucun souhait écrit pour l'instant. Ouvrez le carnet pour écrire le premier, puis choisissez-le dans un objectif.",
     "wishNoGoals": "Pas encore d'objectif",
-    "openGoal": "Ouvrir l'objectif"
+    "openGoal": "Ouvrir l'objectif",
+    "range": {
+      "weeks4": "4 dernières semaines",
+      "year": "Cette année"
+    },
+    "rangeLabel": "Période",
+    "timeRecorded": "{{time}} enregistré",
+    "timeNoWish": "{{time}} sans souhait",
+    "timeOutside": "{{time}} hors de ces objectifs",
+    "noTimeRecorded": "Aucun temps enregistré sur cette période",
+    "openFan": "Voir où va le temps",
+    "openFanPlain": "Voir où mènent vos souhaits"
   },
   "jobo": {
     "stats": {

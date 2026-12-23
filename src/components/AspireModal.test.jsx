@@ -82,6 +82,14 @@ describe('AspireModal notebook', () => {
     expect(page(html, 'motto')).not.toContain('data-wish-add-goal');
   });
 
+  it('offers the way to the fan when given one, worded for time only with JOBO on', () => {
+    expect(render()).not.toContain('data-aspire-open-fan');
+    const plain = render({}, { onOpenFan: () => {} });
+    expect(plain).toContain('data-aspire-open-fan');
+    expect(plain).toContain('aspire.openFanPlain');
+    expect(render({ joboEnabled: true }, { onOpenFan: () => {} })).toContain('aspire.openFan<');
+  });
+
   it('renders before the notebook reaches the context', () => {
     expect(() => render({ wishes: undefined, mottos: undefined })).not.toThrow();
   });

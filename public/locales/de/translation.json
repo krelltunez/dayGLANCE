@@ -2645,7 +2645,18 @@
     "openNotebook": "Notizbuch",
     "fanNoWishes": "Noch keine Wünsche notiert. Öffne das Notizbuch, schreibe den ersten und wähle ihn dann bei einem Ziel aus.",
     "wishNoGoals": "Noch kein Ziel",
-    "openGoal": "Ziel öffnen"
+    "openGoal": "Ziel öffnen",
+    "range": {
+      "weeks4": "Letzte 4 Wochen",
+      "year": "Dieses Jahr"
+    },
+    "rangeLabel": "Zeitraum",
+    "timeRecorded": "{{time}} erfasst",
+    "timeNoWish": "{{time}} ohne Wunsch",
+    "timeOutside": "{{time}} außerhalb dieser Ziele",
+    "noTimeRecorded": "In diesem Zeitraum wurde keine Zeit erfasst",
+    "openFan": "Sehen, wohin die Zeit geht",
+    "openFanPlain": "Sehen, wohin deine Wünsche führen"
   },
   "jobo": {
     "stats": {

@@ -2645,7 +2645,18 @@
     "openNotebook": "ノート",
     "fanNoWishes": "まだ願いが書かれていません。ノートを開いて最初の願いを書き、目標で選んでください。",
     "wishNoGoals": "目標はまだありません",
-    "openGoal": "目標を開く"
+    "openGoal": "目標を開く",
+    "range": {
+      "weeks4": "過去4週間",
+      "year": "今年"
+    },
+    "rangeLabel": "期間",
+    "timeRecorded": "記録 {{time}}",
+    "timeNoWish": "願いなし {{time}}",
+    "timeOutside": "これらの目標以外 {{time}}",
+    "noTimeRecorded": "この期間に記録された時間はありません",
+    "openFan": "時間の使い道を見る",
+    "openFanPlain": "願いがどこへつながるかを見る"
   },
   "jobo": {
     "stats": {

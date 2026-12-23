@@ -8,6 +8,8 @@ import { loaders } from '../../locales.js';
 import { DayPlannerContext } from '../../context/DayPlannerContext.jsx';
 import { FeaturesContext } from '../../context/FeaturesContext.jsx';
 import AspireFan from './AspireFan.jsx';
+import { buildPastDayIndex } from '../../jobo/pastDay.js';
+import { createDoRecord } from '../../jobo/core.js';
 
 // The Aspire fan (#1686): what it draws from the model, in both its shapes.
 // Where its boxes and threads stand is measured in a browser
@@ -136,5 +138,83 @@ describe('AspireFan: the outline', () => {
     const w2 = out.slice(out.indexOf('data-fan-outline-wish="w2"'), out.indexOf('data-fan-outline-wish="__none__"'));
     expect(w2).toContain('No goal yet');
     expect(out.slice(out.indexOf('data-fan-outline-wish="__none__"'))).toContain('No target date');
+  });
+});
+
+// Step four: the time JOBO recorded, on the threads and the boxes.
+describe('AspireFan: recorded time', () => {
+  const AT = '2026-12-01T00:00:00.000Z';
+  const tasks = [
+    { id: 't1', title: 'Write', projectId: 'p2' },
+    { id: 't2', title: 'Outline', projectId: 'p1' },
+    { id: 't3', title: 'Errand' },
+  ];
+  const rec = (id, taskId, date, startTime, endTime) => createDoRecord({
+    id, taskId, timing: 'timed', date, startTime, endDate: date, endTime, title: 'x', planSnapshot: null,
+    source: 'manual', progress: 'completed', createdAt: AT, updatedAt: AT, observedAt: AT, deleted: false,
+  });
+  const records = [
+    rec('do:1', 't1', '2026-12-20', '09:00', '11:00'),
+    rec('do:2', 't2', '2026-12-21', '09:00', '09:30'),
+    rec('do:3', 't3', '2026-12-21', '10:00', '10:45'),
+    rec('do:4', 't1', '2026-03-02', '09:00', '10:00'),
+  ];
+  const withJobo = { joboEnabled: true, joboPastDayIndex: buildPastDayIndex({ records, taskLookup: tasks }) };
+
+  it('says each wish\'s, goal\'s and project\'s hours over the last four weeks, and what fell outside', async () => {
+    const out = await html({}, withJobo);
+    expect(out).toContain('data-fan-time-total="195"');
+    expect(out).toContain('3h 15m recorded · 45m outside these goals');
+    const wishTimes = [...out.matchAll(/data-fan-wish="([^"]+)"[\s\S]*?<\/button>/g)].map((m) => `${m[1]}:${(m[0].match(/data-fan-time="(\d+)"/) || [])[1]}`);
+    expect(wishTimes).toEqual(['w1:150', 'w2:0', '__none__:0']);
+    expect(out).toContain('May 2027<span data-fan-time="150" class="tabular-nums"> · 2h 30m</span>');
+    const projectTimes = [...out.matchAll(/data-fan-project="([^"]+)"[\s\S]*?<\/button>/g)].map((m) => `${m[1]}:${(m[0].match(/data-fan-time="(\d+)"/) || [])[1]}`);
+    expect(projectTimes).toEqual(['p1:30', 'p2:120']);
+  });
+
+  it('draws a wish\'s share of the time as a bar, and none for a wish with no time', async () => {
+    const out = await html({}, withJobo);
+    const w1 = out.slice(out.indexOf('data-fan-wish="w1"'), out.indexOf('data-fan-wish="w2"'));
+    expect(w1).toMatch(/data-fan-share[^>]*width:76\.9%/);
+    expect(out.slice(out.indexOf('data-fan-wish="w2"'), out.indexOf('data-fan-wish="__none__"'))).not.toContain('data-fan-share');
+  });
+
+  it('reads the year when asked, and keeps the choice', async () => {
+    const store = new Map();
+    vi.stubGlobal('localStorage', { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) });
+    let root;
+    const tree = await wrap({}, withJobo);
+    await act(async () => { root = create(tree); });
+    const find = (attr, value) => root.root.findAll((n) => typeof n.type === 'string' && n.props[attr] === value)[0];
+    expect(find('data-fan-range', 'weeks4').props['aria-pressed']).toBe(true);
+    await act(async () => { find('data-fan-range', 'year').props.onClick(); });
+    expect(root.root.findAll((n) => typeof n.type === 'string' && n.props['data-fan-time-total'] !== undefined)[0].props['data-fan-time-total']).toBe(255);
+    expect(store.get('day-planner-aspire-range')).toBe('year');
+    // A fan opened again starts on the kept choice.
+    const again = renderToStaticMarkup(await wrap({}, withJobo));
+    expect(again).toContain('data-fan-time-total="255"');
+    vi.unstubAllGlobals();
+  });
+
+  it('says so when nothing was recorded in the range', async () => {
+    const out = await html({}, { joboEnabled: true, joboPastDayIndex: buildPastDayIndex({ records: [], taskLookup: tasks }) });
+    expect(out).toContain('No time recorded in this range');
+  });
+
+  // MUTATION: read the index whatever the switch says, and a device with
+  // JOBO off shows hours. No figures is not zero: nothing says "0m".
+  it('draws no figure, no range and no summary with JOBO off or no ledger', async () => {
+    for (const features of [{}, { joboEnabled: false, joboPastDayIndex: withJobo.joboPastDayIndex }, { joboEnabled: true, joboPastDayIndex: null }]) {
+      const out = await html({}, features);
+      expect(out).not.toContain('data-fan-time');
+      expect(out).not.toContain('data-fan-range');
+      expect(out).not.toContain('data-fan-share');
+    }
+  });
+
+  it('shows the same figures in the outline', async () => {
+    const out = await html({ stacked: true }, withJobo);
+    expect(out).toContain('data-fan-time-total="195"');
+    expect(out).toContain('Within a year · May 2027<span data-fan-time="150" class="tabular-nums"> · 2h 30m</span>');
   });
 });

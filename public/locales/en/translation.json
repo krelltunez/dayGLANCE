@@ -2645,7 +2645,18 @@
     "openNotebook": "Notebook",
     "fanNoWishes": "No wishes written yet. Open the notebook to write the first, then choose it on a goal.",
     "wishNoGoals": "No goal yet",
-    "openGoal": "Open goal"
+    "openGoal": "Open goal",
+    "range": {
+      "weeks4": "Last 4 weeks",
+      "year": "This year"
+    },
+    "rangeLabel": "Time range",
+    "timeRecorded": "{{time}} recorded",
+    "timeNoWish": "{{time}} on no wish",
+    "timeOutside": "{{time}} outside these goals",
+    "noTimeRecorded": "No time recorded in this range",
+    "openFan": "See where the time goes",
+    "openFanPlain": "See where your wishes lead"
   },
   "jobo": {
     "stats": {

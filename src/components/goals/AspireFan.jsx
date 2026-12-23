@@ -5,6 +5,9 @@ import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
 import { TAILWIND_TO_HEX, getProjectColor } from '../../utils/colorUtils.js';
 import { buildFan, fanFocusSet, ribbonPath, NO_WISH } from '../../utils/aspireFan.js';
+import { DEFAULT_FAN_RANGE, FAN_RANGES, fanRangeDates, fanTime, threadWidth } from '../../utils/aspireTime.js';
+import { formatDuration } from '../../utils/formatDuration.js';
+import { writeItem } from '../../utils/storageWrites.js';
 
 /**
  * The Aspire fan (#1686): the Goals space's third view, beside List and
@@ -24,7 +27,13 @@ import { buildFan, fanFocusSet, ribbonPath, NO_WISH } from '../../utils/aspireFa
  * layout, and measured again when the view's size changes. Never from an
  * assumed row height: a wish wraps, a goal holds five projects, and a
  * thread that misses its box says something false.
+ *
+ * With JOBO on, a thread is as wide as the time recorded on it in the chosen
+ * range, and each wish, goal and project says its hours (utils/aspireTime.js).
+ * With JOBO off, or its ledger not loaded, there are no figures and every
+ * thread is one width: no figures is not zero, and nothing says "0h".
  */
+export const FAN_RANGE_KEY = 'day-planner-aspire-range';
 export const FAN_MIN_PX = 640;
 
 const NEUTRAL = '#a8a29e';
@@ -38,7 +47,7 @@ function useFanDate() {
   };
 }
 
-function WishNode({ wish, count, lit, focused, onFocus, nodeRef, none = false, palette }) {
+function WishNode({ wish, count, lit, focused, onFocus, nodeRef, none = false, palette, minutes = null, share = 0 }) {
   const { t } = useTranslation();
   return (
     <button
@@ -48,7 +57,7 @@ function WishNode({ wish, count, lit, focused, onFocus, nodeRef, none = false, p
       aria-pressed={focused}
       data-fan-wish={wish.id}
       data-fan-lit={lit ? '1' : '0'}
-      className={`w-full min-w-0 text-left rounded-lg px-3 py-2 flex items-start gap-2 transition-opacity border ${
+      className={`relative overflow-hidden w-full min-w-0 text-left rounded-lg px-3 py-2 flex items-start gap-2 transition-opacity border ${
         none ? `border-dashed ${palette.noneBorder}` : palette.wishBorder
       } ${focused ? palette.focused : palette.wishBg} ${lit ? '' : 'opacity-35'}`}
     >
@@ -56,14 +65,19 @@ function WishNode({ wish, count, lit, focused, onFocus, nodeRef, none = false, p
       <span className={`flex-1 min-w-0 break-words ${none ? `text-xs ${palette.muted}` : `font-brand text-[15px] leading-snug ${palette.ink}`}`}>
         {none ? t('aspire.noWishYet') : wish.text}
       </span>
-      <span className={`flex-shrink-0 text-xs tabular-nums mt-0.5 ${palette.muted}`} aria-label={t('aspire.linkedGoals', { count })} data-fan-wish-count={count}>
-        {count}
+      <span className={`flex-shrink-0 flex flex-col items-end text-xs tabular-nums mt-0.5 ${palette.muted}`}>
+        <span aria-label={t('aspire.linkedGoals', { count })} data-fan-wish-count={count}>{count}</span>
+        {minutes != null && <span className="whitespace-nowrap" data-fan-time={minutes}>{formatDuration(minutes, t)}</span>}
       </span>
+      {/* This wish's share of all the time recorded in the range. */}
+      {minutes != null && share > 0 && (
+        <span aria-hidden="true" data-fan-share className={`absolute left-0 bottom-0 h-[3px] ${palette.share}`} style={{ width: `${Math.round(share * 1000) / 10}%` }} />
+      )}
     </button>
   );
 }
 
-function GoalNode({ goal, bandLabel = null, lit, focused, onFocus, onOpen, nodeRef, palette }) {
+function GoalNode({ goal, bandLabel = null, lit, focused, onFocus, onOpen, nodeRef, palette, minutes = null }) {
   const { t } = useTranslation();
   const fanDate = useFanDate();
   const done = goal.status === 'completed';
@@ -80,9 +94,12 @@ function GoalNode({ goal, bandLabel = null, lit, focused, onFocus, onOpen, nodeR
           {done && <CircleCheckBig size={13} className="flex-shrink-0 mt-0.5 text-emerald-500" aria-hidden="true" />}
           <span className="min-w-0 break-words" data-fan-goal-title>{goal.title}</span>
         </span>
-        {(goal.targetDate || bandLabel) && (
+        {(goal.targetDate || bandLabel || minutes != null) && (
           <span className={`block text-[11px] mt-0.5 ${palette.muted}`}>
             {[bandLabel, goal.targetDate ? fanDate(goal.targetDate) : null].filter(Boolean).join(' · ')}
+            {minutes != null && (
+              <span data-fan-time={minutes} className="tabular-nums">{(goal.targetDate || bandLabel) ? ' · ' : ''}{formatDuration(minutes, t)}</span>
+            )}
           </span>
         )}
       </button>
@@ -100,7 +117,8 @@ function GoalNode({ goal, bandLabel = null, lit, focused, onFocus, onOpen, nodeR
   );
 }
 
-function ProjectNode({ project, goal, lit, onOpen, nodeRef, palette }) {
+function ProjectNode({ project, goal, lit, onOpen, nodeRef, palette, minutes = null }) {
+  const { t } = useTranslation();
   const done = project.status === 'completed';
   return (
     <button
@@ -112,14 +130,15 @@ function ProjectNode({ project, goal, lit, onOpen, nodeRef, palette }) {
       className={`w-full min-w-0 text-left rounded-md border px-2 py-1.5 flex items-start gap-2 transition-opacity ${palette.cardBorder} ${palette.card} ${palette.hover} ${lit ? '' : 'opacity-35'}`}
     >
       <span className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5" style={{ background: TAILWIND_TO_HEX[getProjectColor(project, goal)] || NEUTRAL }} />
-      <span className={`min-w-0 break-words text-xs leading-snug ${done ? `line-through ${palette.muted}` : palette.ink}`}>{project.title}</span>
+      <span className={`flex-1 min-w-0 break-words text-xs leading-snug ${done ? `line-through ${palette.muted}` : palette.ink}`}>{project.title}</span>
+      {minutes != null && <span className={`flex-shrink-0 whitespace-nowrap text-[11px] tabular-nums ${palette.muted}`} data-fan-time={minutes}>{formatDuration(minutes, t)}</span>}
     </button>
   );
 }
 
 export default function AspireFan({ goals, projects, todayStr, focus = null, onFocus, onOpenGoal, onOpenProject, onOpenNotebook, stacked: forceStacked = false }) {
   const { darkMode } = useDayPlannerCtx();
-  const { wishes = [] } = useFeaturesCtx();
+  const { wishes = [], joboEnabled = false, joboPastDayIndex = null, isVisibleForUser } = useFeaturesCtx();
   const { t } = useTranslation();
 
   const fan = useMemo(() => buildFan({ wishes, goals, projects, todayStr }), [wishes, goals, projects, todayStr]);
@@ -127,18 +146,31 @@ export default function AspireFan({ goals, projects, todayStr, focus = null, onF
   const isLit = (set, id) => !lit || lit[set].has(id);
   const toggle = (kind, id) => onFocus?.(focus && focus.kind === kind && focus.id === id ? null : { kind, id });
 
+  // The range the hours are read over: this device's choice, kept.
+  const [range, setRange] = useState(() => {
+    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(FAN_RANGE_KEY) : null;
+    return FAN_RANGES.includes(stored) ? stored : DEFAULT_FAN_RANGE;
+  });
+  const chooseRange = (key) => { setRange(key); writeItem(FAN_RANGE_KEY, key); };
+  // Null with JOBO off or no ledger: then nothing below draws a figure.
+  const time = useMemo(
+    () => (joboEnabled ? fanTime({ index: joboPastDayIndex, fan, ...fanRangeDates(range, todayStr), isVisibleForUser }) : null),
+    [joboEnabled, joboPastDayIndex, fan, range, todayStr, isVisibleForUser],
+  );
+  const minutesOf = (level, id) => (time ? time[level][id] || 0 : null);
+
   const palette = darkMode
     ? {
         ink: 'text-stone-100', muted: 'text-stone-400', compass: 'text-amber-300',
         wishBg: 'bg-stone-800/60', wishBorder: 'border-stone-700', noneBorder: 'border-stone-600',
         card: 'bg-gray-800', cardBorder: 'border-gray-700', focused: 'bg-amber-900/30', hover: 'hover:bg-gray-700',
-        rule: 'border-gray-700',
+        rule: 'border-gray-700', share: 'bg-amber-400/70', on: 'bg-stone-600 text-stone-50',
       }
     : {
         ink: 'text-stone-900', muted: 'text-stone-500', compass: 'text-amber-600',
         wishBg: 'bg-[#fdfbf5]', wishBorder: 'border-[#e9e3d2]', noneBorder: 'border-stone-300',
         card: 'bg-white', cardBorder: 'border-stone-200', focused: 'bg-amber-50', hover: 'hover:bg-stone-100',
-        rule: 'border-stone-200',
+        rule: 'border-stone-200', share: 'bg-amber-500/70', on: 'bg-stone-700 text-white',
       };
 
   // The view's own width decides its shape, and the measured boxes its threads.
@@ -191,7 +223,27 @@ export default function AspireFan({ goals, projects, todayStr, focus = null, onF
   const wishNodes = [
     ...fan.wishes.map((w) => ({ wish: w, count: w.goalIds.length, none: false })),
     ...(fan.unlinkedGoalIds.length ? [{ wish: { id: NO_WISH }, count: fan.unlinkedGoalIds.length, none: true }] : []),
-  ];
+  ].map((node) => ({ ...node, minutes: minutesOf('wishes', node.wish.id), share: time && time.total > 0 ? (time.wishes[node.wish.id] || 0) / time.total : 0 }));
+  // Where the time went, in a line, with the range it is read over.
+  const timeSummary = time && (
+    <div className="flex flex-col gap-1.5" data-fan-time-summary>
+      <div role="group" aria-label={t('aspire.rangeLabel')} className={`self-start flex rounded-md border overflow-hidden ${palette.cardBorder}`}>
+        {FAN_RANGES.map((key) => (
+          <button key={key} type="button" data-fan-range={key} aria-pressed={range === key} onClick={() => chooseRange(key)}
+            className={`px-2 py-1 text-[11px] font-medium whitespace-nowrap ${range === key ? palette.on : `${palette.muted} ${palette.hover}`}`}>
+            {t(`aspire.range.${key}`)}
+          </button>
+        ))}
+      </div>
+      <p className={`text-xs leading-relaxed ${palette.muted}`} data-fan-time-total={time.total}>
+        {time.total === 0 ? t('aspire.noTimeRecorded') : [
+          t('aspire.timeRecorded', { time: formatDuration(time.total, t) }),
+          time.wishes[NO_WISH] > 0 ? t('aspire.timeNoWish', { time: formatDuration(time.wishes[NO_WISH], t) }) : null,
+          time.outside > 0 ? t('aspire.timeOutside', { time: formatDuration(time.outside, t) }) : null,
+        ].filter(Boolean).join(' · ')}
+      </p>
+    </div>
+  );
 
   if (stacked) {
     const rows = fan.bands.flatMap((b) => b.goals.map((r) => ({ ...r, band: b.key })));
@@ -201,17 +253,18 @@ export default function AspireFan({ goals, projects, todayStr, focus = null, onF
           <h3 className={heading}>{t('aspire.wishes')}</h3>
           {notebookButton}
         </div>
+        {timeSummary}
         {noWishes}
-        {wishNodes.map(({ wish, count, none }) => (
+        {wishNodes.map(({ wish, count, none, minutes, share }) => (
           <section key={wish.id} data-fan-outline-wish={wish.id} className="flex flex-col gap-2">
-            <WishNode wish={wish} count={count} none={none} lit focused={false} onFocus={none ? undefined : onOpenNotebook} palette={palette} />
+            <WishNode wish={wish} count={count} none={none} minutes={minutes} share={share} lit focused={false} onFocus={none ? undefined : onOpenNotebook} palette={palette} />
             <div className={`ml-3 pl-3 border-l-2 flex flex-col gap-2 ${palette.rule}`}>
               {rows.filter((r) => r.wishId === wish.id).map((r) => (
                 <div key={r.goal.id} className="flex flex-col gap-1.5 min-w-0">
-                  <GoalNode goal={r.goal} bandLabel={bandLabel(r.band)} lit focused={false} onFocus={() => onOpenGoal?.(r.goal)} onOpen={() => onOpenGoal?.(r.goal)} palette={palette} />
+                  <GoalNode goal={r.goal} bandLabel={bandLabel(r.band)} minutes={minutesOf('goals', r.goal.id)} lit focused={false} onFocus={() => onOpenGoal?.(r.goal)} onOpen={() => onOpenGoal?.(r.goal)} palette={palette} />
                   {r.projects.length > 0 && (
                     <div className="ml-4 flex flex-col gap-1">
-                      {r.projects.map((p) => <ProjectNode key={p.id} project={p} goal={r.goal} lit onOpen={() => onOpenProject?.(p)} palette={palette} />)}
+                      {r.projects.map((p) => <ProjectNode key={p.id} project={p} goal={r.goal} minutes={minutesOf('projects', p.id)} lit onOpen={() => onOpenProject?.(p)} palette={palette} />)}
                     </div>
                   )}
                 </div>
@@ -240,9 +293,9 @@ export default function AspireFan({ goals, projects, todayStr, focus = null, onF
               data-fan-thread={thread.key}
               data-fan-thread-kind={thread.kind}
               stroke={none ? NEUTRAL : goalHex(goalById.get(thread.goalId) || {})}
-              strokeWidth={thread.kind === 'wish' ? 3 : 2}
+              strokeWidth={threadWidth(time ? time[thread.kind === 'wish' ? 'goals' : 'projects'][thread.to] || 0 : null, time?.max, thread.kind)}
               strokeDasharray={none ? '4 5' : undefined}
-              strokeLinecap="round"
+              strokeLinecap="butt"
               opacity={on ? (lit ? 0.85 : 0.5) : 0.1}
             />
           );
@@ -254,13 +307,16 @@ export default function AspireFan({ goals, projects, todayStr, focus = null, onF
             <h3 className={heading}>{t('aspire.wishes')}</h3>
             {notebookButton}
           </div>
+          {timeSummary}
           {noWishes}
-          {wishNodes.map(({ wish, count, none }) => (
+          {wishNodes.map(({ wish, count, none, minutes, share }) => (
             <WishNode
               key={wish.id}
               wish={wish}
               count={count}
               none={none}
+              minutes={minutes}
+              share={share}
               lit={isLit('wishes', wish.id)}
               focused={focus?.kind === 'wish' && focus.id === wish.id}
               onFocus={() => toggle('wish', wish.id)}
@@ -283,6 +339,7 @@ export default function AspireFan({ goals, projects, todayStr, focus = null, onF
                     <div key={r.goal.id} className="grid items-start" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', columnGap: 56 }}>
                       <GoalNode
                         goal={r.goal}
+                        minutes={minutesOf('goals', r.goal.id)}
                         lit={isLit('goals', r.goal.id)}
                         focused={focus?.kind === 'goal' && focus.id === r.goal.id}
                         onFocus={() => toggle('goal', r.goal.id)}
@@ -292,7 +349,7 @@ export default function AspireFan({ goals, projects, todayStr, focus = null, onF
                       />
                       <div className="flex flex-col gap-1.5 min-w-0" data-fan-goal-projects={r.goal.id}>
                         {r.projects.map((p) => (
-                          <ProjectNode key={p.id} project={p} goal={r.goal} lit={isLit('projects', p.id)} onOpen={() => onOpenProject?.(p)} nodeRef={setNode(`project:${p.id}`)} palette={palette} />
+                          <ProjectNode key={p.id} project={p} goal={r.goal} minutes={minutesOf('projects', p.id)} lit={isLit('projects', p.id)} onOpen={() => onOpenProject?.(p)} nodeRef={setNode(`project:${p.id}`)} palette={palette} />
                         ))}
                       </div>
                     </div>

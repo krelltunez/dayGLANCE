@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Compass, Plus, Target, X } from 'lucide-react';
+import { ArrowRight, Compass, Plus, Target, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
@@ -164,9 +164,9 @@ function NotebookPage({ kind, title, rows, onAdd, onEdit, onRemove, placeholder,
   );
 }
 
-export default function AspireModal({ onClose, onAddGoal }) {
+export default function AspireModal({ onClose, onAddGoal, onOpenFan }) {
   const { darkMode, borderClass, textSecondary, hoverBg } = useDayPlannerCtx();
-  const { wishes = [], mottos = [], addWish, editWish, removeWish, goals = [], isVisibleForUser } = useFeaturesCtx();
+  const { wishes = [], mottos = [], addWish, editWish, removeWish, goals = [], isVisibleForUser, joboEnabled = false } = useFeaturesCtx();
   const { t } = useTranslation();
   const colors = darkMode
     ? { paper: 'bg-stone-900', text: 'text-stone-100', placeholder: 'placeholder:text-stone-400', rule: 'rgba(214, 211, 209, 0.16)', remove: 'text-stone-300 hover:bg-stone-700', count: 'text-stone-300', fold: 'border-stone-700' }
@@ -196,6 +196,19 @@ export default function AspireModal({ onClose, onAddGoal }) {
           <div className="flex-1 min-w-0">
             <h2 id="aspire-title" className={`text-lg font-semibold ${colors.text}`}>{t('aspire.title')}</h2>
             <p className={`text-sm ${textSecondary} leading-relaxed`}>{t('aspire.hint')}</p>
+            {/* The way from the page to the fan: where the wishes lead, and with
+                JOBO on where the time went. Offered, never asked. */}
+            {onOpenFan && (
+              <button
+                type="button"
+                onClick={onOpenFan}
+                data-aspire-open-fan
+                className={`mt-1.5 inline-flex items-center gap-1 text-sm font-medium text-left ${darkMode ? 'text-amber-300 hover:text-amber-200' : 'text-amber-700 hover:text-amber-800'}`}
+              >
+                {t(joboEnabled ? 'aspire.openFan' : 'aspire.openFanPlain')}
+                <ArrowRight size={14} className="flex-shrink-0" aria-hidden="true" />
+              </button>
+            )}
           </div>
           <button type="button" onClick={onClose} className={`shrink-0 p-1.5 rounded-lg ${hoverBg}`} aria-label={t('common.close')}>
             <X size={16} className={textSecondary} />
