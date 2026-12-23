@@ -1,4 +1,4 @@
-import { beginFocusCapture, resumeFocusCapture, pauseFocusCapture, sealFocusCapture } from './focusCapture.js';
+import { beginFocusCapture, extendFocusCapture, resumeFocusCapture, pauseFocusCapture, sealFocusCapture } from './focusCapture.js';
 import { buildFocusDoRecords, summarizeFocusCapture } from './focusRecords.js';
 
 /** One in-memory Focus phase, not a pending-write queue or a second ledger. */
@@ -25,6 +25,12 @@ export function createFocusSession({ getState, publish, makeId = () => crypto.ra
       phaseNumber = 0;
       block = tasks;
       return true;
+    },
+    /** The block changed while the user was away from the session (#2629). */
+    updateBlock(tasks) {
+      if (!sessionId || pending || busy) return;
+      block = tasks;
+      if (capture) capture = extendFocusCapture(capture, getState().resolveBlock(tasks));
     },
     transition({ before, after, at }) {
       if (pending && after.running) return false;
