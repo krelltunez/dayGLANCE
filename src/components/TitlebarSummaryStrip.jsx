@@ -35,7 +35,7 @@ import DayWindowMenu from './DayWindowMenu.jsx';
  */
 export default function TitlebarSummaryStrip() {
   const {
-    getTasksForDate, listEndOfDayTime, currentTime,
+    getTasksForDate, listEndOfDayTime, currentTime, isEventSkipped,
     darkMode, textPrimary, textSecondary,
   } = useDayPlannerCtx();
   const { getDayWindow } = useFeaturesCtx();
@@ -53,8 +53,9 @@ export default function TitlebarSummaryStrip() {
       getTasksForDate(new Date(currentTime)),
       listEndOfDayTime,
       getDayWindow?.(todayStr) ?? null,
+      { isEventSkipped },
     ),
-    [getTasksForDate, listEndOfDayTime, getDayWindow, currentTime, todayStr],
+    [getTasksForDate, listEndOfDayTime, getDayWindow, currentTime, todayStr, isEventSkipped],
   );
 
   // Nothing to measure (empty day, no declared window): leave the bar empty.

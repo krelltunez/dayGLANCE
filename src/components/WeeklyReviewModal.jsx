@@ -14,6 +14,7 @@ import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { formatDuration } from '../utils/formatDuration.js';
 import { aiFeatureOn } from '../ai.js';
 import { weeklyFrameInstances } from '../utils/weeklyFrameInstances.js';
+import { attendedRows } from '../utils/attendedRows.js';
 import { isOnHold } from '../utils/projectStatus.js';
 
 const WeeklyReviewModal = () => {
@@ -24,7 +25,7 @@ const WeeklyReviewModal = () => {
     selectedDate, setSelectedDate,
     isMobile, isTablet,
     darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg,
-    use24HourClock, formatTime, timeToMinutes,
+    use24HourClock, formatTime, timeToMinutes, isEventSkipped,
   } = useDayPlannerCtx();
   const { t, i18n } = useTranslation();
   const {
@@ -183,7 +184,8 @@ const WeeklyReviewModal = () => {
 
         // Next week stats - regular tasks
         const nextRegular = tasks.filter(t => !t.imported && nextWeekDates.includes(t.date));
-        const nextImported = tasks.filter(t => t.imported && nextWeekDates.includes(t.date));
+        // Less the skipped events (#2554): no part of the week's load.
+        const nextImported = attendedRows(tasks.filter(t => t.imported && nextWeekDates.includes(t.date)), isEventSkipped);
 
         let nextRecurringCount = 0;
         let nextRecurringMinutes = 0;

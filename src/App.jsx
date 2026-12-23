@@ -69,6 +69,7 @@ import useStorageProjection from './hooks/useStorageProjection.js';
 import { URL_REGEX, isOnlyUrl, renderFormattedText, hasNotesOrSubtasks, isLinkOnlyTask, getLinkUrl, hasOnlySubtasks, highlightMatch, extractShareTitle } from './utils/textFormatting.jsx';
 import { msUntilMidnightRefresh, rememberViewsForMidnight, readMidnightViews, clearMidnightViews } from './utils/midnightRefresh.js';
 import { adjustPastConflicts } from './utils/dayOccupancy.js';
+import { attendedRows } from './utils/attendedRows.js';
 import { focusBlockAt, focusModeAvailableAt, isRunningAt } from './utils/focusBlock.js';
 import { dateToString, localDateStr, extractTags, extractWikilinks, stripWikilinks, stripWikilinksAndTags, getRecurrenceLabel, formatDate, formatDateRange, formatShortDate, formatDeadlineDate } from './utils/taskUtils.js';
 import { carryCreatedAt } from './utils/createdAt.js';
@@ -1408,6 +1409,11 @@ const DayPlanner = () => {
     (task) => isTaskVisibleForUser(task, multiUserEnabled, meUserSyncId),
     [multiUserEnabled, meUserSyncId],
   );
+  // Calendar events marked as skipped (#2554), synced on their own: per
+  // member under multi-user. See src/hooks/useSkippedEvents.js.
+  const {
+    skippedEvents, skippedEventsRef, isEventSkipped, setEventSkipped, applyRemoteSkippedEvents,
+  } = useSkippedEvents({ scopeId: multiUserEnabled ? meUserSyncId : null });
 
   // Projects visible to the current user — used to filter hyperGLANCE sessions
   // (a project's sessions only show for its assigned users, or everyone if
@@ -1609,7 +1615,7 @@ const DayPlanner = () => {
     performTrmnlSyncRef,
     performTrmnlSync,
   } = useTrmnlSync({
-    tasks, unscheduledTasks, recurringTasks, isVisibleForUser,
+    tasks, unscheduledTasks, recurringTasks, isVisibleForUser, isEventSkipped,
     selectedDate, use24HourClock,
     activeHabits, habits, habitLogs,
     weather, weatherTempUnit, dailyNotes,
@@ -2140,11 +2146,6 @@ const DayPlanner = () => {
   const {
     dayWindows, dayWindowsRef, getDayWindow, setDayWindow, clearDayWindow, applyRemoteDayWindows,
   } = useDayWindows();
-  // Calendar events marked as skipped (#2554), synced on their own: per
-  // member under multi-user. See src/hooks/useSkippedEvents.js.
-  const {
-    skippedEvents, skippedEventsRef, isEventSkipped, setEventSkipped, applyRemoteSkippedEvents,
-  } = useSkippedEvents({ scopeId: multiUserEnabled ? meUserSyncId : null });
   const wishRemovedRef = useRef(null);
   // Aspire's notebook (#1686): wishes and mottos, synced on their own and a
   // member's own under multi-user. Loaded whether or not the Aspire switch
@@ -4703,7 +4704,8 @@ const DayPlanner = () => {
     focusBlockTasks, setFocusBlockTasks, setFocusLog,
     focusTimerRef, wakeLockSentinel,
     setTasks, computeFocusBlockTasks: () => computeFocusBlockTasks(),
-    getTasksForDate: (...args) => getTasksForDate(...args),
+    // One skipped while the session waited (#2554) leaves it.
+    getTasksForDate: (...args) => attendedRows(getTasksForDate(...args), isEventSkipped),
     playFocusSound, onboardingProgress, setOnboardingProgress,
   });
   enterFocusModeRef.current = enterFocusMode;
@@ -5408,7 +5410,7 @@ const DayPlanner = () => {
     aiConfig,
     tasks, recurringTasks, unscheduledTasks,
     goalsProjectsEnabled,
-    isVisibleForUser, getOverdueTasks,
+    isVisibleForUser, isEventSkipped, getOverdueTasks,
     setMorningGlanceText, setMorningGlanceLoading, setMorningGlanceError, setMorningGlanceDismissed,
     setEveningGlanceText, setEveningGlanceLoading, setEveningGlanceError, setEveningGlanceDismissed,
   });
@@ -5603,6 +5605,7 @@ const DayPlanner = () => {
     expandedRecurringTasks,
     hgSessions: hgSessionsForReminders,
     isVisibleForUser,
+    isEventSkipped,
     playUISound,
     pushUndo,
     setTasks,
@@ -5711,7 +5714,8 @@ const DayPlanner = () => {
     const tomorrowStr = dateToString(tomorrow);
 
     // Gather tomorrow's tasks (regular + recurring)
-    const regularTasks = tasks.filter(t => t.date === tomorrowStr && !t.completed && !t.isExample && isVisibleForUser(t));
+    // A skipped event (#2554) is not part of the day ahead.
+    const regularTasks = attendedRows(tasks.filter(t => t.date === tomorrowStr && !t.completed && !t.isExample && isVisibleForUser(t)), isEventSkipped);
     // Expand recurring tasks for tomorrow (series-level assignment → filter templates)
     const recurringInstances = recurringTasks.filter(isVisibleForUser).flatMap(template => {
       const occs = getOccurrencesInRange(template, tomorrowStr, tomorrowStr);
@@ -5765,7 +5769,7 @@ const DayPlanner = () => {
     };
     // getOccurrencesInRange and dateToString are module-level imports, not
     // reactive values, so they are intentionally not listed.
-  }, [tasks, recurringTasks, unscheduledTasks, isVisibleForUser]);
+  }, [tasks, recurringTasks, unscheduledTasks, isVisibleForUser, isEventSkipped]);
 
   // Group tasks + recurring by date for O(1) lookups (avoids repeated O(n) scans)
   // The tasks as the views read them: calendar events carry your note.
@@ -6246,13 +6250,13 @@ const DayPlanner = () => {
 
   // Focus mode availability: something is in progress (utils/focusBlock.js),
   // over the day as it holds: focus is about what is actually scheduled now,
-  // whatever the calendar filter shows.
+  // whatever the calendar filter shows. A skipped event (#2554) is no session.
   const focusModeAvailable = useMemo(() => {
     const now = currentTime;
-    return focusModeAvailableAt(getTasksForDate(now), now.getHours() * 60 + now.getMinutes());
+    return focusModeAvailableAt(attendedRows(getTasksForDate(now), isEventSkipped), now.getHours() * 60 + now.getMinutes());
     // getTasksForDate already tracks tasks/expandedRecurringTasks (via
     // tasksByDate), so it is the single correct dependency here.
-  }, [currentTime, getTasksForDate]);
+  }, [currentTime, getTasksForDate, isEventSkipped]);
   // A session waiting in the background can always be gone back to.
   focusModeAvailableRef.current = focusModeAvailable || focusAway;
 
@@ -6395,6 +6399,7 @@ const DayPlanner = () => {
     tasks,
     expandedRecurringTasks,
     isVisibleForUser,
+    isEventSkipped,
     todayHGSessions,
     focusModeAvailable: focusModeAvailable || focusAway,
     showFocusMode,
@@ -6570,6 +6575,7 @@ const DayPlanner = () => {
         // under the day's own "Repeating projects" instead, as on the pushed
         // day.
         leavesOut: seriesOffCalendar,
+        isEventSkipped,
         repeatingProjects: widgetRepeatingProjectsFor(widgetTasksForDate(date)),
         projectsToday: widgetProjectsDayFor(dateStr, widgetTasksForDate(date)),
         dialSeries: widgetDialSeriesFor(widgetTasksForDate(date)),
@@ -6583,7 +6589,7 @@ const DayPlanner = () => {
   }, [
     dataLoaded, widgetTodayKey, widgetTasksForDate, getFrameInstancesForDate, computeAvailableSlots, dialFramesForDate, getDayWindow,
     tasks, unscheduledTasks, goals, projects, goalsProjectsEnabled, isVisibleForUser, t, weather,
-    seriesOffCalendar, widgetRepeatingProjectsFor, widgetProjectsDayFor, widgetDialSeriesFor,
+    seriesOffCalendar, isEventSkipped, widgetRepeatingProjectsFor, widgetProjectsDayFor, widgetDialSeriesFor,
   ]);
 
   // ── Six-week month window for a month-grid widget ────────────────────────
@@ -6711,7 +6717,7 @@ const DayPlanner = () => {
     const snapshot = buildWidgetSnapshot({
       now: today, todayStr,
       overdueTasks: getOverdueTasks(), todayAgenda, tasks, unscheduledTasks,
-      projects, goals, goalsProjectsEnabled, isVisibleForUser,
+      projects, goals, goalsProjectsEnabled, isVisibleForUser, isEventSkipped,
       habitsEnabled, activeHabits, getTodayHabitCount,
       todayRoutines, routineCompletions,
       hgVisibleProjects, glanceAhead,
@@ -7203,7 +7209,7 @@ const DayPlanner = () => {
   // focus mode), over the day as it holds (utils/focusBlock.js).
   const computeFocusBlockTasks = () => {
     const now = new Date();
-    return focusBlockAt(getTasksForDate(now), now.getHours() * 60 + now.getMinutes())?.tasks ?? [];
+    return focusBlockAt(attendedRows(getTasksForDate(now), isEventSkipped), now.getHours() * 60 + now.getMinutes())?.tasks ?? [];
   };
 
   const isToday = dateToString(selectedDate) === dateToString(new Date());

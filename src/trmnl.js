@@ -7,6 +7,7 @@
  * TRMNL docs: https://docs.usetrmnl.com/go/private-plugins/webhooks
  */
 
+import { attendedRows } from './utils/attendedRows.js';
 import { getOccurrencesInRange } from './utils/recurrenceEngine.js';
 import { notBucketed } from './utils/bucketList.js';
 import { stripWikilinks } from './utils/taskUtils.js';
@@ -108,6 +109,7 @@ const toMinutes = (t) => {
  * @param {Array}  opts.recurringTasks  - Recurring task templates
  * @param {Array}  opts.todayRoutines  - Today's routine chips
  * @param {boolean} opts.routinesEnabled - Whether routines feature is on
+ * @param {Function} [opts.isEventSkipped] - hooks/useSkippedEvents.js
  * @param {Function} opts.t            - i18next translator for the labels
  * @param {string} [opts.language]     - Locale for the weekday and date
  * @returns {Object} merge_variables payload, trimmed to TRMNL_PAYLOAD_BUDGET_BYTES
@@ -124,6 +126,7 @@ export function gatherTrmnlData({
   dailyNotes = {},
   todayRoutines = [],
   routinesEnabled = false,
+  isEventSkipped,
   // Named `translate` here: this module already uses `t` for tasks.
   t: translate,
   language = activeLocale(),
@@ -188,8 +191,8 @@ export function gatherTrmnlData({
   ).length;
   const totalMinutes = countable.reduce((s, t) => s + (t.duration || 0), 0);
 
-  // Upcoming (next 3 uncompleted tasks from now)
-  const upcoming = todayTasks
+  // Upcoming (next 3 uncompleted tasks from now, no skipped event, #2554)
+  const upcoming = attendedRows(todayTasks, isEventSkipped)
     .filter((t) => !t.completed && t.startTime && t.startTime >= currentTime && !t.isAllDay)
     .slice(0, 3)
     .map((t) => ({

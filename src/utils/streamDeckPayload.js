@@ -39,10 +39,11 @@ function habitRingColor(habit, count) {
  * What runs now and what is next for the desktop's glances (the Stream Deck's
  * currentTask and nextTask, the tray's NOW bar): agendaNowAndNext over the
  * agenda's incomplete timed items and today's hyperGLANCE sessions, so the
- * night before's task still running after midnight is current (#2278).
+ * night before's task still running after midnight is current (#2278). A
+ * skipped calendar event is neither (#2554).
  */
-export function currentAndNextOnDeck({ nowMin, todayAgenda, todayHGSessions }) {
-  return agendaNowAndNext(todayAgenda, nowMin, { include: t => !t.completed, extraDayRows: todayHGSessions || [] });
+export function currentAndNextOnDeck({ nowMin, todayAgenda, todayHGSessions, isEventSkipped }) {
+  return agendaNowAndNext(todayAgenda, nowMin, { include: t => !t.completed, isEventSkipped, extraDayRows: todayHGSessions || [] });
 }
 
 // A block as the wire's Task carries it: startTime and duration on TODAY's
@@ -58,9 +59,9 @@ const asTodayBlock = blockAsTodayRow;
  * range, and a task from 23:00 for two hours reads "11pm–1am" with the
  * next-day mark (TrayNowBar, components/TimeRange.jsx), at 00:08 as at 23:30.
  */
-export function buildTrayCurrentTask({ currentTime, todayAgenda, todayHGSessions }) {
+export function buildTrayCurrentTask({ currentTime, todayAgenda, todayHGSessions, isEventSkipped }) {
   const nowMin = currentTime.getHours() * 60 + currentTime.getMinutes();
-  const { current } = currentAndNextOnDeck({ nowMin, todayAgenda, todayHGSessions });
+  const { current } = currentAndNextOnDeck({ nowMin, todayAgenda, todayHGSessions, isEventSkipped });
   if (!current) return null;
   const task = current.task;
   return {
@@ -83,7 +84,7 @@ export function buildTrayCurrentTask({ currentTime, todayAgenda, todayHGSessions
  */
 export function buildStreamDeckState({
   currentTime, todayAgenda, todayHGSessions, tasks, unscheduledTasks,
-  expandedRecurringTasks, isVisibleForUser = () => true,
+  expandedRecurringTasks, isVisibleForUser = () => true, isEventSkipped,
   focusModeAvailable, showFocusMode, focusShowSettings, focusShowStats,
   focusPhase, focusTimerSeconds, focusTimerRunning, focusWorkMinutes,
   focusBreakMinutes, focusLongBreakMinutes, focusCycleCount,
@@ -100,7 +101,7 @@ export function buildStreamDeckState({
   // What runs now and what is next, across midnight (#2278): the agenda's
   // incomplete timed items and today's hyperGLANCE sessions, with the night
   // before's task still running (agendaNowAndNext, agenda-core nowAndNext).
-  const { current, next } = currentAndNextOnDeck({ nowMin, todayAgenda, todayHGSessions: hgSessions });
+  const { current, next } = currentAndNextOnDeck({ nowMin, todayAgenda, todayHGSessions: hgSessions, isEventSkipped });
   const inProgress = current ? asTodayBlock(current) : null;
   const nextUpcoming = next ? asTodayBlock(next) : null;
 

@@ -70,7 +70,7 @@ describe('App reads the calendar filter nowhere else', () => {
     // the GLANCE agenda's.
     /^\s*\? buildWidgetRepeatingProjects\(seriesSummariesOf\(dayTasks, \{ include: SERIES_OFF_AGENDA \}\), goals\)$/,
     /^\s*: \[\]\), \[goalsProjectsEnabled, seriesSummariesOf, goals\]\);$/,
-    /^\s*seriesOffCalendar, widgetRepeatingProjectsFor, widgetProjectsDayFor, widgetDialSeriesFor,$/,
+    /^\s*seriesOffCalendar, isEventSkipped, widgetRepeatingProjectsFor, widgetProjectsDayFor, widgetDialSeriesFor,$/,
     // The dial widgets' All Day chip per repeating project, as the in-app dial's.
     /^\s*\(dayTasks\) => dialSeriesChips\(seriesSummariesOf\(dayTasks, \{ include: SERIES_OFF_AGENDA \}\), goals\),$/,
     /^\s*\[seriesSummariesOf, goals\],$/,
@@ -114,10 +114,10 @@ describe('App reads the calendar filter nowhere else', () => {
 
   it('reads the held day where it nudges, runs focus and settles focus Do', () => {
     expect(between('const generateFrameNudge = useCallback(', '}, [')).toContain('todayTasks: getTasksForDate(today),');
-    expect(between('const focusModeAvailable = useMemo(', '}, [')).toContain('focusModeAvailableAt(getTasksForDate(now),');
-    expect(between('const computeFocusBlockTasks = () => {', '\n  };')).toContain('focusBlockAt(getTasksForDate(now),');
+    expect(between('const focusModeAvailable = useMemo(', '}, [')).toContain('focusModeAvailableAt(attendedRows(getTasksForDate(now), isEventSkipped),');
+    expect(between('const computeFocusBlockTasks = () => {', '\n  };')).toContain('focusBlockAt(attendedRows(getTasksForDate(now), isEventSkipped),');
     expect(between('const focusDo = useFocusDo({', 'complete:')).toContain("return getTasksForDate(new Date(original.date + 'T12:00:00'))");
-    expect(app).toContain('getTasksForDate: (...args) => getTasksForDate(...args),');
+    expect(app).toContain('getTasksForDate: (...args) => attendedRows(getTasksForDate(...args), isEventSkipped),');
   });
 });
 

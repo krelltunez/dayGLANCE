@@ -4,6 +4,7 @@ import {
   morningSummarySystemPrompt, morningSummaryUserPrompt,
   eveningReflectionSystemPrompt, eveningReflectionUserPrompt,
 } from '../ai-prompts.js';
+import { attendedRows } from '../utils/attendedRows.js';
 import { dateToString, localDateStr, stripWikilinks } from '../utils/taskUtils.js';
 import { getOccurrencesInRange } from '../utils/recurrenceEngine.js';
 import { notBucketed } from '../utils/bucketList.js';
@@ -27,7 +28,7 @@ export default function useDailyBriefings({
   aiConfig,
   tasks, recurringTasks, unscheduledTasks,
   goalsProjectsEnabled,
-  isVisibleForUser, getOverdueTasks,
+  isVisibleForUser, isEventSkipped, getOverdueTasks,
   setMorningGlanceText, setMorningGlanceLoading, setMorningGlanceError, setMorningGlanceDismissed,
   setEveningGlanceText, setEveningGlanceLoading, setEveningGlanceError, setEveningGlanceDismissed,
 }) {
@@ -62,8 +63,8 @@ export default function useDailyBriefings({
 
       // Gather today's scheduled tasks
       const scheduledToday = tasks.filter(t => t.date === todayStr && !t.imported && !t.isExample && isVisibleForUser(t));
-      // Gather imported calendar events for today
-      const calendarEventsToday = tasks.filter(t => t.date === todayStr && t.imported && !t.isTaskCalendar)
+      // Gather imported calendar events for today, less the skipped ones (#2554)
+      const calendarEventsToday = attendedRows(tasks.filter(t => t.date === todayStr && t.imported && !t.isTaskCalendar), isEventSkipped)
         .map(t => ({ title: stripWikilinks(t.title), time: t.startTime, isAllDay: t.isAllDay || false, duration: t.duration || 0 }))
         .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       // Gather today's recurring tasks (series-level assignment → filter templates)
@@ -168,7 +169,7 @@ export default function useDailyBriefings({
       const completedToday = tasks.filter(t => t.date === todayStr && t.completed && !t.imported && !t.isExample && isVisibleForUser(t));
       const incompleteToday = tasks.filter(t => t.date === todayStr && !t.completed && !t.imported && !t.isExample && isVisibleForUser(t));
       const tomorrowTasks = tasks.filter(t => t.date === tomorrowStr && !t.imported && !t.isExample && isVisibleForUser(t));
-      const tomorrowCalendarEvents = tasks.filter(t => t.date === tomorrowStr && t.imported && !t.isTaskCalendar)
+      const tomorrowCalendarEvents = attendedRows(tasks.filter(t => t.date === tomorrowStr && t.imported && !t.isTaskCalendar), isEventSkipped)
         .map(t => ({ title: stripWikilinks(t.title), time: t.startTime, isAllDay: t.isAllDay || false }))
         .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       // For suggestions, only surface free inbox tasks — project tasks have their own home
@@ -203,7 +204,7 @@ export default function useDailyBriefings({
     // are read at call time; the setters are stable. Listing the unstable helper
     // would defeat this callback's memoization.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aiConfig, tasks, unscheduledTasks]);
+  }, [aiConfig, tasks, unscheduledTasks, isEventSkipped]);
 
   const dismissEveningGlance = useCallback(() => {
     setEveningGlanceDismissed(true);

@@ -253,9 +253,14 @@ function FrameEnclosures({ frames, dialPx, selectedId, onEnter, onLeave, onTap }
 // it. A frame has no one hue to stand for all of them.
 const FRAMES_MARK_COLOR = '#c8c8d2';
 
+// "Skipped", in the capitals every view labels a skipped event in (#2554).
+const SkippedLabel = ({ text }) => (
+  <span data-skipped-label className="font-bold uppercase tracking-wide">{text}</span>
+);
+
 function Segment({
   startMin, endMin, color, fillMute = 1, edgeMute = 1, padStart = true, padEnd = true,
-  rInner = R_INNER, rOuter = R_EDGE, selected = false, onEnter, onLeave, onTap,
+  rInner = R_INNER, rOuter = R_EDGE, selected = false, skipped = false, onEnter, onLeave, onTap,
 }) {
   const [s, e] = padDialSegment(startMin, endMin, 3, padStart, padEnd);
   if (e <= s) return null;
@@ -280,6 +285,10 @@ function Segment({
         fill={color}
         fillOpacity={fillOpacity * lit}
       />
+      {/* Selected too: chosen or not, a skipped event reads as skipped. */}
+      {skipped && (
+        <path data-skipped-event="" d={dialSectorPath(CX, CY, rInner, rOuter, s, e)} fill="url(#dial-skipped)" />
+      )}
       {/* Soft halo under the crisp edge — one glowing rim reads better at
           distance than any texture. */}
       <path
@@ -697,6 +706,9 @@ function NowLine({ nowMin }) {
  * @param dayWindow       Resolved {start, stop} markers for the date, or null.
  * @param prevDayTasks    The previous date's tasks, for blocks that ran past
  *                        midnight into this one. Null omits the carry-over.
+ * @param isEventSkipped  (task) => true for a calendar event marked as
+ *                        skipped (#2554): faded and striped on the ring, and
+ *                        read as "Skipped" when pointed at.
  * @param date            Date object the dial describes (hub typography).
  * @param nowMin          Minutes-since-midnight for the now line, or null to
  *                        hide it (viewing a day other than today).
@@ -708,13 +720,13 @@ function NowLine({ nowMin }) {
  * @param alarm           The next clock-app alarm's mark (dialAlarmMark in
  *                        utils/nextAlarm.js), or null: Android only, today only.
  */
-const DayDial = ({ dayTasks, series = null, prevDayTasks = null, frames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null }) => {
+const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayTasks = null, frames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null }) => {
   const { t, i18n } = useTranslation();
   const formatMinutes = (minutes) => formatDuration(minutes, t);
 
   const model = useMemo(
-    () => computeDialModel(dayTasks, dayWindow, prevDayTasks, { series }),
-    [dayTasks, dayWindow, prevDayTasks, series],
+    () => computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped }),
+    [dayTasks, dayWindow, prevDayTasks, series, isEventSkipped],
   );
 
   // Today's routines as bars for the outer track. Null on any other date —
@@ -984,6 +996,7 @@ const DayDial = ({ dayTasks, series = null, prevDayTasks = null, frames = null, 
   // Relative clock phrase for a block, from the same minute tick as the now
   // line: "45m left" while running, "in 2h 10m" ahead, "ended 1h ago" behind.
   const relLabel = (b) => {
+    if (b.skipped) return t('timeline.skippedEvent');
     if (nowMin === null) return null;
     if (startsAt(b) <= nowMin && nowMin < endsAt(b)) {
       return t('dial.timeLeft', '{{left}} left', { left: formatMinutes(endsAt(b) - nowMin) });
@@ -1014,7 +1027,11 @@ const DayDial = ({ dayTasks, series = null, prevDayTasks = null, frames = null, 
   // tier as it always has.
   const DONE_EDGE_MUTE = 0.25;
   const UNDONE_FILL_MUTE = 0.35;
+  // A skipped event is not of the day, past or ahead: one faint tier, and
+  // the ring's only pattern (Segment's stripes), as every view hatches it.
+  const SKIPPED_MUTE = 0.5;
   const blockTone = (b) => {
+    if (b.skipped) return { fill: SKIPPED_MUTE, edge: SKIPPED_MUTE };
     if (b.completed) return { fill: PAST_MUTE, edge: DONE_EDGE_MUTE };
     const past = nowMin !== null ? endsAt(b) <= nowMin : dayIsPast;
     if (!past) return { fill: 1, edge: 1 };
@@ -1426,6 +1443,11 @@ const DayDial = ({ dayTasks, series = null, prevDayTasks = null, frames = null, 
             <filter id="dial-glow" x="-40%" y="-40%" width="180%" height="180%">
               <feGaussianBlur stdDeviation="6" />
             </filter>
+            {/* A skipped event's stripes, in the dial's own background: the
+                hatch the other views draw (.skipped-event-overlay). */}
+            <pattern id="dial-skipped" patternUnits="userSpaceOnUse" width="16" height="16" patternTransform="rotate(45)">
+              <rect width="8" height="16" fill="#0b0d12" fillOpacity="0.75" />
+            </pattern>
           </defs>
 
           {/* Chapter ring + tick field — the engineered bezel. */}
@@ -1507,6 +1529,7 @@ const DayDial = ({ dayTasks, series = null, prevDayTasks = null, frames = null, 
                 // would read as "ends here" on a block that does not.
                 padStart={!b.startedPrevDay}
                 padEnd={!b.endsNextDay}
+                skipped={b.skipped}
                 selected={inspected?.id === b.id}
                 onEnter={() => inspectEnter(b)}
                 onLeave={inspectLeave}
@@ -1667,9 +1690,10 @@ const DayDial = ({ dayTasks, series = null, prevDayTasks = null, frames = null, 
                 {renderBlockRange(inspected)}
                 {' · '}{formatMinutes(blockMinutes(inspected))}
               </div>
-              {(inspected.completed || nowMin !== null) && (
+              {(inspected.completed || inspected.skipped || nowMin !== null) && (
                 <div className="text-white/40 text-[clamp(11px,1.8vmin,16px)] mt-0.5">
-                  {inspected.completed ? t('dial.completed', 'completed') : relLabel(inspected)}
+                  {inspected.completed ? t('dial.completed', 'completed')
+                    : inspected.skipped ? <SkippedLabel text={relLabel(inspected)} /> : relLabel(inspected)}
                 </div>
               )}
             </>
@@ -1807,6 +1831,7 @@ const DayDial = ({ dayTasks, series = null, prevDayTasks = null, frames = null, 
                     : <>
                         {renderBlockRange(live)}
                         {' · '}{formatMinutes(blockMinutes(live))}
+                        {live.skipped && <>{' · '}<SkippedLabel text={relLabel(live)} /></>}
                       </>}
                 </div>
                 {live.series ? (

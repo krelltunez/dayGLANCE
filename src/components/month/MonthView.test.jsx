@@ -41,9 +41,9 @@ const render = (i18n, selectedDate, weekStartDay = 0, extra = {}, size = { width
     formatTime: (t) => t, use24HourClock: true, isTablet: false,
     toggleComplete: vi.fn(), openMobileEditTask: vi.fn(), postponeTask: vi.fn(),
     updateTaskNotes: vi.fn(), addSubtask: vi.fn(), toggleSubtask: vi.fn(), deleteSubtask: vi.fn(), updateSubtaskTitle: vi.fn(),
-    ...extra,
     getTasksForDate: (date) => (date.getDate() === 16 && date.getMonth() === 8 ? [{ id: 't1', title: 'Design review', date: '2026-09-16', startTime: '14:00', duration: 60, isAllDay: false, completed: false }] : []),
     getDeadlineTasksForDate: () => [],
+    ...extra,
   };
   const features = { routinesEnabled: false, todayRoutines: [], routinesDate: null, routineCompletions: {}, isVisibleForUser: () => true, focusLog: {}, setFocusLogModalDate: vi.fn(), habitsEnabled: false, habitLogs: {}, activeHabits: [], projects: [], goals: [], goalsProjectsEnabled: false, aiConfig: { features: {} } };
   return renderToStaticMarkup(
@@ -168,3 +168,14 @@ describe('MonthView — past days follow the Do', () => {
   });
 });
 
+describe('a skipped event in the month (#2554)', () => {
+  it('fades in its cell', async () => {
+    const i18n = await i18nFor('en');
+    const day = new Date(2026, 8, 16, 12);
+    const getTasksForDate = (date) => (date.getDate() === 16 && date.getMonth() === 8
+      ? [{ id: 'e1', title: 'Lesson', date: '2026-09-16', startTime: '14:00', duration: 60, isAllDay: false, imported: true }] : []);
+    const band = (isEventSkipped) => render(i18n, day, 0, { getTasksForDate, isEventSkipped }).match(/<g data-band="e1"[^>]*>/)[0];
+    expect(band((x) => x.id === 'e1')).toContain('opacity-50');
+    expect(band(() => false)).not.toContain('opacity-50');
+  });
+});

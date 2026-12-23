@@ -22,6 +22,7 @@
 
 import { continuationsFromPreviousDay, nowAndNext, shiftDateStr } from '@glance-apps/agenda-core';
 import { notBucketed } from './bucketList.js';
+import { attendedRows } from './attendedRows.js';
 
 const minutesOf = (time) => {
   const [h, m] = (time || '0:0').split(':').map(Number);
@@ -91,12 +92,14 @@ export function agendaItemSpan(item, { defaultDuration = 0 } = {}) {
  * before's continuations, each judged from its own row.
  *
  * @param {Function} [opts.include] which timed items count (e.g. not completed)
+ * @param {Function} [opts.isEventSkipped] a skipped calendar event (#2554) is
+ *   neither running nor next
  * @returns agenda-core nowAndNext's { blocks, current, next, ahead }; a
  *   block's `task` is the agenda item, its `startTime`/`duration` the block
  *   on today's clock ('00:00' and the piece for a continuation).
  */
-export function agendaNowAndNext(agenda, nowMinutes, { include = () => true, extraDayRows = [], defaultDuration = 0 } = {}) {
-  const timed = agenda.filter(t => t._agendaType === 'scheduled' && t.startTime && include(t));
+export function agendaNowAndNext(agenda, nowMinutes, { include = () => true, isEventSkipped, extraDayRows = [], defaultDuration = 0 } = {}) {
+  const timed = attendedRows(agenda, isEventSkipped).filter(t => t._agendaType === 'scheduled' && t.startTime && include(t));
   return nowAndNext(
     [...timed.filter(t => !t._continuation), ...extraDayRows],
     timed.filter(t => t._continuation),
@@ -174,6 +177,10 @@ export function buildAgendaNowMarker({ todayAgenda, now, unscheduledTasks, isVis
   if (scheduled.length === 0) {
     insertAfterIndex = todayAgenda.length - 1;
   }
+  // Only skipped events left: the day is done, as it is with nothing left.
+  if (todayAgenda.slice(insertAfterIndex + 1).every(t => isEventSkipped(t))) {
+    insertAfterIndex = todayAgenda.length - 1;
+  }
   // Calculate gap to next scheduled task
   let gapMinutes = 0;
   const nextScheduledIdx = todayAgenda.findIndex((t, i) => i > insertAfterIndex && t._agendaType === 'scheduled' && !isEventSkipped(t));
@@ -186,4 +193,34 @@ export function buildAgendaNowMarker({ todayAgenda, now, unscheduledTasks, isVis
   const incompleteInbox = unscheduledTasks.filter(t => notBucketed(t) && !t.completed && !t.isExample && isVisibleForUser(t));
   const showNudge = gapMinutes >= 60 && incompleteInbox.length > 0;
   return { insertAfterIndex, nowTimeStr, showNudge, inboxCount: incompleteInbox.length, gapMinutes, insideTask };
+}
+
+/**
+ * Where the "now" marker goes among GLANCE's sections (its frames and the runs
+ * of tasks between them), for the desktop sidebar and the phone alike.
+ *
+ * @param {Array<{type: string, frame?: object, tasks: object[]}>} sections
+ * @param {number} nowMin
+ * @param {Function} [isEventSkipped] with only skipped events left (#2554),
+ *   now is after them all
+ * @returns {{ info: {si: number, inSection: boolean, afterTaskIdx?: number}|null, afterAll: boolean }}
+ *   `inSection`: inside section `si`, after its task `afterTaskIdx` (-1 before
+ *   the first); else before that section.
+ */
+export function agendaNowInSections(sections, nowMin, isEventSkipped = () => false) {
+  const isOver = (section) => (section.type !== 'frame' || minutesOf(section.frame.end) <= nowMin)
+    && section.tasks.every(t => isEventSkipped(t) || agendaItemSpan(t).end <= nowMin);
+  for (let si = 0; si < sections.length; si++) {
+    if (sections.slice(si).every(isOver)) break;
+    const { type, frame, tasks } = sections[si];
+    if (type !== 'frame' && tasks.length === 0) continue;
+    const start = type === 'frame' ? minutesOf(frame.start) : Math.min(...tasks.map(t => agendaItemSpan(t).start));
+    const end = type === 'frame' ? minutesOf(frame.end) : Math.max(...tasks.map(t => agendaItemSpan(t).end));
+    if (nowMin >= start && nowMin < end) {
+      const afterTaskIdx = tasks.reduce((last, t, ti) => (nowMin >= agendaItemSpan(t).end ? ti : last), -1);
+      return { info: { si, inSection: true, afterTaskIdx }, afterAll: false };
+    }
+    if (nowMin < start) return { info: { si, inSection: false }, afterAll: false };
+  }
+  return { info: null, afterAll: sections.length > 0 };
 }

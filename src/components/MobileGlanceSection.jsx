@@ -3,7 +3,7 @@ import TaskStarButton from './TaskStarButton.jsx';
 import LogMissedButton from './LogMissedButton.jsx';
 import TimeRange from './TimeRange.jsx';
 import ContinuesFrom from './ContinuesFrom.jsx';
-import { agendaItemSpan } from '../utils/todayAgenda.js';
+import { agendaItemSpan, agendaNowInSections } from '../utils/todayAgenda.js';
 import GlanceRepeatingProjects from './GlanceRepeatingProjects.jsx';
 import { SERIES_OFF_AGENDA } from '../utils/calendarFilter.js';
 import {
@@ -892,37 +892,9 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
     const nowMin = currentTime.getHours() * 60 + currentTime.getMinutes();
 
     // Compute now marker position within sections (frame-aware)
-    let nowMarkerSectionInfo = null;
-    let nowIsAfterAllSections = false;
-    if (sections.length > 0 && !agendaNowMarker.insideTask) {
-      for (let si = 0; si < sections.length; si++) {
-        const section = sections[si];
-        let sStart, sEnd;
-        if (section.type === 'frame') {
-          sStart = timeToMinutes(section.frame.start);
-          sEnd = timeToMinutes(section.frame.end);
-        } else {
-          if (section.tasks.length === 0) continue;
-          sStart = Math.min(...section.tasks.map(t => agendaItemSpan(t).start));
-          sEnd = Math.max(...section.tasks.map(t => agendaItemSpan(t).end));
-        }
-        if (nowMin >= sStart && nowMin < sEnd) {
-          let afterTaskIdx = -1;
-          for (let ti = 0; ti < section.tasks.length; ti++) {
-            const taskEnd = agendaItemSpan(section.tasks[ti]).end;
-            if (nowMin >= taskEnd) afterTaskIdx = ti;
-          }
-          nowMarkerSectionInfo = { si, inSection: true, afterTaskIdx };
-          break;
-        } else if (nowMin < sStart) {
-          nowMarkerSectionInfo = { si, inSection: false };
-          break;
-        }
-      }
-      if (!nowMarkerSectionInfo) {
-        nowIsAfterAllSections = true;
-      }
-    }
+    const { info: nowMarkerSectionInfo, afterAll: nowIsAfterAllSections } = agendaNowMarker.insideTask
+      ? { info: null, afterAll: false }
+      : agendaNowInSections(sections, nowMin, isEventSkipped);
 
     const renderMobileNowMarker = (key) => {
       const gapStr = formatDuration(agendaNowMarker.gapMinutes, t);

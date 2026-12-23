@@ -7,6 +7,7 @@ import { dateToString, stripWikilinks } from '../utils/taskUtils.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { opensEditorOnDoubleClick } from '../utils/cardDoubleClick.js';
 import EventRail from './EventRail.jsx';
+import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 
 // The part of a timed task that runs past midnight, drawn on the next date's
 // timeline (#2278). It is a VIEW of the task, never a second one: every
@@ -27,6 +28,9 @@ import EventRail from './EventRail.jsx';
 //
 // `variant` 'touch' is the phone's card: a protruding drag tab (long press)
 // and a touch resize handle, measured from 00:00 of `dateStr`.
+//
+// A skipped event (#2554) is hatched, struck through and labelled, and is not
+// moved, as on its own card; its end can still be resized.
 //
 // `rail` is an event a task overlaps after midnight (utils/conflictPosition.js,
 // #2554): the narrow strip with the event's name down it, and no drag tab.
@@ -53,7 +57,7 @@ const ContinuationCard = ({
     handleDragStart, handleDragEnd,
     handleResizeStart, handleTouchResizeStart,
     handleMobileTaskTouchStart, handleMobileTaskTouchMove, handleMobileTaskTouchEnd,
-    getTaskCalendarStyle,
+    getTaskCalendarStyle, isEventSkipped,
     setTaskContextMenu,
     mobileDragTaskIdState,
   } = useDayPlannerCtx();
@@ -62,7 +66,8 @@ const ContinuationCard = ({
 
   const isImported = !!task.imported;
   const isCalendarEvent = isImported && !task.isTaskCalendar;
-  const movable = !isImported || task.isTaskCalendar || !!task.nativeEventId;
+  const eventSkipped = isCalendarEvent && !!isEventSkipped?.(task);
+  const movable = (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !eventSkipped;
   const resizable = !isImported || !!task.nativeEventId;
   const completable = !isImported || task.isTaskCalendar;
   const isRecurring = typeof task.id === 'string' && task.id.startsWith('recurring-');
@@ -156,6 +161,7 @@ const ContinuationCard = ({
         </div>
       )}
       {rail && <EventRail task={task} />}
+      {isCalendarEvent && <SkippedEventOverlay task={task} />}
       {showHeader && !rail && (
         <div
           className={`flex items-center gap-1 ${touch && movable ? 'pl-5' : 'pl-2'} pr-2 pt-0.5 min-w-0 overflow-hidden`}
@@ -174,9 +180,12 @@ const ContinuationCard = ({
             </button>
           )}
           <ChevronUp size={12} className="flex-shrink-0 opacity-75" aria-hidden="true" />
-          <span className={`text-sm font-semibold leading-tight truncate min-w-0 ${task.completed ? 'line-through' : ''}`} title={stripWikilinks(task.title || '')}>
+          <span className={`text-sm font-semibold leading-tight truncate min-w-0 ${task.completed || eventSkipped ? 'line-through' : ''}`} title={stripWikilinks(task.title || '')}>
             {renderTitleWithoutTags(task.title || '')}
           </span>
+          {eventSkipped && (
+            <span data-skipped-label className="text-[10px] font-bold uppercase tracking-wide flex-shrink-0">{t('timeline.skippedEvent')}</span>
+          )}
           {fromDay && (
             <span className="text-[10px] opacity-80 whitespace-nowrap flex-shrink-0">
               {t('task.continuesFrom', { day: fromDay })}
