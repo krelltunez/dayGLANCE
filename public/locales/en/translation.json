@@ -2658,7 +2658,8 @@
     "timeOutside": "{{time}} outside these goals",
     "noTimeRecorded": "No time recorded in this range",
     "openFan": "See where the time goes",
-    "openFanPlain": "See where your wishes lead"
+    "openFanPlain": "See where your wishes lead",
+    "yourMotto": "Your motto"
   },
   "jobo": {
     "stats": {

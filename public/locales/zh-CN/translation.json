@@ -2652,7 +2652,8 @@
     "timeOutside": "这些目标之外 {{time}}",
     "noTimeRecorded": "此时间范围内没有记录时间",
     "openFan": "看看时间去了哪里",
-    "openFanPlain": "看看愿望通向哪里"
+    "openFanPlain": "看看愿望通向哪里",
+    "yourMotto": "你的座右铭"
   },
   "jobo": {
     "stats": {

@@ -2658,7 +2658,8 @@
     "timeOutside": "これらの目標以外 {{time}}",
     "noTimeRecorded": "この期間に記録された時間はありません",
     "openFan": "時間の使い道を見る",
-    "openFanPlain": "願いがどこへつながるかを見る"
+    "openFanPlain": "願いがどこへつながるかを見る",
+    "yourMotto": "あなたのモットー"
   },
   "jobo": {
     "stats": {

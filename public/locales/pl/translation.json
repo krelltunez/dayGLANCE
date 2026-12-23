@@ -2772,7 +2772,8 @@
     "timeOutside": "{{time}} poza tymi celami",
     "noTimeRecorded": "Brak zarejestrowanego czasu w tym zakresie",
     "openFan": "Zobacz, na co idzie czas",
-    "openFanPlain": "Zobacz, dokąd prowadzą twoje życzenia"
+    "openFanPlain": "Zobacz, dokąd prowadzą twoje życzenia",
+    "yourMotto": "Twoje motto"
   },
   "jobo": {
     "stats": {

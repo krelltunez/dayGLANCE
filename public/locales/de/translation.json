@@ -2658,7 +2658,8 @@
     "timeOutside": "{{time}} außerhalb dieser Ziele",
     "noTimeRecorded": "In diesem Zeitraum wurde keine Zeit erfasst",
     "openFan": "Sehen, wohin die Zeit geht",
-    "openFanPlain": "Sehen, wohin deine Wünsche führen"
+    "openFanPlain": "Sehen, wohin deine Wünsche führen",
+    "yourMotto": "Dein Leitsatz"
   },
   "jobo": {
     "stats": {

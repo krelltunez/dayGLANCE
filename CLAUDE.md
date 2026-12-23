@@ -563,6 +563,11 @@ behind the Experimental switch. The rules:
   draws no hours, no range and no summary, and every thread is one width.
 - The notebook offers the way to the fan (`onOpenFan`), worded for time only
   with JOBO on. It is offered, never asked: no prompt, no schedule.
+- **A motto takes a turn in the desktop header's daily content slot**
+  (`headerContentItem` in `src/utils/headerContent.js`), first in the cycle
+  and a different motto each pass, with Aspire and the daily content switch
+  both on. The rotation is a counter that only goes up (`useAppInit`), never
+  an index into a fixed four. A motto links to nothing else.
 
 # Repeating projects
 

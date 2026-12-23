@@ -62,6 +62,33 @@ beforeEach(() => {
   fixture.features = { goalsProjectsEnabled: true };
 });
 
+describe('DesktopHeader: mottos in the daily content slot', () => {
+  const mottos = [{ id: 'm1', text: 'Done beats perfect' }];
+
+  it('opens on the user\'s motto with Aspire on, and takes turns with the day\'s items', () => {
+    fixture.features = { ...fixture.features, aspireEnabled: true, mottos };
+    const first = render();
+    expect(first).toContain('data-header-content="motto"');
+    expect(first).toContain('Done beats perfect');
+    expect(first).toContain('aspire.yourMotto');
+    fixture.planner.contentRotation = 1;
+    expect(render()).toContain('data-header-content="dadJoke"');
+  });
+
+  it('shows no motto with Aspire off, though the notebook holds one', () => {
+    fixture.features = { ...fixture.features, aspireEnabled: false, mottos };
+    const html = render();
+    expect(html).toContain('data-header-content="dadJoke"');
+    expect(html).not.toContain('Done beats perfect');
+  });
+
+  it('shows no motto with the daily content switch off', () => {
+    fixture.features = { ...fixture.features, aspireEnabled: true, mottos };
+    fixture.planner.dailyContentEnabled = false;
+    expect(render()).not.toContain('data-header-content');
+  });
+});
+
 describe('DesktopHeader spaces', () => {
   it('puts the space switcher at the far left and keeps the date navigation in the Calendar space', () => {
     const html = render();
