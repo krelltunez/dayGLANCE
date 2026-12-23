@@ -389,7 +389,9 @@ export function registerReadTools(server, deps) {
         'a start and an end, each with minutes, source ("completion", "manual" or "focus"), progress ("started", ' +
         '"partial", "mostly", "completed") and planned; one marked estimated was given its plan\'s length by the ' +
         'user and is not a measurement. completed_without_time lists completions with no interval: they have no ' +
-        'length. summary counts the day: planned_tasks, planned_completed, planned_minutes, recorded_minutes ' +
+        'length. skipped lists occurrences of a recurring task skipped for the day, with the plan they had and ' +
+        'state ("skipped", or "worked" / "completed" if done after all); they are not in plan but stay counted ' +
+        'as planned. summary counts the day: planned_tasks, planned_completed, planned_minutes, skipped, recorded_minutes ' +
         '(null when nothing was measured, never 0), and how the compared tasks started, finished and ran ' +
         'against plan. Read-only. jobo_enabled is false while JOBO is turned off in dayGLANCE Settings, and ' +
         'loaded is false while the record has not loaded: in both cases there are no figures, which is not the ' +

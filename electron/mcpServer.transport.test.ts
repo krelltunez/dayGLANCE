@@ -971,7 +971,24 @@ describe('JOBO over the wire (#1726)', () => {
         task_id: 't-write', start_time: '09:00', end_time: '10:00', labels: ['late', 'longer'], recorded_minutes: 90,
       })]);
       expect(day.done).toEqual([expect.objectContaining({ id: 'do-1', start_time: '09:30', end_time: '11:00', minutes: 90, planned: true })]);
-      expect(day.summary).toMatchObject({ planned_tasks: 1, planned_minutes: 60, recorded_minutes: 90, compared: 1 });
+      expect(day.summary).toMatchObject({ planned_tasks: 1, planned_minutes: 60, recorded_minutes: 90, compared: 1, skipped: 0 });
+      expect(day.skipped).toEqual([]);
+    });
+  });
+
+  it('get_jobo_day: an occurrence skipped from the Check is listed, and still counted as planned', async () => {
+    const SKIPPED_AT = '2026-10-04T05:00:00.000Z';
+    const stretch = {
+      id: 's1', title: 'Stretch', startTime: '06:00', duration: 15, recurrence: { type: 'daily', startDate: '2026-10-01' },
+      exceptions: { [TODAY]: { skipped: true, skip: { at: SKIPPED_AT, plan: { startTime: '06:00', duration: 15, isAllDay: false } } } },
+    };
+    await over({ joboRecords: [], joboEnabled: true, tasks: [], recurringTasks: [stretch] }, async (client) => {
+      const day = body(await client.callTool({ name: 'dayglance_get_jobo_day', arguments: {} })) as Record<string, any>;
+      expect(day.plan).toEqual([]);
+      expect(day.skipped).toEqual([
+        { task_id: 's1', title: 'Stretch', all_day: false, start_time: '06:00', duration_minutes: 15, skipped_at: SKIPPED_AT, state: 'skipped' },
+      ]);
+      expect(day.summary).toMatchObject({ planned_tasks: 1, planned_completed: 0, planned_minutes: 15, skipped: 1 });
     });
   });
 

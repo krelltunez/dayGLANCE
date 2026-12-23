@@ -25,6 +25,7 @@
 
 import {
   buildJoboDayModel, summarizeJoboDayModel, buildPastDaySlices, buildJoboTaskResolver, groupSessionCount,
+  skippedOccurrences,
 } from '@glance-apps/jobo-core';
 import { shiftDateStr } from '@glance-apps/agenda-core';
 import { rowsForDate } from './dayRows.js';
@@ -117,6 +118,19 @@ const untimedItem = (item) => ({
   planned: item.record.planSnapshot != null,
 });
 
+// An occurrence skipped from the Check, with the plan it had when skipped.
+// `state`: "skipped", or "worked" (time was recorded on it after) or
+// "completed" (it was completed after), which no longer count as skipped.
+const skipItem = (task) => ({
+  task_id: taskIdOf(task),
+  title: task.title ?? '',
+  all_day: task.isAllDay === true,
+  start_time: task.isAllDay ? null : task.startTime ?? null,
+  duration_minutes: task.isAllDay ? null : Number(task.duration) || 0,
+  skipped_at: task.skippedAt,
+  state: task.skipState,
+});
+
 /**
  * One day of JOBO: its timed plan, what was recorded, and the day's figures.
  * `params.date` is a local 'YYYY-MM-DD' (the tool resolves the default).
@@ -141,7 +155,12 @@ export function buildJoboDay(state, params = {}) {
     // the clock for that, and has none for a host that gave none.
     ...(today && Number.isFinite(state.nowMinutes) ? { now: { date: today, time: clock(state.nowMinutes) } } : {}),
   });
-  const stats = summarizeJoboDayModel(model);
+  // Occurrences skipped from the Check on this date. The recurrence engine
+  // hides them, so they are not in `plan`; they were still planned, so they
+  // stay in the day's count as planned and not done (jobo-core's
+  // skipOccurrence.js), exactly as the app's own figures count them.
+  const skips = skippedOccurrences(state.recurringTasks ?? [], date, { records, isVisibleForUser: state.isVisibleForUser });
+  const stats = summarizeJoboDayModel(model, { skips });
   const byStart = (a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute;
   return {
     jobo_enabled: true,
@@ -150,10 +169,13 @@ export function buildJoboDay(state, params = {}) {
     plan: [...model.plans].sort(byStart).map(planItem),
     done: [...model.timedRecords].sort(byStart).map(doItem),
     completed_without_time: model.untimedRecords.map(untimedItem),
+    skipped: skips.map(skipItem),
     summary: {
       planned_tasks: stats.native.total,
       planned_completed: stats.native.completed,
       planned_minutes: stats.native.plannedMinutes,
+      // Of planned_tasks, the timed occurrences skipped and still not done.
+      skipped: stats.native.skipped,
       // Measured, overlaps counted once, cut to this day. null: nothing measured.
       recorded_minutes: stats.recordedMinutes,
       compared: stats.comparison.comparableCount,
