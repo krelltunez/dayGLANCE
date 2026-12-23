@@ -328,7 +328,18 @@ export default function AspireModal({ onClose, onAddGoal, onOpenFan }) {
   });
   const page = { onAdd: addWish, onEdit: editWish, onRemove: removeWish, onMove: moveWish, moveLabel: t('aspire.moveLine'), removeLabel: t('aspire.removeLine'), colors };
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={onClose} data-aspire-modal>
+    // The margin round the dialog starts inside the device's safe area: on a
+    // phone the page draws under the status bar, and a notebook as tall as
+    // the screen stood in it (test/layout/aspireNotebook.layout.js).
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-4"
+      style={{
+        paddingTop: 'calc(1rem + env(safe-area-inset-top, 0px))',
+        paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
+      }}
+      onClick={onClose}
+      data-aspire-modal
+    >
       <div
         role="dialog"
         aria-modal="true"

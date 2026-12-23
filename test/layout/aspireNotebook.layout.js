@@ -338,3 +338,36 @@ test('a drag let go where it began, or a page with one line, moves nothing', asy
   await expect(page.locator('[data-notebook-line="new"] [data-notebook-handle]')).toHaveCount(0);
   await context.close();
 });
+
+// On a phone the page draws under the status bar and over the gesture bar.
+// A notebook with more lines than the screen holds is as tall as it is
+// allowed to be, so it shows whether the allowance stops at the safe area.
+test('a full notebook stays clear of the status bar and the gesture bar', async ({ browser }) => {
+  const INSET = { top: 44, bottom: 34 };
+  const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`w${i}`, row(`w${i}`, 'wish', `Wish number ${i + 1}`, i + 1)]));
+  const viewport = VIEWPORTS.phone375;
+  const { context, page } = await openApp(browser, {
+    viewport, now: NOW, storage: { ...STORAGE, 'day-planner-wishes': JSON.stringify(many) },
+  });
+  const session = await context.newCDPSession(page);
+  await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: INSET.top, bottom: INSET.bottom, left: 0, right: 0 } });
+  await page.locator('[data-mobile-tab="goals"]').click();
+  await page.locator('[data-aspire-fab]').click();
+  await page.locator('[data-aspire-modal] [role="dialog"]').waitFor();
+  await settle(page);
+
+  const m = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top, 0px);width:1px';
+    document.body.appendChild(probe);
+    const seen = probe.getBoundingClientRect().height;
+    probe.remove();
+    const r = document.querySelector('[data-aspire-modal] [role="dialog"]').getBoundingClientRect();
+    return { seen, top: r.top, bottom: r.bottom, vh: window.innerHeight };
+  });
+  // The page really has the inset, or this test measures nothing.
+  expect(m.seen).toBe(INSET.top);
+  expect(m.top).toBeGreaterThanOrEqual(INSET.top + 8);
+  expect(m.bottom).toBeLessThanOrEqual(m.vh - INSET.bottom - 8);
+  await context.close();
+});
