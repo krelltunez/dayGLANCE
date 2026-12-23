@@ -88,7 +88,7 @@ describe('buildJoboDay', () => {
 
   it('sums the day as the JOBO header does', () => {
     expect(day.summary).toEqual({
-      planned_tasks: 4, planned_completed: 1, planned_minutes: 150,
+      planned_tasks: 4, planned_completed: 1, planned_minutes: 150, skipped: 0,
       recorded_minutes: 140, // 30 + 90 + 20, no overlap
       compared: 2,
       start: { early: 0, on_time: 1, late: 1 },
@@ -131,8 +131,63 @@ describe('buildJoboDay', () => {
   });
 });
 
+describe('occurrences skipped from the Check', () => {
+  const AT = '2026-12-16T05:00:00.000Z';
+  const skip = (plan) => ({ skipped: true, skip: { at: AT, plan } });
+  const stretch = {
+    id: 'stretch', title: 'Stretch', startTime: '06:00', duration: 15, recurrence: { type: 'daily', startDate: '2026-12-01' },
+    exceptions: { [DAY]: skip({ startTime: '06:00', duration: 15, isAllDay: false }) },
+  };
+  const read = (recurringTasks, data = {}, opts) => buildJoboDay(state({ tasks: [], recurringTasks, joboRecords: [], ...data }, opts), { date: DAY });
+
+  it('leave the plan, are listed with the plan they had, and stay counted as planned and not done', () => {
+    const day = read([stretch]);
+    expect(day.plan).toEqual([]);
+    expect(day.skipped).toEqual([
+      { task_id: 'stretch', title: 'Stretch', all_day: false, start_time: '06:00', duration_minutes: 15, skipped_at: AT, state: 'skipped' },
+    ]);
+    expect(day.summary).toMatchObject({ planned_tasks: 1, planned_completed: 0, planned_minutes: 15, skipped: 1 });
+  });
+
+  it('a day with none says so: an empty list and a zero', () => {
+    const day = buildJoboDay(state(), { date: DAY });
+    expect(day.skipped).toEqual([]);
+    expect(day.summary.skipped).toBe(0);
+  });
+
+  it('one completed after the skip counts as completed, not as skipped', () => {
+    const day = read([{ ...stretch, completedDates: [DAY] }]);
+    expect(day.skipped[0].state).toBe('completed');
+    expect(day.summary).toMatchObject({ planned_tasks: 1, planned_completed: 1, skipped: 0 });
+  });
+
+  it('one with time recorded on it after is worked, and no longer counted as skipped', () => {
+    const work = timed('do-stretch', 'stretch', '18:00', '18:15', { planSnapshot: { date: DAY, startTime: '06:00', duration: 15 } });
+    const day = read([stretch], { joboRecords: [work] });
+    expect(day.skipped[0].state).toBe('worked');
+    expect(day.summary.skipped).toBe(0);
+  });
+
+  it('a moved occurrence is not a skip, and an all-day skip is listed but is no timed plan', () => {
+    const moved = { ...stretch, id: 'moved', exceptions: { [DAY]: { skipped: true } } };
+    const allDay = { ...stretch, id: 'vitamins', title: 'Vitamins', isAllDay: true, exceptions: { [DAY]: skip({ startTime: null, duration: 0, isAllDay: true }) } };
+    const day = read([moved, allDay]);
+    expect(day.skipped).toEqual([
+      { task_id: 'vitamins', title: 'Vitamins', all_day: true, start_time: null, duration_minutes: null, skipped_at: AT, state: 'skipped' },
+    ]);
+    expect(day.summary).toMatchObject({ planned_tasks: 0, planned_minutes: 0, skipped: 0 });
+  });
+
+  it("leaves another member's skip out", () => {
+    const theirs = { ...stretch, assignedUserSyncIds: ['you'] };
+    const day = read([theirs], { multiUserEnabled: true }, { userSyncId: 'me' });
+    expect(day.skipped).toEqual([]);
+    expect(day.summary).toMatchObject({ planned_tasks: 0, skipped: 0 });
+  });
+});
+
 describe('the three answers', () => {
-  const figures = ['plan', 'done', 'completed_without_time', 'summary', 'projects', 'goals', 'total_minutes'];
+  const figures = ['plan', 'done', 'completed_without_time', 'skipped', 'summary', 'projects', 'goals', 'total_minutes'];
   const none = (answer) => figures.forEach((key) => expect(answer, key).not.toHaveProperty(key));
 
   it('JOBO off, or never said: jobo_enabled false and nothing of the ledger', () => {

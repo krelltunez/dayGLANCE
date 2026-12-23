@@ -14,6 +14,8 @@ tasks, the ledger's records and the date.
 | `viewDates.js` | Civil dates and clock minutes. |
 | `occurrence.js` | `resolveOccurrence`: one occurrence of a series, its date's exception over the template. |
 | `recurringSubtasks.js` | The subtasks ticked on one occurrence. |
+| `recurringInstance.js` | `recurringTaskInstance`: an occurrence, task-shaped. |
+| `skipOccurrence.js` | An occurrence skipped from the Check: the exception that marks it, its frozen plan, what it is now (`skippedOccurrences`, `skipState`), and its totals over a range. |
 | `completionMarker.js` | The marker of a completion with no measured time. |
 | `viewModel.js` | The day model: `buildJoboDayModel`, `projectJoboRecords`, `buildJoboTaskResolver`, `timedSliceOnDate`. |
 | `pastDay.js` | The index of measured time by day (`buildPastDayIndex`), cut to the days it fell on. |
