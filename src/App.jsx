@@ -69,7 +69,7 @@ import useStorageProjection from './hooks/useStorageProjection.js';
 import { URL_REGEX, isOnlyUrl, renderFormattedText, hasNotesOrSubtasks, isLinkOnlyTask, getLinkUrl, hasOnlySubtasks, highlightMatch, extractShareTitle } from './utils/textFormatting.jsx';
 import { msUntilMidnightRefresh, rememberViewsForMidnight, readMidnightViews, clearMidnightViews } from './utils/midnightRefresh.js';
 import { adjustPastConflicts } from './utils/dayOccupancy.js';
-import { focusBlockAt, focusModeAvailableAt } from './utils/focusBlock.js';
+import { focusBlockAt, focusModeAvailableAt, isRunningAt } from './utils/focusBlock.js';
 import { dateToString, localDateStr, extractTags, extractWikilinks, stripWikilinks, stripWikilinksAndTags, getRecurrenceLabel, formatDate, formatDateRange, formatShortDate, formatDeadlineDate } from './utils/taskUtils.js';
 import { carryCreatedAt } from './utils/createdAt.js';
 import DaySummaryCallouts from './components/DaySummaryCallouts.jsx';
@@ -175,6 +175,7 @@ import useRoutines, { sanitizeMergedRoutineCompletions, startOfTodayIso } from '
 import useGoalsProjects from './hooks/useGoalsProjects.js';
 import useJoboLedger from './hooks/useJoboLedger.js';
 import useFocusDo from './hooks/useFocusDo.js';
+import useHyperGlanceSession from './hooks/useHyperGlanceSession.js';
 import useFocusOrchestration from './hooks/useFocusOrchestration.js';
 import useFocusMode from './hooks/useFocusMode.js';
 import useTrmnlSync from './hooks/useTrmnlSync.js';
@@ -250,6 +251,7 @@ import useSyncEngineData from './hooks/useSyncEngineData.js';
 import { useNotifyTrayOnChange } from './utils/trayNotify.js';
 import useTimelineScroll from './hooks/useTimelineScroll.js';
 import RefocusTimelineToast from './components/RefocusTimelineToast.jsx';
+import ReturnToFocusPill from './components/ReturnToFocusPill.jsx';
 import useModalClose from './hooks/useModalClose.js';
 import useFullscreenEscape from './hooks/useFullscreenEscape.js';
 import useSidePanelOverlayEscape from './hooks/useSidePanelOverlayEscape.js';
@@ -1570,6 +1572,7 @@ const DayPlanner = () => {
     handleFocusTimerEndRef,
     exitFocusModeRef,
     focusModeAvailableRef,
+    focusAway, setFocusAway, focusAwayMs, setFocusAwayMs, returnToFocusRef, focusActionsHeldRef,
   } = useFocusMode({ onTimerTransition: event => focusDoRef.current?.transition(event) });
 
   // ── HyperGLANCE state ────────────────────────────────────────────────────
@@ -1587,6 +1590,9 @@ const DayPlanner = () => {
   const [hgShowSettings, setHgShowSettings] = React.useState(true);
   const [hgCompleted, setHgCompleted] = React.useState(false);
   const hgTimerRef = React.useRef(null);
+  focusActionsHeldRef.current = showHyperGlanceMode;
+  // Seconds this session has run, kept while its modal is closed.
+  const hgElapsedRef = React.useRef(0);
 
   const {
     trmnlConfig, setTrmnlConfig,
@@ -3838,7 +3844,7 @@ const DayPlanner = () => {
     performUndo, performRedo,
     setShowSpotlight, setSpotlightQuery, setSpotlightSelectedIndex, playUISound,
     setShowShortcutHelp,
-    showAddTask, showFocusMode, showRoutinesDashboard, showShortcutHelp, showSpotlight,
+    showAddTask, showFocusMode: showFocusMode && !focusAway, showRoutinesDashboard, showShortcutHelp, showSpotlight,
     showSettings, showRemindersSettings, showWeeklyReview, showVoiceInput, showBrainDump: brainDump.open,
     showHabitModal, showFramesModal, frameAdjustModal, showRescheduleModal,
     showDayDial, setShowDayDial,
@@ -4660,7 +4666,7 @@ const DayPlanner = () => {
   }, [showSpotlight, calendarFilter, nativeCalendarKey]);
 
   const {
-    enterFocusMode, startFocusTimer, exitFocusMode, dismissFocusStats, skipFocusPhase, handleFocusTimerEnd,
+    enterFocusMode, leaveFocusMode, returnToFocus, startFocusTimer, exitFocusMode, dismissFocusStats, skipFocusPhase, handleFocusTimerEnd,
   } = useFocusOrchestration({
     joboEnabled, focusDoRef,
     showFocusMode, setShowFocusMode,
@@ -4674,6 +4680,7 @@ const DayPlanner = () => {
     focusCompletedTasks, setFocusCompletedTasks,
     setFocusShowStats, focusShowSettings, setFocusShowSettings,
     focusTimerRunning, setFocusTimerRunning,
+    focusAway, setFocusAway, setFocusAwayMs,
     focusTaskMinutes, setFocusTaskMinutes,
     focusBlockTasks, setFocusBlockTasks, setFocusLog,
     focusTimerRef, wakeLockSentinel,
@@ -4682,6 +4689,7 @@ const DayPlanner = () => {
     playFocusSound, onboardingProgress, setOnboardingProgress,
   });
   enterFocusModeRef.current = enterFocusMode;
+  returnToFocusRef.current = returnToFocus;
   startFocusTimerRef.current = startFocusTimer;
   exitFocusModeRef.current = exitFocusMode;
   handleFocusTimerEndRef.current = handleFocusTimerEnd;
@@ -4712,96 +4720,18 @@ const DayPlanner = () => {
     setUnscheduledTasks(prev => [...prev, ...newTasks]);
   };
 
-  const enterHyperGlanceMode = (projectId, date) => {
-    const project = projects.find(p => p.id === projectId);
-    if (!project) return;
-    instantiateHGTemplateTasks(project, date);
-    setHyperGlanceProjectId(projectId);
-    setHyperGlanceSessionDate(date);
-    setHgTimerSeconds(0);
-    setHgTimerRunning(false);
-    setHgTimerPhase('work');
-    setHgCycleCount(0);
-    setHgExitConfirm(false);
-    setHgShowSettings(true);
-    setHgCompleted(false);
-    setShowHyperGlanceMode(true);
-    // Request fullscreen (web fallback; Android uses native immersive mode below)
-    try { document.documentElement.requestFullscreen?.(); } catch (e) {}
-    // Request wake lock
-    (async () => {
-      try {
-        if (navigator.wakeLock) {
-          wakeLockSentinel.current = await navigator.wakeLock.request('screen');
-        }
-      } catch (e) {}
-    })();
-    // Android: immersive mode + pause notifications + DND (same as Focus Mode)
-    nativeEnterFocusMode();
-  };
-
-  const exitHyperGlanceMode = () => {
-    // Pause: close the modal but leave the session open (bar stays on timeline)
-    setHgTimerRunning(false);
-    setHgExitConfirm(false);
-    setShowHyperGlanceMode(false);
-    // Exit fullscreen and release wake lock
-    try { if (document.fullscreenElement) document.exitFullscreen?.(); } catch (e) {}
-    try { wakeLockSentinel.current?.release(); wakeLockSentinel.current = null; } catch (e) {}
-    // Android: restore system bars + DND + reschedule notifications
-    nativeExitFocusMode();
-  };
-
-  const completeHyperGlanceSession = (stats = {}) => {
-    if (!hyperGlanceProjectId || !hyperGlanceSessionDate) return;
-    const project = projects.find(p => p.id === hyperGlanceProjectId);
-    if (!project) return;
-    const hg = project.hyperglance || {};
-    const completions = hg.completions || [];
-    if (completions.some(c => c.date === hyperGlanceSessionDate)) return;
-    // Use updateProject so updatedAt is bumped — cloud sync uses updatedAt for
-    // conflict resolution, so a raw setProjects would let stale remote copies win.
-    updateProject(hyperGlanceProjectId, {
-      hyperglance: {
-        ...hg,
-        completions: [
-          ...completions,
-          { date: hyperGlanceSessionDate, completedAt: new Date().toISOString(), ...stats },
-        ],
-      },
-    });
-    setHgTimerRunning(false);
-    setHgExitConfirm(false);
-    // Don't close the modal here — the modal handles showing the summary screen
-    // and the user dismisses it via the "Done" button (exitHyperGlanceMode).
-  };
-
-  const startHyperGlanceTimer = () => {
-    setHgShowSettings(false);
-    setHgTimerSeconds(hgWorkMinutes * 60);
-    setHgTimerRunning(true);
-    setHgTimerPhase('work');
-    setHgCycleCount(0);
-  };
-
-  const skipHyperGlancePhase = () => {
-    setHgCycleCount(prev => {
-      const newCycle = hgTimerPhase === 'work' ? prev + 1 : prev;
-      if (hgTimerPhase === 'work') {
-        if (newCycle % 4 === 0) {
-          setHgTimerPhase('longBreak');
-          setHgTimerSeconds(hgLongBreakMinutes * 60);
-        } else {
-          setHgTimerPhase('shortBreak');
-          setHgTimerSeconds(hgBreakMinutes * 60);
-        }
-      } else {
-        setHgTimerPhase('work');
-        setHgTimerSeconds(hgWorkMinutes * 60);
-      }
-      return newCycle;
-    });
-  };
+  const {
+    enterHyperGlanceMode, exitHyperGlanceMode, completeHyperGlanceSession,
+    startHyperGlanceTimer, skipHyperGlancePhase,
+  } = useHyperGlanceSession({
+    projects, updateProject, instantiateHGTemplateTasks, wakeLockSentinel, hgElapsedRef,
+    showHyperGlanceMode, setShowHyperGlanceMode,
+    hyperGlanceProjectId, setHyperGlanceProjectId,
+    hyperGlanceSessionDate, setHyperGlanceSessionDate,
+    setHgTimerSeconds, hgTimerRunning, setHgTimerRunning, hgTimerPhase, setHgTimerPhase,
+    hgWorkMinutes, hgBreakMinutes, hgLongBreakMinutes, hgCycleCount, setHgCycleCount,
+    setHgExitConfirm, hgShowSettings, setHgShowSettings, hgCompleted, setHgCompleted,
+  });
 
   const openHGAdjust = (projectId, date) => {
     const project = projects.find(p => p.id === projectId);
@@ -5684,9 +5614,9 @@ const DayPlanner = () => {
       } else if (pending.action === 'focus-pause') {
         setFocusTimerRunning(false);
       } else if (pending.action === 'focus-resume') {
-        setFocusTimerRunning(true);
+        if (!focusActionsHeldRef.current) setFocusTimerRunning(true);
       } else if (pending.action === 'focus-stop') {
-        exitFocusModeRef.current?.(false);
+        if (!focusActionsHeldRef.current) exitFocusModeRef.current?.(false);
       } else if (pending.action === 'snooze' && pending.taskId) {
         triggerHaptic('light');
         // Shift the task's start time forward by the snooze duration (default 15 min)
@@ -6191,11 +6121,11 @@ const DayPlanner = () => {
     records: joboRecords, recordJobo,
     resolveBlock: block => block.flatMap(original => {
       const found = resolveTaskRef(original.id, { tasks, unscheduledTasks, recurringTasks, recycleBin });
-      if (!found || found.where === 'deleted' || found.task.completed) return [];
+      if (!found || found.where === 'deleted' || (found.task.completed && !original.refocused)) return [];
       // getTasksForDate includes occurrence exceptions and duration, whereas
       // the lightweight task-link resolver deliberately omits duration.
       if (original.recurringTemplateId != null) {
-        return getTasksForDate(new Date(original.date + 'T12:00:00')).filter(task => task.id === original.id && !task.completed);
+        return getTasksForDate(new Date(original.date + 'T12:00:00')).filter(task => task.id === original.id && (!task.completed || original.refocused));
       }
       return [found.task];
     }),
@@ -6210,8 +6140,9 @@ const DayPlanner = () => {
   useEffect(() => {
     // A tray/Stream Deck stop can happen while the main window is hidden.
     // Bring its existing Focus dialog forward for attribution, without a new wire format.
+    if (focusReviewId) returnToFocusRef.current?.();
     if (focusReviewId) window.electronAPI?.openMainAt?.({ action: 'focus-mode' });
-  }, [focusReviewId]);
+  }, [focusReviewId, returnToFocusRef]);
   // Keep a stable ref so the foreground handler (defined earlier in the component)
   // can call openNewInboxTask without needing it in its closure.
   openNewInboxTaskRef.current = openNewInboxTask;
@@ -6289,16 +6220,17 @@ const DayPlanner = () => {
     setUndoToast({ message: said, actionable: true });
   };
 
-  // Focus mode availability: current task or back-to-back block >= 45 min
-  // remaining (utils/focusBlock.js), over the day as it holds: focus is about
-  // what is actually scheduled now, whatever the calendar filter shows.
+  // Focus mode availability: something is in progress (utils/focusBlock.js),
+  // over the day as it holds: focus is about what is actually scheduled now,
+  // whatever the calendar filter shows.
   const focusModeAvailable = useMemo(() => {
     const now = currentTime;
     return focusModeAvailableAt(getTasksForDate(now), now.getHours() * 60 + now.getMinutes());
     // getTasksForDate already tracks tasks/expandedRecurringTasks (via
     // tasksByDate), so it is the single correct dependency here.
   }, [currentTime, getTasksForDate]);
-  focusModeAvailableRef.current = focusModeAvailable;
+  // A session waiting in the background can always be gone back to.
+  focusModeAvailableRef.current = focusModeAvailable || focusAway;
 
   // ── Electron desktop bridge ──────────────────────────────────────────────
   // Pushes lightweight state snapshots to the Electron WebSocket server and
@@ -6425,8 +6357,9 @@ const DayPlanner = () => {
     expandedRecurringTasks,
     isVisibleForUser,
     todayHGSessions,
-    focusModeAvailable,
+    focusModeAvailable: focusModeAvailable || focusAway,
     showFocusMode,
+    focusAway,
     focusPhase,
     focusTimerSeconds,
     focusTimerRunning,
@@ -7956,7 +7889,7 @@ const DayPlanner = () => {
     addStepsHabit, addSleepHabit, healthPerms,
 
     // ── Functions – focus mode ────────────────────────────────────────────────
-    enterFocusMode, exitFocusMode, skipFocusPhase,
+    enterFocusMode, leaveFocusMode, focusAwayMs, exitFocusMode, skipFocusPhase,
     startFocusTimer, dismissFocusStats, handleFocusTimerEnd,
     focusCompleteTask, focusToggleSubtask, focusAddSubtask,
     focusDeleteSubtask, focusUpdateSubtaskTitle, focusMoveSubtask, focusUpdateTaskNotes,
@@ -7976,7 +7909,7 @@ const DayPlanner = () => {
     hgExitConfirm, setHgExitConfirm,
     hgShowSettings, setHgShowSettings,
     hgCompleted, setHgCompleted,
-    enterHyperGlanceMode, exitHyperGlanceMode, completeHyperGlanceSession,
+    enterHyperGlanceMode, exitHyperGlanceMode, completeHyperGlanceSession, hgElapsedRef,
     startHyperGlanceTimer, skipHyperGlancePhase,
     hgContextMenu, setHgContextMenu,
     hgAdjustModal, setHgAdjustModal,
@@ -8810,7 +8743,10 @@ const DayPlanner = () => {
       {showRoutinesDashboard && <RoutinesDashboardModal />}
 
       {/* Focus Mode Overlay */}
-      {showFocusMode && <FocusModeModal />}
+      {showFocusMode && !focusAway && <FocusModeModal />}
+      {showFocusMode && focusAway && (
+        <ReturnToFocusPill seconds={focusTimerSeconds} phase={focusPhase} isMobile={isMobile} onReturn={() => returnToFocus()} />
+      )}
 
       {/* HyperGLANCE Overlay */}
       {showHyperGlanceMode && <HyperGlanceModeModal />}
@@ -9039,7 +8975,11 @@ const DayPlanner = () => {
         // and synced (hooks/useSkippedEvents.js); it then holds no time.
         const hasSkip = isCalendarEvent && !isAllDay && !!ctxTask;
         const isSkipped = hasSkip && isEventSkipped(ctxTask);
-        if (!hasEdit && !hasNotes && !hasMoveTomorrow && !hasMoveInbox && !hasComplete && !hasDelete && !hasSkip) return null;
+        // Focus (#2629): on what is running now, and only there; completed or
+        // not. While a session waits, the same row goes back to it.
+        const hasFocus = !!scheduledMatch && ctxDateStr === dateToString(currentTime) && isRunningAt(ctxTask, currentTimeMinutes)
+          && !(hasSkip && isSkipped);
+        if (!hasEdit && !hasNotes && !hasMoveTomorrow && !hasMoveInbox && !hasComplete && !hasDelete && !hasSkip && !hasFocus) return null;
         // Clamp menu position to stay within viewport
         const menuWidth = 180;
         const menuItemHeight = 36;
@@ -9049,7 +8989,7 @@ const DayPlanner = () => {
         // planned end has passed, on any day; never an imported event.
         const hasLogMissed = !isImported && !!ctxTask && missedLog.canLogMissed(ctxTask);
         const missedHeld = hasLogMissed && missedLog.isMissedHeld(ctxTask);
-        const menuItems = [hasEdit, hasRename, hasNotes, hasEnergy, hasMoveTomorrow, hasMoveInbox, hasComplete, hasSkip, hasFollowUp, hasCopyLink, hasLogMissed, hasDelete].filter(Boolean).length;
+        const menuItems = [hasFocus, hasEdit, hasRename, hasNotes, hasEnergy, hasMoveTomorrow, hasMoveInbox, hasComplete, hasSkip, hasFollowUp, hasCopyLink, hasLogMissed, hasDelete].filter(Boolean).length;
         const menuHeight = menuItems * menuItemHeight + 8;
         const clampedX = Math.min(x, window.innerWidth - menuWidth - 8);
         const clampedY = Math.min(y, window.innerHeight - menuHeight - 8);
@@ -9059,6 +8999,16 @@ const DayPlanner = () => {
               className={`absolute ${cardBg} rounded-lg shadow-xl border ${borderClass} py-1 min-w-[180px]`}
               style={{ left: `${clampedX}px`, top: `${clampedY}px` }}
             >
+              {hasFocus && (
+                <button
+                  data-start-focus
+                  className={`w-full text-left px-3 py-2 text-sm ${textPrimary} ${hoverBg} transition-colors flex items-center gap-2`}
+                  onClick={() => { setTaskContextMenu(null); enterFocusMode(taskId); }}
+                >
+                  <Target size={14} />
+                  {focusAway ? t('focus.returnToFocus') : t('dial.startFocus')}
+                </button>
+              )}
               {!isImported && (
                 <button
                   className={`w-full text-left px-3 py-2 text-sm ${textPrimary} ${hoverBg} transition-colors flex items-center gap-2`}
@@ -9378,7 +9328,9 @@ const DayPlanner = () => {
         const { x, y, projectId, date, isCompleted } = hgContextMenu;
         const proj = projects.find(p => p.id === projectId);
         if (!proj) return null;
-        const itemCount = isCompleted ? 2 : 4;
+        // A completed session can be taken up again on its day (#2629).
+        const canEnterHG = !isCompleted || date === dateToString(currentTime);
+        const itemCount = isCompleted ? (canEnterHG ? 3 : 2) : 4;
         const cmX = Math.min(x, window.innerWidth - 176);
         const cmY = Math.min(y, window.innerHeight - itemCount * 36 - 16);
         return (
@@ -9387,8 +9339,9 @@ const DayPlanner = () => {
               className={`absolute ${cardBg} rounded-lg shadow-xl border ${borderClass} py-1 min-w-[168px]`}
               style={{ left: `${cmX}px`, top: `${cmY}px` }}
             >
-              {!isCompleted && (
+              {canEnterHG && (
                 <button
+                  data-enter-hyperglance
                   className={`w-full text-left px-3 py-2 text-sm ${textPrimary} ${hoverBg} transition-colors flex items-center gap-2`}
                   onClick={() => { enterHyperGlanceMode(projectId, date); setHgContextMenu(null); }}
                 >

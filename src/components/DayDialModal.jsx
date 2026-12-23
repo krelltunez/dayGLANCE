@@ -570,10 +570,10 @@ const DayDialModal = () => {
   // Starting a session leaves the dial: focus mode is its own fullscreen
   // view, with its own wake lock and (on Android) its own notification.
   // enterFocusMode derives the block from NOW, which is why the dial only
-  // offers the action on the block that is actually running.
-  const handleStartFocus = () => {
+  // offers the action on the block that is actually running, and names it.
+  const handleStartFocus = (taskId) => {
     setShowDayDial(false);
-    enterFocusMode();
+    enterFocusMode(taskId);
   };
 
   // Complications. Each carries its own items, so the sheet that opens has

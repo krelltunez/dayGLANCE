@@ -7,6 +7,7 @@ import { Pencil, Zap } from 'lucide-react';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { isHGSessionReachable } from '../hooks/useHyperGlance.js';
+import { dateToString } from '../utils/taskUtils.js';
 import { hexToRgba } from '../utils/colorUtils.js';
 
 /**
@@ -95,6 +96,11 @@ const HyperGlanceBar = ({ project, date, isCompleted, isOverdue, overrideTop, ov
     document.addEventListener('mouseup', handleMouseUp);
   };
 
+  // A click on the bar is the bar's own: left to bubble (through the stats
+  // card's portal too), the timeline under it opens the new-task form, which
+  // was waiting behind the session when it was left.
+  const stopClick = (e) => e.stopPropagation();
+
   const handleContextMenu = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -138,13 +144,14 @@ const HyperGlanceBar = ({ project, date, isCompleted, isOverdue, overrideTop, ov
 
     const statsCard = showStats && statsPos && ReactDOM.createPortal(
       <>
-        <div className="fixed inset-0 z-[69]" onClick={() => setShowStats(false)} />
+        <div className="fixed inset-0 z-[69]" onClick={(e) => { stopClick(e); setShowStats(false); }} />
         <div
+          onClick={stopClick}
           className="fixed z-[70] rounded-xl shadow-2xl p-3 min-w-[170px] bg-white dark:bg-gray-900 border"
           style={{
             left: Math.min(Math.max(statsPos.x, 8), window.innerWidth - 190),
-            top: (statsPos.y + 6 + 130 > window.innerHeight)
-              ? Math.max(statsPos.y - 130 - 6, 8)
+            top: (statsPos.y + 6 + 170 > window.innerHeight)
+              ? Math.max(statsPos.y - 170 - 6, 8)
               : statsPos.y + 6,
             borderColor: hexToRgba(barColor, 0.31),
           }}
@@ -173,6 +180,18 @@ const HyperGlanceBar = ({ project, date, isCompleted, isOverdue, overrideTop, ov
               {t('focus.pomodoroCycles')} <span className="font-medium text-gray-900 dark:text-white">{completion.cycleCount}</span>
             </div>
           )}
+          {/* More work on a session already completed, on its day (#2629) */}
+          {date === dateToString(new Date()) && (
+            <button
+              data-enter-hyperglance
+              onClick={() => { setShowStats(false); enterHyperGlanceMode(project.id, date); }}
+              className="mt-2 w-full flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-white text-xs font-semibold"
+              style={{ backgroundColor: barColor }}
+            >
+              <Zap size={11} />
+              {t('focus.startHyperGlance')}
+            </button>
+          )}
         </div>
       </>,
       document.body
@@ -184,6 +203,7 @@ const HyperGlanceBar = ({ project, date, isCompleted, isOverdue, overrideTop, ov
           className="absolute pointer-events-auto"
           style={{ top: `${top}px`, left: 2, right: 2, height: `${pillHeight}px`, zIndex: 6 }}
           onContextMenu={handleContextMenu}
+          onClick={stopClick}
         >
           <div
             className="h-full rounded-full flex items-center gap-0.5 opacity-60 px-2 overflow-hidden"
@@ -220,6 +240,7 @@ const HyperGlanceBar = ({ project, date, isCompleted, isOverdue, overrideTop, ov
       className="absolute pointer-events-auto"
       style={{ top: `${top}px`, left: 2, right: 2, height: `${fullHeight}px`, zIndex: 6 }}
       onContextMenu={handleContextMenu}
+      onClick={stopClick}
     >
       <div
         className="h-full rounded-md flex flex-col items-center overflow-hidden select-none relative"

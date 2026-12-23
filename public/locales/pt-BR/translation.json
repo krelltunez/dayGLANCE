@@ -1391,6 +1391,8 @@
     "elapsedDuration": "Tempo decorrido: {{duration}}",
     "endSession": "Encerrar sessão",
     "exitAndReturn": "Sair — volto depois",
+    "leaveForCalendar": "Pausar e ir para o calendário",
+    "returnToFocus": "Voltar ao foco",
     "longBreakEveryFourCycles": "A pausa longa substitui a pausa normal a cada 4 ciclos.",
     "noProjectTasks": "Nenhuma tarefa. Adicione-as no painel Metas.",
     "pause": "Pausar",

@@ -1858,7 +1858,7 @@ const DayDial = ({ dayTasks, series = null, prevDayTasks = null, frames = null, 
                   )}
                   {onStartFocus && canStartFocusFromBlock(live, nowMin) && (
                     <button
-                      onClick={() => { closeSheet(); onStartFocus(); }}
+                      onClick={() => { closeSheet(); onStartFocus(live.id); }}
                       className="w-full flex items-center gap-2.5 rounded-lg bg-white/5 hover:bg-white/10 active:bg-white/15 px-3.5 py-2.5 text-white/85 text-sm transition-colors"
                     >
                       <Timer size={16} className="text-white/50" />

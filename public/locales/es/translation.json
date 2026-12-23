@@ -1391,6 +1391,8 @@
     "elapsedDuration": "Tiempo transcurrido: {{duration}}",
     "endSession": "Finalizar sesión",
     "exitAndReturn": "Salir — volveré más tarde",
+    "leaveForCalendar": "Pausar e ir al calendario",
+    "returnToFocus": "Volver al enfoque",
     "longBreakEveryFourCycles": "Cada 4 ciclos, el descanso largo sustituye al descanso normal.",
     "noProjectTasks": "No hay tareas. Añádelas desde el panel Objetivos.",
     "pause": "Pausar",

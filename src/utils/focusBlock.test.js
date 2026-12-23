@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { focusBlockAt, focusModeAvailableAt } from './focusBlock.js';
+import { focusBlockAt, focusModeAvailableAt, isRunningAt, refreshFocusBlock } from './focusBlock.js';
 
 // Characterization: the rule App.jsx's focusModeAvailable and
 // computeFocusBlockTasks each carried inline before the move.
@@ -45,10 +45,48 @@ describe('focusBlockAt', () => {
 });
 
 describe('focusModeAvailableAt', () => {
-  it('needs 45 minutes or more left in the block', () => {
+  it('is offered while something is in progress, however little is left (#2629)', () => {
     const day = [t('a', '09:00', 60)];
     expect(focusModeAvailableAt(day, at(9, 15))).toBe(true);
-    expect(focusModeAvailableAt(day, at(9, 16))).toBe(false);
+    expect(focusModeAvailableAt(day, at(9, 59))).toBe(true);
+    expect(focusModeAvailableAt(day, at(10))).toBe(false);
     expect(focusModeAvailableAt([], at(9))).toBe(false);
+  });
+
+  it('is offered on the second of two short tasks, the first completed late', () => {
+    const day = [t('a', '09:00', 60, { completed: true }), t('b', '10:00', 30)];
+    expect(ids(focusBlockAt(day, at(10, 10)))).toEqual(['b']);
+  });
+});
+
+describe('after Complete (#2629)', () => {
+  const done = { completed: true };
+  it('goes on to the open work that follows', () => {
+    const day = [t('past', '09:00', 15), t('a', '09:00', 60, done), t('b', '10:00', 30)];
+    expect(ids(focusBlockAt(day, at(9, 50)))).toEqual(['b']);
+  });
+  it('offers the completed task again when nothing follows, without marking the task itself', () => {
+    const a = t('a', '09:00', 60, done);
+    expect(focusBlockAt([a, t('later', '12:00', 30)], at(9, 50)).tasks).toEqual([{ ...a, refocused: true }]);
+    expect(a.refocused).toBeUndefined();
+  });
+});
+
+describe('refreshFocusBlock', () => {
+  it('a finished task in progress does not join a session that still has work', () => {
+    const a = t('a', '09:00', 60);
+    expect(refreshFocusBlock([a], () => a, [t('x', '09:00', 60, { completed: true, refocused: true })])).toEqual([a]);
+  });
+  it('keeps the mark while the task is still completed, and drops it once it is open', () => {
+    const old = t('a', '09:00', 60, { completed: true, refocused: true });
+    expect(refreshFocusBlock([old], () => t('a', '09:00', 60, { completed: true }), [])[0].refocused).toBe(true);
+    expect(refreshFocusBlock([old], () => t('a', '09:00', 60), [])[0].refocused).toBeUndefined();
+  });
+});
+
+describe('isRunningAt', () => {
+  it('counts the first minute and not the end, and never an all-day task', () => {
+    expect([at(8, 59), at(9), at(9, 59), at(10)].map(n => isRunningAt(t('a', '09:00', 60), n))).toEqual([false, true, true, false]);
+    expect(isRunningAt(t('a', '09:00', 60, { isAllDay: true }), at(9))).toBe(false);
   });
 });

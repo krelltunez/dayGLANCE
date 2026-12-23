@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { buildStreamDeckState, buildTrayCurrentTask } from '../utils/streamDeckPayload.js';
+import { buildTrayFocusState } from '../utils/trayFocusState.js';
 import { dispatchBackgroundAction } from '../utils/trayActionDispatch.js';
 import {
   MSG_DAY_FOCUS_START,
@@ -33,6 +34,7 @@ export default function useElectronBridge({
   todayHGSessions,
   focusModeAvailable,
   showFocusMode,
+  focusAway = false,
   focusPhase,
   focusTimerSeconds,
   focusTimerRunning,
@@ -289,7 +291,7 @@ export default function useElectronBridge({
         // here before it writes anything (useMissedLog).
         if (payload.task) openLogMissedRef.current?.(payload.task);
       } else if (action === 'focus-mode') {
-        enterFocusModeRef.current?.();
+        enterFocusModeRef.current?.(payload.taskId);
       } else if (action === 'hyperglance') {
         if (projectId && date) enterHyperGlanceModeRef.current?.(projectId, date);
       } else if (action === 'reschedule') {
@@ -315,6 +317,8 @@ export default function useElectronBridge({
   useEffect(() => {
     if (isTrayMode || !window.electronAPI?.onBackgroundAction) return;
     return window.electronAPI.onBackgroundAction((payload) => dispatchBackgroundAction(payload, {
+      exitHyperGlanceModeRef,
+      skipHyperGlancePhaseRef,
       toggleCompleteRef,
       setUnscheduledTasksRef,
       incrementHabitRef,
@@ -350,16 +354,14 @@ export default function useElectronBridge({
   // bar countdown and tray popup focus view). Guarded to main window only.
   useEffect(() => {
     if (isTrayMode || !window.electronAPI?.pushFocusState) return;
-    window.electronAPI.pushFocusState({
-      active: showFocusMode && !focusShowStats && !focusShowSettings,
-      phase: focusPhase,
-      secondsRemaining: focusTimerSeconds,
-      // The phase's full length, for the menu bar's progress bar (#2623).
-      totalSeconds: (focusPhase === 'longBreak' ? focusLongBreakMinutes : focusPhase === 'shortBreak' ? focusBreakMinutes : focusWorkMinutes) * 60,
-      running: focusTimerRunning,
-      cycleCount: focusCycleCount,
-    });
-  }, [showFocusMode, focusShowStats, focusShowSettings, focusPhase, focusTimerSeconds, focusTimerRunning, focusCycleCount, focusWorkMinutes, focusBreakMinutes, focusLongBreakMinutes]); // eslint-disable-line react-hooks/exhaustive-deps
+    window.electronAPI.pushFocusState(buildTrayFocusState({
+      showFocusMode, focusAway, focusShowStats, focusShowSettings, focusPhase, focusTimerSeconds, focusTimerRunning, focusCycleCount,
+      focusWorkMinutes, focusBreakMinutes, focusLongBreakMinutes,
+      showHyperGlanceMode, hgShowSettings, hgCompleted, hgTimerPhase, hgTimerSeconds, hgTimerRunning, hgCycleCount,
+      hgWorkMinutes, hgBreakMinutes, hgLongBreakMinutes,
+    }));
+  }, [showFocusMode, focusAway, focusShowStats, focusShowSettings, focusPhase, focusTimerSeconds, focusTimerRunning, focusCycleCount, focusWorkMinutes, focusBreakMinutes, focusLongBreakMinutes,
+    showHyperGlanceMode, hgShowSettings, hgCompleted, hgTimerPhase, hgTimerSeconds, hgTimerRunning, hgCycleCount, hgWorkMinutes, hgBreakMinutes, hgLongBreakMinutes]);
 
   // Push currently-in-progress task to tray popup whenever it changes. Guarded to main window only.
   useEffect(() => {

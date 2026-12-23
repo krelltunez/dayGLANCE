@@ -1,9 +1,10 @@
 import React from 'react';
-import { X, Target, Pause, Play, Check, SkipForward, Trophy } from 'lucide-react';
+import { CalendarDays, X, Target, Pause, Play, Check, SkipForward, Trophy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isNativeAndroid, nativeIsDndPermissionGranted, nativeRequestDndPermission } from '../native.js';
 import { stripWikilinks, extractWikilinks } from '../utils/taskUtils.js';
 import NotesSubtasksPanel from './NotesSubtasksPanel.jsx';
+import { isFocusTaskActive } from '../utils/focusBlock.js';
 import FocusDoReview from './FocusDoReview.jsx';
 import TimeRange from './TimeRange.jsx';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
@@ -15,7 +16,7 @@ const FocusModeModal = () => {
   const { currentTime, formatTime } = useDayPlannerCtx();
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
   const {
-    exitFocusMode, startFocusTimer, dismissFocusStats, skipFocusPhase,
+    exitFocusMode, leaveFocusMode, focusAwayMs, startFocusTimer, dismissFocusStats, skipFocusPhase,
     focusShowSettings, focusShowStats,
     focusDoReview, saveFocusDo, dismissFocusDo,
     focusWorkMinutes, setFocusWorkMinutes,
@@ -32,6 +33,9 @@ const FocusModeModal = () => {
     aiConfig, aiSubtasksLoadingForTask, generateAISubtasks,
   } = useFeaturesCtx();
 
+  // The session's own length: the time spent away in the calendar is not in it.
+  const sessionMinutes = focusSessionStart ? Math.max(0, Math.floor((currentTime - focusSessionStart - focusAwayMs) / 60000)) : 0;
+
   return (
     <div className="fixed inset-0 bg-gray-950 z-[70] flex flex-col items-center overflow-y-auto">
       {/* Exit button */}
@@ -43,6 +47,18 @@ const FocusModeModal = () => {
       >
         <X size={28} />
       </button>
+
+      {/* To the calendar and back, without ending the session (#2629) */}
+      {!focusShowSettings && !focusShowStats && !focusDoReview && (
+        <button
+          data-leave-focus
+          onClick={leaveFocusMode}
+          className="absolute top-4 left-4 z-10 flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors max-w-[calc(100%-5rem)] min-h-7 text-left"
+        >
+          <CalendarDays size={18} className="shrink-0" />
+          <span>{t('focus.leaveForCalendar')}</span>
+        </button>
+      )}
 
       {focusDoReview && (
         <FocusDoReview key={focusDoReview.capture.id} review={focusDoReview} onSave={saveFocusDo} onDismiss={dismissFocusDo} />
@@ -108,9 +124,9 @@ const FocusModeModal = () => {
 
       {/* Main focus view */}
       {!focusShowSettings && !focusShowStats && !focusDoReview && (
-        <div className="w-full max-w-lg px-6 py-8 my-auto flex flex-col items-center gap-6">
+        <div className="w-full max-w-lg px-6 pt-16 pb-8 my-auto flex flex-col items-center gap-6">
           {/* Phase indicator */}
-          <div className="flex items-center gap-3">
+          <div data-focus-phase className="flex items-center gap-3">
             <span className={`px-4 py-1.5 rounded-full text-sm font-medium ${
               focusPhase === 'work' ? 'bg-blue-600 text-white' :
               focusPhase === 'shortBreak' ? 'bg-green-600 text-white' :
@@ -167,8 +183,10 @@ const FocusModeModal = () => {
           <div className="w-full space-y-2 mt-4">
             {focusBlockTasks.map(task => {
               const isDone = task.completed || focusCompletedTasks.has(task.id);
+              // Taken up again after Complete: done, and still being worked on.
+              const isActive = isFocusTaskActive(task, focusCompletedTasks);
               return (
-                <div key={task.id} className={`bg-gray-800 rounded-lg p-3 flex flex-col gap-2 transition-opacity ${isDone ? 'opacity-40' : ''}`}>
+                <div key={task.id} className={`bg-gray-800 rounded-lg p-3 flex flex-col gap-2 transition-opacity ${isActive ? '' : 'opacity-40'}`}>
                   {/* Header row: dot + title/time + complete button */}
                   <div className="flex items-start gap-3">
                     <div className={`w-3 h-3 rounded-full ${task.color} flex-shrink-0 mt-1`} />
@@ -189,7 +207,7 @@ const FocusModeModal = () => {
                     )}
                   </div>
                   {/* Notes/subtasks panel — full card width */}
-                  {!isDone && ((task.notes && task.notes.trim()) || (task.subtasks && task.subtasks.length > 0) || extractWikilinks(task.title).length > 0) && (
+                  {isActive && ((task.notes && task.notes.trim()) || (task.subtasks && task.subtasks.length > 0) || extractWikilinks(task.title).length > 0) && (
                     <NotesSubtasksPanel
                       task={task}
                       isInbox={false}
@@ -219,7 +237,7 @@ const FocusModeModal = () => {
           {/* Session elapsed time */}
           {focusSessionStart && (
             <div className="text-gray-500 text-sm mt-4">
-              {t('focus.sessionElapsed', { minutes: Math.floor((currentTime - focusSessionStart) / 60000) })}
+              {t('focus.sessionElapsed', { minutes: sessionMinutes })}
             </div>
           )}
         </div>
@@ -234,7 +252,7 @@ const FocusModeModal = () => {
           <div className="w-full space-y-3">
             <div className="flex justify-between bg-gray-800 rounded-lg px-4 py-3">
               <span className="text-gray-400">{t('focus.totalTime')}</span>
-              <span className="text-white font-medium">{t('voice.minutesShort', { count: focusSessionStart ? Math.floor((currentTime - focusSessionStart) / 60000) : 0 })}</span>
+              <span className="text-white font-medium">{t('voice.minutesShort', { count: sessionMinutes })}</span>
             </div>
             <div className="flex justify-between bg-gray-800 rounded-lg px-4 py-3">
               <span className="text-gray-400">{t('focus.tasksCompleted')}</span>

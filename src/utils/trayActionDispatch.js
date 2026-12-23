@@ -21,6 +21,8 @@ export function dispatchBackgroundAction(payload, refs) {
     postponeTaskRef,
     exitFocusModeRef,
     skipFocusPhaseRef,
+    exitHyperGlanceModeRef,
+    skipHyperGlancePhaseRef,
     dismissReminderRef,
     snoozeReminderRef,
   } = refs;
@@ -43,6 +45,11 @@ export function dispatchBackgroundAction(payload, refs) {
     clearDeadlineRef.current?.(payload.taskId);
   } else if (payload.action === 'postpone-task' && payload.taskId) {
     postponeTaskRef?.current?.(payload.taskId);
+  } else if (payload.action === 'focus-stop' && payload.mode === 'hyperglance') {
+    // Leaves the session, to come back to: a hyperGLANCE is ended in its modal.
+    exitHyperGlanceModeRef?.current?.();
+  } else if (payload.action === 'focus-skip' && payload.mode === 'hyperglance') {
+    skipHyperGlancePhaseRef?.current?.();
   } else if (payload.action === 'focus-stop') {
     exitFocusModeRef.current?.(true);
   } else if (payload.action === 'focus-skip') {

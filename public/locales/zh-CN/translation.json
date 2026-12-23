@@ -1389,6 +1389,8 @@
     "elapsedDuration": "已进行 {{duration}}",
     "endSession": "结束会话",
     "exitAndReturn": "退出，稍后回来",
+    "leaveForCalendar": "暂停并前往日历",
+    "returnToFocus": "返回专注",
     "longBreakEveryFourCycles": "每 4 个循环用一次长休息替代普通休息。",
     "noProjectTasks": "暂无任务，请在“目标”面板中添加任务。",
     "pause": "暂停",

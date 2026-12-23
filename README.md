@@ -363,7 +363,9 @@ Capture tasks without scheduling them. Three priority levels, tag filtering, and
 
 A Pomodoro-style timer with customizable work, short break, and long break durations. Attach a timer session to a specific task and mark it complete when done. On mobile, goes fully immersive with Do Not Disturb and portrait lock.
 
-**Focus Mode only offers itself when there is something to focus on.** It becomes available when a task is *in progress right now*, and when that stretch of the timeline still has **45 minutes or more left to run**. Consecutive blocks count as one stretch: three back-to-back half-hour tasks are ninety minutes of focus, not three sessions too short to start. An all-day item or an already-completed task never counts.
+**Focus Mode only offers itself when there is something to focus on.** It becomes available when a task is *in progress right now*, however much of it is left. Consecutive blocks count as one stretch: three back-to-back half-hour tasks are one session of ninety minutes. An all-day item never counts. A task you have already completed gives way to open work, and can be taken up again when there is none.
+
+**Start it from the calendar, and go back to the calendar without ending it.** Right-click the current task on the calendar and choose **Start focus session**; the target icon on the current task in GLANCE and the Day Dial do the same. Inside a session, **Pause and go to calendar** keeps the session as it is, paused, and a **Return to focus** button brings you back to it. Time spent away is not counted. A hyperGLANCE session you leave with "Exit — I'll come back" picks up where it was too, and a completed one can be taken up again on its day.
 
 When it is available:
 
@@ -686,7 +688,7 @@ These are the ones worth knowing by heart:
 | `I` | New inbox task |
 | `V` | Voice task input |
 | `E` | Reschedule tasks |
-| `F` | Focus mode (when a block is running with 45+ minutes left) |
+| `F` | Focus mode (when a block is running) |
 | `O` | Day Dial |
 | `G` | Goals & Projects |
 | `R` | Routines dashboard |

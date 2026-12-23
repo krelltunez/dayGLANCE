@@ -1431,6 +1431,8 @@
     "elapsedDuration": "Minęło {{duration}}",
     "endSession": "Zakończ sesję",
     "exitAndReturn": "Wyjdź — wrócę później",
+    "leaveForCalendar": "Wstrzymaj i przejdź do kalendarza",
+    "returnToFocus": "Wróć do skupienia",
     "longBreakEveryFourCycles": "Długa przerwa zastępuje przerwę co 4 cykle.",
     "noProjectTasks": "Brak zadań — dodaj je w panelu Cele.",
     "pause": "Wstrzymaj",

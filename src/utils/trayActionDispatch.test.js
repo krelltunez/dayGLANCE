@@ -40,6 +40,15 @@ describe('dispatchBackgroundAction routing', () => {
     expect(updater(null)).toEqual([task]);
   });
 
+  it("a hyperGLANCE's Stop and Skip reach it, never Focus Mode (#2629)", () => {
+    const hg = { exitHyperGlanceModeRef: { current: vi.fn() }, skipHyperGlancePhaseRef: { current: vi.fn() } };
+    dispatchBackgroundAction({ action: 'focus-stop', mode: 'hyperglance' }, { ...refs, ...hg });
+    dispatchBackgroundAction({ action: 'focus-skip', mode: 'hyperglance' }, { ...refs, ...hg });
+    expect(hg.exitHyperGlanceModeRef.current).toHaveBeenCalledTimes(1);
+    expect(hg.skipHyperGlancePhaseRef.current).toHaveBeenCalledTimes(1);
+    calledOnly();
+  });
+
   it('increment-habit and set-habit-count route with their ids and count', () => {
     dispatchBackgroundAction({ action: 'increment-habit', habitId: 'h1' }, refs);
     expect(refs.incrementHabitRef.current).toHaveBeenCalledWith('h1');
