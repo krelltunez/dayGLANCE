@@ -1766,6 +1766,7 @@ const MobileDashboard = ({
   todayStr,
   onOpenDeadlineTask,
   revealTask = null,  // the strip card just clicked: { projectId, taskId, nonce }
+  fabClearance = goalsFabClearance(1),   // room under the floating buttons, from how many are drawn
 }) => {
   const { darkMode, textPrimary, textSecondary, hoverBg, cardBg, borderClass } = useDayPlannerCtx();
   const {
@@ -2135,8 +2136,9 @@ const MobileDashboard = ({
                   <div
                     key={goal.id}
                     data-goal-page={goal.id}
-                    className="flex-shrink-0 w-full h-full overflow-y-auto overflow-x-hidden px-4 pb-24"
-                    style={{ scrollSnapAlign: 'start' }}
+                    data-goals-scroll="list"
+                    className="flex-shrink-0 w-full h-full overflow-y-auto overflow-x-hidden px-4"
+                    style={{ scrollSnapAlign: 'start', paddingBottom: fabClearance }}
                   >
                     {/* The goal's card: the desktop's, full width */}
                     <div className="mt-1 mb-4">
@@ -2231,7 +2233,7 @@ const MobileDashboard = ({
             cardWidth={DEADLINE_STRIP_PHONE_CARD_WIDTH}
             className="-mt-2.5"
           />
-          <div ref={projectsRef} data-standalone-list className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 pb-24">
+          <div ref={projectsRef} data-standalone-list data-goals-scroll="projects" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4" style={{ paddingBottom: fabClearance }}>
             {standaloneProjects.length > 0 ? (
               <div className="flex flex-col gap-3">
                 {standaloneProjects.map(proj => projectCard(proj, null, proj.status === 'completed'))}
@@ -2384,10 +2386,15 @@ export const shownGoalsViewMode = (stored, aspireEnabled) => (
 );
 
 // The room a scroll area keeps under the space's floating buttons, from how
-// many are stacked: each is 56px, 8px apart, 16px off the bottom, and a
-// little air above. The fan has two (Aspire and "+"); a constant sized for
-// one left its last line under the second.
-export const goalsFabClearance = (count) => 16 + count * 56 + Math.max(0, count - 1) * 8 + 12;
+// many are stacked: each is 56px, 8px apart, `offset` off the bottom (16px on
+// the phone, 24px in the desktop space), and a little air above. With Aspire
+// on there are two (Aspire and "+"); a constant sized for one left the last
+// row under the second. Every scroll area under the stack takes its padding
+// from here, with the count the stack is drawn with (goalsFabCount).
+export const goalsFabClearance = (count, offset = 16) => offset + count * 56 + Math.max(0, count - 1) * 8 + 12;
+export const goalsFabCount = (aspireEnabled) => (aspireEnabled ? 2 : 1);
+const PHONE_FAB_OFFSET = 16;    // the stack's bottom-4
+const SPACE_FAB_OFFSET = 24;    // the stack's bottom-6
 
 // `compact` drops the icons (the words stay): the phone's area row.
 export const ViewToggle = ({ className = '', compact = false }) => {
@@ -3422,6 +3429,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
     else if (fabGoal) setAddMenuOpen(open => !open);
     else setGoalForm({ editing: null });
   };
+  const fabCount = goalsFabCount(aspireEnabled);
   const fabStack = (className) => (
     <div data-goals-fabs className={`${className} z-10 flex flex-col items-center gap-2 pointer-events-none`}>
       {aspireEnabled && (
@@ -3496,11 +3504,11 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
             </div>
           )}
           {goalsTab && goalsViewMode === 'timeline' ? (
-            <div className="flex-1 overflow-y-auto px-3 pb-24">
+            <div className="flex-1 overflow-y-auto px-3" style={{ paddingBottom: goalsFabClearance(fabCount, PHONE_FAB_OFFSET) }} data-goals-scroll="roadmap">
               {roadmapView}
             </div>
           ) : goalsTab && goalsViewMode === 'aspire' ? (
-            <div className="flex-1 overflow-y-auto px-3" style={{ paddingBottom: goalsFabClearance(2) }} data-fan-scroll>
+            <div className="flex-1 overflow-y-auto px-3" style={{ paddingBottom: goalsFabClearance(fabCount, PHONE_FAB_OFFSET) }} data-fan-scroll>
               {fanView(true)}
             </div>
           ) : (
@@ -3530,6 +3538,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
               todayStr={todayStr}
               onOpenDeadlineTask={openDeadlineTask}
               revealTask={revealTask}
+              fabClearance={goalsFabClearance(fabCount, PHONE_FAB_OFFSET)}
             />
           )}
           {fabStack('absolute bottom-4 right-4')}
@@ -3628,7 +3637,7 @@ const GoalDashboard = ({ embedded = false, desktop = false, isActive = false, in
             bottom padding so the last row can scroll clear of it. */}
         <div className="relative flex-1 min-h-0 flex flex-col">
         <div className={`flex-1 overflow-y-auto overflow-x-hidden ${darkMode ? 'dark-scrollbar' : ''}`}>
-          <div className="p-6 pb-28">
+          <div className="p-6" style={{ paddingBottom: goalsFabClearance(fabCount, SPACE_FAB_OFFSET) }} data-goals-scroll="space">
             {goalsTab ? (
               goalsViewMode === 'timeline' ? roadmapView
               : goalsViewMode === 'aspire' ? fanView(false)

@@ -165,7 +165,12 @@ describe('GoalDashboard desktop space', () => {
     expect(fabs).toContain('aria-label="Add"');
     expect(fabs).toContain('aria-haspopup="menu"');
     expect(main.indexOf('data-goals-fabs')).toBeLessThan(main.indexOf('data-archived-section'));
-    expect(main).toContain('pb-28');
+    // The scroll area's padding is the stack's own height (goalsFabClearance),
+    // one button here and two with Aspire on; test/layout/goalsFabs.layout.js
+    // measures that the last row clears it.
+    expect(main).toContain('style="padding-bottom:92px" data-goals-scroll="space"');
+    const aspire = section(render({ desktop: true, isActive: true }, { aspireEnabled: true }), 'data-goals-main');
+    expect(aspire).toContain('style="padding-bottom:156px" data-goals-scroll="space"');
     const projects = section(render({ desktop: true, isActive: true, initialSidebarTab: 'projects' }), 'data-goals-fabs');
     expect(projects).toContain('aria-label="Add Project"');
     expect(html).not.toContain('bottom-6 left-4');
