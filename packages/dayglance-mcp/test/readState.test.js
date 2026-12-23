@@ -41,6 +41,10 @@ function appBefore(s, { currentTime, meUserSyncId, weekStartDay }) {
     habits: s.habits.filter((h) => ownedBy(h, meUserSyncId)),
     habitLogs: s.habitLogs,
     habitsEnabled: s.habitsEnabled,
+    // Added with the notebook's read (#1686): the whole map, listed for the
+    // user by wishes.js, and the device's switch as a strict boolean.
+    wishes: s.wishes,
+    aspireEnabled: s.aspireEnabled === true,
   };
 }
 
@@ -96,6 +100,8 @@ const data = () => ({
   ],
   habitLogs: { [TODAY]: { 'h-mine': 1 } },
   habitsEnabled: true,
+  wishes: { w1: { id: 'w1', kind: 'wish', text: 'A wish', order: 1, createdAt: '2026-10-01T08:00:00.000Z', updatedAt: '2026-10-01T08:00:00.000Z' } },
+  aspireEnabled: true,
 });
 
 // The suite runs with TZ=UTC: 09:30 local is the machine's clock.
@@ -104,15 +110,15 @@ const APP = { now: NOW, userSyncId: ME, weekStartDay: 1 };
 const APP_BEFORE = { currentTime: NOW, meUserSyncId: ME, weekStartDay: 1 };
 
 const KEYS = [
-  'areas', 'bucketConfig', 'dailyNotes', 'frameSets', 'frames', 'goals', 'habitLogs', 'habits', 'habitsEnabled',
+  'areas', 'aspireEnabled', 'bucketConfig', 'dailyNotes', 'frameSets', 'frames', 'goals', 'habitLogs', 'habits', 'habitsEnabled',
   'isVisibleForUser', 'multiUserEnabled',
   'nowMinutes', 'projects', 'recurringTasks', 'recycleBin', 'routineCompletions', 'routines',
-  'routinesDate', 'routinesEnabled', 'tasks', 'todayDate', 'unscheduledTasks', 'userSyncId', 'users', 'weekStartDay',
+  'routinesDate', 'routinesEnabled', 'tasks', 'todayDate', 'unscheduledTasks', 'userSyncId', 'users', 'weekStartDay', 'wishes',
 ];
 const PASSED_THROUGH = [
   'tasks', 'recurringTasks', 'unscheduledTasks', 'recycleBin', 'routinesDate', 'routineCompletions',
   'routinesEnabled', 'goals', 'projects', 'areas', 'dailyNotes', 'bucketConfig', 'users', 'multiUserEnabled',
-  'frameSets', 'habitLogs', 'habitsEnabled',
+  'frameSets', 'habitLogs', 'habitsEnabled', 'wishes', 'aspireEnabled',
 ];
 
 /** Everything observable about a state: its values, and its visibility predicate applied to every item. */

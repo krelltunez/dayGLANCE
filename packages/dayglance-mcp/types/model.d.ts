@@ -32,6 +32,10 @@ export interface McpReadData {
   /** { [YYYY-MM-DD]: { [habitId]: count } } */
   habitLogs?: Record<string, Record<string, number>>;
   habitsEnabled?: boolean;
+  /** Aspire's notebook: the whole map, every member's rows. wishes.js lists it for the user. */
+  wishes?: Record<string, unknown>;
+  /** The device's Aspire switch, or a host's own setting. Not a synced slice; absent reads as off. */
+  aspireEnabled?: boolean;
 }
 
 /** What the device, or a host's configuration, supplies. */
@@ -83,6 +87,10 @@ export interface McpReadState {
   habits?: unknown[];
   habitLogs?: Record<string, Record<string, number>>;
   habitsEnabled?: boolean;
+  /** Aspire's notebook map, unscoped; read through wishesOf / buildWishes. */
+  wishes?: Record<string, unknown>;
+  /** True only when the data said so. */
+  aspireEnabled?: boolean;
   /** Present only when one was given: the zone stamps are reported in. */
   timeZone?: string;
 }
@@ -106,6 +114,7 @@ export type McpReadMethod =
   | 'list_areas'
   | 'list_bucket_list'
   | 'list_habits'
+  | 'list_wishes'
   | 'list_project_tasks'
   | 'goal_progress';
 
@@ -165,7 +174,7 @@ export function buildUnscheduledItems(
 /** How a project orders its unscheduled tasks, on the wire: deadlines first, or the dragged order alone. */
 export function projectTaskOrder(project: unknown): 'manual' | 'deadline';
 export function projectItem(project: unknown, progressTasks?: unknown[]): Record<string, unknown>;
-export function goalItem(goal: unknown, state: Partial<McpReadState>, progressTasks?: unknown[]): Record<string, unknown>;
+export function goalItem(goal: unknown, state: Partial<McpReadState>, progressTasks?: unknown[], wishes?: WishRowLike[]): Record<string, unknown>;
 export function buildAreas(state: Partial<McpReadState>): { areas: Array<{ id: unknown; name: string }> };
 export function buildGoalProgress(
   state: Partial<McpReadState>,
@@ -278,3 +287,19 @@ export interface WireHabit {
 export function habitItem(habit: unknown, opts?: { date?: string; habitLogs?: Record<string, Record<string, number>>; timeZone?: string }): WireHabit;
 export function activeHabitsOf(state: Partial<McpReadState>): unknown[];
 export function buildHabits(state: Partial<McpReadState>, params?: { date?: string; include_archived?: boolean }): { habits_enabled: boolean; date: string; habits: WireHabit[] };
+
+// ── wishes.js ────────────────────────────────────────────────────────────────
+
+/** A notebook row as wishes.js reads it (dayglance-vault's WishRow). */
+export interface WishRowLike { id: string; kind: 'wish' | 'motto'; text: string; order: number; owner?: string }
+/** The wishes this user holds, in notebook order; none while Aspire is off. */
+export function wishesOf(state: Partial<McpReadState> | null | undefined): WishRowLike[];
+/** The wish a goal names, or null: Aspire off, none named, or one this user does not hold. */
+export function wishOfGoal(
+  goal: unknown, state: Partial<McpReadState>, wishes?: WishRowLike[],
+): { wish_id: string; wish: string } | null;
+export function buildWishes(state: Partial<McpReadState> | null | undefined): {
+  aspire_enabled: boolean;
+  wishes: Array<{ id: string; text: string; goal_ids: unknown[] }>;
+  mottos: Array<{ id: string; text: string }>;
+};

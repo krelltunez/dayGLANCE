@@ -594,6 +594,14 @@ behind the Experimental switch. The rules:
   outranks the tombstone on every device and gives a goal its wish back. A
   line emptied is a removal too. The step's redo removes it `quiet`ly, so it
   records no second step.
+- **MCP reads the notebook, and never writes it** (`dayglance_list_wishes`,
+  and `wish_id` / `wish` on a goal; `packages/dayglance-mcp/src/wishes.js`).
+  It lists with `listWishes`, the notebook's own rule, imported from the
+  vault package's `src/wishes.js` alone (never its root, which the `./model`
+  entry must not reach). Here the switch gates what is read, not only what
+  is drawn: with it off, or never said (a host), the answer is
+  `aspire_enabled: false`, no text, and no wish on any goal. `aspireEnabled`
+  is a device setting that App passes beside the slices; a host sets its own.
 - **`A` opens and closes the notebook** on the desktop with the switch on.
   From the Calendar it goes to the Goals space and leaves word
   (`aspireOpenRequestRef`) for the space to open it when it comes up.

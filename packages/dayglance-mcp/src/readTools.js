@@ -356,6 +356,27 @@ export function registerReadTools(server, deps) {
   );
 
   server.registerTool(
+    'dayglance_list_wishes',
+    {
+      description:
+        "The user's Aspire notebook in dayGLANCE: wishes and mottos, written in their own words. A wish is " +
+        'what they want from life and why a goal matters; it is free text with no status, date or progress, and ' +
+        'is never a task. Returns wishes as { id, text, goal_ids } in the order the user keeps them (their ' +
+        'order is their ranking) and mottos as { id, text }. goal_ids are the goals that answer the wish, ' +
+        'archived ones left out: an empty list is a wish nothing is being worked on for yet. Goals from ' +
+        'dayglance_get_goal_progress carry the same link as wish_id and wish. Read-only: wishes and mottos are ' +
+        'written by the user in the notebook, not over MCP. aspire_enabled is false while Aspire is turned off ' +
+        'in dayGLANCE Settings, and then both lists are empty. In multi-user mode they are the connected ' +
+        "user's own.",
+    },
+    async () => {
+      const r = await deps.bridge.request('list_wishes', {});
+      if (!r.ok) return bridgeError(r);
+      return ok({ ...r.data });
+    },
+  );
+
+  server.registerTool(
     'dayglance_list_areas',
     {
       description:
@@ -375,7 +396,9 @@ export function registerReadTools(server, deps) {
     {
       description:
         'Goals and projects from dayGLANCE with their fields and progress. Each goal carries title, status, ' +
-        'description, start_date, target_date, area_id and area_name, assignee_ids (multi-user), the linked ' +
+        'description, start_date, target_date, area_id and area_name, wish_id and wish (the wish from the ' +
+        "user's Aspire notebook the goal answers, when it names one: why the goal matters to them), " +
+        'assignee_ids (multi-user), the linked ' +
         'Obsidian note when there is one, duration-weighted progress matching what the app shows, and its ' +
         'projects; each project carries title, status, description, goal_id, assignee_ids, obsidian_note, ' +
         'progress and task counts. A goal or project with obsidian_note keeps its description in that ' +

@@ -189,16 +189,16 @@ describe('the registered surface, read over the wire', () => {
   afterAll(() => h.close());
   afterEach(() => { multiUser = false; bridge.calls.length = 0; });
 
-  it('lists exactly the tools the reference documents: 25 without multi-user, 26 with', async () => {
+  it('lists exactly the tools the reference documents: 26 without multi-user, 27 with', async () => {
     const client = await h.connect();
     const without = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(without).toEqual(documentedTools.filter((n) => n !== 'dayglance_list_users'));
-    expect(without).toHaveLength(25);
+    expect(without).toHaveLength(26);
 
     multiUser = true;
     const withUsers = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(withUsers).toEqual(documentedTools);
-    expect(withUsers).toHaveLength(26);
+    expect(withUsers).toHaveLength(27);
   });
 
   it('a multi-user toggle changes the schema on the SAME connection\'s next request, no reconnect', async () => {
@@ -860,6 +860,76 @@ describe('task energy over the wire (#2613)', () => {
     } finally {
       await h.close();
     }
+  });
+});
+
+// #1686: Aspire's notebook. Read-only, through the real read model: the two
+// pages in the user's order, a goal's wish on the goal tree, and nothing of
+// either while the switch is off.
+describe('wishes over the wire (#1686)', () => {
+  const AT = '2026-10-01T08:00:00.000Z';
+  const data = {
+    wishes: {
+      w2: { id: 'w2', kind: 'wish', text: 'Speak Italian', order: 2, createdAt: AT, updatedAt: AT },
+      w1: { id: 'w1', kind: 'wish', text: 'Become a published author', order: 1, createdAt: AT, updatedAt: AT },
+      m1: { id: 'm1', kind: 'motto', text: 'Done beats perfect', order: 1, createdAt: AT, updatedAt: AT },
+    },
+    goals: [{ id: 'g1', title: 'Publish my first book', status: 'active', wishId: 'w1' }, { id: 'g2', title: 'Learn to sail', status: 'active' }],
+    projects: [],
+  };
+  const bridgeOver = (aspireEnabled: boolean) => {
+    const state = buildMcpReadState({ ...data, aspireEnabled }, { now: NOW, timeZone: TZ });
+    return fakeBridge({
+      list_wishes: (params) => handleMcpRequest(state, { method: 'list_wishes', params }) as RendererResult,
+      goal_progress: (params) => handleMcpRequest(state, { method: 'goal_progress', params }) as RendererResult,
+    });
+  };
+
+  it('list_wishes: the notebook in the user\'s order, and the goal tree names each goal\'s wish', async () => {
+    const bridge = bridgeOver(true);
+    const h = await start({ readDeps: readDeps(bridge.bridge) });
+    try {
+      const client = await h.connect();
+      expect(body(await client.callTool({ name: 'dayglance_list_wishes', arguments: {} }))).toEqual({
+        aspire_enabled: true,
+        wishes: [{ id: 'w1', text: 'Become a published author', goal_ids: ['g1'] }, { id: 'w2', text: 'Speak Italian', goal_ids: [] }],
+        mottos: [{ id: 'm1', text: 'Done beats perfect' }],
+      });
+      const tree = body(await client.callTool({ name: 'dayglance_get_goal_progress', arguments: {} })) as { goals: Array<Record<string, unknown>> };
+      expect(tree.goals[0]).toMatchObject({ id: 'g1', wish_id: 'w1', wish: 'Become a published author' });
+      expect(tree.goals[1]).not.toHaveProperty('wish');
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('with Aspire off: aspire_enabled false, nothing of the notebook, no wish on a goal', async () => {
+    const bridge = bridgeOver(false);
+    const h = await start({ readDeps: readDeps(bridge.bridge) });
+    try {
+      const client = await h.connect();
+      const listed = await client.callTool({ name: 'dayglance_list_wishes', arguments: {} });
+      expect(body(listed)).toEqual({ aspire_enabled: false, wishes: [], mottos: [] });
+      expect(JSON.stringify(listed)).not.toContain('published author');
+      const tree = await client.callTool({ name: 'dayglance_get_goal_progress', arguments: {} });
+      expect(JSON.stringify(tree)).not.toContain('published author');
+      expect(JSON.stringify(tree)).not.toContain('wish');
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('there is no tool that writes a wish, and the reference says so', async () => {
+    const h = await start({ readDeps: readDeps(bridgeOver(true).bridge) });
+    try {
+      const client = await h.connect();
+      const names = (await client.listTools()).tools.map((t) => t.name).filter((n) => /wish|motto/.test(n));
+      expect(names).toEqual(['dayglance_list_wishes']);
+    } finally {
+      await h.close();
+    }
+    expect(reference).toContain('### `dayglance_list_wishes`');
+    expect(reference).toContain('`wish_id` and `wish`');
   });
 });
 
