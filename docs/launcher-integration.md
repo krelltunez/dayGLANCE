@@ -65,13 +65,13 @@ data). Device-local like the toggles themselves, and read from the same
 storage by the headless refresh; a build that sends none means every layer on.
 
 **`frames[].slots`** is each frame's free time, as the app's dial reads it
-(App.jsx `dialFrameSlots`): `computeAvailableSlots` over that day's timed
-task rows and today's routines, overlaps merged, with no now floor, so the
-launcher takes "still available" at its own minute, as the app's widget does.
-The hub's "N available" and the dial's frame readout come from it, so the two
-dials agree. A build that sends none leaves the launcher to work it out from
-the tasks it draws. A task still running from the night before is already
-netted out (below).
+(App.jsx `dialFrameSlots`): `computeAvailableSlots` over that day's timed task
+rows (skipped events left out: their time is free) and today's routines,
+overlaps merged, with no now floor, so the launcher takes "still available" at
+its own minute, as the app's widget does. The hub's "N available" and the
+dial's frame readout come from it, so the two dials agree. A build that sends
+none leaves the launcher to work it out from the tasks it draws. A task still
+running from the night before is already netted out (below).
 
 ### Tasks that run past midnight (#2278)
 

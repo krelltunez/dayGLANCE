@@ -302,10 +302,11 @@ export function buildLauncherSnapshot({
   // computeAvailableSlots over the day's timed rows (the ones the launcher
   // draws) and today's routines, with no now floor, so the launcher takes
   // "still available" at its own minute. A row without a duration counts the
-  // default 30 minutes, as the app's occupancy does.
+  // default 30 minutes, as the app's occupancy does. A skipped event takes
+  // none of it (#2554), as in useDayReads.
   const timedByDate = new Map();
   for (const r of rows) {
-    if (!r.date || !r.startTime) continue;
+    if (!r.date || !r.startTime || r.skipped) continue;
     if (!timedByDate.has(r.date)) timedByDate.set(r.date, []);
     timedByDate.get(r.date).push(r.duration > 0 ? r : { ...r, duration: undefined });
   }

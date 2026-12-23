@@ -108,6 +108,10 @@ describe('App reads the calendar filter nowhere else', () => {
     expect(app).not.toMatch(/computeAvailableSlotsPure\(/);
   });
 
+  it('gives useDayReads the skipped events, so a frame counts their time as free (#2554)', () => {
+    expect(between('= useDayReads({', '});')).toMatch(/\bisEventSkipped,/);
+  });
+
   it('reads the held day where it nudges, runs focus and settles focus Do', () => {
     expect(between('const generateFrameNudge = useCallback(', '}, [')).toContain('todayTasks: getTasksForDate(today),');
     expect(between('const focusModeAvailable = useMemo(', '}, [')).toContain('focusModeAvailableAt(getTasksForDate(now),');

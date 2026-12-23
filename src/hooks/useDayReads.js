@@ -41,13 +41,18 @@ import { countHiddenOnDates } from '../utils/calendarFilter.js';
  *   seriesSummaries takes them)
  * @param {object} deps.routineOccupancy  dayOccupancy's routine state
  * @param {string[]} deps.calendarFilterDateStrs  the dates the view on screen draws
+ * @param {(task: object) => boolean} [deps.isEventSkipped]  the user marked this
+ *   calendar event as skipped (#2554, hooks/useSkippedEvents.js): it stays in the
+ *   day, but holds none of a frame's free time
  */
 const KEEP_ALL = (list) => list;
 const NO_SUMMARIES = () => [];
+const NONE_SKIPPED = () => false;
 
 export default function useDayReads({
   tasksByDate, filterForCalendar, leaveOffCalendar = KEEP_ALL, leaveHiddenSeries = KEEP_ALL,
   seriesSummariesOf = NO_SUMMARIES, routineOccupancy, calendarFilterDateStrs = [],
+  isEventSkipped = NONE_SKIPPED,
 }) {
   // A date's tasks as the day HOLDS them: every visible row, no filter. It
   // takes the date alone; there is no filtered variant of it to ask for.
@@ -95,6 +100,15 @@ export default function useDayReads({
     return getTasksForDate(prev);
   }, [getTasksForDate]);
 
+  // What a date's and the night before's rows take from a frame: the timed
+  // ones, less the calendar events the user skipped (#2554). A skip is not a
+  // view preference: the user will not be there, so the time is theirs, as it
+  // is for a task placed over the event (utils/eventObstacles.js).
+  const getFrameOccupants = useCallback((date) => {
+    const holds = (t) => !t.isAllDay && t.startTime && !isEventSkipped(t);
+    return { tasks: getTasksForDate(date).filter(holds), prevDayTasks: getPrevDayTasks(date).filter(holds) };
+  }, [getTasksForDate, getPrevDayTasks, isEventSkipped]);
+
   // Free time inside a frame instance, subtracting tasks, routines, and (for
   // today) elapsed time. The arithmetic, the buffer
   // merging, and the now-floor all live in src/utils/dayOccupancy.js, which is
@@ -110,14 +124,13 @@ export default function useDayReads({
     const now = new Date();
     return computeAvailableSlotsPure(frameInstance, {
       state: routineOccupancy,
-      tasks: getTasksForDate(slotDate).filter(t => !t.isAllDay && t.startTime),
       // Last night's task still running after midnight is busy time (#2278).
-      prevDayTasks: getPrevDayTasks(slotDate),
+      ...getFrameOccupants(slotDate),
       dateStr: dateToString(slotDate),
       todayStr: dateToString(now),
       nowMinutes: now.getHours() * 60 + now.getMinutes(),
     });
-  }, [getTasksForDate, getPrevDayTasks, routineOccupancy]);
+  }, [getFrameOccupants, routineOccupancy]);
 
   // A frame's free time as the Day Dial ships it: the same rule over the same
   // unfiltered day, with one difference on purpose. No now floor (todayStr is
@@ -127,13 +140,12 @@ export default function useDayReads({
     const dateStr = dateToString(date);
     return computeAvailableSlotsPure(frameInstance, {
       state: routineOccupancy,
-      tasks: getTasksForDate(date).filter(t => !t.isAllDay && t.startTime),
-      prevDayTasks: getPrevDayTasks(date),
+      ...getFrameOccupants(date),
       dateStr,
       todayStr: dateStr,
       nowMinutes: 0,
     });
-  }, [getTasksForDate, getPrevDayTasks, routineOccupancy]);
+  }, [getFrameOccupants, routineOccupancy]);
 
   return {
     getTasksForDate, getCalendarTasksForDate, getSeriesSummariesForDate, calendarHiddenCount,

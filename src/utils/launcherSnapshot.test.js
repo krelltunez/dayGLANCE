@@ -200,6 +200,25 @@ describe('buildLauncherSnapshot', () => {
     expect(byDate['2026-10-20']).toEqual([{ start: '09:30', end: '12:00' }]);
   });
 
+  it("leaves a skipped event's time free in a frame, after midnight too (#2554)", () => {
+    const ev = (id, date, startTime, duration) => ({ id, title: id, date, startTime, duration, imported: true });
+    const day = { frameId: 'f1', start: '09:00', end: '12:00', label: 'Work', color: '#c8c8d2' };
+    const night = { frameId: 'f2', start: '00:00', end: '03:00', label: 'Night', color: '#c8c8d2' };
+    const at = '2026-10-18T10:00:00.000Z';
+    const slotsWith = (skippedEvents) => {
+      const { frames } = buildLauncherSnapshot(base({
+        tasks: [ev('Standup', TODAY, '09:00', 60), ev('Review', TODAY, '11:00', 60), ev('Gig', TODAY, '23:00', 120)],
+        frameInstancesForDate: (date) => (date.getDate() === 19 ? [day] : date.getDate() === 20 ? [night] : []),
+        skippedEvents,
+      }));
+      return ['f1', 'f2'].map(id => frames.find(f => f.frameId === id).slots);
+    };
+    expect(slotsWith(null)).toEqual([[{ start: '10:00', end: '11:00' }], [{ start: '01:00', end: '03:00' }]]);
+    expect(slotsWith({
+      [`${TODAY}|09:00|Standup`]: { skipped: true, at }, [`${TODAY}|23:00|Gig`]: { skipped: true, at },
+    })).toEqual([[{ start: '09:00', end: '11:00' }], [{ start: '00:00', end: '03:00' }]]);
+  });
+
   it("counts last night's task running past midnight as busy in the next day's frame (#2278)", () => {
     const frame = { frameId: 'f1', start: '00:00', end: '03:00', label: 'Night', color: '#c8c8d2' };
     const snap = buildLauncherSnapshot(base({

@@ -5801,6 +5801,7 @@ const DayPlanner = () => {
     getPrevDayTasks, computeAvailableSlots, dialFrameSlots,
   } = useDayReads({
     tasksByDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy, calendarFilterDateStrs,
+    isEventSkipped,
   });
 
   // JOBO slice 6: a date before today shows what was done
