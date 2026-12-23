@@ -61,6 +61,32 @@ describe('buildAgendaNowMarker', () => {
     const list = agenda({ now: '10:00', tasks: [task({ id: 'late', startTime: '09:00' })] });
     expect(marker(list, '10:00')).toMatchObject({ insideTask: false, insertAfterIndex: 0, gapMinutes: 24 * 60 - 600 });
   });
+
+  // #2554: a skipped event's time is free.
+  describe('a skipped calendar event', () => {
+    const event = task({ id: 'ev', startTime: '16:15', duration: 60, imported: true });
+    const dinner = task({ id: 'dinner', startTime: '18:00' });
+    const skipped = (list, now) => buildAgendaNowMarker({
+      todayAgenda: list, now: at(now), unscheduledTasks: [], isVisibleForUser: visible, isEventSkipped: (t) => t.id === 'ev',
+    });
+
+    it('coming up: the free time runs through it to the next task', () => {
+      const list = agenda({ now: '15:42', tasks: [event, dinner] });
+      expect(marker(list, '15:42').gapMinutes).toBe(33);
+      expect(skipped(list, '15:42')).toMatchObject({ insideTask: false, insertAfterIndex: -1, gapMinutes: 138 });
+    });
+
+    it('while it would be running: free time, not in progress', () => {
+      const list = agenda({ now: '16:30', tasks: [event, dinner] });
+      expect(marker(list, '16:30').insideTask).toBe(true);
+      expect(skipped(list, '16:30')).toMatchObject({ insideTask: false, gapMinutes: 90 });
+    });
+
+    it('a task running over it is still in progress', () => {
+      const list = agenda({ now: '16:40', tasks: [event, task({ id: 'over', startTime: '16:30' })] });
+      expect(skipped(list, '16:40').insideTask).toBe(true);
+    });
+  });
 });
 
 // #2278: the owner's scenario. A Friday 23:00 task of two hours, looked at
