@@ -449,8 +449,8 @@ sees in the app.
 |---|---|---|---|
 | `date` | string | no | Local calendar date, strict `YYYY-MM-DD`. Default: today. |
 
-Returns `{ jobo_enabled, loaded, date, timezone, plan, done, completed_without_time, summary,
-unreadable_records }`:
+Returns `{ jobo_enabled, loaded, date, timezone, plan, done, completed_without_time, skipped,
+summary, unreadable_records }`:
 
 - `plan`: the day's timed tasks, in order: `{ task_id, title, start_time, end_time,
   duration_minutes, completed, historical, labels, progress, sessions, recorded_minutes }`.
@@ -468,15 +468,22 @@ unreadable_records }`:
   plan's length by the user: it is not a measurement and is in no sum.
 - `completed_without_time`: completions with no interval, `{ id, task_id, title, time, source,
   progress, planned }`. `time` is when it was ticked. They have no length.
-- `summary`: `planned_tasks`, `planned_completed`, `planned_minutes`, `recorded_minutes` (measured,
+- `skipped`: occurrences of a recurring task skipped for this day from the Check: `{ task_id,
+  title, all_day, start_time, duration_minutes, skipped_at, state }`, with the plan the occurrence
+  had when it was skipped (a later edit of the series does not change it). `state` is `skipped`,
+  or `worked` (time was recorded on it afterwards) or `completed` (it was completed afterwards).
+  A skipped occurrence is not in `plan`; a timed one stays in `summary` as planned, and as not
+  done unless completed, so skipping never raises the rate. An occurrence moved to another day is
+  not a skip and is not listed.
+- `summary`: `planned_tasks`, `planned_completed`, `planned_minutes`, `skipped` (of the planned
+  tasks, those skipped and still neither worked on nor completed), `recorded_minutes` (measured,
   overlaps counted once; `null` when nothing was measured, never 0), `compared` (the tasks that
   could be compared), and `start`, `finish` and `duration`, which count those as `early` /
   `on_time` / `late` and `shorter` / `on_estimate` / `longer`.
 - `unreadable_records`: records this version cannot read. With any, the comparisons are withheld
   (`compared` is `null`) rather than drawn from part of the record.
 
-A recurring task is named by its series id. Occurrences skipped from the Check are not counted in
-`summary` here, which the app's own figures do count as planned and not done.
+A recurring task is named by its series id.
 
 **Read-only by design.** There is no tool that writes, edits or removes a record.
 
