@@ -25,7 +25,7 @@
 // events and routines carry.
 
 import { frameInstancesForDate, computeAvailableSlots, shiftDateStr } from '@glance-apps/agenda-core';
-import { rowsForDate } from './dayRows.js';
+import { isEventSkipped, rowsForDate } from './dayRows.js';
 
 export const FRAME_ID_PREFIX = 'frame-';
 
@@ -96,10 +96,11 @@ export function buildFrames(state, date, { includeNative = false } = {}) {
   // The rows are the ones get_day lists as blocks (dayRows.js): visible
   // tasks and the date's recurring occurrences, each with that date's
   // exception, as the app's own frame availability counts its expanded
-  // occurrences. A recurring meeting in a frame is busy time.
+  // occurrences. A recurring meeting in a frame is busy time. An event the
+  // user marked as skipped is not (#2554): its block says so.
   const rowsOn = (d) => {
     const { concrete, recurring } = rowsForDate(state ?? {}, d, includeNative);
-    return [...concrete, ...recurring];
+    return [...concrete, ...recurring].filter((t) => !isEventSkipped(state, t));
   };
   const dayTasks = rowsOn(date);
   // The previous date's tasks and occurrences still running after midnight

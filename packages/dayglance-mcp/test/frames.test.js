@@ -214,3 +214,53 @@ describe('frames in the get_day envelope', () => {
     expect(buildDayBlocks(state(), { date: SAT }).frames).toEqual([]);
   });
 });
+
+// #2554: a calendar event the user marked as skipped stays on the day and
+// holds no time.
+describe('an event the user skipped', () => {
+  const at = '2026-09-20T08:00:00.000Z';
+  const SUN = '2026-09-20';
+  const E = (over = {}) => T({ id: 'e1', title: 'Standup', imported: true, ...over });
+  const mark = (key, skipped = true) => ({ [key]: { skipped, at } });
+  const read = (over, params = {}) => {
+    const day = buildDayBlocks(state({ frames: [F({ bufferMinutes: 0 })], ...over }), { date: MON, ...params });
+    return { skipped: day.blocks.filter((b) => b.skipped).map((b) => b.id), minutes: day.frames[0].available_minutes, blocks: day.blocks };
+  };
+
+  it('is marked on its block, and leaves its time free in a frame', () => {
+    const tasks = [E(), T({ id: 't1', title: 'Standup', startTime: '11:00', duration: 30 })];
+    expect(read({ tasks })).toMatchObject({ skipped: [], minutes: 90 });
+    const r = read({ tasks, skippedEvents: mark(`${MON}|10:00|Standup`) });
+    expect(r).toMatchObject({ skipped: ['e1'], minutes: 150 });
+    // Omitted, not false, on every other block.
+    expect(r.blocks.find((b) => b.id === 't1')).not.toHaveProperty('skipped');
+  });
+
+  it('is only ever a calendar event, and not one since un-skipped', () => {
+    const skippedEvents = mark(`${MON}|10:00|Standup`);
+    expect(read({ tasks: [E({ imported: false })], skippedEvents })).toMatchObject({ skipped: [], minutes: 120 });
+    expect(read({ tasks: [E({ isTaskCalendar: true })], skippedEvents })).toMatchObject({ skipped: [], minutes: 120 });
+    expect(read({ tasks: [E()], skippedEvents: mark(`${MON}|10:00|Standup`, false) })).toMatchObject({ skipped: [], minutes: 120 });
+  });
+
+  it('is this member\'s mark under multi-user, never another\'s', () => {
+    const base = { tasks: [E()], multiUserEnabled: true, userSyncId: 'u-me' };
+    expect(read({ ...base, skippedEvents: mark(`${MON}|10:00|Standup|@u-me`) })).toMatchObject({ skipped: ['e1'], minutes: 180 });
+    expect(read({ ...base, skippedEvents: mark(`${MON}|10:00|Standup|@u-other`) })).toMatchObject({ skipped: [], minutes: 120 });
+  });
+
+  it('is free after midnight too, and its continuation says it is skipped', () => {
+    const tasks = [E({ id: 'gig', title: 'Gig', date: SUN, startTime: '23:00', duration: 120 })];
+    const frames = [F({ bufferMinutes: 0, start: '00:00', end: '03:00' })];
+    expect(read({ tasks, frames })).toMatchObject({ skipped: [], minutes: 120 });
+    const r = read({ tasks, frames, skippedEvents: mark(`${SUN}|23:00|Gig`) });
+    expect(r).toMatchObject({ skipped: ['gig'], minutes: 180 });
+    expect(r.blocks[0].continues_from).toBe(SUN);
+  });
+
+  it('a skipped device event shows nothing without the calendar tier', () => {
+    const over = { tasks: [E({ _native: true })], skippedEvents: mark(`${MON}|10:00|Standup`) };
+    expect(read(over).blocks).toEqual([]);
+    expect(read(over, { include_native: true })).toMatchObject({ skipped: ['e1'], minutes: 180 });
+  });
+});

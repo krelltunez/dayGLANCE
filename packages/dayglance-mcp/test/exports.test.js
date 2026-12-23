@@ -52,9 +52,10 @@ describe('package.json', () => {
       seen.add(f);
       for (const [, spec] of read(`src/${f}`).matchAll(/^(?:import|export) [^;]*? from '([^']+)';/gms)) {
         if (spec.startsWith('./')) walk(spec.slice(2));
-        // The notebook's one listing rule is dayglance-vault's wishes.js, a
-        // module with no imports of its own: that file, never the package root.
-        else expect(['@glance-apps/agenda-core', '@glance-apps/mcp-host/dates', '@glance-apps/dayglance-vault/src/wishes.js', '@glance-apps/jobo-core'], `${f} imports ${spec}`).toContain(spec);
+        // The notebook's one listing rule is dayglance-vault's wishes.js, and
+        // the skipped-event key its skippedEvents.js, modules with no imports
+        // of their own: those files, never the package root.
+        else expect(['@glance-apps/agenda-core', '@glance-apps/mcp-host/dates', '@glance-apps/dayglance-vault/src/wishes.js', '@glance-apps/dayglance-vault/src/skippedEvents.js', '@glance-apps/jobo-core'], `${f} imports ${spec}`).toContain(spec);
       }
     };
     walk('model.js');

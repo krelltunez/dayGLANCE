@@ -526,7 +526,8 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
 - **Its time is free in a frame.** `useDayReads` leaves it out of a frame's
   free time, which every readout, scheduling into a frame, the dial and the
   widgets take from there, and `launcherSnapshot.js` out of `frames[].slots`.
-  MCP does not carry the marks: its day reads still count it as busy.
+  MCP's day reads say the same (`packages/dayglance-mcp/src/dayRows.js`): the
+  block carries `skipped: true`, and a frame's `available_slots` ignore it.
 - **A skipped event is not moved by the timelines.** A move changes its
   start, which the key holds, and the skip would be lost: un-skip it first.
   `useDragDrop` refuses a drag of it (the desktop's card, the phone's long

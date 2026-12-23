@@ -6325,6 +6325,9 @@ const DayPlanner = () => {
     habits,
     habitLogs,
     habitsEnabled,
+    // Calendar events marked as skipped (#2554): every member's marks; the read
+    // model looks up this user's.
+    skippedEvents,
     // ASPIRE (#1686, read-only): the notebook's whole map, listed for this
     // user by the read model with the notebook's own rule, and this
     // device's switch. With it off nothing of the notebook is read.
@@ -6351,7 +6354,7 @@ const DayPlanner = () => {
   }), [
     tasks, recurringTasks, unscheduledTasks, allTodayRoutines, routinesDate, routineCompletions,
     routinesEnabled, gtdFrames, frameSets, recycleBin, goals, projects, areas, dailyNotes, bucketConfig, users,
-    multiUserEnabled, habits, habitLogs, habitsEnabled, wishMap, aspireEnabled, joboRecords, joboEnabled, currentTime, meUserSyncId, weekStartDay,
+    multiUserEnabled, habits, habitLogs, habitsEnabled, skippedEvents, wishMap, aspireEnabled, joboRecords, joboEnabled, currentTime, meUserSyncId, weekStartDay,
   ]);
   useMcpBridge(mcpReadState, {
     // Write setters (Phase 3): handleMcpWrite applies the canonical shapes

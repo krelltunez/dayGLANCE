@@ -5,6 +5,8 @@
 // consent tier, the same recurring occurrences with each date's exception.
 
 import { getOccurrencesInRange } from '@glance-apps/agenda-core';
+// The module itself, as wishes.js takes its own: pure, with nothing of the adapter.
+import { isSkippedKey, skippedEventKey } from '@glance-apps/dayglance-vault/src/skippedEvents.js';
 
 /**
  * Expand recurring templates into instances for ONE date. Mirrors the
@@ -61,4 +63,18 @@ export function rowsForDate(state, date, includeNative) {
   const concrete = includeNative ? onDate : onDate.filter((t) => !t._native);
   const recurring = expandRecurringForDate(recurringTasks, date).filter(isVisibleForUser);
   return { concrete, recurring };
+}
+
+/**
+ * Whether this user marked a calendar event as skipped (#2554): it stays on
+ * the day, as a block with `skipped: true`, and holds none of a frame's time.
+ * The app's rule (src/hooks/useSkippedEvents.js): a timed calendar event only,
+ * and under multi-user the member's own marks only. Not a recurring task's
+ * occurrence skipped from JOBO's Check, which is an exception on its series
+ * (jobo-core's skipOccurrence.js): that one is not on the day at all.
+ */
+export function isEventSkipped(state, task) {
+  if (!task?.imported || task.isTaskCalendar) return false;
+  const scopeId = state?.multiUserEnabled ? state.userSyncId : null;
+  return isSkippedKey(state?.skippedEvents, skippedEventKey(task, scopeId));
 }

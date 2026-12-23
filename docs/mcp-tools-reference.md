@@ -69,7 +69,7 @@ directly (`claude mcp add --transport http`).
 ## Block types
 
 Every block returned by `dayglance_get_today`, `dayglance_get_day`, and the schedule resources
-carries a `type`. All of them occupy the time they cover.
+carries a `type`. All of them occupy the time they cover, except an event marked `skipped` (below).
 
 | `type` | What it is | Writable |
 |---|---|---|
@@ -80,6 +80,13 @@ carries a `type`. All of them occupy the time they cover.
 | `routine` | A routine block placed on today's timeline, id `routine-<id>`. Carries `read_only: true`. | no |
 
 Branch on `read_only` rather than on `type`: more than one type carries it, and more may later.
+
+**`skipped`: an event the user will miss.** A timed `calendar_event` or `device_calendar_event` the
+user marked as skipped in dayGLANCE carries `skipped: true`; every other block omits the field. The
+event stays on the day, but treat its time as free: each frame's `available_slots` already does.
+Under multi-user it is this user's own mark. Read-only over MCP: skipping is done in the app.
+Not the same as `skipped` in `dayglance_get_jobo_day`, which lists occurrences of a recurring **task**
+skipped from the Check: those are not on the day at all, and stay counted as planned.
 
 **`end_date` and `end_time`: where a block ends.** Every block carries its planned end, derived from
 `date`, `start_time` and `duration_minutes`: `end_time` is local `"HH:MM"` and `end_date` the
@@ -208,7 +215,7 @@ user set aside FOR a kind of work, so it is reported separately and never appear
 |---|---|
 | `id` | `frame-<id>-<date>`: a frame recurs, so the id names the instance |
 | `start` / `end` | the window itself |
-| `available_slots` | free gaps, **already net** of every block the same read lists: tasks and recurring occurrences (including one still running from the night before, see `continues_from`), routines, elapsed time (today), and the frame's buffer. Device calendar events count only when `include_native` reads them |
+| `available_slots` | free gaps, **already net** of every block the same read lists: tasks and recurring occurrences (including one still running from the night before, see `continues_from`), routines, elapsed time (today), and the frame's buffer. An event marked `skipped` is not counted. Device calendar events count only when `include_native` reads them |
 | `available_minutes` | the sum of those slots |
 | `tag_affinity` | the `#tags` this window is meant for |
 | `energy_level` | `low` / `medium` / `high`, as the user set it |

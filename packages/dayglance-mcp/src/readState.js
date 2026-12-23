@@ -51,6 +51,7 @@ export function readClock(now, timeZone) {
  *   member's), routinesDate, routineCompletions, routinesEnabled, gtdFrames
  *   (every member's), frameSets, goals, projects, areas, dailyNotes, bucketConfig,
  *   users, multiUserEnabled, habits (every member's), habitLogs, habitsEnabled,
+ *   skippedEvents (the skipped-event marks' map, every member's),
  *   wishes (the notebook's map, every member's), aspireEnabled (the device's
  *   Aspire switch, or a host's own setting; not a synced slice),
  *   joboRecords (the JOBO ledger's rows, or undefined while it has not
@@ -104,6 +105,9 @@ export function buildMcpReadState(data, { now, timeZone, userSyncId, weekStartDa
     habits: ownedByUser(d.habits),
     habitLogs: d.habitLogs,
     habitsEnabled: d.habitsEnabled,
+    // Calendar events marked as skipped (#2554): the whole map. Each key names
+    // its member, and dayRows.js looks up only this user's.
+    skippedEvents: d.skippedEvents,
     // Aspire's notebook (#1686): the whole map. wishes.js lists it for this
     // user with the notebook's own rule; without the switch nothing is read.
     // Only `true` is on: the switch gates what is read, so a stray value
