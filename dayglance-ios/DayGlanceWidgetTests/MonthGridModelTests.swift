@@ -482,4 +482,13 @@ final class MonthGridModelTests: XCTestCase {
     func testAZeroTrackDrawsNothing() {
         assertFrame(frame(540, 60, track: 0), 0, 0)
     }
+
+    func testASkippedEventIsFlaggedOnItsBarAndItsRowAndAnOlderPushHasNone() throws {
+        let bars = try JSONDecoder().decode([MonthWindowBar].self, from: Data(
+            ##"[{"s":570,"d":45,"c":"#6b7280","o":1},{"s":700,"d":30,"c":"#f43f5e"}]"##.utf8))
+        XCTAssertEqual(bars.map(\.isSkipped), [true, false])
+        let rows = try JSONDecoder().decode([MonthAgendaRow].self, from: Data(
+            ##"[{"t":"Standup","s":570,"d":45,"o":1},{"t":"Review","s":700,"d":30}]"##.utf8))
+        XCTAssertEqual(rows.map(\.isSkipped), [true, false])
+    }
 }

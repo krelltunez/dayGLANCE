@@ -64,7 +64,7 @@ const timeToMinutes = (time) => {
  * @param {?{lat:number, lon:number}} input.weatherCoords
  * @param {object} input.dialAlarm   the dial's alarm prefs (utils/dialPrefs.js)
  * @param {Function} [input.isEventSkipped] hooks/useSkippedEvents.js: never
- *   what is next, nor in the totals
+ *   what is next, nor in the totals; its rows and blocks go out `skipped`
  * @param {string} input.timezone    the zone every minute above is in
  * @param {number} input.updatedAt   the push's own stamp (excluded from dedupe)
  * @param {*} input.listEndOfDayTime
@@ -172,9 +172,16 @@ export function buildWidgetSnapshot({
   const overdueIdSet = new Set([...overdueItems, ...overdueTodayItems].map(task => String(task.id)));
   // The night before's task still running (#2278) is in today's list as its
   // piece, from 00:00 for the minutes it runs into today, as GLANCE lists it.
+  // Whether an event is skipped is read off the item itself: the piece is a
+  // copy moved to 00:00, which the mark's key would not match.
+  const skippedRows = new Set();
   const scheduled = todayAgenda
     .filter(task => task._agendaType === 'scheduled' && !overdueIdSet.has(String(task.id)))
-    .map(agendaItemAsTodayRow);
+    .map((task) => {
+      const row = agendaItemAsTodayRow(task);
+      if (isEventSkipped?.(task)) skippedRows.add(row);
+      return row;
+    });
 
   // Every title the widget draws goes through the same rule: no
   // [[wikilinks]] (a widget cannot open a note) and no #tags (they ride
@@ -185,7 +192,7 @@ export function buildWidgetSnapshot({
     scheduled,
     frames: todayFrames,
     frameAvailableMinutes: (frame) => computeAvailableSlots(frame, today).reduce((s, slot) => s + slot.minutes, 0),
-    serialize: task => serializeWidgetTask(task, getProjectName),
+    serialize: task => serializeWidgetTask(task, getProjectName, skippedRows.has(task)),
   });
 
   // ── Routines ──────────────────────────────────────────────────────────

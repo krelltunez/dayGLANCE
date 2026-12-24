@@ -65,13 +65,17 @@ public struct DialToneInput: Equatable {
     /// The entry is on a projected day (WidgetDayTier.projected): the
     /// completion flags carry no information and must not be read.
     public var projectedDay: Bool
+    /// A calendar event marked as skipped.
+    public var skipped: Bool
 
-    public init(kind: DialBlockKind, completed: Bool, past: Bool, startedPrevDay: Bool = false, projectedDay: Bool = false) {
+    public init(kind: DialBlockKind, completed: Bool, past: Bool, startedPrevDay: Bool = false, projectedDay: Bool = false,
+                skipped: Bool = false) {
         self.kind = kind
         self.completed = completed
         self.past = past
         self.startedPrevDay = startedPrevDay
         self.projectedDay = projectedDay
+        self.skipped = skipped
     }
 }
 
@@ -185,6 +189,9 @@ public struct WidgetDialPalette: DialColorMuting, DialIntensityProviding, DialSt
     public static let sleepMute = 0.6
     public static let routineOpacity = 0.5
     public static let routineDoneOpacity = 0.18
+    /// A skipped event is not of the day, past or ahead: one faint tier
+    /// (SKIPPED_MUTE).
+    public static let skippedMute = 0.5
 
     /// The multipliers, as DayDial.jsx applies them, with one rule the app
     /// never needed: on a PROJECTED day the completion flags are always
@@ -202,6 +209,7 @@ public struct WidgetDialPalette: DialColorMuting, DialIntensityProviding, DialSt
             let done = i.projectedDay ? i.past : i.completed
             return DialTone(fill: 0, edge: done ? routineDoneOpacity : routineOpacity)
         case .task, .event:
+            if i.skipped { return DialTone(fill: skippedMute, edge: skippedMute) }
             // Completed first, before past: a block ticked off early is done
             // now, not at its end (blockTone reads b.completed first).
             if i.completed, !i.projectedDay { return DialTone(fill: pastMute, edge: doneEdgeMute) }

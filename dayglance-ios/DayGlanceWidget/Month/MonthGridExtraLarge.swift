@@ -73,7 +73,8 @@ struct MonthDayPanel: View {
                 } else {
                     VStack(alignment: .leading, spacing: Self.rowSpacing) {
                         ForEach(Array(cell.agenda.enumerated()), id: \.offset) { _, row in
-                            WidgetAgendaRow(colorHex: row.c, title: row.t, time: timeText(row), completed: row.isCompleted)
+                            WidgetAgendaRow(colorHex: row.c, title: row.t, time: timeText(row), completed: row.isCompleted,
+                                            skipped: row.isSkipped)
                         }
                         if cell.agendaMore > 0 {
                             Text(String(localized: "+\(cell.agendaMore) more"))

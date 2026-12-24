@@ -128,7 +128,9 @@ internal class MonthGridCellPainter(
             if (f.height <= 0) continue
             val lane = MonthGrid.laneSpan(bar, metrics.trackWidth)
             if (lane.width <= 0) continue
-            fill.color = safeColor(bar.c)
+            // A skipped event at half strength, as the app's month cell fades
+            // it: a bar is too thin to hatch.
+            fill.color = safeColor(bar.c).let { if (bar.isSkipped) (it and 0x00FFFFFF) or (0x80 shl 24) else it }
             val top = trackTop + px(f.y)
             val left = trackLeft + px(lane.x)
             val rect = RectF(left, top, min(trackRight, left + px(lane.width)), top + px(f.height))

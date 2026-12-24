@@ -297,6 +297,8 @@ struct DialBlock: Codable {
     /// "effort" | "restore" — the energy axis. Tasks/events only.
     var kind: String?
     var completed: Bool?
+    /// True on a calendar event marked as skipped; absent on every other block.
+    var skipped: Bool?
     /// Tasks/events only; routine and sleep take the widget's fixed colours.
     var colorHex: String?
     /// Concentric lane for overlapping blocks; a lone block is 0 of 1.

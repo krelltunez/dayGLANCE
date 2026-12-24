@@ -46,6 +46,21 @@ private extension Path {
         return p
     }
 
+    /// The 45° bands (`DialStripes`) that cover `box`.
+    static func dialStripes(in box: CGRect) -> Path {
+        var p = Path()
+        let half = CGFloat(DialStripes.period / 2)
+        for start in DialStripes.starts(from: Double(box.minX + box.minY), to: Double(box.maxX + box.maxY)) {
+            let s = CGFloat(start)
+            p.move(to: CGPoint(x: s - box.minY, y: box.minY))
+            p.addLine(to: CGPoint(x: s + half - box.minY, y: box.minY))
+            p.addLine(to: CGPoint(x: s + half - box.maxY, y: box.maxY))
+            p.addLine(to: CGPoint(x: s - box.maxY, y: box.maxY))
+            p.closeSubpath()
+        }
+        return p
+    }
+
     static func line(_ a: DialPoint, _ b: DialPoint) -> Path {
         var p = Path()
         p.move(to: cg(a)); p.addLine(to: cg(b))
@@ -161,12 +176,25 @@ struct DialFaceView: View {
             let color = paint(s.colorHex)
             ZStack {
                 if s.fillOpacity > 0 {
-                    Path.dialSector(rInner: s.rInner, rOuter: s.rOuter, startMin: s.startMin, endMin: s.endMin)
-                        .fill(color.opacity(s.fillOpacity))
+                    let sector = Path.dialSector(rInner: s.rInner, rOuter: s.rOuter, startMin: s.startMin, endMin: s.endMin)
+                    sector.fill(color.opacity(s.fillOpacity))
+                    if s.skipped { stripes(in: sector) }
                 }
                 Path.dialArc(r: s.rimRadius, startMin: s.startMin, endMin: s.endMin)
                     .stroke(color.opacity(s.rimOpacity), style: StrokeStyle(lineWidth: s.rimWidth, lineCap: .butt))
             }
+        }
+    }
+
+    // A skipped event's stripes, under its rim, in the separators' two ways:
+    // the background colour, or for the mono face a cut.
+    @ViewBuilder
+    private func stripes(in sector: Path) -> some View {
+        let bands = Path.dialStripes(in: sector.boundingRect)
+        if mono {
+            bands.fill(Color.black.opacity(DialStripes.opacity)).clipShape(sector).blendMode(.destinationOut)
+        } else {
+            bands.fill(Color(hex: DialSpec.backgroundHex).opacity(DialStripes.opacity)).clipShape(sector)
         }
     }
 

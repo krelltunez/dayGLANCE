@@ -6,13 +6,16 @@ import SwiftUI
 // right. `completed` adds SCHED's completed treatment (SchedTaskCard: a green
 // check, the title struck through, the row at 55%); off, it draws nothing
 // extra, and Up Next's rows render exactly as before (WidgetAgendaRowTests
-// compares them pixel for pixel against the pre-refactor code).
+// compares them pixel for pixel against the pre-refactor code). `skipped` is
+// a calendar event marked as skipped: struck through, dimmed and labelled,
+// the title giving way to the label.
 
 struct WidgetAgendaRow: View {
     let colorHex: String?
     let title: String
     let time: String?
     var completed: Bool = false
+    var skipped: Bool = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -27,15 +30,23 @@ struct WidgetAgendaRow: View {
             Text(title)
                 .font(.caption2)
                 .lineLimit(1)
-                .strikethrough(completed)
+                .strikethrough(completed || skipped)
             Spacer()
+            if skipped {
+                Text(String(localized: "Skipped"))
+                    .font(.caption2.weight(.bold))
+                    .textCase(.uppercase)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
             if let time {
                 Text(time)
                     .font(.caption2)
                     .foregroundColor(.secondary)
             }
         }
-        .opacity(completed ? 0.55 : 1)
+        .opacity(completed || skipped ? 0.55 : 1)
     }
 }
 

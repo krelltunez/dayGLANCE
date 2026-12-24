@@ -321,4 +321,28 @@ final class PaletteTests: XCTestCase {
         let styles = DialBand.styles(day, nowMin: 0, projectedDay: false)
         XCTAssertEqual(DialSpec.separatorMinutes(styles: styles), [480, 540])
     }
+
+    // MARK: a skipped event
+
+    func testASkippedEventIsOneFaintTierWhateverItsTimeAndIsStriped() {
+        for past in [false, true] {
+            for projected in [false, true] {
+                XCTAssertEqual(WidgetDialPalette.tone(DialToneInput(kind: .event, completed: false, past: past,
+                                                                   projectedDay: projected, skipped: true)),
+                               DialTone(fill: 0.5, edge: 0.5))
+            }
+        }
+        var block = DialFaceBlock(id: "e", kind: .event, startMin: 540, endMin: 600)
+        let plain = DialBand.style(block, nowMin: 0, projectedDay: false)
+        XCTAssertFalse(plain.skipped)
+        block.skipped = true
+        let s = DialBand.style(block, nowMin: 0, projectedDay: false)
+        XCTAssertTrue(s.skipped)
+        XCTAssertEqual(s.fillOpacity, plain.fillOpacity / 2, accuracy: 1e-12)
+    }
+
+    func testStripesLineUpAcrossBlocksAndCoverTheSpanAskedFor() {
+        XCTAssertEqual(DialStripes.starts(from: 7, to: 20), [6, 12, 18])
+        XCTAssertEqual(DialStripes.starts(from: -1, to: 6), [-6, 0])
+    }
 }

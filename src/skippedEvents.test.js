@@ -11,6 +11,8 @@ import { focusBlockAt, focusModeAvailableAt } from './utils/focusBlock.js';
 import { buildStreamDeckState, buildTrayCurrentTask } from './utils/streamDeckPayload.js';
 import { buildProjectedDay } from './utils/widgetDayProjection.js';
 import { buildWidgetSnapshot } from './utils/widgetSnapshot.js';
+import { buildMonthDay } from './utils/widgetMonthWindow.js';
+import { evaluateSnapshotPush } from './utils/widgetSnapshotDedupe.js';
 import { gatherTrmnlData } from './trmnl.js';
 import { reminderPointsToday } from './hooks/useReminderEngine.js';
 
@@ -173,6 +175,45 @@ describe('the widget snapshot', () => {
     expect(ids(day(skips()))).toEqual(['party', 'lesson', 'report']);
     // Still in the day's list: the widgets draw the day as it is.
     expect(JSON.stringify(day(skips(lesson, party)).sections)).toContain('"party"');
+  });
+
+  // What the native code draws from: on the row and the dial's block, and on
+  // nothing else, so an un-skipped day is the payload it always was.
+  const marked = (d) => ({
+    rows: d.sections.flatMap((x) => [...(x.tasks || []), ...(x.items || [])]).filter((r) => r.skipped).map((r) => r.id),
+    blocks: d.dial.blocks.filter((b) => b.skipped).map((b) => b.id),
+  });
+  it('marks its row and its block, the night before\'s piece included', () => {
+    const party = event('party', '23:00', 120, { date: YESTERDAY });
+    const tasks = [lesson, party, task('report', '12:00')];
+    const both = { rows: ['party', 'lesson'], blocks: ['party', 'lesson'] };
+    const isSkipped = skips(lesson, party);
+    const today = snapshot(tasks, '00:30', { isEventSkipped: isSkipped });
+    expect(marked(today)).toEqual(both);
+    const day = (skipped) => buildProjectedDay({
+      date: at('12:00'), dateStr: TODAY, dateLabel: '', dayTasks: tasks.filter((x) => x.date === TODAY), prevDayTasks: [party], isEventSkipped: skipped,
+    });
+    expect(marked(day(isSkipped))).toEqual(both);
+    expect(JSON.stringify(day(skips()))).not.toContain('"skipped"');
+    expect(JSON.stringify(snapshot(tasks, '00:30', { isEventSkipped: skips() }))).not.toContain('"skipped"');
+  });
+
+  it('marks its month bar and row, and its bar the morning after', () => {
+    const party = event('party', '23:00', 120, { date: YESTERDAY });
+    const day = (skipped) => buildMonthDay({
+      dateStr: TODAY, dayTasks: [lesson, task('report', '12:00')], prevDayTasks: [party], isEventSkipped: skipped,
+    });
+    const d = day(skips(lesson, party));
+    expect(d.bars.map((b) => [b.s, b.o])).toEqual([[0, 1], [600, 1], [720, undefined]]);
+    expect(d.agenda.map((r) => [r.t, r.o])).toEqual([['lesson', 1], ['report', undefined]]);
+    expect(JSON.stringify(day(skips()))).not.toContain('"o"');
+  });
+
+  it('is pushed when only the mark changed, and redraws the widgets', () => {
+    const tasks = [lesson, task('report', '12:00')];
+    const build = (skipped) => snapshot(tasks, '08:00', { isEventSkipped: skipped });
+    const before = evaluateSnapshotPush(build(skips()), null).fingerprint;
+    expect(evaluateSnapshotPush(build(skips(lesson)), before)).toMatchObject({ push: true, reload: true });
   });
 });
 

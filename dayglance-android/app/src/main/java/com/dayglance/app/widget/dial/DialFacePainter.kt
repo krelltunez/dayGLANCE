@@ -199,10 +199,34 @@ class DialFacePainter(private val fonts: DialFonts) {
                     close()
                 }
                 c.drawPath(sector, fill(color(s.colorHex, s.fillOpacity)))
+                if (s.skipped) drawStripes(c, sector)
             }
             c.drawArc(oval(s.rimRadius), start, sweep, false,
                 stroke(s.rimWidth, Paint.Cap.BUTT).apply { color = color(s.colorHex, s.rimOpacity) })
         }
+    }
+
+    // Cut out of the fill as the separators are, so the widget's own
+    // background shows through; the rim is drawn after and stays whole.
+    private fun drawStripes(c: Canvas, sector: Path) {
+        val cut = fill(Color.argb((DialStripes.OPACITY * 255).toInt(), 0, 0, 0)).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+        }
+        val box = RectF().also { sector.computeBounds(it, true) }
+        val half = (DialStripes.PERIOD / 2).toFloat()
+        val bands = Path()
+        for (sum in DialStripes.starts((box.left + box.top).toDouble(), (box.right + box.bottom).toDouble())) {
+            val s = sum.toFloat()
+            bands.moveTo(s - box.top, box.top)
+            bands.lineTo(s + half - box.top, box.top)
+            bands.lineTo(s + half - box.bottom, box.bottom)
+            bands.lineTo(s - box.bottom, box.bottom)
+            bands.close()
+        }
+        c.save()
+        c.clipPath(sector)
+        c.drawPath(bands, cut)
+        c.restore()
     }
 
     private fun drawSeparators(c: Canvas, styles: List<DialBlockStyle>) {

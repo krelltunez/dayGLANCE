@@ -300,4 +300,12 @@ class MonthAgendaModelTest {
         assertNull(decoded.agenda[1].s)
         assertTrue(decoded.agenda[1].isCompleted)
     }
+
+    @Test fun `a skipped event keeps its time and is flagged`() {
+        val rows = listOf(MonthAgendaRow(t = "Standup", c = "#3b82f6", s = 600.0, d = 30.0, o = 1))
+        val item = MonthAgendaContent.windowLines(rows, more = 0, use24Hour = true, locale = Locale.US)
+            .filterIsInstance<MonthAgendaLine.Item>().single()
+        assertTrue(item.skipped)
+        assertEquals("10:00 – 10:30", item.time)
+    }
 }

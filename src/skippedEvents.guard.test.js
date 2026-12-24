@@ -65,7 +65,6 @@ const NEED_NOT = {
   'utils/runningTask.js': TASKS,
   'utils/taskMutations.js': STORES,
   'utils/widgetGoalsProjects.js': TASKS,
-  'utils/widgetMonthWindow.js': 'the month widgets draw no skip yet',
   'utils/widgetNativeEvents.js': STORES,
   'utils/widgetSnapshotFixture.js': FIXTURE,
 };
@@ -90,7 +89,7 @@ describe('every reader of calendar events decides about a skipped one', () => {
   it('App hands the mark to every reader that counts or announces', () => {
     const app = readFileSync(`${SRC}App.jsx`, 'utf8');
     const call = (name) => { const from = app.indexOf(`${name}({`); return app.slice(from, app.indexOf('\n  })', from)); };
-    for (const name of ['useReminderEngine', 'useDailyBriefings', 'useTrmnlSync', 'useElectronBridge', 'buildProjectedDay', 'buildWidgetSnapshot', 'buildAgendaNowMarker', 'useDayReads']) {
+    for (const name of ['useReminderEngine', 'useDailyBriefings', 'useTrmnlSync', 'useElectronBridge', 'buildProjectedDay', 'buildWidgetSnapshot', 'buildWidgetMonthWindow', 'buildAgendaNowMarker', 'useDayReads']) {
       expect(call(name), name).toMatch(/\bisEventSkipped,/);
     }
   });

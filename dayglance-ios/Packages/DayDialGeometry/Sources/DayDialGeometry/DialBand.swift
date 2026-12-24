@@ -61,11 +61,14 @@ public struct DialFaceBlock: Equatable {
     /// sleep; the face never reads them, so they are not in the cache key.
     public var title: String?
     public var tag: String?
+    /// A calendar event marked as skipped: drawn faded and striped, and
+    /// never the hub's.
+    public var skipped: Bool
 
     public init(id: String, kind: DialBlockKind, startMin: Double, endMin: Double,
                 endsNextDay: Bool = false, startedPrevDay: Bool = false, completed: Bool = false,
                 colorHex: String? = nil, lane: Int = 0, laneCount: Int = 1,
-                endMinTrue: Double? = nil, title: String? = nil, tag: String? = nil) {
+                endMinTrue: Double? = nil, title: String? = nil, tag: String? = nil, skipped: Bool = false) {
         self.id = id
         self.kind = kind
         self.startMin = startMin
@@ -79,6 +82,7 @@ public struct DialFaceBlock: Equatable {
         self.endMinTrue = endMinTrue
         self.title = title
         self.tag = tag
+        self.skipped = skipped
     }
 
     /// Minutes from midnight to the block's real end: past 1440 for a block
@@ -108,6 +112,23 @@ public struct DialBlockStyle: Equatable {
     public var rimOpacity: Double
     public var isPast: Bool
     public var tone: DialTone
+    /// Striped over the fill (`DialStripes`).
+    public var skipped: Bool
+}
+
+/// A skipped event's stripes, the in-app dial's `#dial-skipped` at widget
+/// scale: 45° bands running up to the right, half of each `period` wide, cut
+/// most of the way out of the fill. Placed by x + y, so they line up from one
+/// block to the next.
+public enum DialStripes {
+    /// Along x, in points: three to four bands across a lone block's depth.
+    public static let period = 6.0
+    public static let opacity = 0.75
+
+    /// The x + y at which each band starts, covering sums `from`...`to`.
+    public static func starts(from: Double, to: Double) -> [Double] {
+        Array(stride(from: (from / period).rounded(.down) * period, to: to, by: period))
+    }
 }
 
 public enum DialBand {
@@ -137,7 +158,8 @@ public enum DialBand {
     public static func style(_ block: DialFaceBlock, nowMin: Double, projectedDay: Bool) -> DialBlockStyle {
         let past = isPast(block, nowMin: nowMin)
         let tone = WidgetDialPalette.tone(DialToneInput(kind: block.kind, completed: block.completed, past: past,
-                                                        startedPrevDay: block.startedPrevDay, projectedDay: projectedDay))
+                                                        startedPrevDay: block.startedPrevDay, projectedDay: projectedDay,
+                                                        skipped: block.skipped))
         let t = WidgetDialPalette.t(durationMinutes: block.endMin - block.startMin)
         let band = DialSegments.laneBand(rInner: DialSpec.blockInnerRadius, rOuter: DialSpec.blockOuterRadius,
                                          lane: block.lane, laneCount: block.laneCount)
@@ -155,7 +177,7 @@ public enum DialBand {
         return DialBlockStyle(id: block.id, kind: block.kind, startMin: block.startMin, endMin: block.endMin,
                               rInner: band.rInner, rOuter: band.rOuter, colorHex: colorHex(for: block),
                               fillOpacity: fill, rimRadius: band.rOuter - rimWidth / 2, rimWidth: rimWidth,
-                              rimOpacity: rim, isPast: past, tone: tone)
+                              rimOpacity: rim, isPast: past, tone: tone, skipped: block.skipped)
     }
 
     /// Every block, in input order (the snapshot is start-sorted, and the

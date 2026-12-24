@@ -162,6 +162,7 @@ sealed class MonthAgendaLine {
         val badge: String,
         val time: String,
         val completed: Boolean,
+        val skipped: Boolean = false,
     ) : MonthAgendaLine()
     /** "+N more": rows past the 12 the payload carries. */
     data class More(val count: Int) : MonthAgendaLine()
@@ -237,6 +238,7 @@ object MonthAgendaContent {
         badge = badge,
         time = time,
         completed = row.isCompleted,
+        skipped = row.isSkipped,
     )
 
     private const val DEFAULT_COLOR = "#3b82f6"

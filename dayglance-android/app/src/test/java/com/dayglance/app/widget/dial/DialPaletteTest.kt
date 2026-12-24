@@ -134,4 +134,20 @@ class DialPaletteTest {
             seen[bucket]?.let { assertEquals("bucket $bucket at $minute", it, styles) } ?: seen.put(bucket, styles)
         }
     }
+
+    @Test fun `a skipped event is one faint tier, whatever its time, and is striped`() {
+        for (past in listOf(false, true)) for (projected in listOf(false, true)) for (completed in listOf(false, true)) {
+            assertEquals(DialTone(0.5, 0.5), DialPalette.tone(DialBlockKind.EVENT, completed, past, false, projected, skipped = true))
+        }
+        val block = DialFaceBlock("e", DialBlockKind.EVENT, 540.0, 600.0)
+        assertFalse(DialBand.style(block, 0.0, false).skipped)
+        val s = DialBand.style(block.copy(skipped = true), 0.0, false)
+        assertTrue(s.skipped)
+        assertEquals(DialBand.style(block, 0.0, false).fillOpacity / 2, s.fillOpacity, 1e-12)
+    }
+
+    @Test fun `stripes line up across blocks and cover the span asked for`() {
+        assertEquals(listOf(6.0, 12.0, 18.0), DialStripes.starts(7.0, 20.0))
+        assertEquals(listOf(-6.0, 0.0), DialStripes.starts(-1.0, 6.0))
+    }
 }

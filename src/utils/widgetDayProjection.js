@@ -78,9 +78,10 @@ export function projectionDates(today, days = WIDGET_PROJECTION_DAYS) {
  * Android, the light rows on both). Same rule everywhere: no [[wikilinks]] (a
  * widget cannot open a note) and no #tags in the title — they ride `tags`.
  * Moved verbatim from the snapshot effect so today and the projected days
- * cannot drift.
+ * cannot drift. `skipped` is sent only on a calendar event marked as skipped
+ * (#2554), so every other row is as it was.
  */
-export function serializeWidgetTask(t, projectNameFor) {
+export function serializeWidgetTask(t, projectNameFor, skipped = false) {
   return {
     id: t.id,
     title: stripWikilinksAndTags(t.title),
@@ -89,6 +90,7 @@ export function serializeWidgetTask(t, projectNameFor) {
     duration: t.duration || 0,
     tags: (t.tags || []).slice(0, 3),
     projectName: projectNameFor ? projectNameFor(t) : '',
+    ...(skipped ? { skipped: true } : {}),
   };
 }
 
@@ -210,7 +212,6 @@ export function buildProjectedDay({
   projectNameFor = () => '',
   leavesOut = () => false, isEventSkipped = () => false, repeatingProjects = [], projectsToday = [], dialSeries = null,
 }) {
-  const serialize = (t) => serializeWidgetTask(t, projectNameFor);
   const live = dayTasks.filter(t => t && !t.isExample);
 
   // Same partition todayAgenda makes, minus the clock: on a day that has not
@@ -234,6 +235,7 @@ export function buildProjectedDay({
     return row;
   });
   live.forEach((t) => { if (isEventSkipped(t)) skipped.add(t); });
+  const serialize = (t) => serializeWidgetTask(t, projectNameFor, skipped.has(t));
   const scheduled = [
     ...carried,
     ...live

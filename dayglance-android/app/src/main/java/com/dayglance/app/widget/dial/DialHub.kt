@@ -38,8 +38,8 @@ data class DialHubState(
 )
 
 object DialHub {
-    /** Sleep is context, never schedule: never "current". */
-    fun isNarrated(block: DialFaceBlock): Boolean = block.kind != DialBlockKind.SLEEP
+    /** Sleep is context, never schedule: never "current". Nor is a skipped event. */
+    fun isNarrated(block: DialFaceBlock): Boolean = block.kind != DialBlockKind.SLEEP && !block.skipped
 
     /** The running narrated block; the LATEST-starting one when blocks nest. */
     fun currentBlock(blocks: List<DialFaceBlock>, nowMin: Double): DialFaceBlock? {
@@ -52,11 +52,11 @@ object DialHub {
         return running
     }
 
-    /** The first block of any kind starting at or after [minute]; ties keep list order. */
+    /** The first block of any kind starting at or after [minute]; ties keep list order. A skipped event is open time. */
     fun nextBlock(minute: Double, blocks: List<DialFaceBlock>): DialFaceBlock? {
         var best: DialFaceBlock? = null
         for (b in blocks) {
-            if (b.startMin < minute) continue
+            if (b.startMin < minute || b.skipped) continue
             val cur = best
             if (cur == null || b.startMin < cur.startMin) best = b
         }
