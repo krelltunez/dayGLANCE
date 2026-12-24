@@ -399,29 +399,57 @@ root loads it as the app does.
 - **Merge:** per key the newer `updatedAt` wins, a removal on a tie. A removed
   row is a row (`deleted: true`), so the removal travels.
 - **Retention:** rows whose date is more than 365 days past are dropped by
-  every merge and every write, removed rows included, at one cutoff. The line
-  in the note is the lasting record.
+  every merge and every write, removed rows included, at one cutoff, and
+  nothing older is drawn, occurrences included. The line in the note is the
+  lasting record.
 - **It is not the Recycle Bin entry.** Emptying the bin, by hand or on its
-  schedule, does not take a miss off the timeline.
+  schedule, does not take a miss off the timeline (see
+  [Taking it back](#taking-it-back)).
 
-### Where it is drawn
+### One rule for every surface
 
-Missed rows join **what the calendar shows** (`getCalendarTasksForDate`),
-never **what the day holds** (`getTasksForDate`), the line `useDayReads.js`
-already keeps and a test guards. Scheduling, free time, focus and the
-snapshots read the held day, so they cannot see one.
+The skipped calendar events needed several rounds (#2642, #2643, #2645, #2646,
+#2647) because each surface was found on its own. This starts from their list.
+**A missed task shows wherever the day it was planned on is shown, and looks
+missed; its time is free; nothing announces it.**
 
-| View | A missed task |
+One reader, `missedRows(dateStr)`, answers for one-off rows and skipped
+occurrences alike, scoped to the member, each row with `missed: true`, its
+plan and its reason. It is pure and lives in a package beside the skip rules,
+so the app, the headless root and MCP share one copy.
+
+The rows join **what the calendar shows**, never **what the day holds**
+(`getTasksForDate`), the line `useDayReads.js` already keeps and a test guards.
+Code that schedules, measures or reminds reads the held day, so it cannot see
+one. That is the difference from a skipped event, which is in the held day: a
+surface forgotten here shows nothing, and does not nag. It still has to be
+found, so **a guard test lists every surface below and fails when one does not
+take the missed rows**, or a new reader of a day does not decide.
+
+| Surface | A missed task |
 |---|---|
-| **DAY, MULTI, ONE, WEEK, JOBO's Plan side, the phone's timeline** | In its planned place, hatched and struck through. It takes a lane beside whatever else is there, as a skipped event does. |
+| **DAY, MULTI, ONE, WEEK, JOBO's Plan side, the phone's timeline** | In its planned place, hatched and struck through. It takes a lane beside whatever else is there. The part after midnight and the "+N" list's rows too. |
 | **All-day rows** | An all-day task, and an Inbox task on its deadline day. |
+| **LIST, SCHED** | Its row struck through and labelled, its time counted as free. SCHED reads the held day, so it asks for the missed rows itself. |
 | **MONTH** | Its bar at half strength; the day's sheet lists it struck through. |
-| **LIST, SCHED** | Its row struck through, with its time counted as free. SCHED reads the held day, so it asks for the missed rows itself. |
-| **GLANCE's agenda, the tray, the Day Dial, the widgets, the launcher** | Not drawn. They say what is ahead. They can follow if asked for. |
+| **Day Dial** | A faded, striped wedge. The centre passes over it, and reads "Missed" when it is pointed at. |
+| **GLANCE, sidebar and phone** | Faded, struck through, labelled. The free-time marker runs through it. |
+| **Home-screen widgets, Android and iOS** | As for a skipped event: the dial's wedge, the day and month lists, the month bar. The payload says `missed: true` (a month row or bar its own short key), and the label reads "Missed". |
+| **Launcher** | Drawn as SCHED draws it, from a list of its own in the snapshot. |
+| **Stream Deck** | The Agenda key and the touch strip: faded, struck through, "Missed". |
+| **TRMNL** | The row's title says "Missed: ...", and such rows are the first dropped on a full day. |
+| **Obsidian sidebar** | Faded, struck through, labelled, read from the synced slice. |
+| **Weekly Review, AI briefings, MCP** | [Below](#reviews-and-ai). |
+| **Overdue, reminders, "now" and "next", Up Next, the tray, focus, frames' free time, scheduling, GLANCEahead** | Never there. |
 
+- **An older launcher, Stream Deck or Obsidian plugin must not take a miss for
+  a task to do**, since those are released apart from the app. So a miss is
+  sent in a list of its own, never among the tasks with a flag that an older
+  copy would ignore. Until it is updated, such a copy shows what it shows
+  today: nothing.
 - **It is read-only:** no checkbox, no drag, no resizing. Clicking it opens a
-  small panel with the planned time, the reason, and two actions, **Restore**
-  and **Remove from the timeline**. Its right-click menu offers the same two.
+  small panel with the planned time, the reason, and its actions
+  ([below](#taking-it-back)). Its right-click menu offers the same.
 - **The calendar's tag and project filter applies**, as to any task. An
   occurrence in a repeating project that is kept off the calendar, or summed
   up in one chip, stays off it when missed.
@@ -430,13 +458,50 @@ snapshots read the held day, so they cannot see one.
 - **JOBO's Check** lists missed one-off tasks in its Skipped group, beside the
   occurrences.
 
+### Reviews and AI
+
+- **The Weekly Review** counts a miss as planned and not done, in the
+  completion rate, the planned time and the frames' use. It gets a **Missed**
+  group of its own, apart from the incomplete tasks: each with its day, planned
+  time and reason. A task that is missed week after week is the thing a review
+  is for.
+- **This also mends a gap that is there today.** The review counts a series'
+  occurrences from the engine, which hides the skipped ones, so skipping an
+  occurrence raises the week's completion rate. The daily figures already add
+  them back (`skipTotals`); the review never did.
+- **The AI weekly summary** is given the missed tasks with their reasons, apart
+  from the incomplete count, and is asked to name a pattern if there is one,
+  without scolding.
+- **The evening reflection** is given today's misses the same way, and they
+  count in its completion rate. **The morning summary** is not: it is about the
+  day ahead.
+- **Reasons then reach the AI provider the user chose.** They are the user's
+  own words, and more personal than a title. Only these two texts get them, and
+  the README says so where it describes them.
+- **MCP** gives each day read a `missed` list beside `blocks`, not among them,
+  since a block holds time: `{ task_id, title, all_day, start_time,
+  duration_minutes, reason, missed_at, recurring }`. `dayglance_get_jobo_day`'s
+  `skipped` and `summary` take in one-off tasks. The time summary does not
+  change: it sums recorded time only. No tool writes a miss, as
+  [now](#mcp). A client no longer has to read reasons out of the note's text.
+
 ### Taking it back
 
 - **Undo** removes the row with the rest of the step.
-- **Restore**, on the timeline or in the Recycle Bin, brings the task back and
-  removes the row. Once the bin has been emptied there is no task to restore,
-  and the timeline offers only Remove. An occurrence is restored by Skip's own
-  inverse, as in the Check.
+- **Restore**, on the timeline or in the Recycle Bin, brings the task back as it
+  was, and removes the row. The bin's entry says "Missed". An occurrence is
+  restored by Skip's own inverse, as in the Check, and at any time, since
+  nothing about it is in the bin.
+- **Once the bin has let go of a one-off task, it cannot be restored**, whether
+  the bin was emptied by hand or on its schedule (30 days on a new install,
+  never by default on an older one). Its notes, subtasks and links are deleted
+  for good, as emptying promises, and the record does not keep a copy of them
+  on the quiet.
+- **The miss stays on the timeline, and offers Add again in place of Restore.**
+  That opens the task form filled in from the record: title with its tags,
+  colour, project, assignees and duration, with today's date. It makes a new
+  task; the old one stays missed on its day, since it was. Nothing is made
+  until the form is saved.
 - **Remove from the timeline** removes the row alone. The note's line and the
   bin entry stay. For an occurrence it is not offered: its record is the skip.
 - **A row is never drawn or counted beside its live task.** The task can come
@@ -449,8 +514,9 @@ snapshots read the held day, so they cannot see one.
 ### The figures
 
 A missed one-off task counts as **planned and not done**, as a skipped
-occurrence does, in the daily summary, MONTH's statistics and JOBO. Today it
-leaves the figures and the day's rate rises (see [Statistics](#statistics)).
+occurrence does, in the daily summary, MONTH's statistics, the Weekly Review
+and JOBO. Today it leaves the figures and the day's rate rises (see
+[Statistics](#statistics)).
 The rows are added where the skips already are (`skipTotals`,
 `skippedOccurrences`), so no figure is counted a second way. All-time figures
 lose a miss when its row ages out.
@@ -462,31 +528,55 @@ lose a miss when its row ages out.
 - Tasks logged as missed before this ships have no row, and are not added
   after the fact: the bin entry does not say why a task is in the bin.
   Occurrences skipped since the Check's Skip shipped do appear, since their
-  record is already there.
+  record is already there, back to the retention window.
 - Custom statuses stay out of scope.
 
-### To decide
+### Decided
 
-8. **In the bin as well?** A missed task would be both on the
-   timeline and in the Recycle Bin. Proposed: leave it in both, with the bin's
-   row saying "Missed", since the bin is where Restore gets the task from.
-9. **All skipped occurrences, or only those logged as missed?** JOBO's Skip and
-   Log as missed write the same record. Proposed: draw both, since the user
-   sees one kind of thing: planned, and it did not happen.
-10. **How long.** Proposed: 365 days, so a year can be looked back over. The
-    slice syncs whole, so it should not grow without end.
+2026-12-24, by the maintainer:
+
+8. **In the bin as well.** A missed one-off task is both on the timeline and in
+   the Recycle Bin, labelled "Missed" there, since the bin is where Restore
+   gets the task from.
+9. **All skipped occurrences**, from JOBO's Skip and from Log as missed alike:
+   they write the same record, and the user sees one kind of thing: planned,
+   and it did not happen. Occurrences skipped before this ships appear too.
+   This changes what [the skip's own note](jobo-skip-occurrence.md) says, that
+   a skip takes the occurrence off the timeline; step 2 updates it.
+10. **365 days.** The slice syncs whole, so it should not grow without end.
+11. **Every surface, the Weekly Review, the AI briefings and MCP included**, as
+    above.
+
+Proposed since, and open:
+
+12. **After the bin is emptied: Add again, not Restore.** The other way is to
+    keep the whole task in the record for the year, so Restore always works.
+    Then emptying the bin would not delete what it says it deletes, and the
+    record would have to outrank the deletion on every device.
 
 ### Building it
 
-1. The slice: module, merge in both tiers, hook, headless reader, with a
-   scenario that walks save, push, pull and apply on a second device, and one
-   with a peer that does not know the slice.
-2. The action, Undo, Restore and the live-task rule. Mutation-check the rule.
-3. The timelines, WEEK, MONTH, LIST and SCHED, the panel, and a layout test
-   beside `skippedEvent.layout.js`.
-4. The figures and the Check.
-5. The README, the JOBO guide and the action's hint, which now says only that
-   the task moves to the Recycle Bin, in every language.
+Each step is a PR of its own, and leaves the app right without the next.
+
+1. **The record.** The slice, its merge in both tiers, the hook, the headless
+   reader, `missedRows`, the action, Undo, Restore, Add again and the live-task
+   rule. A scenario walks save, push, pull and apply on a second device, and
+   one has a peer that does not know the slice. Mutation-check the live-task
+   rule.
+2. **The app's views:** every surface in the table that is drawn by the app, the
+   panel, the bin's label, the guard test, and a layout test beside
+   `skippedEvent.layout.js`.
+3. **Figures, reviews and AI:** daily, MONTH, JOBO and Weekly Review figures,
+   the Check, the briefings, and MCP with its reference.
+4. **The widgets**, on Android and iOS.
+5. **The clients released on their own:** the launcher's snapshot (its drawing
+   is in the launcher's repository), the Stream Deck, TRMNL and the Obsidian
+   sidebar, on top of #2647.
+6. **The words:** the README, the JOBO guide and the action's hint, which now
+   says only that the task moves to the Recycle Bin, in every language.
+
+Steps 1 and 2 ship together at least: a record no view draws would only move
+the figures. #2261 closes with step 2.
 
 ## MCP
 
