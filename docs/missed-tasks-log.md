@@ -11,6 +11,9 @@ vault](#a-task-that-is-a-line-in-the-vault), the wait for [the first
 sync](#when-the-notes-are-not-ready), and the refusal of [a note missing
 from this copy of the vault](#where-the-line-is-written).
 
+A follow-up is proposed and not built: a missed task
+[stays on the timeline](#staying-on-the-timeline), drawn as missed.
+
 ## The problem
 
 A planned task that did not happen, and will not be redone, has no good way
@@ -331,6 +334,160 @@ they add one line to the vault's own note and never send the app's copy.
   work kept, that a skip is "never removed in a way that improves a rate".
   Decision 2 asks whether that is acceptable.
 
+## Staying on the timeline
+
+Proposed 2026-12-24, not built. Youli tried the action in 5.22 and asked why
+the task had vanished from the timeline: "I'd like it to stay on the timeline,
+so I can see at a glance: oh, I missed something" (#2261). The line in the
+note says what was missed to someone who opens the note. The day itself still
+looks as if nothing had been planned.
+
+So a missed task **stays where it was planned, drawn as missed**, as a skipped
+calendar event is (#2554): hatched, struck through, its time free. It still
+leaves Overdue, and the note's line is written as now.
+
+### The record, not the task
+
+The task still goes to the Recycle Bin, and an occurrence is still skipped.
+What stays on the timeline is a **record of the miss**, drawn in the task's
+place.
+
+The other way is to keep the task itself, marked with a field (decision 2's
+option (b)). It is not proposed, for three reasons:
+
+- **Every reader of tasks would have to know the mark**, or it treats the
+  task as still to do: Overdue, reminders, "now" and "next", focus, frames'
+  free time, scheduling, the briefings, the widgets, the launcher, MCP. The
+  skipped events took that road with calendar events, and several readers had
+  to be found afterwards. A record is seen only by the code that draws or
+  counts it, so what is forgotten shows nothing, rather than nagging.
+- **An older build on another device** would show a marked task as overdue
+  again. It ignores a record it does not know.
+- **A task that is a line in the vault cannot stay.** Its line is cancelled,
+  and a cancelled line is not a task, so the next read of the note would take
+  the task away. Everything settled [above](#a-task-that-is-a-line-in-the-vault)
+  stays as it is with a record.
+
+### What is stored
+
+- **An occurrence** needs almost nothing new: `skip: { at, plan }` on the
+  series' exception is already the record, with the plan frozen. It gains
+  `skip.reason`, when one was given.
+- **A one-off task** gets a row in a synced slice of its own, `missedTasks`:
+
+```js
+{
+  [`${taskId}|${date}`]: {
+    taskId, date,
+    title, color, projectId, assignedUserSyncIds,
+    plan: { startTime: '07:00', duration: 30, isAllDay: false },
+    reason: 'overslept',
+    at: '2026-12-24T09:12:00.000Z',         // when it was logged
+    updatedAt: '2026-12-24T09:12:00.000Z',
+    deleted: true,                          // only on a removed row
+  },
+}
+```
+
+The slice follows `skippedEvents` and `wishes`: one module in
+`packages/dayglance-vault` holds the shape, the merge and the retention for
+both sync tiers; one hook, `useMissedTasks`, is the only writer; the headless
+root loads it as the app does.
+
+- **The key is the task and the day**, so two devices that log the same miss
+  make one row.
+- **Merge:** per key the newer `updatedAt` wins, a removal on a tie. A removed
+  row is a row (`deleted: true`), so the removal travels.
+- **Retention:** rows whose date is more than 365 days past are dropped by
+  every merge and every write, removed rows included, at one cutoff. The line
+  in the note is the lasting record.
+- **It is not the Recycle Bin entry.** Emptying the bin, by hand or on its
+  schedule, does not take a miss off the timeline.
+
+### Where it is drawn
+
+Missed rows join **what the calendar shows** (`getCalendarTasksForDate`),
+never **what the day holds** (`getTasksForDate`), the line `useDayReads.js`
+already keeps and a test guards. Scheduling, free time, focus and the
+snapshots read the held day, so they cannot see one.
+
+| View | A missed task |
+|---|---|
+| **DAY, MULTI, ONE, WEEK, JOBO's Plan side, the phone's timeline** | In its planned place, hatched and struck through. It takes a lane beside whatever else is there, as a skipped event does. |
+| **All-day rows** | An all-day task, and an Inbox task on its deadline day. |
+| **MONTH** | Its bar at half strength; the day's sheet lists it struck through. |
+| **LIST, SCHED** | Its row struck through, with its time counted as free. SCHED reads the held day, so it asks for the missed rows itself. |
+| **GLANCE's agenda, the tray, the Day Dial, the widgets, the launcher** | Not drawn. They say what is ahead. They can follow if asked for. |
+
+- **It is read-only:** no checkbox, no drag, no resizing. Clicking it opens a
+  small panel with the planned time, the reason, and two actions, **Restore**
+  and **Remove from the timeline**. Its right-click menu offers the same two.
+- **The calendar's tag and project filter applies**, as to any task. An
+  occurrence in a repeating project that is kept off the calendar, or summed
+  up in one chip, stays off it when missed.
+- **An occurrence that was completed, or worked on, after the skip** stays off
+  the timeline, as now (`skipState`): it is no longer a miss.
+- **JOBO's Check** lists missed one-off tasks in its Skipped group, beside the
+  occurrences.
+
+### Taking it back
+
+- **Undo** removes the row with the rest of the step.
+- **Restore**, on the timeline or in the Recycle Bin, brings the task back and
+  removes the row. Once the bin has been emptied there is no task to restore,
+  and the timeline offers only Remove. An occurrence is restored by Skip's own
+  inverse, as in the Check.
+- **Remove from the timeline** removes the row alone. The note's line and the
+  bin entry stay. For an occurrence it is not offered: its record is the skip.
+- **A row is never drawn or counted beside its live task.** The task can come
+  back by a way that knows nothing of the row: an older build's Restore, or
+  the line opened again in Obsidian. While a task with that id is in either
+  list the row is left out, and once that task's `lastModified` is newer than
+  the row, the row is removed, so deleting the task later does not bring the
+  miss back.
+
+### The figures
+
+A missed one-off task counts as **planned and not done**, as a skipped
+occurrence does, in the daily summary, MONTH's statistics and JOBO. Today it
+leaves the figures and the day's rate rises (see [Statistics](#statistics)).
+The rows are added where the skips already are (`skipTotals`,
+`skippedOccurrences`), so no figure is counted a second way. All-time figures
+lose a miss when its row ages out.
+
+### What does not change
+
+- The note's line, its order (the line first, the task after), the hold, the
+  vault's cancelled line and the plugin version it needs.
+- Tasks logged as missed before this ships have no row, and are not added
+  after the fact: the bin entry does not say why a task is in the bin.
+  Occurrences skipped since the Check's Skip shipped do appear, since their
+  record is already there.
+- Custom statuses stay out of scope.
+
+### To decide
+
+8. **In the bin as well?** A missed task would be both on the
+   timeline and in the Recycle Bin. Proposed: leave it in both, with the bin's
+   row saying "Missed", since the bin is where Restore gets the task from.
+9. **All skipped occurrences, or only those logged as missed?** JOBO's Skip and
+   Log as missed write the same record. Proposed: draw both, since the user
+   sees one kind of thing: planned, and it did not happen.
+10. **How long.** Proposed: 365 days, so a year can be looked back over. The
+    slice syncs whole, so it should not grow without end.
+
+### Building it
+
+1. The slice: module, merge in both tiers, hook, headless reader, with a
+   scenario that walks save, push, pull and apply on a second device, and one
+   with a peer that does not know the slice.
+2. The action, Undo, Restore and the live-task rule. Mutation-check the rule.
+3. The timelines, WEEK, MONTH, LIST and SCHED, the panel, and a layout test
+   beside `skippedEvent.layout.js`.
+4. The figures and the Check.
+5. The README, the JOBO guide and the action's hint, which now says only that
+   the task moves to the Recycle Bin, in every language.
+
 ## MCP
 
 Every day read already carries the day's note (`daily_note` in
@@ -365,7 +522,9 @@ Settled as proposed, except where a ruling is noted.
    like a skip's, so it still counts as planned and not done. That is a new
    task field through all four subsystems in CLAUDE.md. Proposed: (a), with
    the note line as the record; (b) can follow if the figures matter, though
-   tasks logged before it would not be counted.
+   tasks logged before it would not be counted. **Reopened 2026-12-24:** see
+   [Staying on the timeline](#staying-on-the-timeline), which reaches (b)'s
+   figures without a task field.
 3. **The heading.** Written in the language the app is in at first use and
    then kept, so a later language change does not start a second section.
    Changeable in Settings, since the missed log works without Obsidian (the
