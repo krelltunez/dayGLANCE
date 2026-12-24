@@ -13,7 +13,7 @@ import { buildProjectedDay } from './utils/widgetDayProjection.js';
 import { buildWidgetSnapshot } from './utils/widgetSnapshot.js';
 import { buildMonthDay } from './utils/widgetMonthWindow.js';
 import { evaluateSnapshotPush } from './utils/widgetSnapshotDedupe.js';
-import { gatherTrmnlData } from './trmnl.js';
+import { fitTrmnlPayload, gatherTrmnlData, payloadBytes } from './trmnl.js';
 import { reminderPointsToday } from './hooks/useReminderEngine.js';
 
 // A calendar event marked as skipped (#2554) is one the user will not attend.
@@ -88,6 +88,27 @@ describe('what runs now and what is next', () => {
     const { payload } = buildStreamDeckState(input);
     expect(payload.currentTask).toBeNull();
     expect(payload.nextTask.id).toBe('report');
+  });
+
+  it('the Stream Deck lists it, marked, and counts it in neither day', () => {
+    const tomorrow = event('lesson', '10:00', 60, { id: 'lesson-2', date: '2026-11-08' });
+    const tasks = [lesson, event('call', '08:00'), task('report', '12:00'), tomorrow];
+    const build = (skipped) => buildStreamDeckState({
+      currentTime: at('11:30'), todayAgenda: agenda(tasks, '11:30'), todayHGSessions: [], tasks, unscheduledTasks: [], expandedRecurringTasks: [], isEventSkipped: skipped,
+    }).payload;
+    const p = build(skips(lesson, tomorrow));
+    expect(p.scheduledTasks.map((x) => [x.id, x.skipped])).toEqual([['call', false], ['lesson', true], ['report', false]]);
+    // Past, it would otherwise count as done.
+    expect(p.today).toMatchObject({ total: 2, completed: 1 });
+    expect(p.tomorrow).toMatchObject({ total: 0, tasks: [{ id: 'lesson-2', skipped: true }] });
+    expect(build(skips()).today).toMatchObject({ total: 3, completed: 2 });
+  });
+
+  it('TRMNL lists it, labelled, and spends its row before a due one', () => {
+    const data = gatherTrmnlData({ tasks: [lesson, task('report', '12:00')], selectedDate: TODAY, use24HourClock: true, t, language: 'en', isEventSkipped });
+    expect(data.schedule.map((r) => [r.title, r.skipped])).toEqual([['Skipped: lesson', true], ['report', undefined]]);
+    const tight = fitTrmnlPayload(data, payloadBytes(data) - 1);
+    expect(tight.schedule.map((r) => r.title)).toEqual(['report']);
   });
 
   it('TRMNL\'s next task is not it', () => {

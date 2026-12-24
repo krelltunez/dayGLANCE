@@ -14,6 +14,7 @@ import { calculateGoalProgress } from './goalProgress.js';
 import { calculateProjectProgress } from './projectProgress.js';
 import { PROTOCOL_VERSION, MSG_DAY_STATE } from '../../electron/protocol';
 import { agendaNowAndNext, blockAsTodayRow } from './todayAgenda.js';
+import { attendedRows } from './attendedRows.js';
 
 export const timeToMinutes = (time) => {
   if (!time) return 0;
@@ -117,6 +118,9 @@ export function buildStreamDeckState({
     isHGSession: !!t.isHGSession,
     imported: !!t.imported,
     isTaskCalendar: !!t.isTaskCalendar,
+    // A calendar event marked as skipped (#2554): listed, drawn as skipped,
+    // and in neither day's count below.
+    skipped: !!isEventSkipped?.(t),
   } : null;
 
   // A read-only calendar event whose time window has passed is effectively done.
@@ -224,6 +228,8 @@ export function buildStreamDeckState({
   // (imported events can't be "completed" by the user and shouldn't inflate the badge)
   const badgeCount = todayTasks.filter(t => !t.completed && !(t.imported && !t.isTaskCalendar)).length;
 
+  const countedToday = attendedRows(todayTasks, isEventSkipped);
+
   const payload = {
     v: PROTOCOL_VERSION,
     type: MSG_DAY_STATE,
@@ -236,12 +242,12 @@ export function buildStreamDeckState({
         .map(mapTask),
     ],
     today: {
-      total: todayTasks.length + allDayTasks.length,
-      completed: todayTasks.filter(t => t.completed || isPastCalendarEvent(t)).length + allDayTasks.filter(t => t.completed).length,
+      total: countedToday.length + allDayTasks.length,
+      completed: countedToday.filter(t => t.completed || isPastCalendarEvent(t)).length + allDayTasks.filter(t => t.completed).length,
       date: todayStr,
     },
     tomorrow: {
-      total: tomorrowAllDay.length + tomorrowTimed.length,
+      total: tomorrowAllDay.length + attendedRows(tomorrowTimed, isEventSkipped).length,
       tasks: [...tomorrowAllDay.map(mapTask), ...tomorrowTimed.map(mapTask)],
     },
     focus: {

@@ -49,7 +49,8 @@ const timeKey = (t) => (t.isAllDay || !t.startTime ? '' : t.startTime);
  * Inbox (unscheduled) tasks are deliberately absent — the ruling for the
  * sidebar's v1 scope. Imported calendar events ride along by default
  * (they are `tasks` with `imported: true`); pass includeImported:false to
- * drop them.
+ * drop them. A row the caller marked `skipped` (a calendar event the user
+ * will not attend, #2554) keeps the mark.
  */
 export function buildAgenda(data, { from, to, includeImported = true } = {}) {
   const byDate = {};
@@ -63,6 +64,7 @@ export function buildAgenda(data, { from, to, includeImported = true } = {}) {
       color: t.color || null, isAllDay: !!t.isAllDay, completed: !!t.completed,
       recurring: false, imported: !!t.imported, isTaskCalendar: !!t.isTaskCalendar, date: t.date,
       projectId: t.projectId ?? null,
+      ...(t.skipped ? { skipped: true } : {}),
     });
   }
   for (const r of data?.recurringTasks || []) {
@@ -76,6 +78,7 @@ export function buildAgenda(data, { from, to, includeImported = true } = {}) {
         color: e.color || null, isAllDay: !!e.isAllDay, completed: !!e.completed,
         recurring: false, imported: true, projected: true, date: e.date, projectId: null,
         ...(e.calendarName ? { calendarName: e.calendarName } : {}),
+        ...(e.skipped ? { skipped: true } : {}),
       });
     }
   }

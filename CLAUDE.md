@@ -535,8 +535,7 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
 - **The Day Dial and MONTH draw it in their own terms**: a faded, striped
   wedge (`skipped` on the model's block), which the centre passes over and
   reads as "Skipped" when pointed at; a month bar at half strength, too thin
-  to hatch. The Stream Deck's and TRMNL's lists do not mark it yet: they draw
-  it as any event.
+  to hatch.
 - **The home-screen widgets draw it from the payload**, never deciding for
   themselves: `skipped: true` on a row and on a `dial.blocks[]` entry, `o: 1`
   on a month bar and agenda row, each left out when false, so an older push
@@ -544,6 +543,13 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
   passes over the block (`DialHub.kt`, `DialHub.swift`: change both); a list
   row is dimmed, struck through and labelled, since a row cannot hatch. A
   dial's cached face is keyed on `DialFaceInput.seed`, which the skip is in.
+- **The Stream Deck, TRMNL and Obsidian list it, marked, and count it in
+  nothing.** The Stream Deck gets `skipped` on each listed task, and its
+  "x/y done" and tomorrow's count leave it out. TRMNL's layout is a recipe on
+  TRMNL's side, so the row's title itself says "Skipped: …" (with
+  `skipped: true` for a recipe that styles it). The Obsidian plugin reads the
+  synced marks from its mirror (`dayglance-obsidian-plugin/src/skippedEvents.ts`),
+  not from the calendar projections, so a skip shows whichever device made it.
 - **GLANCE fades it**, in the desktop sidebar and on the phone: half opacity,
   struck through, labelled, with no "in progress" or "in 20 min". Its "free
   time" marker (`buildAgendaNowMarker`) runs through it.

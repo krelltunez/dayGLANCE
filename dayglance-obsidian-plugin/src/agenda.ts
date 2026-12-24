@@ -59,6 +59,7 @@ import { asText } from './text';
 import { buildTaskCreatePayload, type TaskCreateInput } from './addTask';
 import { deviceLocalStore } from './localState';
 import { AppCapabilities, APP_CAPABILITIES_KEY, pairingKeyOf, type AppSupport, type CapabilityCache } from './appCapabilities';
+import { markSkippedInProjection, markSkippedRows } from './skippedEvents';
 import { SentCreates, SENT_CREATES_KEY, type SentCreate, type SentCreatesState } from './sentCreates';
 
 // The dayGLANCE sync engine's app id on the vault (its data plane).
@@ -70,12 +71,13 @@ const CRYPTO_DB_NAME = 'dayglance-bridge';
 // absent — the v1 scope ruling. entityIds are `${kind}:${id}` (dbAdapter's
 // scheme), so the kind is readable before decryption. Routines are the
 // day's placed chips (todayRoutines) plus two singletons: the day they were
-// placed for and the day's completions.
+// placed for and the day's completions. The skipped calendar events are a
+// singleton too (skippedEvents.ts).
 // Projects and goals ride the mirror too (companion §4.3): the link picker
 // lists them, and the maintained frontmatter block is rendered from them.
 const AGENDA_KINDS = new Set(['tasks', 'recurringTasks', 'todayRoutines', 'users', 'projects', 'goals']);
 const SINGLETON_KIND = 'singleton';
-const AGENDA_SINGLETONS = new Set(['routinesDate', 'routineCompletions']);
+const AGENDA_SINGLETONS = new Set(['routinesDate', 'routineCompletions', 'skippedEvents']);
 // Optimistic completion marks time out: dayGLANCE applies an action within
 // one poll (5 min) once it runs, and a mark older than this with no mirror
 // change behind it means nothing is consuming — show the box unchecked
@@ -405,12 +407,14 @@ export class AgendaStore {
 
   /** The agenda for an inclusive YYYY-MM-DD window, from the mirror plus the calendar projections. */
   agenda(from: string, to: string): Record<string, AgendaItem[]> {
-    const calendar = mergeCalendarProjections([...this.projections.values()].filter((p) => this.viewerProjection(p)), { from, to });
+    const skips = this.singletons.get('skippedEvents');
+    const projections = [...this.projections.values()].filter((p) => this.viewerProjection(p)).map((p) => markSkippedInProjection(p, skips));
+    const calendar = mergeCalendarProjections(projections, { from, to });
     this.status.calendarAsOf = calendar.freshestAt;
     this.status.calendarDayAsOf = calendar.dayAsOf;
     return buildAgenda(
       {
-        tasks: [...this.tasks.values()].filter((t) => this.visibleTask(t)),
+        tasks: markSkippedRows([...this.tasks.values()].filter((t) => this.visibleTask(t)), skips, this.host.getViewer()),
         recurringTasks: [...this.recurring.values()].filter((t) => this.visibleTask(t)),
         calendarEvents: calendar.events,
       },
