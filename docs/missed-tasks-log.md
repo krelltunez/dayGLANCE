@@ -546,13 +546,10 @@ lose a miss when its row ages out.
 10. **365 days.** The slice syncs whole, so it should not grow without end.
 11. **Every surface, the Weekly Review, the AI briefings and MCP included**, as
     above.
-
-Proposed since, and open:
-
-12. **After the bin is emptied: Add again, not Restore.** The other way is to
+12. **After the bin is emptied: Add again, not Restore.** The other way was to
     keep the whole task in the record for the year, so Restore always works.
-    Then emptying the bin would not delete what it says it deletes, and the
-    record would have to outrank the deletion on every device.
+    Then emptying the bin would not have deleted what it says it deletes, and the
+    record would have had to outrank the deletion on every device.
 
 ### Building it
 
