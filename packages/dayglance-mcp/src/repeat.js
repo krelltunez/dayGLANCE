@@ -7,6 +7,8 @@
 // `repeat` must be accepted back as written, and the start is the series' own
 // fact (reported beside it as start_date).
 
+import { recurrenceInterval } from '@glance-apps/agenda-core';
+
 const WEEKDAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 const startOf = (recurrence) => (typeof recurrence?.startDate === 'string' ? recurrence.startDate : null);
@@ -31,6 +33,11 @@ export function recurrenceToWire(recurrence) {
       if (md) wire.day_of_month = md;
     }
   }
+
+  // Every N periods, written only when it is more than 1. Biweekly is its own
+  // frequency and carries none.
+  const interval = recurrence.type === 'biweekly' ? 1 : recurrenceInterval(recurrence);
+  if (interval > 1) wire.interval = interval;
 
   if (recurrence.endDate) wire.until = recurrence.endDate;
   if (recurrence.maxOccurrences) wire.count = recurrence.maxOccurrences;

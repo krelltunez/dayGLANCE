@@ -58,6 +58,8 @@ describe('the series the model is shown', () => {
     [{ type: 'biweekly', daysOfWeek: [5], startDate: '2026-01-02' }, 'every 2 weeks on Fri'],
     [{ type: 'yearly', startDate: '2026-03-03' }, 'yearly on Mar 3'],
     [{ type: 'daily', startDate: '2026-01-01', endDate: '2027-01-01' }, 'daily, until 2027-01-01'],
+    [{ type: 'monthly', interval: 3, monthDay: 15, startDate: '2026-01-15' }, 'every 3 months (monthly on day 15)'],
+    [{ type: 'daily', interval: 10, startDate: '2026-01-01' }, 'every 10 days (daily)'],
   ])('describes %j as "%s"', (rec, words) => {
     expect(describeRepeatForAI(rec)).toBe(words);
   });

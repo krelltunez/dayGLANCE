@@ -63,6 +63,15 @@ describe('repeatingProjectSeries', () => {
 });
 
 describe('followsCadence', () => {
+  // A cadence carries no spacing, so a spaced series is the user's own.
+  // MUTATION: leave the spacing out of patternKey and a cadence change
+  // rewrites a quarterly series as a monthly one.
+  it('a series every N periods is never on the cadence', () => {
+    const monthly = { type: 'monthly', monthDay: 5, startDate: '2026-12-05' };
+    expect(followsCadence({ type: 'monthly', monthDay: 5, startDate: '2026-12-05' }, monthly)).toBe(true);
+    expect(followsCadence({ type: 'monthly', interval: 3, monthDay: 5, startDate: '2026-12-05' }, monthly)).toBe(false);
+  });
+
   it('matches the same days, and for every 2 weeks the same phase', () => {
     expect(followsCadence({ type: 'weekly', daysOfWeek: [5], startDate: '2026-12-18' }, weeklyFri)).toBe(true);
     expect(followsCadence({ type: 'weekly', daysOfWeek: [1], startDate: '2026-12-14' }, weeklyFri)).toBe(false);

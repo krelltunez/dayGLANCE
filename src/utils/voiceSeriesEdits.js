@@ -22,7 +22,7 @@
  * deleteRecurring (the delete dialog's three choices). Everything here is
  * pure; the hook records a deleted series' tombstone.
  */
-import { getOccurrencesInRange } from './recurrenceEngine.js';
+import { getOccurrencesInRange, recurrenceInterval, recurrenceUnit } from './recurrenceEngine.js';
 import { applyUpdateRecurringTask, applySetCompletion } from './taskMutations.js';
 import { deleteRecurring } from './recurringDelete.js';
 import { voiceRecurrenceOf } from './voiceParseResult.js';
@@ -106,6 +106,9 @@ export function describeRepeatForAI(rec) {
     case 'yearly': text = start ? `yearly on ${MONTH_NAMES[start.getMonth()]} ${start.getDate()}` : 'yearly'; break;
     default: text = 'repeating';
   }
+  // A spacing (every 3 months): said first, with the pattern's day after it.
+  const every = rec.type === 'biweekly' ? 1 : recurrenceInterval(rec);
+  if (every > 1 && recurrenceUnit(rec)) text = `every ${every} ${recurrenceUnit(rec)}s (${text})`;
   if (rec.endDate) text += `, until ${rec.endDate}`;
   return text;
 }

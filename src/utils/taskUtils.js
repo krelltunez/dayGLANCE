@@ -4,6 +4,7 @@ import {
   formatLocalizedDate,
   localizedWeekdays,
 } from './localeFormatting.js';
+import { recurrenceInterval } from '@glance-apps/agenda-core';
 
 // Format a Date object as a YYYY-MM-DD string in local time.
 // Defined here (not inline in App.jsx) so that useState initialisers that
@@ -217,8 +218,44 @@ export const getRecurrenceLabel = (rec, translate, language = 'en') => {
     .format(selectedDayIndexes.map(day => shortDayNames[day]));
   const fallbackDays = selectedDayIndexes.map(day => englishShortDays[day]).join(', ');
 
+  // Every N periods (rec.interval): "Every 3 months on the 24th". Biweekly
+  // keeps its own wording below, and a spacing of 1 the plain one.
+  const every = rec.type === 'biweekly' ? 1 : recurrenceInterval(rec);
+
   let label = translateOrDefault(translate, 'recurrence.custom', {}, 'Custom');
-  if (rec.type === 'daily') {
+  if (every > 1 && rec.type === 'daily') {
+    label = translateOrDefault(translate, 'recurrence.everyNDays', { count: every }, `Every ${every} days`);
+  } else if (every > 1 && rec.type === 'weekly') {
+    label = localizedDays
+      ? translateOrDefault(translate, 'recurrence.everyNWeeksOnDays', { count: every, days: localizedDays }, `Every ${every} weeks on ${fallbackDays}`)
+      : translateOrDefault(translate, 'recurrence.everyNWeeks', { count: every }, `Every ${every} weeks`);
+  } else if (every > 1 && rec.type === 'monthly') {
+    const day = rec.monthDay || (rec.startDate ? new Date(`${rec.startDate}T12:00:00`).getDate() : null);
+    if (rec.monthWeekday) {
+      const { week, day: weekday } = rec.monthWeekday;
+      label = translateOrDefault(
+        translate,
+        'recurrence.everyNMonthsOnOrdinalWeekday',
+        { count: every, ordinal: translateOrDefault(translate, 'recurrence.ordinal', { count: week, ordinal: true }, ordinals[week]), day: fullDayNames[weekday] },
+        `Every ${every} months on the ${ordinals[week]} ${englishFullDays[weekday]}`,
+      );
+    } else if (day) {
+      const suffix = day === 1 || day === 21 || day === 31 ? 'st' : day === 2 || day === 22 ? 'nd' : day === 3 || day === 23 ? 'rd' : 'th';
+      const localizedDay = translateOrDefault(translate, 'recurrence.ordinal', { count: day, ordinal: true }, `${day}${suffix}`);
+      label = translateOrDefault(translate, 'recurrence.everyNMonthsOnDate', { count: every, day: localizedDay }, `Every ${every} months on the ${day}${suffix}`);
+    } else {
+      label = translateOrDefault(translate, 'recurrence.everyNMonths', { count: every }, `Every ${every} months`);
+    }
+  } else if (every > 1 && rec.type === 'yearly') {
+    if (rec.startDate) {
+      const startDate = new Date(`${rec.startDate}T12:00:00`);
+      const date = formatLocalizedDate(startDate, { month: 'long', day: 'numeric' }, language);
+      label = translateOrDefault(translate, 'recurrence.everyNYearsOn', { count: every, date },
+        `Every ${every} years on ${englishMonths[startDate.getMonth()]} ${startDate.getDate()}`);
+    } else {
+      label = translateOrDefault(translate, 'recurrence.everyNYears', { count: every }, `Every ${every} years`);
+    }
+  } else if (rec.type === 'daily') {
     label = translateOrDefault(translate, 'recurrence.everyDay', {}, 'Every day');
   } else if (rec.type === 'weekly') {
     label = localizedDays

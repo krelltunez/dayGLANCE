@@ -58,7 +58,7 @@ describe('the editor saving a recurring occurrence with a changed date', () => {
   // MUTATION: put back `return false` for a changed date and this fails.
   it('asks, when the series can move with it', () => {
     const needs = save.slice(save.indexOf('const recurringEditNeedsScope = '));
-    expect(needs).toContain("if (newTask.date && newTask.date !== parsed.dateStr && newTask.recurrence.type !== 'daily') return !!recurringSeriesMoveFor(newTask);");
+    expect(needs).toContain("if (newTask.date && newTask.date !== parsed.dateStr && seriesTakesDate(newTask.recurrence)) return !!recurringSeriesMoveFor(newTask);");
     expect(save).toContain('setRecurringEditConfirm(moved ? { dateStr, move: { toDate: newTask.date, recurrence: moved } } : { dateStr });');
   });
 

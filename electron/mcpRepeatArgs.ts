@@ -16,10 +16,11 @@
 //                                            skipped)
 //   yearly    on the start's month and day
 //
-// plus an optional end: `until` (inclusive local date) and/or `count` (total
-// occurrences). There is no general "every N periods": `interval` is a typed
-// by-design rejection, never silently approximated, so a model reports the
-// design instead of creating a series the user did not ask for.
+// each of them every `interval` periods (every 3 months, every 10 days;
+// 1-99, default 1), plus an optional end: `until` (inclusive local date)
+// and/or `count` (total occurrences). An interval the app cannot hold is a
+// typed rejection, never silently approximated. `biweekly` is every 2 weeks
+// and takes no interval of its own; weekly with interval 2 is stored as it.
 
 import { isValidLocalDate } from '@glance-apps/mcp-host';
 
@@ -28,12 +29,16 @@ export type RepeatFrequency = typeof REPEAT_FREQUENCIES[number];
 
 export const WEEKDAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
-const REPEAT_KEYS = ['frequency', 'days_of_week', 'day_of_month', 'nth_weekday', 'until', 'count'];
+const REPEAT_KEYS = ['frequency', 'interval', 'days_of_week', 'day_of_month', 'nth_weekday', 'until', 'count'];
 export const MAX_REPEAT_COUNT = 1000;
+/** MAX_RECURRENCE_INTERVAL in packages/agenda-core/src/recurrence.js. */
+export const MAX_REPEAT_INTERVAL = 99;
 
 /** The recurrence object as the app stores it, minus startDate (the caller owns that). */
 export interface RecurrencePattern {
   type: RepeatFrequency;
+  /** Every N periods; absent for 1, and never on biweekly. */
+  interval?: number;
   daysOfWeek?: number[];
   monthDay?: number | null;
   monthWeekday?: { week: number; day: number } | null;
@@ -52,7 +57,7 @@ const dayOfMonthOf = (date: string): number => Number(date.slice(8, 10));
 
 const SUPPORTED =
   'dayGLANCE repeats daily, weekly on chosen days, every 2 weeks (biweekly) on chosen days, monthly on a day ' +
-  'of the month or on the nth weekday, or yearly.';
+  'of the month or on the nth weekday, or yearly, each of them every `interval` periods (1-99).';
 
 /**
  * Validate `repeat` and build the stored recurrence pattern.
@@ -68,18 +73,12 @@ export function parseRepeat(repeat: unknown, anchor: string): RepeatResult {
   }
   const r = repeat as Record<string, unknown>;
 
-  if ('interval' in r) {
-    return reject(
-      `repeat has no interval by design: ${SUPPORTED} There is no general "every N" period. Use biweekly for ` +
-      'every 2 weeks; any other spacing has to be set up in dayGLANCE itself or created as separate tasks.',
-    );
-  }
   const unknown = Object.keys(r).filter((k) => !REPEAT_KEYS.includes(k));
   if (unknown.length) {
     return reject(`repeat does not take ${unknown.map((k) => JSON.stringify(k)).join(', ')}. Its fields are ${REPEAT_KEYS.join(', ')}.`);
   }
 
-  const { frequency, days_of_week, day_of_month, nth_weekday, until, count } = r;
+  const { frequency, interval, days_of_week, day_of_month, nth_weekday, until, count } = r;
   if (typeof frequency !== 'string' || !(REPEAT_FREQUENCIES as readonly string[]).includes(frequency)) {
     return reject(`repeat.frequency must be one of ${REPEAT_FREQUENCIES.join(', ')}, got ${JSON.stringify(frequency)}. ${SUPPORTED}`);
   }
@@ -96,7 +95,25 @@ export function parseRepeat(repeat: unknown, anchor: string): RepeatResult {
     return reject('repeat.day_of_month and repeat.nth_weekday contradict each other: a monthly series is on one or the other.');
   }
 
-  const recurrence: RecurrencePattern = { type };
+  if (interval !== undefined) {
+    if (typeof interval !== 'number' || !Number.isInteger(interval) || interval < 1 || interval > MAX_REPEAT_INTERVAL) {
+      return reject(
+        `repeat.interval must be an integer 1-${MAX_REPEAT_INTERVAL}: every that many days, weeks, months or years ` +
+        `(3 with monthly is quarterly), got ${JSON.stringify(interval)}. ${SUPPORTED}`,
+      );
+    }
+    if (type === 'biweekly' && interval !== 1) {
+      return reject(
+        'repeat.interval does not apply to biweekly, which is every 2 weeks by itself. For another spacing in weeks ' +
+        'use {"frequency":"weekly","interval":N}.',
+      );
+    }
+  }
+  const every = typeof interval === 'number' ? interval : 1;
+
+  // Every 2 weeks is stored as biweekly, the type it has always had.
+  const recurrence: RecurrencePattern = { type: type === 'weekly' && every === 2 ? 'biweekly' : type };
+  if (every > 1 && recurrence.type !== 'biweekly') recurrence.interval = every;
 
   if (weeklyLike) {
     if (days_of_week === undefined) {

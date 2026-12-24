@@ -8,6 +8,7 @@ import { carryEnergy } from '../utils/energyAxis.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { renderTitle } from '../utils/textFormatting.jsx';
 import { occurrenceSubtasks } from '../utils/recurringSubtasks.js';
+import RecurrenceIntervalField from './RecurrenceIntervalField.jsx';
 
 const EditRecurrenceModal = () => {
   const { t, i18n } = useTranslation();
@@ -102,6 +103,12 @@ const EditRecurrenceModal = () => {
                     </button>
                   );
                 })}
+                {/* A spacing no preset has: every 3 months, every 10 days. */}
+                <RecurrenceIntervalField
+                  recurrence={currentRecurrence} dateStr={dateStr} className="px-3 pt-2"
+                  onChange={(next) => updateRecurrencePattern(templateId, dateStr, next)}
+                  darkMode={darkMode} borderClass={borderClass} textSecondary={textSecondary}
+                />
               </div>
               <div className={`mt-3 pt-3 border-t ${borderClass}`}>
                 <p className={`text-xs font-medium ${textSecondary} mb-2`}>{t('task.recurrenceEnds')}</p>

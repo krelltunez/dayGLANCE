@@ -50,12 +50,33 @@ describe('parseRepeat — the patterns the app repeats on', () => {
   });
 });
 
-describe('parseRepeat — by-design and shape rejections', () => {
-  it('interval is rejected by design, naming what the app does repeat on', () => {
-    const msg = fail({ frequency: 'monthly', interval: 3 });
-    expect(msg).toMatch(/no interval by design/);
-    expect(msg).toMatch(/biweekly/);
+// Every N periods: quarterly, every two months, every ten days.
+describe('parseRepeat — interval', () => {
+  it('stores every N periods, and nothing for 1', () => {
+    expect(ok({ frequency: 'monthly', interval: 3, day_of_month: 15 }))
+      .toEqual({ type: 'monthly', interval: 3, monthDay: 15, monthWeekday: null });
+    expect(ok({ frequency: 'daily', interval: 10 })).toEqual({ type: 'daily', interval: 10 });
+    expect(ok({ frequency: 'yearly', interval: 2 })).toEqual({ type: 'yearly', interval: 2 });
+    expect(ok({ frequency: 'weekly', interval: 3, days_of_week: ['mon'] })).toEqual({ type: 'weekly', interval: 3, daysOfWeek: [1] });
+    expect(ok({ frequency: 'daily', interval: 1 })).toEqual({ type: 'daily' });
   });
+
+  // MUTATION: store {type: 'weekly', interval: 2} and a build that knows no
+  // interval shows the series every week.
+  it('stores weekly every 2 as biweekly, the type it has always had', () => {
+    expect(ok({ frequency: 'weekly', interval: 2, days_of_week: ['tue'] })).toEqual({ type: 'biweekly', daysOfWeek: [2] });
+    expect(ok({ frequency: 'biweekly', interval: 1 })).toEqual({ type: 'biweekly', daysOfWeek: [2] });
+  });
+
+  it('an interval the app cannot hold is refused, never approximated', () => {
+    for (const interval of [0, -1, 1.5, 100, '3', null]) {
+      expect(fail({ frequency: 'monthly', interval })).toMatch(/repeat\.interval must be an integer 1-99/);
+    }
+    expect(fail({ frequency: 'biweekly', interval: 3 })).toMatch(/does not apply to biweekly/);
+  });
+});
+
+describe('parseRepeat — by-design and shape rejections', () => {
 
   it('a non-object or an unknown field is a validation error', () => {
     expect(fail('weekly')).toMatch(/must be an object/);
@@ -110,6 +131,10 @@ describe('recurrenceToWire round trip', () => {
     [{ frequency: 'monthly', day_of_month: 31, count: 12 }],
     [{ frequency: 'monthly', nth_weekday: { week: 5, day: 'fri' } }],
     [{ frequency: 'yearly' }],
+    [{ frequency: 'monthly', interval: 3, day_of_month: 15 }],
+    [{ frequency: 'weekly', interval: 4, days_of_week: ['mon'] }],
+    [{ frequency: 'daily', interval: 10, count: 6 }],
+    [{ frequency: 'yearly', interval: 2 }],
   ])('round-trips %j through parseRepeat', (repeat) => {
     const anchor = '2026-10-12';
     const parsed = parseRepeat(repeat, anchor);

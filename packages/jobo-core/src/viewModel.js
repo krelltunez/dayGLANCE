@@ -11,6 +11,7 @@ import { resolveOccurrence } from './occurrence.js';
 import { validCivilDate } from './viewDates.js';
 
 import { completionMarker } from './completionMarker.js';
+import { occurrenceRecurrenceType } from '@glance-apps/agenda-core';
 import { occurrenceSubtasks } from './recurringSubtasks.js';
 
 const DAY_MINUTES = 24 * 60;
@@ -231,7 +232,7 @@ function expandRecurringOccurrence(template, date) {
     date,
     isRecurring: true,
     recurringTemplateId: template.id,
-    recurrenceType: template.recurrence?.type,
+    recurrenceType: occurrenceRecurrenceType(template.recurrence),
     projectId: template.projectId,
     ...(template.isExample ? { isExample: true } : {}),
     // This occurrence was synthesized outside the native expansion window.

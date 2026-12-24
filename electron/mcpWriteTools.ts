@@ -274,17 +274,18 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
     all_day: z.boolean().optional().describe(
       'With start: create an all-day task. start must then be a bare YYYY-MM-DD date.'),
     // Permissive on purpose (CLAUDE.md, MCP transport suite): parseRepeat
-    // answers an `interval` or an unsupported frequency with the by-design
+    // answers a bad `interval` or an unsupported frequency with its own
     // message, which a strict schema would replace with the SDK's own text.
     energy: z.string().optional().describe(
       `${ENERGY_ARG_TEXT} Any shape: inbox, scheduled or repeating. Overrides the project's New task default.`),
     repeat: z.unknown().optional().describe(
       'With start: make this a repeating task. An object: {"frequency": "daily" | "weekly" | "biweekly" | ' +
-      '"monthly" | "yearly", "days_of_week": ["mon","wed"] (weekly/biweekly; default start\'s weekday), ' +
+      '"monthly" | "yearly", "interval": 1-99 (every that many days, weeks, months or years: monthly with 3 is ' +
+      'quarterly; not with biweekly), "days_of_week": ["mon","wed"] (weekly/biweekly; default start\'s weekday), ' +
       '"day_of_month": 1-31 (monthly, clamped in shorter months; default start\'s day), ' +
       '"nth_weekday": {"week": 1-5, "day": "tue"} (monthly instead of day_of_month; no "last"), ' +
       '"until": "YYYY-MM-DD" (inclusive), "count": total occurrences}. Yearly repeats on start\'s month and day. ' +
-      'There is no interval: biweekly is the only "every N". The series starts on start\'s date.'),
+      'The series starts on start\'s date, which also sets the phase of an interval.'),
     idempotency_key: IDEMPOTENCY_ARG,
   });
 

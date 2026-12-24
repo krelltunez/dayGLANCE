@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import i18next from 'i18next';
 import de from '../../public/locales/de/translation.json';
 import en from '../../public/locales/en/translation.json';
+import pl from '../../public/locales/pl/translation.json';
 import zhCN from '../../public/locales/zh-CN/translation.json';
 import {
   computeTaskCalendarTombstones,
@@ -27,6 +28,28 @@ const deT = translator('de', de);
 const zhT = translator('zh-CN', zhCN);
 
 describe('getRecurrenceLabel', () => {
+  // A spacing (recurrence.interval) is said in the label, with the day.
+  // MUTATION: drop the `every > 1` branches and each reads as every 1.
+  it('says a spacing of more than one period', () => {
+    const L = (rec) => getRecurrenceLabel(rec, enT, 'en');
+    expect(L({ type: 'monthly', interval: 3, monthDay: 24, startDate: '2026-12-24' })).toBe('Every 3 months on the 24th');
+    expect(L({ type: 'monthly', interval: 2, monthWeekday: { week: 4, day: 4 }, startDate: '2026-12-24' })).toBe('Every 2 months on the 4th Thursday');
+    expect(L({ type: 'daily', interval: 10, startDate: '2026-12-24' })).toBe('Every 10 days');
+    expect(L({ type: 'weekly', interval: 3, daysOfWeek: [4], startDate: '2026-12-24' })).toBe('Every 3 weeks on Thu');
+    expect(L({ type: 'yearly', interval: 2, startDate: '2026-12-24' })).toBe('Every 2 years on December 24');
+    expect(L({ type: 'daily', interval: 3, startDate: '2026-12-24', maxOccurrences: 4 })).toBe('Every 3 days (4 times)');
+    // Every 1, and a value the engine does not take, read as before.
+    expect(L({ type: 'daily', interval: 1, startDate: '2026-12-24' })).toBe(L({ type: 'daily', startDate: '2026-12-24' }));
+    expect(L({ type: 'daily', interval: 0, startDate: '2026-12-24' })).toBe(L({ type: 'daily', startDate: '2026-12-24' }));
+  });
+
+  it('says a spacing in a language with more plural forms', () => {
+    const plT = translator('pl', pl);
+    const L = (n) => getRecurrenceLabel({ type: 'monthly', interval: n, monthDay: 24, startDate: '2026-12-24' }, plT, 'pl');
+    expect(new Set([L(2), L(5), L(22)].map((x) => x.replace(/\d+/, 'N'))).size).toBeGreaterThan(1);
+    expect(L(5)).toContain('5');
+  });
+
   it('keeps the established English labels', () => {
     expect(getRecurrenceLabel({
       type: 'weekly',
