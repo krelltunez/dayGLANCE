@@ -13,7 +13,7 @@ import { taskPlacement } from '../utils/slidPlacement.js';
 import { createPendingProject } from '../utils/pendingProject.js';
 import { rememberLastUsedProject } from '../utils/lastUsedProject.js';
 import { canFollowUp, resolveTaskRef } from '../utils/followUp.js';
-import { editedSeriesStart } from '../utils/recurrenceEngine.js';
+import { editedSeriesStart, seriesTakesDate } from '../utils/recurrenceEngine.js';
 import { moveSubtaskTo } from '../utils/subtaskOrder.js';
 import { recordDeletedTaskTombstone } from '../utils/deletedTaskTombstones.js';
 import { deleteRecurring } from '../utils/recurringDelete.js';
@@ -489,8 +489,8 @@ export default function useTaskActions({
       if (t.id !== templateId) return t;
       // Never earlier than the series' own start: it used to snap to the 1st
       // of the month, which invented occurrences from before the series
-      // existed. Yearly and biweekly may move it forward to stay anchored on
-      // this occurrence; see editedSeriesStart.
+      // existed. Yearly, and any series every N periods, may move it forward
+      // to stay anchored on this occurrence; see editedSeriesStart.
       const newStart = editedSeriesStart(newRecurrence, t.recurrence.startDate, dateStr);
       return { ...t, recurrence: { ...newRecurrence, startDate: newStart }, lastModified: new Date().toISOString() };
     }));
@@ -604,7 +604,7 @@ export default function useTaskActions({
       if (!parsed) return;
       const template = recurringTasks.find(t => t.id === parsed.templateId);
       if (!template) return;
-      if (template.recurrence?.type === 'daily') return; // daily tasks recur tomorrow anyway
+      if (!seriesTakesDate(template.recurrence)) return; // a series on every day recurs tomorrow anyway
       const exc = template.exceptions?.[parsed.dateStr] || {};
       const title = exc.title || template.title;
       const startTime = exc.startTime !== undefined ? exc.startTime : (template.startTime || '');

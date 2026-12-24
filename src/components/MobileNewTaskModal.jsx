@@ -10,6 +10,7 @@ import QuickAddChips from './QuickAddChips.jsx';
 import TaskProjectField from './TaskProjectField.jsx';
 import TaskTagPicker from './TaskTagPicker.jsx';
 import RecurrencePicker from './RecurrencePicker.jsx';
+import { seriesTakesDate } from '../utils/recurrenceEngine.js';
 import TaskModalNotes from './TaskModalNotes.jsx';
 import { DurationField, EndTimeField } from './TaskTimeFields.jsx';
 import TaskMetadataLine from './TaskMetadataLine.jsx';
@@ -304,7 +305,7 @@ const MobileNewTaskModal = () => {
                     <label className={`block text-sm ${textSecondary} mb-1`}>{t('task.date')}</label>
                     {(() => {
                       const isRecurringEdit = mobileEditingTask && typeof mobileEditingTask.id === 'string' && mobileEditingTask.id.startsWith('recurring-');
-                      const dateDisabled = newTask.keepUnscheduled || (isRecurringEdit && (mobileEditingTask.recurrenceType === 'daily' || newTask.recurrence?.type === 'daily'));
+                      const dateDisabled = newTask.keepUnscheduled || (isRecurringEdit && (mobileEditingTask.recurrenceType === 'daily' || (!!newTask.recurrence && !seriesTakesDate(newTask.recurrence))));
                       return (
                         <button
                           type="button"
@@ -391,6 +392,7 @@ const MobileNewTaskModal = () => {
                       <label className={`block text-sm ${textSecondary} mb-1`}>{t('task.repeat')}</label>
                       <button
                         type="button"
+                        data-repeat-trigger
                         onClick={() => !newTask.keepUnscheduled && setShowRecurrencePicker(!showRecurrencePicker)}
                         disabled={newTask.keepUnscheduled}
                         className={`w-full px-3 py-2 border ${borderClass} rounded-lg text-left text-sm ${darkMode ? 'bg-gray-700 text-white' : 'bg-white'} ${newTask.recurrence ? 'ring-2 ring-blue-500' : ''} ${newTask.keepUnscheduled ? 'opacity-50 cursor-not-allowed' : ''}`}

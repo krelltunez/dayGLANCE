@@ -99,7 +99,7 @@ import { resolveGoalsLink } from './utils/goalsLink.js';
 import { goalRevealFilters } from './utils/goalFilters.js';
 import { HABIT_ICONS, HABIT_ICON_NAMES, HABIT_COLORS } from './constants/habits.js';
 import { FRAME_COLORS } from './constants/frames.js';
-import { getOccurrencesInRange, getRecurrencePresets } from './utils/recurrenceEngine.js';
+import { getOccurrencesInRange, getRecurrencePresets, seriesTakesDate } from './utils/recurrenceEngine.js';
 import { getPartialTag, getFilteredTags, applyTagCompletion, getPartialDate, getPartialTime, getPartialDeadline, getPartialPriority, getPartialDuration, getDateCandidates, parseFlexibleDate, getTimeCandidates, parseFlexibleTime, completeShortcutText, cleanTitle, removeFromTitle } from './utils/suggestionParser.js';
 import ClockTimePicker from './components/ClockTimePicker.jsx';
 import HabitDayPopup from './components/HabitDayPopup.jsx';
@@ -4224,7 +4224,7 @@ const DayPlanner = () => {
     if (mobileEditIsInbox || !newTask.recurrence) return false;
     const parsed = parseRecurringId(mobileEditingTask.id);
     if (!parsed) return false;
-    if (newTask.date && newTask.date !== parsed.dateStr && newTask.recurrence.type !== 'daily') return !!recurringSeriesMoveFor(newTask);
+    if (newTask.date && newTask.date !== parsed.dateStr && seriesTakesDate(newTask.recurrence)) return !!recurringSeriesMoveFor(newTask);
     const template = recurringTasks.find(t => t.id === parsed.templateId);
     if (!template) return false;
     return instanceEditChanges(template, parsed.dateStr, recurringInstanceEditFrom(newTask), { defaultColor: colors[0].class }).any;
@@ -4277,7 +4277,7 @@ const DayPlanner = () => {
           setRecurringTasks(prev => prev.filter(t => t.id !== parsed.templateId));
         } else {
           const dateChanged = newTask.date && newTask.date !== parsed.dateStr;
-          const isDaily = newTask.recurrence?.type === 'daily';
+          const isDaily = !seriesTakesDate(newTask.recurrence);
           // "All occurrences" on a changed date: the series moves with it.
           const seriesMove = dateChanged && !isDaily && scope === 'all' ? recurringSeriesMoveFor(newTask) : null;
           if (seriesMove) {

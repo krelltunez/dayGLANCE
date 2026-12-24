@@ -2,6 +2,7 @@
 // date's exception over it. The app's expansion (utils/expandRecurringTasks.js)
 // builds every instance with this, and the skip rules and the statistics
 // read past occurrences through it.
+import { occurrenceRecurrenceType } from '@glance-apps/agenda-core';
 import { occurrenceSubtasks } from './recurringSubtasks.js';
 
 // The same occurrence shape is also used by read-only historical statistics.
@@ -30,7 +31,7 @@ export function recurringTaskInstance(template, date) {
     date,
     isRecurring: true,
     recurringTemplateId: template.id,
-    recurrenceType: template.recurrence?.type,
+    recurrenceType: occurrenceRecurrenceType(template.recurrence),
     // Project membership is series-level (stored on the template);
     // instances inherit it so project-filtered views keep occurrences.
     projectId: template.projectId,

@@ -647,13 +647,14 @@ Unknown `assignee_id` → `not_found`.
 | Field | Applies to | Notes |
 |---|---|---|
 | `frequency` | all | Required: `daily`, `weekly`, `biweekly` (every 2 weeks), `monthly`, `yearly`. Yearly repeats on `start`'s month and day. |
+| `interval` | all but biweekly | 1–99, default 1: every that many days, weeks, months or years, counted from `start` (`monthly` with 3 is quarterly). Weekly with 2 is stored and reported as `biweekly`. A read reports it only when it is more than 1. |
 | `days_of_week` | weekly, biweekly | Non-empty array of `sun` `mon` `tue` `wed` `thu` `fri` `sat`. Default: `start`'s weekday. |
 | `day_of_month` | monthly | 1–31, clamped to the last day in shorter months. Default: `start`'s day. |
 | `nth_weekday` | monthly | `{ "week": 1-5, "day": "tue" }` instead of `day_of_month`. A 5th the month lacks is skipped; there is no "last". |
 | `until` | all | Inclusive local `YYYY-MM-DD`, not before `start`. |
 | `count` | all | Total occurrences, 1–1000. |
 
-There is no `interval`: passing one is a by-design `validation` error naming what is supported,
+An `interval` outside 1–99, or on `biweekly`, is a `validation` error naming what is supported,
 never an approximation. Unknown fields and fields for another frequency are `validation` too, as
 is a pattern with no occurrence before it ends. The routine check applies to the first occurrence.
 

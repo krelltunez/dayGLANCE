@@ -3,7 +3,7 @@
 // is currentTime (or its wall-clock fallback). Keep them separate at rollover.
 import { hasTaskEnded, taskEnd } from '@glance-apps/agenda-core';
 import { dateToString } from './taskUtils.js';
-import { getOccurrencesInRange } from './recurrenceEngine.js';
+import { getOccurrencesInRange, occurrenceRecurrenceType } from './recurrenceEngine.js';
 import { notBucketed } from './bucketList.js';
 import { occurrenceSubtasks } from './recurringSubtasks.js';
 
@@ -88,7 +88,7 @@ export function getOverdueTasks({
         date: dateStr,
         isRecurring: true,
         recurringTemplateId: template.id,
-        recurrenceType: template.recurrence?.type,
+        recurrenceType: occurrenceRecurrenceType(template.recurrence),
         // Project membership is series-level (stored on the template);
         // instances inherit it so project-filtered views keep occurrences.
         projectId: template.projectId,

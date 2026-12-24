@@ -174,9 +174,9 @@ describe('planCreateTask — by-design rejections (copy must say design, not uns
   });
 
   it('an invalid repeat is the repeat parser\'s validation error, before anything is written', () => {
-    const r = plan({ title: 'T', start: '2026-10-13 09:00', repeat: { frequency: 'monthly', interval: 3 } });
+    const r = plan({ title: 'T', start: '2026-10-13 09:00', repeat: { frequency: 'monthly', interval: 0 } });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/no interval by design/);
+    if (!r.ok) expect(r.message).toMatch(/repeat\.interval must be an integer 1-99/);
   });
 
   it('project without priority/deadline is fine (both shapes)', () => {

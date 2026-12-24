@@ -10,6 +10,22 @@ const dateToString = (date) => {
   return `${year}-${month}-${day}`;
 };
 
+/** The longest spacing a series can have: every 99 days, weeks, months or years. */
+export const MAX_RECURRENCE_INTERVAL = 99;
+
+/**
+ * How many periods apart a series' occurrences are: `recurrence.interval`
+ * (every 3 months, every 10 days), 1 when it has none. `biweekly` is every 2
+ * weeks and stays its own type, so a series made by an earlier build, and one
+ * read by one, keeps meaning what it did. Anything that is not a whole number
+ * from 1 to MAX_RECURRENCE_INTERVAL reads as 1, never as a guess.
+ */
+export const recurrenceInterval = (recurrence) => {
+  if (recurrence?.type === 'biweekly') return 2;
+  const n = recurrence?.interval;
+  return Number.isInteger(n) && n >= 1 && n <= MAX_RECURRENCE_INTERVAL ? n : 1;
+};
+
 /**
  * Compute all occurrence date strings (YYYY-MM-DD) of a recurring task template
  * that fall within [rangeStartStr, rangeEndStr] inclusive.
@@ -43,21 +59,26 @@ export const getOccurrencesInRange = (template, rangeStartStr, rangeEndStr, maxR
     return results.length < maxResults;
   };
 
+  const interval = recurrenceInterval(rec);
+
   if (rec.type === 'daily') {
-    // Fast-forward: skip directly to rangeStart instead of iterating from a
-    // potentially distant startDate.  Adjust count so maxOccurrences still works.
-    const cursor = new Date(Math.max(startDate.getTime(), rangeStart.getTime()));
-    if (cursor > startDate) {
+    // Fast-forward: skip directly to the first occurrence on or after
+    // rangeStart instead of iterating from a potentially distant startDate.
+    // Adjust count so maxOccurrences still works.
+    const cursor = new Date(startDate);
+    if (rangeStart > startDate) {
       // All noon-anchored dates, so dividing by 86400000 and rounding handles DST correctly.
-      count = Math.round((cursor.getTime() - startDate.getTime()) / 86400000);
+      const days = Math.round((rangeStart.getTime() - startDate.getTime()) / 86400000);
+      count = Math.ceil(days / interval);
+      cursor.setDate(cursor.getDate() + count * interval);
     }
     while (cursor <= rangeEnd && count < maxOcc) {
       if (endDate && cursor > endDate) break;
       if (!addIfInRange(cursor)) break;
-      cursor.setDate(cursor.getDate() + 1);
+      cursor.setDate(cursor.getDate() + interval);
     }
   } else if (rec.type === 'weekly' || rec.type === 'biweekly') {
-    const step = rec.type === 'biweekly' ? 2 : 1;
+    const step = interval;
     const days = (rec.daysOfWeek && rec.daysOfWeek.length > 0) ? rec.daysOfWeek : [startDate.getDay()];
     // Copied before sorting: `days` is often rec.daysOfWeek itself, and this
     // runs inside render-path memos — sorting in place mutated the template
@@ -95,6 +116,7 @@ export const getOccurrencesInRange = (template, rangeStartStr, rangeEndStr, maxR
       cursor.setDate(cursor.getDate() + 7 * step);
     }
   } else if (rec.type === 'monthly') {
+    // Every `interval` months, counted from the start's own month.
     const cursor = new Date(startDate);
     cursor.setDate(1);
     while (cursor <= rangeEnd && count < maxOcc) {
@@ -110,7 +132,7 @@ export const getOccurrencesInRange = (template, rangeStartStr, rangeEndStr, maxR
         target.setDate(1 + offset + (week - 1) * 7);
         // Verify still in same month
         if (target.getMonth() !== cursor.getMonth()) {
-          cursor.setMonth(cursor.getMonth() + 1, 1);
+          cursor.setMonth(cursor.getMonth() + interval, 1);
           continue;
         }
       } else {
@@ -123,7 +145,7 @@ export const getOccurrencesInRange = (template, rangeStartStr, rangeEndStr, maxR
         if (endDate && target > endDate) break;
         if (!addIfInRange(target)) break;
       }
-      cursor.setMonth(cursor.getMonth() + 1, 1);
+      cursor.setMonth(cursor.getMonth() + interval, 1);
     }
   } else if (rec.type === 'yearly') {
     // Each year's date comes from the START's month and day, not from the
@@ -135,7 +157,7 @@ export const getOccurrencesInRange = (template, rangeStartStr, rangeEndStr, maxR
     // matching; only leap years return to the 29th.
     const month = startDate.getMonth();
     const day = startDate.getDate();
-    for (let year = startDate.getFullYear(); count < maxOcc; year++) {
+    for (let year = startDate.getFullYear(); count < maxOcc; year += interval) {
       const cursor = new Date(year, month, day, 12);
       if (cursor > rangeEnd) break;
       if (endDate && cursor > endDate) break;
@@ -226,7 +248,8 @@ const sundayOf = (dateStr) => {
  * from startDate itself:
  *
  * - yearly recurs on startDate's month and day, and
- * - biweekly takes its alternate-week phase from startDate's week.
+ * - a series every N periods (biweekly, every 3 months, every 10 days) takes
+ *   its phase from startDate: which weeks, months, days or years it is on.
  *
  * Keeping `origStart` for those recurs on the wrong day, or skips the
  * occurrence the edit was made from. So the start moves FORWARD to the
@@ -248,32 +271,64 @@ const sundayOf = (dateStr) => {
 export const editedSeriesStart = (recurrence, origStart, dateStr) => {
   if (!origStart || dateStr < origStart) return dateStr;
 
-  if ((recurrence?.type === 'yearly' || recurrence?.type === 'biweekly')
-      && getOccurrencesInRange({ recurrence: { ...recurrence, startDate: origStart } }, dateStr, dateStr, 1).includes(dateStr)) {
+  const type = recurrence?.type;
+  const interval = recurrenceInterval(recurrence);
+  if (type !== 'yearly' && interval === 1) return origStart;
+
+  if (getOccurrencesInRange({ recurrence: { ...recurrence, startDate: origStart } }, dateStr, dateStr, 1).includes(dateStr)) {
     return origStart;
   }
 
-  if (recurrence?.type === 'yearly') {
-    // dateStr's month and day, in the first year it falls on or after
-    // origStart. The search ends at dateStr's own year at the latest; a 29
-    // February is skipped in years that have none.
+  if (type === 'yearly') {
+    // dateStr's month and day, in the first year on its phase that falls on
+    // or after origStart. The search ends at dateStr's own year at the
+    // latest; a 29 February is skipped in years that have none.
     const monthDay = dateStr.slice(4);
+    const dateYear = Number(dateStr.slice(0, 4));
     for (let year = Number(origStart.slice(0, 4)); ; year++) {
+      if ((dateYear - year) % interval !== 0) continue;
       const candidate = String(year).padStart(4, '0') + monthDay;
       if (candidate >= origStart && dateToString(noon(candidate)) === candidate) return candidate;
     }
   }
 
-  if (recurrence?.type === 'biweekly') {
+  if (type === 'weekly' || type === 'biweekly') {
     // Noon-anchored Sundays, so rounding absorbs DST.
     const weeks = Math.round((sundayOf(dateStr) - sundayOf(origStart)) / (7 * 86400000));
-    if (weeks % 2 === 0) return origStart;
+    const off = weeks % interval;
+    if (off === 0) return origStart;
     // origStart's week is off phase, so nothing in it recurs: start on the
-    // first selected day of the week after. With no daysOfWeek the engine
-    // falls back to startDate's weekday, so that is dateStr's.
+    // first selected day of the first week that is on it. With no daysOfWeek
+    // the engine falls back to startDate's weekday, so that is dateStr's.
     const days = recurrence.daysOfWeek?.length ? recurrence.daysOfWeek : [noon(dateStr).getDay()];
     const start = sundayOf(origStart);
-    start.setDate(start.getDate() + 7 + Math.min(...days));
+    start.setDate(start.getDate() + 7 * off + Math.min(...days));
+    return dateToString(start);
+  }
+
+  if (type === 'monthly') {
+    const months = (Number(dateStr.slice(0, 4)) - Number(origStart.slice(0, 4))) * 12
+      + Number(dateStr.slice(5, 7)) - Number(origStart.slice(5, 7));
+    const off = months % interval;
+    if (off === 0) return origStart;
+    // origStart's month is off phase: start on the pattern's own day in the
+    // first month that is on it. A pattern with no day of its own takes the
+    // start's, so that is dateStr's.
+    const first = noon(origStart);
+    first.setMonth(first.getMonth() + off, 1);
+    const firstStr = dateToString(first);
+    const { endDate: _e, maxOccurrences: _m, ...pattern } = recurrence;
+    if (!pattern.monthWeekday && !pattern.monthDay) pattern.monthDay = noon(dateStr).getDate();
+    // Far enough for a fifth weekday that few months have.
+    const horizon = `${String(Number(dateStr.slice(0, 4)) + NEXT_OCCURRENCE_HORIZON_YEARS).padStart(4, '0')}${dateStr.slice(4)}`;
+    const [start] = getOccurrencesInRange({ recurrence: { ...pattern, startDate: firstStr } }, firstStr, horizon, 1);
+    return start ?? dateStr;
+  }
+
+  if (type === 'daily') {
+    const days = Math.round((noon(dateStr) - noon(origStart)) / 86400000);
+    const start = noon(origStart);
+    start.setDate(start.getDate() + (days % interval));
     return dateToString(start);
   }
 
@@ -281,6 +336,13 @@ export const editedSeriesStart = (recurrence, origStart, dateStr) => {
 };
 
 const WEEKLY_TYPES = new Set(['weekly', 'biweekly']);
+
+/**
+ * Whether moving one occurrence to another date can move the series with it:
+ * everything but a series on every single day, which is on both dates.
+ */
+export const seriesTakesDate = (recurrence) =>
+  !!recurrence && (recurrence.type !== 'daily' || recurrenceInterval(recurrence) > 1);
 
 /**
  * A recurring series moved so that its occurrence on `fromDate` falls on
@@ -299,11 +361,12 @@ const WEEKLY_TYPES = new Set(['weekly', 'biweekly']);
  * and the start never moves earlier, except to `toDate` itself when the move
  * is to before the series began. End conditions are kept.
  *
- * A daily series has nothing to move and comes back unchanged.
+ * A series every day has nothing to move and comes back unchanged. One every
+ * N days has a phase, which the start carries, so it moves like the rest.
  * @returns {object} The new recurrence, startDate included.
  */
 export const movedRecurrence = (recurrence, fromDate, toDate) => {
-  if (!recurrence || recurrence.type === 'daily') return recurrence;
+  if (!recurrence || !seriesTakesDate(recurrence)) return recurrence;
   const to = noon(toDate);
   let pattern = { ...recurrence };
   if (WEEKLY_TYPES.has(recurrence.type)) {
@@ -353,6 +416,9 @@ export const toggleRecurrenceDay = (recurrence, dow, dateStr) => {
     : [...current, dow].sort((a, b) => a - b);
   if (next.length === 0) return recurrence;
   const { monthDay: _md, monthWeekday: _mw, ...rest } = recurrence || {};
+  // The spacing belongs to the period it counted: every 3 months does not
+  // become every 3 weeks because a weekday was tapped.
+  if (!WEEKLY_TYPES.has(recurrence?.type)) delete rest.interval;
   return {
     ...rest,
     type: WEEKLY_TYPES.has(recurrence?.type) ? recurrence.type : 'weekly',
@@ -373,6 +439,54 @@ export const setRecurrenceFrequency = (recurrence, type, dateStr) => {
     type,
     daysOfWeek: days.length ? days : [new Date(dateStr + 'T12:00:00').getDay()],
   };
+};
+
+/**
+ * The `recurrenceType` an expanded occurrence carries. Its readers ask one
+ * thing of it, whether the series is on every single day ('daily': nothing to
+ * postpone to, no date to move), so a series every N days is not 'daily'
+ * there: it is 'spacedDaily', and every other type is its own.
+ */
+export const occurrenceRecurrenceType = (recurrence) =>
+  (recurrence?.type === 'daily' && recurrenceInterval(recurrence) > 1 ? 'spacedDaily' : recurrence?.type);
+
+/** The periods a series can be counted in, and the type each one is stored as. */
+export const RECURRENCE_UNITS = ['day', 'week', 'month', 'year'];
+const UNIT_OF_TYPE = { daily: 'day', weekly: 'week', biweekly: 'week', monthly: 'month', yearly: 'year' };
+
+/** The period a recurrence is counted in ('day', 'week', 'month', 'year'), or null. */
+export const recurrenceUnit = (recurrence) => UNIT_OF_TYPE[recurrence?.type] ?? null;
+
+/**
+ * "Every `count` `unit`s", returning a NEW recurrence: every 3 months, every
+ * 10 days, every 6 weeks.
+ *
+ * Within the same unit the pattern keeps what it had (the weekdays, the day
+ * of the month). A change of unit takes the pattern from `dateStr`, as the
+ * presets do: that weekday, that day of the month. End conditions and the
+ * start survive either way.
+ *
+ * Every 2 weeks is written as `biweekly`, the type it has always had, so a
+ * build that knows no interval still reads it; every 1 carries no interval.
+ * `count` is held to 1..MAX_RECURRENCE_INTERVAL.
+ */
+export const setRecurrenceEvery = (recurrence, unit, count, dateStr) => {
+  if (!RECURRENCE_UNITS.includes(unit)) return recurrence;
+  const n = Math.min(MAX_RECURRENCE_INTERVAL, Math.max(1, Math.trunc(Number(count)) || 1));
+  const { interval: _i, ...rest } = recurrence || {};
+  let next;
+  if (recurrenceUnit(recurrence) === unit) {
+    next = rest;
+  } else {
+    const { type: _t, daysOfWeek: _d, monthDay: _md, monthWeekday: _mw, ...kept } = rest;
+    const date = noon(dateStr);
+    if (unit === 'day') next = { ...kept, type: 'daily' };
+    else if (unit === 'week') next = { ...kept, type: 'weekly', daysOfWeek: [date.getDay()] };
+    else if (unit === 'month') next = { ...kept, type: 'monthly', monthDay: date.getDate(), monthWeekday: null };
+    else next = { ...kept, type: 'yearly' };
+  }
+  if (unit === 'week') return n === 2 ? { ...next, type: 'biweekly' } : { ...next, type: 'weekly', ...(n > 2 ? { interval: n } : {}) };
+  return n > 1 ? { ...next, interval: n } : next;
 };
 
 /**

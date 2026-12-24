@@ -188,10 +188,27 @@ describe('recurrence', () => {
     expect(span(r, 'date')).toBeUndefined();
   });
 
-  it('does NOT parse unrepresentable intervals (engine honesty)', () => {
-    expect(span(P('water every 3 days'), 'recurrence')).toBeUndefined();
-    expect(span(P('report every 6 weeks'), 'recurrence')).toBeUndefined();
-    expect(span(P('deep clean every 2 months'), 'recurrence')).toBeUndefined();
+  // A spacing is recurrence.interval (packages/agenda-core).
+  it('parses a spacing: every N days, weeks, months or years', () => {
+    expect(span(P('water every 3 days'), 'recurrence').value).toEqual({ type: 'daily', interval: 3 });
+    expect(span(P('report every 6 weeks'), 'recurrence').value).toEqual({ type: 'weekly', interval: 6 });
+    expect(span(P('report every 3 weeks on mon and thu'), 'recurrence').value).toEqual({ type: 'weekly', interval: 3, daysOfWeek: [1, 4] });
+    expect(span(P('deep clean every 2 months'), 'recurrence').value).toEqual({ type: 'monthly', interval: 2 });
+    expect(span(P('deep clean every other month'), 'recurrence').value).toEqual({ type: 'monthly', interval: 2 });
+    expect(span(P('file the return quarterly'), 'recurrence').value).toEqual({ type: 'monthly', interval: 3 });
+    expect(span(P('service the boiler every three years'), 'recurrence').value).toEqual({ type: 'yearly', interval: 3 });
+    expect(span(P('water every 3 days'), 'recurrence').display).toBe('Every 3 days');
+  });
+
+  // MUTATION: let the spacing rule take "every 2 weeks" and it is stored as
+  // weekly with an interval, which an earlier build reads as every week.
+  it('every 2 weeks stays biweekly, and every 1 carries no spacing', () => {
+    expect(span(P('sync every 2 weeks'), 'recurrence').value).toEqual({ type: 'biweekly' });
+    expect(span(P('sync every 1 month'), 'recurrence').value).toEqual({ type: 'monthly' });
+  });
+
+  it('does NOT parse a spacing the engine cannot hold', () => {
+    expect(span(P('water every 0 days'), 'recurrence')).toBeUndefined();
   });
 });
 
