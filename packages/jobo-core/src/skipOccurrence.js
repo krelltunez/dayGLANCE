@@ -5,8 +5,9 @@
 // A skip is an occurrence exception that already exists, `skipped: true`
 // (every consumer hides the date and never counts it overdue), plus a small
 // evidence record, `skip: { at, plan }`, that says it was skipped rather than
-// moved. A `skipped` exception without `skip` is a move (Postpone, or a date
+// moved, and, from Log as missed, why (`skip.reason`). A `skipped` exception without `skip` is a move (Postpone, or a date
 // change), as before.
+import { MISSED_TEXT_MAX } from '@glance-apps/dayglance-vault/src/missedTasks.js';
 import { recurringTaskInstance } from './recurringInstance.js';
 
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
@@ -32,18 +33,23 @@ export function occurrencePlan(template, date) {
  * The template with `date` skipped, as a newer version. `at` is the skip's
  * own-clock stamp; it identifies the skip for Undo and Restore. `plan` puts
  * back a skip's own frozen plan (redo, or undoing a Restore); a new skip
- * freezes the plan the occurrence shows now. Null when the date already
+ * freezes the plan the occurrence shows now. `reason` is the user's own word on
+ * why, kept only when there is one. Null when the date already
  * carries a skip or a move, so a second press changes nothing.
  */
-export function skipOccurrence(template, date, { at, plan, lastModified = at } = {}) {
+export function skipOccurrence(template, date, { at, plan, reason, lastModified = at } = {}) {
   if (!template || typeof date !== 'string' || typeof at !== 'string') return null;
   const exception = template.exceptions?.[date];
   if (exception?.skipped || exception?.deleted) return null;
+  const why = String(reason ?? '').trim().slice(0, MISSED_TEXT_MAX);
   return {
     ...template,
     exceptions: {
       ...(template.exceptions || {}),
-      [date]: { ...(exception || {}), skipped: true, skip: { at, plan: plan ?? occurrencePlan(template, date) } },
+      [date]: {
+        ...(exception || {}), skipped: true,
+        skip: { at, plan: plan ?? occurrencePlan(template, date), ...(why ? { reason: why } : {}) },
+      },
     },
     lastModified,
   };
@@ -118,6 +124,7 @@ export function skippedOccurrences(recurringTasks, date, { records = [], isVisib
       isAllDay: plan.isAllDay ?? instance.isAllDay,
       priority: template.priority,
       skippedAt: exception.skip.at,
+      ...(exception.skip.reason ? { skipReason: exception.skip.reason } : {}),
       skipState: skipState(template, date, records),
     });
   }

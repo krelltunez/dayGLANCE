@@ -46,6 +46,7 @@ import useSaveOnChange from '../hooks/useSaveOnChange.js';
 import useDayWindows from '../hooks/useDayWindows.js';
 import useSkippedEvents from '../hooks/useSkippedEvents.js';
 import useWishes from '../hooks/useWishes.js';
+import useMissedTasks from '../hooks/useMissedTasks.js';
 import useJoboLedger from '../hooks/useJoboLedger.js';
 import useJoboDetector from '../hooks/useJoboDetector.js';
 import useSyncEngineData from '../hooks/useSyncEngineData.js';
@@ -120,6 +121,8 @@ export default function HeadlessRefresh({
   const { skippedEvents, skippedEventsRef, applyRemoteSkippedEvents } = useSkippedEvents();
   // Aspire's notebook, read and merged only, for the same reason.
   const { wishesRef, applyRemoteWishes } = useWishes();
+  // And the tasks logged as missed: the app removes a row its task overtook.
+  const { missedTasksRef, applyRemoteMissedTasks } = useMissedTasks();
   const { joboRecords, joboLoaded, joboError, joboWritable, recordJobo, readJoboWorkingSet, applyRemoteJobo } = useJoboLedger({ store: joboStore });
   const joboRecordsRef = useRef(joboRecords);
   joboRecordsRef.current = joboRecords;
@@ -166,9 +169,9 @@ export default function HeadlessRefresh({
   const { buildSyncPayload, applyEngineData } = useSyncEngineData({
     ...store,
     allTodayRoutines,
-    dayWindowsRef, joboRecordsRef, tasksLiveRef, unscheduledLiveRef, skippedEventsRef, wishesRef,
+    dayWindowsRef, joboRecordsRef, tasksLiveRef, unscheduledLiveRef, skippedEventsRef, wishesRef, missedTasksRef,
     applyingRemoteDataRef, suppressClearPendingRef, suppressCloudUploadRef, suppressTimestampRef,
-    applyRemoteDayWindows, applyRemoteJobo, applyRemoteSkippedEvents, applyRemoteWishes, stampTaskTimestamps,
+    applyRemoteDayWindows, applyRemoteJobo, applyRemoteSkippedEvents, applyRemoteWishes, applyRemoteMissedTasks, stampTaskTimestamps,
   });
   // The engines call through this ref so they always run the latest closures
   // (the same shape App gives them, hooks/useSyncEngines.js).

@@ -363,6 +363,38 @@ describe('HeadlessRefresh', () => {
     root.unmount();
   });
 
+  it('pushes the tasks logged as missed from storage and applies a pulled merge to storage (#2261)', async () => {
+    seedStorage(ls);
+    // Relative to the real clock: rows are pruned at a window from now.
+    const date = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const at = '2026-12-14T10:00:00.000Z';
+    const row = (taskId, extra = {}) => ({ taskId, date, at, updatedAt: at, title: taskId, color: null, projectId: null, plan: { startTime: '09:00', duration: 30, isAllDay: false }, ...extra });
+    const local = { [`a|${date}`]: row('a'), [`b|${date}`]: row('b', { reason: 'no time' }) };
+    ls.setItem('day-planner-missed-tasks', JSON.stringify(local));
+    // The other device restored one, and logged a third.
+    const gone = { taskId: 'b', date, at, updatedAt: '2026-12-14T11:00:00.000Z', deleted: true };
+    const remote = { [`b|${date}`]: gone, [`c|${date}`]: row('c') };
+    const { bridge, calls } = fakeBridge();
+    globalThis.window.DayGlanceNative = bridge;
+    const seen = [];
+    const factory = vi.fn((callbacks) => ({
+      sync: async () => {
+        const payload = await callbacks.buildPayload();
+        seen.push(payload.data);
+        const { data } = mergeSyncData(payload.data, { ...payload.data, missedTasks: remote }, 0);
+        await callbacks.applyPayload(data, { allowEmpty: true });
+      },
+      getLastSynced: () => '2026-10-19T10:00:00.000Z',
+    }));
+    const root = await mount({ bridge: () => bridge, createFileEngine: factory, createVaultEngine: () => null, now: () => new Date('2026-10-19T12:00:00') });
+    await until(() => calls.headlessDone.length > 0);
+
+    expect(seen[0].missedTasks).toEqual(local);
+    expect(JSON.parse(ls.getItem('day-planner-missed-tasks'))).toEqual({ ...local, ...remote });
+    expect(calls.headlessDone[0]).toMatchObject({ outcome: 'ran' });
+    root.unmount();
+  });
+
   it('leaves unreadable frame sets out of the payload rather than pushing []', async () => {
     seedStorage(ls);
     ls.setItem('day-planner-frame-sets', '{not json');

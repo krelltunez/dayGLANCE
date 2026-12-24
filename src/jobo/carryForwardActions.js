@@ -123,9 +123,9 @@ export function createCarryForwardActions({
   // Undo and Restore are one targeted inverse, pushed as an action step rather
   // than a snapshot of every task and series, which would also discard what
   // synced in between. Each acts only on the skip it made (its `at`).
-  const skipStep = ({ templateId, date, at, plan }, direction) => (direction === 'restore'
+  const skipStep = ({ templateId, date, at, plan, reason }, direction) => (direction === 'restore'
     ? changeSeries(templateId, template => restoreOccurrence(template, date, at, { lastModified: stamp() }))
-    : changeSeries(templateId, template => skipOccurrence(template, date, { at, plan, lastModified: stamp() })));
+    : changeSeries(templateId, template => skipOccurrence(template, date, { at, plan, reason, lastModified: stamp() })));
   const pushSkipStep = (skip, { undo, redo }) => pushUndoAction?.({
     undo: async () => (skipStep(skip, undo)
       ? { ok: true, message: say(undo === 'restore' ? 'jobo.check.skipUndone' : 'jobo.check.restoreUndone',
@@ -159,8 +159,8 @@ export function createCarryForwardActions({
     const templateId = row?.recurringTemplateId;
     if (templateId == null || typeof row.skippedAt !== 'string' || typeof setRecurringTasks !== 'function') return { stale: true };
     const current = typeof readRecurringTasks === 'function' ? readRecurringTasks() : recurringTasks;
-    const plan = current.find(template => String(template?.id) === String(templateId))?.exceptions?.[row.date]?.skip?.plan ?? null;
-    const skip = { templateId, date: row.date, at: row.skippedAt, plan };
+    const { plan = null, reason } = current.find(template => String(template?.id) === String(templateId))?.exceptions?.[row.date]?.skip ?? {};
+    const skip = { templateId, date: row.date, at: row.skippedAt, plan, reason };
     if (!skipStep(skip, 'restore')) return { stale: true };
     pushSkipStep(skip, { undo: 'skip', redo: 'restore' });
     playUISound?.('slide');

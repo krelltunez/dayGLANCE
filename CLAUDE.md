@@ -478,6 +478,15 @@ are load-bearing, each covered by a test:
   stamp (`noteMtimes`, passed at both call sites in `useObsidianSync.js`).
   Every way out of the bin drops the mark and opens the line again
   (`reopenVaultLine`, through `onRestored` / `onRestoredFromBin`).
+- **What was missed keeps a record on its day** (#2261), read by one reader,
+  `missedRowsReader` (`packages/jobo-core/src/missedRows.js`): a one-off
+  task's row in the synced slice `missedTasks`
+  (`packages/dayglance-vault/src/missedTasks.js`, both tiers; `useMissedTasks`
+  is the only writer), an occurrence's `skip` with its `reason`. It is a
+  record, never the task: not a field on it, not part of the day's held tasks,
+  and nothing in it can restore one. A row whose task is live is never shown,
+  and is removed once that task is the newer of the two, whichever way it came
+  back. Emptying the bin leaves the row; rows go after 365 days.
 - **The app's own copy of a note is not written before the session's first
   sync** (`syncSettledFor`): it syncs whole, newest wins. The vault routes do
   not wait.

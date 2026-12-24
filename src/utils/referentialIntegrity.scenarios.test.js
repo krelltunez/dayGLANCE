@@ -61,6 +61,7 @@ function device(overrides = {}) {
     dayWindowsRef: { current: null },
     skippedEventsRef: { current: {} },
     wishesRef: { current: {} },
+    missedTasksRef: { current: {} },
     joboRecordsRef: { current: undefined },
     applyingRemoteDataRef: { current: false },
     suppressClearPendingRef: { current: false },
@@ -89,6 +90,7 @@ function device(overrides = {}) {
       deps.dayWindowsRef = refs.dayWindowsRef;
       deps.skippedEventsRef = refs.skippedEventsRef;
       deps.wishesRef = refs.wishesRef;
+      deps.missedTasksRef = refs.missedTasksRef;
       deps.joboRecordsRef = refs.joboRecordsRef;
       deps.tasksLiveRef = refs.tasksLiveRef;
       deps.unscheduledLiveRef = refs.unscheduledLiveRef;
@@ -97,6 +99,7 @@ function device(overrides = {}) {
       deps.applyRemoteDayWindows = vi.fn();
       deps.applyRemoteSkippedEvents = vi.fn();
       deps.applyRemoteWishes = vi.fn();
+      deps.applyRemoteMissedTasks = vi.fn();
       deps.applyRemoteJobo = vi.fn();
       deps.stampTaskTimestamps = (list) => list;
       // The hook holds no React state of its own (the deps object carries every
