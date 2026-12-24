@@ -23,6 +23,8 @@ import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { getHGBarsForDate, isHGSessionReachable } from '../hooks/useHyperGlance.js';
 import { useTranslation } from 'react-i18next';
 import SeriesSummaryChip from './SeriesSummaryChip.jsx';
+import { MissedChip, MissedRow, missedColor } from './MissedTask.jsx';
+import useMissedRows from '../hooks/useMissedRows.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -895,6 +897,20 @@ const MobileListView = ({ hideInboxHandle = false }) => {
     [selectedDate, tasks, expandedRecurringTasks, getSeriesSummariesForDate],
   );
 
+  // The tasks missed that day (#2261): records, listed among the day's own.
+  // `missed` changes with what was missed, the filter and the project.
+  const missed = useMissedRows();
+  const allDayMissed = useMemo(() => missed.allDayOn(selectedDate), [missed, selectedDate]);
+  const missedItems = useMemo(() => [
+    ...missed.continuationsOn(selectedDate).map(c => ({
+      _kind: 'missed', _row: c.task, _continuation: c,
+      id: `continuation-${c.task.id}`, color: missedColor(c.task), startTime: '00:00', duration: c.minutes,
+    })),
+    ...missed.timedOn(selectedDate).map(row => ({
+      _kind: 'missed', _row: row, id: row.id, color: missedColor(row), startTime: row.startTime, duration: row.duration,
+    })),
+  ], [missed, selectedDate]);
+
   const allDayRoutines = useMemo(() =>
     routinesEnabled && isToday
       ? todayRoutines.filter(r => r.isAllDay)
@@ -977,6 +993,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
     const items = [
       ...continuationItems,
       ...frameItems,
+      ...missedItems,
       ...scheduledTasks.map(t => ({ ...t, _kind: t.imported && !t.isTaskCalendar ? 'calendar-event' : 'task' })),
       ...scheduledRoutines.map(r => ({ ...r, _kind: 'routine', _routineId: r.id, id: `routine-${r.id}`, title: r.name, startTime: r.startTime })),
       ...hgBars.map(bar => {
@@ -989,13 +1006,13 @@ const MobileListView = ({ hideInboxHandle = false }) => {
       }),
     ];
     return items.sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
-  }, [continuationItems, frameItems, scheduledTasks, scheduledRoutines, hgBars, timeToMinutes]);
+  }, [continuationItems, frameItems, missedItems, scheduledTasks, scheduledRoutines, hgBars, timeToMinutes]);
 
   // A skipped event (#2554) stays in the list, drawn as skipped, but it is
   // not busy time: it is never in progress or next, and the gaps and the
-  // overlap count step over it as over a frame.
+  // overlap count step over it as over a frame. A missed task likewise.
   const isSkippedItem = useCallback(
-    (item) => item._kind === 'calendar-event' && !!isEventSkipped?.(item),
+    (item) => item._kind === 'missed' || (item._kind === 'calendar-event' && !!isEventSkipped?.(item)),
     [isEventSkipped],
   );
 
@@ -1029,6 +1046,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
       // Frames are blocks of time, not events — the Now marker counts down to
       // the next actionable item, so frame headers are skipped.
       if (i._kind === 'frame')          return false;
+      if (i._kind === 'missed')         return false;
       if (i._kind === 'calendar-event') return !isSkippedItem(i);
       return !i.completed;
     });
@@ -1182,7 +1200,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
 
   // ── List-item drag handlers ────────────────────────────────────────────────
   const handleListItemTouchStart = useCallback((e, item) => {
-    if (item._kind === 'calendar-event' || item._kind === 'frame') return;
+    if (item._kind === 'calendar-event' || item._kind === 'frame' || item._kind === 'missed') return;
     const t = e.touches[0];
     const ref = listDragRef.current;
     ref.item = item;
@@ -1498,11 +1516,12 @@ const MobileListView = ({ hideInboxHandle = false }) => {
   return (
     <div style={{ WebkitUserSelect: 'none', userSelect: 'none' }}>
       {/* ── All-day section ── */}
-      {(allDayItems.length > 0 || allDaySeries.length > 0 || allDayRoutines.length > 0 || deadlineTasks.length > 0 || listDragItem) && (() => {
+      {(allDayItems.length > 0 || allDaySeries.length > 0 || allDayRoutines.length > 0 || deadlineTasks.length > 0 || allDayMissed.length > 0 || listDragItem) && (() => {
         const VISIBLE = 5;
         const allItems = [
           ...allDayItems.map(t => ({ kind: 'task', data: t })),
           ...allDaySeries.map(s => ({ kind: 'series', data: s })),
+          ...allDayMissed.map(row => ({ kind: 'missed', data: row })),
           ...allDayRoutines.map(r => ({ kind: 'routine', data: r })),
         ];
         const visible = allDayExpanded ? allItems : allItems.slice(0, VISIBLE);
@@ -1579,6 +1598,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
                 if (kind === 'series') {
                   return <SeriesSummaryChip key={`series-${data.projectId}`} summary={data} />;
                 }
+                if (kind === 'missed') return <MissedChip key={data.id} item={data} />;
                 // routine
                 const item = { ...data, _kind: 'routine', _routineId: data.id, _completed: routineCompletions[data.id], id: `allday-routine-${data.id}`, title: data.name, isAllDay: true };
                 const isDragging = listDragItem?.id === item.id;
@@ -1945,6 +1965,29 @@ const MobileListView = ({ hideInboxHandle = false }) => {
                       enterHyperGlanceMode={enterHyperGlanceMode}
                       setPendingEditProjectId={setPendingEditProjectId}
                     />
+                  </div>
+                </Row>
+              </div>
+            );
+          }
+
+          // A missed task (#2261), or the part of one after midnight: its row
+          // struck through, with nothing to tick, drag or count down to.
+          if (item._kind === 'missed') {
+            return (
+              <div key={seg.id} data-item-startmin={startMin} data-item-dur={item.duration || 30}>
+                <Row
+                  timeLabel={formatTime(item.startTime)}
+                  spineColour={spineColorAt(startMin)}
+                  spineStyle="solid"
+                  marker={<SpineMarker kind="task" completed={false} colour={accentHex} pageBg={pageBg} />}
+                  cardHeight={TASK_H}
+                  accentHex={accentHex}
+                  pageBg={pageBg}
+                  connectorOpacity={0.5}
+                >
+                  <div style={{ marginTop: 4, marginBottom: 4, opacity: isItemPast(item) ? 0.6 : 1 }}>
+                    <MissedRow item={item._row} continued={item._continuation} />
                   </div>
                 </Row>
               </div>

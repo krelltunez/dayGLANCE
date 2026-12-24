@@ -1614,3 +1614,34 @@ describe('monthDateLabels', () => {
     expect(dialDateFits(may, dial)).toBe(true);
   });
 });
+
+describe('a missed task on the dial (#2261)', () => {
+  const miss = (over = {}) => ({ ...task({ id: 'missed-7', title: 'Letter', startTime: '08:00', duration: 90 }), missed: true, missedReason: 'Closed', ...over });
+  const day = [task({ id: 'kept', startTime: '13:00' })];
+  const win = { start: '07:00', stop: '22:00' };
+
+  it('is a faded wedge that says it was missed, cannot be ticked and carries its record', () => {
+    const row = miss();
+    const block = computeDialModel(day, win, null, { missed: [row] }).blocks.find((b) => b.id === 'missed-7');
+    expect(block).toMatchObject({ skipped: true, missed: true, completable: false, startMin: 480, endMin: 570 });
+    expect(block.missedRow).toBe(row);
+  });
+
+  it('is in no total, and is never what is running or next', () => {
+    const plain = computeDialModel(day, win);
+    const model = computeDialModel(day, win, null, { missed: [miss()] });
+    for (const key of ['effortMinutes', 'restoreMinutes', 'unblockedMinutes']) expect(model[key]).toBe(plain[key]);
+    expect(findDialFocusBlock(model.blocks, 500)).toMatchObject({ block: { id: 'kept' }, current: false });
+  });
+
+  it('runs on past midnight, and an all-day one follows what is still open', () => {
+    const model = computeDialModel([task({ id: 'done', isAllDay: true, completed: true }), task({ id: 'open', isAllDay: true })], win, null, {
+      missed: [miss({ id: 'missed-day', isAllDay: true, startTime: null })],
+      prevMissed: [miss({ startTime: '23:30', duration: 60 })],
+    });
+    expect(model.blocks).toHaveLength(1);
+    expect(model.blocks[0]).toMatchObject({ startMin: 0, endMin: 30, missed: true, startedPrevDay: true });
+    expect(model.allDay[0].id).toBe('open');
+    expect(model.allDay.find((x) => x.id === 'missed-day')).toMatchObject({ missed: true, completable: false });
+  });
+});

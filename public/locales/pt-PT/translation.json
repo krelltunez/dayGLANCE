@@ -1811,6 +1811,8 @@
     "events_other": "{{count}} eventos",
     "tasks_one": "{{count}} tarefa",
     "tasks_other": "{{count}} tarefas",
+    "missed_one": "{{count}} tarefa não realizada",
+    "missed_other": "{{count}} tarefas não realizadas",
     "recorded_one": "{{count}} sessão registada",
     "recorded_other": "{{count}} sessões registadas",
     "routines_one": "{{count}} rotina",
@@ -3310,6 +3312,11 @@
     "undoNothing": "Não restava nada da descarga mental para anular."
   },
   "missedLog": {
+    "label": "Não realizada",
+    "addAgain": "Adicionar novamente",
+    "remove": "Remover da cronologia",
+    "removed": "\"{{title}}\" removida da cronologia",
+    "removeUndone": "\"{{title}}\" voltou à cronologia como não realizada",
     "heading": "Tarefas não realizadas",
     "title": "Registar como não realizada",
     "action": "Registar como não realizada",

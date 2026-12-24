@@ -1811,6 +1811,8 @@
     "events_other": "予定{{count}}件",
     "tasks_one": "タスク{{count}}件",
     "tasks_other": "タスク{{count}}件",
+    "missed_one": "未実行のタスク{{count}}件",
+    "missed_other": "未実行のタスク{{count}}件",
     "recorded_one": "記録されたセッション{{count}}件",
     "recorded_other": "記録されたセッション{{count}}件",
     "routines_one": "ルーティン{{count}}件",
@@ -3310,6 +3312,11 @@
     "undoNothing": "ブレインダンプで元に戻せるものは残っていませんでした。"
   },
   "missedLog": {
+    "label": "未実行",
+    "addAgain": "もう一度追加",
+    "remove": "タイムラインから削除",
+    "removed": "「{{title}}」をタイムラインから削除しました",
+    "removeUndone": "「{{title}}」を未実行としてタイムラインに戻しました",
     "heading": "実行できなかったタスク",
     "title": "未実行として記録",
     "action": "未実行として記録",

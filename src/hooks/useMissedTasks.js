@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { schedulePush as scheduleVaultPush } from '../sync/dirtyTracker.js';
+import { useNotifyTrayOnChange } from '../utils/trayNotify.js';
 import {
   MISSED_TASKS_STORAGE_KEY,
   normalizeMissedTasks,
@@ -40,6 +41,8 @@ export default function useMissedTasks({ tasks = NONE, unscheduledTasks = NONE, 
   // buildSyncPayload runs from closures that can be a render stale.
   const missedTasksRef = useRef(missedTasks);
   missedTasksRef.current = missedTasks;
+  // The tray's GLANCE draws today's misses from storage: tell it of a change.
+  useNotifyTrayOnChange(missedTasks);
 
   // Persist inside the mutators, not an effect: the tray popup and the
   // headless root run this hook too and must not write on mount.

@@ -22,6 +22,8 @@ import LaneOverflowChip, { useLaneCapacity } from './LaneOverflowChip.jsx';
 import { laneOverflows, MIN_CHIP_LANE_PX } from '../utils/conflictPosition.js';
 import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import { pastDoChipStyle, pastDoColor } from './jobo/PastDoCard.jsx';
+import { MissedOverlay, missedColor } from './MissedTask.jsx';
+import useMissedRows from '../hooks/useMissedRows.js';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import useWeekViewHourHeight from '../hooks/useWeekViewHourHeight.js';
@@ -54,6 +56,7 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
     formatTime,
     setNewTask, setShowAddTask,
   } = useDayPlannerCtx();
+  const missed = useMissedRows();
   const { projectFilter, routinesEnabled, todayRoutines, routineCompletions, goalsProjectsEnabled, projects, hgVisibleProjects, getFrameInstancesForDate, setFrameContextMenu, setHgContextMenu } = useFeaturesCtx();
 
   const [overflowPopover, setOverflowPopover] = useState(null); // { routines, rect }
@@ -135,14 +138,15 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
 
   // A past date shows what was done (slice 6): recorded Do replace the plan
   // chips they belong to, as striped read-only chips.
-  const colTasks = (getDayDisplayForDate || getTasksForDate)(date).filter(t => {
+  // The tasks missed that day are chips among them, read-only too (#2261).
+  const colTasks = [...(getDayDisplayForDate || getTasksForDate)(date), ...missed.timedOn(date)].filter(t => {
     if (t.isAllDay || !t.startTime) return false;
     if (projectFilter && t.projectId !== projectFilter) return false;
     return true;
   });
   // The previous date's tasks running past midnight (#2278): chips from 00:00,
   // packed with this date's own, but not among this date's tasks.
-  const continuations = (getContinuationsForDate ? getContinuationsForDate(date) : [])
+  const continuations = [...(getContinuationsForDate ? getContinuationsForDate(date) : []), ...missed.continuationsOn(date)]
     .filter(c => !projectFilter || c.task.projectId === projectFilter);
   const layoutTasks = continuations.length ? [...colTasks, ...continuations.map(continuationLayoutRow)] : colTasks;
   const fromDayName = (fromDate) => formatLocalizedDate(new Date(`${fromDate}T12:00:00`), { weekday: 'short' });
@@ -315,7 +319,7 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
           const isActive = activePopoverTaskId === task.id;
           const isRecurring = typeof task.id === 'string' && task.id.startsWith('recurring-');
           const [chipText, chipTag] = splitChipTitleTag(task.title);
-          const chipDraggable = !task.joboDo && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isTablet;
+          const chipDraggable = !task.joboDo && !task.missed && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isTablet;
 
           return (
             <div
@@ -326,7 +330,7 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
               onDragEnd={chipDraggable ? handleDragEnd : undefined}
               className={`absolute pointer-events-auto rounded-sm overflow-hidden
                 ${chipDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
-                ${task.joboDo ? pastDoColor(task) : task.isTaskCalendar ? '' : task.color}
+                ${task.joboDo ? pastDoColor(task) : task.missed ? missedColor(task) : task.isTaskCalendar ? '' : task.color}
                 ${task.completed ? 'opacity-50' : ''}
                 ${isActive ? 'ring-2 ring-white/70 z-20' : 'z-10'}
                 hover:brightness-90
@@ -341,6 +345,7 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
                 ...(task.joboDo ? pastDoChipStyle : {}),
               }}
               data-jobo-past-do={task.joboDo ? task.joboRecordId : undefined}
+              data-missed={task.missed ? task.id : undefined}
               title={cardTitleTooltip(task.title)}
               onClick={(e) => {
                 e.stopPropagation();
@@ -348,8 +353,10 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
               }}
               onContextMenu={(e) => {
                 e.preventDefault();
-                // A recorded Do is read-only here: no task menu.
+                // A recorded Do is read-only here: no task menu. A missed
+                // task's actions are in its popover.
                 if (task.joboDo) return;
+                if (task.missed) { onTaskClick(task, e.currentTarget.getBoundingClientRect()); return; }
                 setTaskContextMenu({
                   x: e.clientX, y: e.clientY,
                   taskId: task.id,
@@ -367,10 +374,11 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
               ) : (
                 <div className="flex items-center gap-0.5 text-white text-[11px] font-medium leading-tight px-1 py-0.5 min-w-0 overflow-hidden" style={zoom !== 1 ? { zoom } : undefined}>
                   {isRecurring && <Icons.RefreshCw size={8} className="shrink-0 opacity-70" />}
-                  <span className={`truncate min-w-0 ${isCalendarEvent && isEventSkipped?.(task) ? 'line-through' : ''}`}>{chipText}</span>
+                  <span className={`truncate min-w-0 ${task.missed || (isCalendarEvent && isEventSkipped?.(task)) ? 'line-through' : ''}`}>{chipText}</span>
                   {chipTag && <span className="shrink-0 italic opacity-75">{chipTag}</span>}
                 </div>
               )}
+              {task.missed && <MissedOverlay />}
               {/* A skipped event, as a chip or a rail (#2554). */}
               {isCalendarEvent && <SkippedEventOverlay task={task} />}
             </div>
@@ -388,20 +396,21 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
           if (conflictPos.hidden) return null;
           const isImported = task.imported;
           const isCalendarEvent = isImported && !task.isTaskCalendar;
-          const chipDraggable = (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isTablet;
+          const chipDraggable = !task.missed && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isTablet;
           const [chipText, chipTag] = splitChipTitleTag(task.title);
           return (
             <div
               key={`continuation-${task.id}`}
               data-task-id={task.id}
               data-continuation-from={c.fromDate || ''}
+              data-missed={task.missed ? task.id : undefined}
               title={cardTitleTooltip(task.title)}
               draggable={chipDraggable}
               onDragStart={chipDraggable ? (e) => handleDragStart(task, 'calendar', e) : undefined}
               onDragEnd={chipDraggable ? handleDragEnd : undefined}
               className={`absolute pointer-events-auto rounded-b-sm overflow-hidden
                 ${chipDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
-                ${task.isTaskCalendar ? '' : task.color}
+                ${task.missed ? missedColor(task) : task.isTaskCalendar ? '' : task.color}
                 ${task.completed ? 'opacity-50' : ''}
                 ${activePopoverTaskId === task.id ? 'ring-2 ring-white/70 z-20' : 'z-10'}
                 hover:brightness-90
@@ -418,6 +427,7 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
               }}
               onContextMenu={(e) => {
                 e.preventDefault();
+                if (task.missed) { onTaskClick(task, e.currentTarget.getBoundingClientRect()); return; }
                 setTaskContextMenu({
                   x: e.clientX, y: e.clientY,
                   taskId: task.id,
@@ -434,11 +444,12 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
               {conflictPos.rail ? <EventRail task={task} /> : (
               <div className="flex items-center gap-0.5 text-white text-[11px] font-medium leading-tight px-1 py-0.5 min-w-0 overflow-hidden" style={zoom !== 1 ? { zoom } : undefined}>
                 <Icons.ChevronUp size={8} className="shrink-0 opacity-70" />
-                <span className={`truncate min-w-0 ${task.completed || (isCalendarEvent && isEventSkipped?.(task)) ? 'line-through' : ''}`}>{chipText}</span>
+                <span className={`truncate min-w-0 ${task.completed || task.missed || (isCalendarEvent && isEventSkipped?.(task)) ? 'line-through' : ''}`}>{chipText}</span>
                 {chipTag && <span className="shrink-0 italic opacity-75">{chipTag}</span>}
                 {c.fromDate && <span className="shrink-0 opacity-75">{t('task.continuesFrom', { day: fromDayName(c.fromDate) })}</span>}
               </div>
               )}
+              {task.missed && <MissedOverlay />}
               {isCalendarEvent && <SkippedEventOverlay task={task} />}
             </div>
           );
@@ -644,6 +655,7 @@ const WeekView = () => {
     weekTimelineStartHour,
     weekTimelineEndHour,
   } = useDayPlannerCtx();
+  const missed = useMissedRows();
 
   const [showAllHours, setShowAllHours] = useState(false);
   // showAllHours is the escape hatch for both bounds at once: whichever edge you
@@ -663,10 +675,12 @@ const WeekView = () => {
         ...(getDayDisplayForDate || getTasksForDate)(d),
         // A continuation hidden above the window is hidden too (#2278).
         ...(getContinuationsForDate ? getContinuationsForDate(d).map(continuationLayoutRow) : []),
+        // And a missed task (#2261): the count says what the hours hide.
+        ...missed.timedOn(d), ...missed.continuationsOn(d).map(continuationLayoutRow),
       ]),
       { startHour: weekTimelineStartHour, endHour: weekTimelineEndHour },
     ),
-    [weekViewDates, getTasksForDate, getDayDisplayForDate, getContinuationsForDate, weekTimelineStartHour, weekTimelineEndHour],
+    [weekViewDates, getTasksForDate, getDayDisplayForDate, getContinuationsForDate, missed, weekTimelineStartHour, weekTimelineEndHour],
   );
 
   const baseHourHeight = useWeekViewHourHeight(calendarRef, stickyHeaderRef, visibleHours);
@@ -721,6 +735,7 @@ const WeekView = () => {
       ...(getDayDisplayForDate || getTasksForDate)(d),
       ...(getDayDisplayForDate ? getTasksForDate(d) : []),
       ...(getContinuationsForDate ? getContinuationsForDate(d).map((c) => c.task) : []),
+      ...missed.timedOn(d), ...missed.continuationsOn(d).map((c) => c.task),
     ]), popoverTask.id)
     : null;
   // Gone (deleted, or moved out of this week): close it.

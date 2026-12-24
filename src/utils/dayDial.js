@@ -178,7 +178,7 @@ export function dialLaneBand(rInner, rOuter, lane = 0, laneCount = 1) {
  * @returns {{
  *   blocks: Array<{id, title, startMin, endMin, kind: 'effort'|'restore',
  *                  completed: boolean, lane: number, laneCount: number,
- *                  skipped?: true,
+ *                  skipped?: true, missed?: true, missedRow?: object,
  *                  endsNextDay?: boolean, endMinTrue?: number,
  *                  startedPrevDay?: boolean, startMinTrue?: number}>,
  *   allDay: Array<{id, title, completed, completable, colorHex,
@@ -197,8 +197,12 @@ export function dialLaneBand(rInner, rOuter, lane = 0, laneCount = 1) {
  *                  is one all-day item ("Daily Habits 1/3") in place of its
  *                  occurrences, which leave the list.
  * @param options.isEventSkipped hooks/useSkippedEvents.js.
+ * @param options.missed     The date's missed tasks (#2261, getMissedForDate):
+ *                  drawn as a skipped event is, faded and striped, `missed`
+ *                  saying which word to read, and in no total.
+ * @param options.prevMissed The previous date's, for the part after midnight.
  */
-export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null, { series = null, isEventSkipped = () => false } = {}) {
+export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null, { series = null, isEventSkipped = () => false, missed = [], prevMissed = [] } = {}) {
   // Shared shape for anything that becomes a wedge.
   const toBlock = (t) => ({
     id: t.id,
@@ -212,10 +216,11 @@ export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null
     // A calendar event the user will not attend (#2554): on the ring, faded
     // and striped, but never what is running or next, and in no total.
     ...(isEventSkipped(t) ? { skipped: true } : {}),
+    ...(t.missed ? { skipped: true, missed: true, missedRow: t, completable: false } : {}),
   });
   const timedOnly = (t) => t && !t.isAllDay && t.startTime && (t.duration || 0) > 0;
 
-  const owned = (dayTasks || [])
+  const owned = [...(dayTasks || []), ...(missed || [])]
     .filter(timedOnly)
     .map((t) => {
       const startMin = timeToMin(t.startTime);
@@ -242,7 +247,7 @@ export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null
   // divergence is invisible: unblocked time is measured inside the declared
   // day window, and an overnight spill lands before it. The carry itself is
   // the one rule every timeline shares (agenda-core overnight.js, #2278).
-  const carried = continuationsFromPreviousDay(prevDayTasks)
+  const carried = continuationsFromPreviousDay([...(prevDayTasks || []), ...(prevMissed || [])])
     .map(({ task: t, minutes }) => ({
       ...toBlock(t),
       startMin: 0,
@@ -297,7 +302,17 @@ export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null
       total: c.total,
       tasks: c.tasks || [],
     })),
-  ].sort((a, b) => Number(a.completed) - Number(b.completed));
+    // An all-day miss, after what is still open, as a done item is.
+    ...(missed || []).filter((row) => row.isAllDay).map((row) => ({
+      id: row.id,
+      title: row.title || '',
+      completed: false,
+      completable: false,
+      colorHex: taskColorToHex(row.color),
+      missed: true,
+      missedRow: row,
+    })),
+  ].sort((a, b) => Number(!!(a.completed || a.missed)) - Number(!!(b.completed || b.missed)));
 
   const startM = dayWindow?.start ? timeToMin(dayWindow.start) : null;
   const stopM = dayWindow?.stop ? timeToMin(dayWindow.stop) : null;

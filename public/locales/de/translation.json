@@ -1811,6 +1811,8 @@
     "events_other": "{{count}} Termine",
     "tasks_one": "{{count}} Aufgabe",
     "tasks_other": "{{count}} Aufgaben",
+    "missed_one": "{{count}} verpasste Aufgabe",
+    "missed_other": "{{count}} verpasste Aufgaben",
     "recorded_one": "{{count}} erfasste Sitzung",
     "recorded_other": "{{count}} erfasste Sitzungen",
     "routines_one": "{{count}} Routine",
@@ -3310,6 +3312,11 @@
     "undoNothing": "Vom Brain-Dump war nichts mehr rückgängig zu machen."
   },
   "missedLog": {
+    "label": "Verpasst",
+    "addAgain": "Erneut hinzufügen",
+    "remove": "Aus der Zeitleiste entfernen",
+    "removed": "„{{title}}“ aus der Zeitleiste entfernt",
+    "removeUndone": "„{{title}}“ steht wieder als verpasst in der Zeitleiste",
     "heading": "Verpasste Aufgaben",
     "title": "Als verpasst festhalten",
     "action": "Als verpasst festhalten",

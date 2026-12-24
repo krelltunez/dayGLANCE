@@ -12,6 +12,9 @@ export const LOAD_MORE_DAYS = 14;
 
 const PRESETS_KEY = 'day-planner-sched-filter-presets';
 
+const byAllDayThenTime = (a, b) =>
+  ((a.isAllDay ? 0 : 1) - (b.isAllDay ? 0 : 1)) || (a.startTime || '').localeCompare(b.startTime || '');
+
 /**
  * Shared state for the SCHED agenda (mobile SchedView + desktop
  * SchedDashboard): the rolling day window anchored on selectedDate,
@@ -32,7 +35,7 @@ export default function useSchedAgendaState({ dateRange } = {}) {
   const scopeTo = scoped ? dateRange.to : null;
   const {
     selectedDate, tasks, unscheduledTasks, expandedRecurringTasks,
-    getTasksForDate, getDeadlineTasksForDate,
+    getTasksForDate, getDeadlineTasksForDate, getMissedForDate, getMissedContinuationsForDate,
     // A repeating project's all-day series it does not draw task by task
     // (utils/calendarFilter.js): the project's setting, so SCHED, which has
     // its own filter and not the calendar's, keeps them off its rows too, and
@@ -144,6 +147,9 @@ export default function useSchedAgendaState({ dateRange } = {}) {
   }, [scoped, scopeFrom, scopeTo, selectedDate, daysShown]);
 
   // Unfiltered agenda window (day → tasks), all-day first then by start time.
+  // `missed` are the tasks missed on the day (#2261), which the held day does
+  // not have: rows to draw, kept apart from the tasks. Without the calendar's
+  // filter, as the tasks are.
   const rawDays = useMemo(() => {
     const out = [];
     for (const date of windowDates) {
@@ -154,10 +160,7 @@ export default function useSchedAgendaState({ dateRange } = {}) {
       const seriesRows = held.filter(task => seriesOffCalendar?.(task));
       const dayTasks = held
         .filter(task => !seriesOffCalendar?.(task))
-        .sort((a, b) =>
-          ((a.isAllDay ? 0 : 1) - (b.isAllDay ? 0 : 1)) ||
-          (a.startTime || '').localeCompare(b.startTime || '')
-        );
+        .sort(byAllDayThenTime);
       const dateStr = dateToString(date);
       // The previous date's tasks still running after midnight (#2278): the
       // previous date owns them, so they are not among this day's tasks; the
@@ -166,13 +169,15 @@ export default function useSchedAgendaState({ dateRange } = {}) {
       prev.setDate(prev.getDate() - 1);
       const continuations = continuationsFromPreviousDay(getTasksForDate(prev))
         .filter(c => !c.task.isExample);
-      out.push({ date, dateStr, tasks: dayTasks, seriesRows, continuations, deadlineTasks: getDeadlineTasksForDate(dateStr) });
+      const missed = getMissedForDate?.(date, false) || [];
+      const missedContinuations = getMissedContinuationsForDate?.(date, false) || [];
+      out.push({ date, dateStr, tasks: dayTasks, seriesRows, continuations, missed, missedContinuations, deadlineTasks: getDeadlineTasksForDate(dateStr) });
     }
     return out;
     // getTasksForDate reads tasks + expandedRecurringTasks internally;
     // getDeadlineTasksForDate reads unscheduledTasks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [windowDates, tasks, unscheduledTasks, expandedRecurringTasks, seriesOffCalendar]);
+  }, [windowDates, tasks, unscheduledTasks, expandedRecurringTasks, seriesOffCalendar, getMissedForDate, getMissedContinuationsForDate]);
 
   // Filter options offered in the UI come from the visible window.
   const { availableColors, availableTags } = useMemo(() => {
@@ -237,10 +242,18 @@ export default function useSchedAgendaState({ dateRange } = {}) {
       taskMatchesSchedFilters(task, filters) &&
       (!hideCompleted || !task.completed) &&
       (!hidePastEvents || !isPastEvent(task, currentTime));
+    // A miss is not completed, so "hide completed" keeps it. "Next occurrence
+    // only" drops a missed occurrence, as it drops every other past one.
+    const showsMissed = (row) => taskMatchesSchedFilters(row, filters)
+      && (!nextInstanceOnly || row.missedKind !== 'occurrence');
     return base.map(d => ({
       ...d,
       tasks: d.tasks.filter(shows),
-      continuations: (d.continuations || []).filter(c => shows(c.task) && !overdueIds.has(String(c.task.id))),
+      rows: [...d.tasks.filter(shows), ...d.missed.filter(showsMissed)].sort(byAllDayThenTime),
+      continuations: [
+        ...(d.continuations || []).filter(c => shows(c.task) && !overdueIds.has(String(c.task.id))),
+        ...d.missedContinuations.filter(c => showsMissed(c.task)),
+      ],
       deadlineTasks: d.deadlineTasks.filter(task =>
         taskMatchesSchedFilters(task, filters) &&
         (!hideCompleted || !task.completed)),
@@ -256,7 +269,7 @@ export default function useSchedAgendaState({ dateRange } = {}) {
   const todayHasRoutines = routinesEnabled && todayRoutines.length > 0;
   const agendaTodayStr = dateToString(new Date());
   const visibleDays = days.filter(d =>
-    scoped || showEmptyDays || d.tasks.length > 0 || d.continuations.length > 0 || d.deadlineTasks.length > 0 || d.seriesSummaries.length > 0 ||
+    scoped || showEmptyDays || d.rows.length > 0 || d.continuations.length > 0 || d.deadlineTasks.length > 0 || d.seriesSummaries.length > 0 ||
     (d.dateStr === agendaTodayStr && todayHasRoutines));
 
   // Moves an overdue/agenda task to today's next open quarter-hour slot. An

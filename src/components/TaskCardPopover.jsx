@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import TimelineTaskCardContent from './TimelineTaskCardContent.jsx';
 import { PastDoDetails, pastDoChipStyle, pastDoColor } from './jobo/PastDoCard.jsx';
+import { MissedDetails } from './MissedTask.jsx';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 
 // A task's whole card in a popover beside `anchor` (a DOMRect): its title
@@ -51,25 +52,28 @@ const TaskCardPopover = ({ task, anchor, onClose }) => {
   return (
     <div
       ref={popoverRef}
-      className={`group/card fixed z-50 shadow-2xl rounded-xl border notes-panel-container text-white
+      className={`group/card fixed z-50 shadow-2xl rounded-xl border notes-panel-container ${task.missed ? `${cardBg} ${borderClass}` : 'text-white'}
         ${expandedNotesTaskId === task.id ? 'overflow-visible' : 'overflow-hidden'}
-        ${task.joboDo ? pastDoColor(task) : task.isTaskCalendar ? '' : task.color}
+        ${task.joboDo ? pastDoColor(task) : task.missed || task.isTaskCalendar ? '' : task.color}
         ${isCalendarEvent ? '' : ''}
       `}
       style={{
         left,
         top,
         width: POPOVER_W,
-        minHeight: POPOVER_H,
+        minHeight: task.missed ? undefined : POPOVER_H,
         ...(isCalendarEvent || task.isTaskCalendar ? taskCalStyle : {}),
         ...(task.joboDo ? pastDoChipStyle : {}),
       }}
       onClick={(e) => e.stopPropagation()}
     >
       {/* A recorded Do shows what was recorded, read-only, and the way to
-          JOBO where it can be edited; a task shows its card as before. */}
+          JOBO where it can be edited; a missed task its reason and what can
+          be done (#2261); a task shows its card as before. */}
       {task.joboDo ? (
         <PastDoDetails item={task} onClose={onClose} />
+      ) : task.missed ? (
+        <MissedDetails item={task} onClose={onClose} />
       ) : (
         <TimelineTaskCardContent
           task={task}

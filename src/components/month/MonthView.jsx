@@ -51,7 +51,7 @@ import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
  * slice 8 they show the Do as the desktop does.
  */
 export function useMonthItemsForDate() {
-  const { getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate, getSeriesSummariesForDate, isEventSkipped } = useDayPlannerCtx();
+  const { getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate, getSeriesSummariesForDate, isEventSkipped, getMissedForDate } = useDayPlannerCtx();
   const { routinesEnabled, todayRoutines, routinesDate, routineCompletions, goals } = useFeaturesCtx();
   const readDay = typeof getDayDisplayForDate === 'function' ? getDayDisplayForDate : getTasksForDate;
   return useMemo(() => (dateStr) => {
@@ -74,8 +74,10 @@ export function useMonthItemsForDate() {
       color: getProjectColor(summary.project, (goals || []).find((g) => g.id === summary.project?.goalId)),
       completed: summary.total > 0 && summary.done === summary.total,
     }));
-    return [...tasks, ...series, ...routines, ...deadlines];
-  }, [readDay, isEventSkipped, getDeadlineTasksForDate, getSeriesSummariesForDate, goals, routinesEnabled, todayRoutines, routinesDate, routineCompletions]);
+    // A task missed that day (#2261) fades as a skipped event does.
+    const missed = (getMissedForDate?.(date) || []).map((row) => ({ ...row, skipped: true }));
+    return [...tasks, ...missed, ...series, ...routines, ...deadlines];
+  }, [readDay, isEventSkipped, getMissedForDate, getDeadlineTasksForDate, getSeriesSummariesForDate, goals, routinesEnabled, todayRoutines, routinesDate, routineCompletions]);
 }
 
 /** The grid range for a month: first to last drawn cell, YYYY-MM-DD. */

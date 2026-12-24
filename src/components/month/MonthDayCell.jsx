@@ -13,7 +13,8 @@ import { taskColorToHex } from '../../utils/colorUtils.js';
 //
 // Encoding, chosen so nothing rests on colour alone:
 //   task     rounded band in the task's own colour at full strength, as the
-//            task card is drawn in every other view (nothing in the app tints)
+//            task card is drawn in every other view (nothing in the app tints).
+//            A missed one (#2261) is at half strength, as a skipped event is
 //   event    rounded band in the event's own colour when a feed or device
 //            calendar gave it one; a plain ICS import has none and takes a
 //            theme gray (400 in light, 500 in dark: DAY's gray-600 card reads
@@ -103,7 +104,7 @@ function Band({ band, item, m, stripesId }) {
       </g>
     );
   }
-  return <rect {...common} x={x} y={y} width={width} height={height} rx={r} fill={itemHex(item)} className={dim(completed)} />;
+  return <rect {...common} x={x} y={y} width={width} height={height} rx={r} fill={itemHex(item)} data-missed={item?.missed ? 'true' : undefined} className={dim(completed || item?.skipped)} />;
 }
 
 /** A routine: a thin teal rule at its start time, behind the lanes. */
@@ -131,7 +132,7 @@ function Point({ point, item, x, m }) {
 function AllDayMark({ entry, item, x, y, size, m }) {
   const s = size;
   const r = Math.max(1.5, s * 0.25);
-  const common = { 'data-allday-marker': entry.id, 'data-kind': entry.kind, className: dim(entry.completed) };
+  const common = { 'data-allday-marker': entry.id, 'data-kind': entry.kind, 'data-missed': item?.missed ? 'true' : undefined, className: dim(entry.completed || item?.skipped) };
   if (entry.kind === 'deadline') {
     // A flag: pole on the left, pennant to the right.
     return (
@@ -153,7 +154,7 @@ function AllDayMark({ entry, item, x, y, size, m }) {
   if (entry.kind === 'routine') {
     return <rect {...common} x={x} y={y} width={s} height={s} rx={r} className={`${ROUTINE_FILL} ${dim(entry.completed)}`} />;
   }
-  return <rect {...common} x={x} y={y} width={s} height={s} rx={r} fill={itemHex(item)} className={dim(entry.completed)} />;
+  return <rect {...common} x={x} y={y} width={s} height={s} rx={r} fill={itemHex(item)} />;
 }
 
 /**

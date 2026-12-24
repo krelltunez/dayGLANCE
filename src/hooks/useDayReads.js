@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { continuationsFromPreviousDay } from '@glance-apps/agenda-core';
 import { dateToString } from '../utils/taskUtils.js';
 import { computeAvailableSlots as computeAvailableSlotsPure } from '../utils/dayOccupancy.js';
 import { countHiddenOnDates } from '../utils/calendarFilter.js';
@@ -44,15 +45,18 @@ import { countHiddenOnDates } from '../utils/calendarFilter.js';
  * @param {(task: object) => boolean} [deps.isEventSkipped]  the user marked this
  *   calendar event as skipped (#2554, hooks/useSkippedEvents.js): it stays in the
  *   day, but holds none of a frame's free time
+ * @param {(dateStr: string) => object[]} [deps.missedRowsOf]  the tasks planned
+ *   on a date that were missed (#2261, jobo-core missedRowsReader)
  */
 const KEEP_ALL = (list) => list;
 const NO_SUMMARIES = () => [];
 const NONE_SKIPPED = () => false;
+const NO_MISSES = () => [];
 
 export default function useDayReads({
   tasksByDate, filterForCalendar, leaveOffCalendar = KEEP_ALL, leaveHiddenSeries = KEEP_ALL,
   seriesSummariesOf = NO_SUMMARIES, routineOccupancy, calendarFilterDateStrs = [],
-  isEventSkipped = NONE_SKIPPED,
+  isEventSkipped = NONE_SKIPPED, missedRowsOf = NO_MISSES,
 }) {
   // A date's tasks as the day HOLDS them: every visible row, no filter. It
   // takes the date alone; there is no filtered variant of it to ask for.
@@ -78,6 +82,33 @@ export default function useDayReads({
     const dayTasks = tasksByDate[dateToString(date)] || [];
     return seriesSummariesOf(applyViewFilter ? filterForCalendar(dayTasks) : dayTasks, options);
   }, [filterForCalendar, seriesSummariesOf, tasksByDate]);
+
+  // A date's missed tasks (#2261), for the views to draw beside its own: the
+  // records of what was planned and did not happen, never tasks. Of the second
+  // kind above, and kept apart from both reads on purpose: a view asks for
+  // them by name, so one that forgets shows nothing, and nothing that
+  // schedules, measures or reminds can meet one. Held to the calendar's filter
+  // and to a repeating project's own setting, as the tasks were. Cached per
+  // date: a view asks for the same days on every render.
+  const missedCache = useMemo(
+    () => ({ rows: new Map(), read: (dateStr) => leaveOffCalendar(missedRowsOf(dateStr)), filter: filterForCalendar }),
+    [missedRowsOf, leaveOffCalendar, filterForCalendar],
+  );
+  const getMissedForDate = useCallback((date, applyViewFilter = true) => {
+    const { rows, read, filter } = missedCache;
+    const dateStr = dateToString(date);
+    const key = `${dateStr}|${applyViewFilter}`;
+    if (!rows.has(key)) rows.set(key, applyViewFilter ? filter(read(dateStr)) : read(dateStr));
+    return rows.get(key);
+  }, [missedCache]);
+
+  // What the previous date's misses leave on `date` after midnight, as
+  // getContinuationsForDate gives for its tasks.
+  const getMissedContinuationsForDate = useCallback((date, applyViewFilter = true) => {
+    const prev = new Date(date);
+    prev.setDate(prev.getDate() - 1);
+    return continuationsFromPreviousDay(getMissedForDate(prev, applyViewFilter));
+  }, [getMissedForDate]);
 
   // How many tasks the calendar filter (tags and hidden projects together)
   // leaves off the dates the view on screen draws, for the filter button's
@@ -149,6 +180,7 @@ export default function useDayReads({
 
   return {
     getTasksForDate, getCalendarTasksForDate, getSeriesSummariesForDate, calendarHiddenCount,
+    getMissedForDate, getMissedContinuationsForDate,
     getPrevDayTasks, computeAvailableSlots, dialFrameSlots,
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTodayAgenda, buildAgendaNowMarker, agendaItemSpan, agendaNowAndNext } from './todayAgenda.js';
+import { buildTodayAgenda, buildAgendaNowMarker, agendaItemSpan, agendaNowAndNext, agendaWithMissed } from './todayAgenda.js';
 
 // Today's agenda (GLANCE's list) and its now marker, moved out of App.jsx.
 
@@ -177,5 +177,26 @@ describe('leavesOut', () => {
     });
     expect(list.map((t) => t.id)).toEqual(['once', 'standup']);
     expect(agenda({ expandedRecurringTasks: [task({ id: 'sweep', isAllDay: true, projectId: 'chores' })] }).map((t) => t.id)).toEqual(['sweep']);
+  });
+});
+
+// GLANCE lists what was missed today in its place (#2261); the agenda itself
+// never holds it.
+describe('agendaWithMissed', () => {
+  const agendaRow = (id, startTime, kind = 'scheduled') => ({ id, startTime, duration: 30, _agendaType: kind });
+  const miss = (id, startTime) => ({ id, startTime, duration: 30, isAllDay: !startTime, missed: true });
+
+  it('puts a timed miss by its start and an all-day one after the day\'s own', () => {
+    const list = agendaWithMissed(
+      [agendaRow('due', null, 'deadline'), agendaRow('trip', null, 'allday'), agendaRow('a', '09:00'), agendaRow('b', '12:00')],
+      [miss('m-early', '08:00'), miss('m-same', '09:00'), miss('m-day', null)],
+    );
+    expect(list.map((t) => t.id)).toEqual(['due', 'trip', 'm-day', 'm-early', 'a', 'm-same', 'b']);
+    expect(list.find((t) => t.id === 'm-day')._agendaType).toBe('allday');
+  });
+
+  it('is the same list where nothing was missed', () => {
+    const agenda = [agendaRow('a', '09:00')];
+    expect(agendaWithMissed(agenda, [])).toBe(agenda);
   });
 });

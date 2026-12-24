@@ -7,6 +7,8 @@ import { renderTitle, hasNotesOrSubtasks, isLinkOnlyTask, openNoteAction, NoteIc
 import { dateToString, extractWikilinks, formatDeadlineDate } from '../utils/taskUtils.js';
 import DeadlinePickerPopover from './DeadlinePickerPopover.jsx';
 import SeriesSummaryChip from './SeriesSummaryChip.jsx';
+import { MissedAllDayChips } from './MissedTask.jsx';
+import useMissedRows from '../hooks/useMissedRows.js';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +41,7 @@ const MobileAllDaySection = () => {
   } = useFeaturesCtx();
   // The days as the calendar filter leaves them (tags and hidden projects, #2307).
   const readDay = getCalendarTasksForDate || getTasksForDate;
+  const missed = useMissedRows();
   // A repeating project set to one chip a day (SeriesSummaryChip).
   const seriesSummariesOn = (date) => (getSeriesSummariesForDate?.(date) || [])
     .filter(s => !projectFilter || s.projectId === String(projectFilter));
@@ -46,7 +49,7 @@ const MobileAllDaySection = () => {
   return (
     <>
 {/* All-day tasks - inside sticky header group */}
-{(visibleDates.some(date => readDay(date).some(t => t.isAllDay && !t.isExample) || getDeadlineTasksForDate(dateToString(date)).some(t => !t.isExample) || seriesSummariesOn(date).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (
+{(visibleDates.some(date => readDay(date).some(t => t.isAllDay && !t.isExample) || getDeadlineTasksForDate(dateToString(date)).some(t => !t.isExample) || seriesSummariesOn(date).length > 0 || missed.allDayOn(date).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (
   <div ref={mobileAllDaySectionRef} className={`border-b ${borderClass} ${cardBg} ${mobileDragPreviewTime === 'all-day' ? 'ring-2 ring-inset ring-blue-500' : ''}`}>
     <div className="flex">
       <div className={`w-12 flex-shrink-0 px-2 py-2 text-[10px] font-semibold ${textSecondary} border-r ${borderClass} flex items-start justify-center uppercase`}>
@@ -363,6 +366,7 @@ const MobileAllDaySection = () => {
               {seriesSummariesOn(date).map(summary => (
                 <SeriesSummaryChip key={`series-${summary.projectId}`} summary={summary} className="mr-1 mb-1" />
               ))}
+              <MissedAllDayChips rows={missed.allDayOn(date)} />
               {/* Routine pills in all-day (today only) */}
               {routinesEnabled && dateToString(date) === dateToString(new Date()) && todayRoutines.filter(r => r.isAllDay).map((routine) => (
                 <div

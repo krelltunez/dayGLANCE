@@ -487,6 +487,18 @@ are load-bearing, each covered by a test:
   and nothing in it can restore one. A row whose task is live is never shown,
   and is removed once that task is the newer of the two, whichever way it came
   back. Emptying the bin leaves the row; rows go after 365 days.
+- **The views draw that record in the task's place, and nothing else reads
+  it** (`getMissedForDate` in `useDayReads`, through `useMissedRows`): the
+  timelines, all-day strips, LIST, SCHED, MONTH, the Day Dial, GLANCE and
+  JOBO's Plan side, hatched, struck through and labelled "Missed"
+  (`MissedTask.jsx`; a skip from JOBO's Check too). `getTasksForDate` never
+  holds one, so nothing is scheduled around it, counts it or announces it.
+  `src/missedTasks.guard.test.js` lists the surfaces: a new view that draws a
+  day goes on it. `test/layout/missedTask.layout.js` opens each.
+- **What it offers follows the bin** (`src/missedLog/missedActions.js`):
+  Restore while the bin holds the task, Add again (the new-task form filled
+  in, a new task, the record staying) once it does not, and Remove from the
+  timeline with one undo step. An occurrence is only ever restored.
 - **The app's own copy of a note is not written before the session's first
   sync** (`syncSettledFor`): it syncs whole, newest wins. The vault routes do
   not wait.

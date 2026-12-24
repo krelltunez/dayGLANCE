@@ -13,6 +13,8 @@ import DayViewAllDaySection, { GroupChips } from './DayViewAllDaySection.jsx';
 import DaySkippedBlockChip from './DaySkippedBlockChip.jsx';
 import AllDayTaskCard from './AllDayTaskCard.jsx';
 import SeriesSummaryChip from './SeriesSummaryChip.jsx';
+import { MissedAllDayChips } from './MissedTask.jsx';
+import useMissedRows from '../hooks/useMissedRows.js';
 import { WEEK_GUTTER_W } from './WeekView.jsx';
 import { isNativeAndroid, nativeUpdateEvent } from '../native.js';
 import { renderTitle, hasNotesOrSubtasks, isLinkOnlyTask, openNoteAction, NoteIcon, noteActionTarget } from '../utils/textFormatting.jsx';
@@ -99,6 +101,7 @@ const CalendarHeader = () => {
   // and MULTI's all-day rows.
   const weekSeriesSummaries = (date) => (getSeriesSummariesForDate?.(date) || [])
     .filter(s => !projectFilter || s.projectId === String(projectFilter));
+  const missed = useMissedRows();
   const { t } = useTranslation();
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
   const {
@@ -396,7 +399,7 @@ const CalendarHeader = () => {
 {effectiveViewMode === 'one' && <DayViewAllDaySection columns={headerDayColumns} collapsed={oneAllDayCollapsed} setCollapsed={setOneAllDayCollapsed} />}
 
 {/* Week view all-day count chips */}
-{effectiveViewMode === 'week' && (weekViewDates.some(d => readDay(d).some(t => t.isAllDay) || getDeadlineTasksForDate(dateToString(d)).length > 0 || weekSeriesSummaries(d).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (
+{effectiveViewMode === 'week' && (weekViewDates.some(d => readDay(d).some(t => t.isAllDay) || getDeadlineTasksForDate(dateToString(d)).length > 0 || weekSeriesSummaries(d).length > 0 || missed.allDayOn(d).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (
   <div className={`flex border-b ${borderClass} ${cardBg}`}>
     <div
       className={`flex-shrink-0 border-r ${borderClass} flex items-center justify-center`}
@@ -455,6 +458,7 @@ const CalendarHeader = () => {
           {seriesSummaries.map(summary => (
             <SeriesSummaryChip key={`series-${summary.projectId}`} summary={summary} compact />
           ))}
+          <MissedAllDayChips rows={missed.allDayOn(date)} compact />
           {routinesEnabled && isDateToday && todayRoutines.filter(r => r.isAllDay).map(routine => (
             <div
               key={`routine-${routine.id}`}
@@ -573,7 +577,7 @@ const CalendarHeader = () => {
 )}
 
 {/* Multi-mode all-day tasks section */}
-{effectiveViewMode === 'multi' && !(isTablet && !isLandscape && (mobileViewMode === 'list' || mobileViewMode === 'sched' || mobileViewMode === 'month')) && (visibleDates.some(date => readDay(date).some(t => t.isAllDay) || getDeadlineTasksForDate(dateToString(date)).length > 0 || weekSeriesSummaries(date).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (
+{effectiveViewMode === 'multi' && !(isTablet && !isLandscape && (mobileViewMode === 'list' || mobileViewMode === 'sched' || mobileViewMode === 'month')) && (visibleDates.some(date => readDay(date).some(t => t.isAllDay) || getDeadlineTasksForDate(dateToString(date)).length > 0 || weekSeriesSummaries(date).length > 0 || missed.allDayOn(date).length > 0) || (routinesEnabled && todayRoutines.some(r => r.isAllDay))) && (
   <div ref={(el) => { if (isTablet) mobileAllDaySectionRef.current = el; }} className={`flex border-b ${borderClass} ${cardBg}`}>
     {/* The label is the toggle, as in DAY (DayViewAllDaySection): the
         section condenses to counts and back, remembered on this device. */}
@@ -641,6 +645,7 @@ const CalendarHeader = () => {
             {weekSeriesSummaries(date).map(summary => (
               <SeriesSummaryChip key={`series-${summary.projectId}`} summary={summary} compact />
             ))}
+            <MissedAllDayChips rows={missed.allDayOn(date)} compact />
             {routinesEnabled && dateStr === dateToString(new Date()) && todayRoutines.filter(r => r.isAllDay).map((routine) => (
               <span
                 key={`routine-${routine.id}`}
@@ -912,6 +917,7 @@ const CalendarHeader = () => {
           {weekSeriesSummaries(date).map(summary => (
             <SeriesSummaryChip key={`series-${summary.projectId}`} summary={summary} className="mr-1 mb-1" />
           ))}
+          <MissedAllDayChips rows={missed.allDayOn(date)} />
 
           {/* Routine pills in all-day (today only) */}
           {routinesEnabled && dateToString(date) === dateToString(new Date()) && todayRoutines.filter(r => r.isAllDay).map((routine) => (

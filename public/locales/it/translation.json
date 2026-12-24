@@ -1813,6 +1813,8 @@
     "events_other": "{{count}} eventi",
     "tasks_one": "{{count}} attività",
     "tasks_other": "{{count}} attività",
+    "missed_one": "{{count}} attività mancata",
+    "missed_other": "{{count}} attività mancate",
     "recorded_one": "{{count}} sessione registrata",
     "recorded_other": "{{count}} sessioni registrate",
     "routines_one": "{{count}} routine",
@@ -3312,6 +3314,11 @@
     "undoNothing": "Non restava nulla da annullare di Svuota la mente."
   },
   "missedLog": {
+    "label": "Mancata",
+    "addAgain": "Aggiungi di nuovo",
+    "remove": "Rimuovi dalla timeline",
+    "removed": "«{{title}}» rimossa dalla timeline",
+    "removeUndone": "«{{title}}» è di nuovo nella timeline come mancata",
     "heading": "Attività mancate",
     "title": "Segna come mancata",
     "action": "Segna come mancata",
