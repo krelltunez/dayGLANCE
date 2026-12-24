@@ -1654,7 +1654,27 @@
     "habits": "Gewohnheiten",
     "openReview": "Wochenrückblick öffnen",
     "onHoldHint": "Pausierte Projekte. Setze eines fort oder archiviere es im Projektformular.",
-    "resumeProject": "Fortsetzen"
+    "resumeProject": "Fortsetzen",
+    "report": {
+      "open": "Produktivitätsbericht erstellen",
+      "title": "Produktivitätsbericht",
+      "back": "Zurück zum Rückblick",
+      "past7": "Letzte 7 Tage",
+      "thisWeek": "Diese Woche",
+      "lastWeek": "Letzte Woche",
+      "copy": "Kopieren",
+      "copied": "Kopiert",
+      "copyFailed": "Text markieren und kopieren.",
+      "hint": "Markdown, bereit zum Einfügen. Es wird nichts gesendet.",
+      "summary": "Übersicht",
+      "completed": "Erledigt",
+      "notCompleted": "Nicht erledigt",
+      "scheduledDone": "Geplante Aufgaben erledigt: {{done}} von {{total}} ({{rate}} %)",
+      "extraDone": "Außerdem erledigt, nicht geplant: {{count}}",
+      "timeSpent": "Zeit für erledigte Aufgaben: {{time}}",
+      "focusTime": "Fokuszeit: {{time}}",
+      "none": "Keine."
+    }
   },
   "reminders": {
     "dismissAll": "Alle schließen",

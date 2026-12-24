@@ -1656,7 +1656,27 @@
     "habits": "Abitudini",
     "openReview": "Apri la revisione settimanale",
     "onHoldHint": "Progetti in pausa. Riprendine uno o archivialo dal suo modulo.",
-    "resumeProject": "Riprendi"
+    "resumeProject": "Riprendi",
+    "report": {
+      "open": "Genera rapporto di produttività",
+      "title": "Rapporto di produttività",
+      "back": "Torna alla revisione",
+      "past7": "Ultimi 7 giorni",
+      "thisWeek": "Questa settimana",
+      "lastWeek": "Settimana scorsa",
+      "copy": "Copia",
+      "copied": "Copiato",
+      "copyFailed": "Seleziona il testo e copialo.",
+      "hint": "Markdown, pronto da incollare. Non viene inviato nulla.",
+      "summary": "Riepilogo",
+      "completed": "Completate",
+      "notCompleted": "Non completate",
+      "scheduledDone": "Attività pianificate completate: {{done}} di {{total}} ({{rate}}%)",
+      "extraDone": "Completate anche, non pianificate: {{count}}",
+      "timeSpent": "Tempo sulle attività completate: {{time}}",
+      "focusTime": "Tempo di concentrazione: {{time}}",
+      "none": "Nessuna."
+    }
   },
   "reminders": {
     "dismissAll": "Ignora tutto",

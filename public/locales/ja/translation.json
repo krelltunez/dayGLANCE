@@ -1654,7 +1654,27 @@
     "habits": "習慣",
     "openReview": "振り返りを開く",
     "onHoldHint": "保留中のプロジェクトです。再開するか、プロジェクトのフォームからアーカイブしてください。",
-    "resumeProject": "再開"
+    "resumeProject": "再開",
+    "report": {
+      "open": "生産性レポートを作成",
+      "title": "生産性レポート",
+      "back": "レビューに戻る",
+      "past7": "過去7日間",
+      "thisWeek": "今週",
+      "lastWeek": "先週",
+      "copy": "コピー",
+      "copied": "コピーしました",
+      "copyFailed": "テキストを選択してコピーしてください。",
+      "hint": "貼り付け用のMarkdownです。どこにも送信されません。",
+      "summary": "概要",
+      "completed": "完了",
+      "notCompleted": "未完了",
+      "scheduledDone": "予定したタスクの完了: {{total}}件中{{done}}件 ({{rate}}%)",
+      "extraDone": "予定外で完了: {{count}}件",
+      "timeSpent": "完了したタスクの時間: {{time}}",
+      "focusTime": "集中時間: {{time}}",
+      "none": "なし"
+    }
   },
   "reminders": {
     "dismissAll": "すべて閉じる",

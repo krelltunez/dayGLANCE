@@ -1654,7 +1654,27 @@
     "habits": "Hábitos",
     "openReview": "Abrir revisión",
     "onHoldHint": "Proyectos en pausa. Reanuda uno o archívalo desde su formulario.",
-    "resumeProject": "Reanudar"
+    "resumeProject": "Reanudar",
+    "report": {
+      "open": "Generar informe de productividad",
+      "title": "Informe de productividad",
+      "back": "Volver a la revisión",
+      "past7": "Últimos 7 días",
+      "thisWeek": "Esta semana",
+      "lastWeek": "Semana pasada",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyFailed": "Selecciona el texto y cópialo.",
+      "hint": "Markdown, listo para pegar. No se envía nada.",
+      "summary": "Resumen",
+      "completed": "Completadas",
+      "notCompleted": "Sin completar",
+      "scheduledDone": "Tareas programadas hechas: {{done}} de {{total}} ({{rate}} %)",
+      "extraDone": "También completadas, sin programar: {{count}}",
+      "timeSpent": "Tiempo en tareas completadas: {{time}}",
+      "focusTime": "Tiempo de concentración: {{time}}",
+      "none": "Ninguna."
+    }
   },
   "reminders": {
     "dismissAll": "Descartar todo",

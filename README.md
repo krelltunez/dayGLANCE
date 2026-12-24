@@ -474,6 +474,8 @@ Track streaks and daily habit completion alongside your schedule. The agenda vie
 
 A guided end-of-week flow: weekly stats, reflection prompts, and planning ahead. Set a configurable reminder so you never skip it.
 
+**Generate productivity report** turns a period (the past 7 days, this week or last week) into Markdown you can paste into a work report: the totals, then every completed and not completed task by day, with its project and length. It is built on the device, with no AI, and nothing is sent anywhere.
+
 ### Daily Summary & Statistics
 
 Tasks completed, completion rate, time planned vs. spent, focus time logged, and lifetime trends with averages and streaks.
