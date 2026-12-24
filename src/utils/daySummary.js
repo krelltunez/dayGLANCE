@@ -1,5 +1,6 @@
 import { extractTags } from './taskUtils.js';
 import { taskColorToHex } from './colorUtils.js';
+import { attendedRows } from './attendedRows.js';
 import { deriveBlockEnergy, ENERGY_RESTORE } from './energyAxis.js';
 
 // Summary-strip rollup for one day of timeline blocks (category totals,
@@ -14,6 +15,8 @@ import { deriveBlockEnergy, ENERGY_RESTORE } from './energyAxis.js';
 //    timeline at all.
 //  - Native/imported calendar events DO count — they occupy real time, which is
 //    exactly what unblocked time is measuring.
+//  - A calendar event marked as skipped (#2554) counts nowhere, as if it were
+//    not on the day: its hour is not spent, so it is unblocked.
 //  - Completed blocks still count. This is a summary of the day's shape, not a
 //    todo list; completing a meeting doesn't un-spend the hour.
 //  - Planned-vs-done is planned vs DONE (completion state), not vs actual
@@ -70,6 +73,7 @@ function mergedCoverage(intervals) {
  *                     Blocks OUTSIDE the markers still extend the window —
  *                     same rule as the past-end-of-day clamp, a 6am run with a
  *                     7am start marker must never yield negative numbers.
+ * @param isEventSkipped Optional hooks/useSkippedEvents.js reader.
  * @returns {{
  *   categories: Array<{tag: string, minutes: number, colorHex: string,
  *                      doneMinutes: number, completableMinutes: number}>,
@@ -89,8 +93,8 @@ function mergedCoverage(intervals) {
  *   windowEndMin: number|null,
  * }}
  */
-export function computeDaySummary(dayTasks, endOfDayTime = null, dayWindow = null) {
-  const timed = (dayTasks || []).filter(
+export function computeDaySummary(dayTasks, endOfDayTime = null, dayWindow = null, { isEventSkipped } = {}) {
+  const timed = attendedRows(dayTasks, isEventSkipped).filter(
     (t) => t && !t.isAllDay && t.startTime && (t.duration || 0) > 0,
   );
 

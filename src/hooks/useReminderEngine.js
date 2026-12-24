@@ -85,14 +85,15 @@ const getReminderPoints = (task, catSettings, morningTime) => {
  * past midnight lands the evening before), each as the minute of today it
  * fires at. Before a task, it is measured from the task's own day: a point
  * before midnight belongs to the day before, after it to the day after, so
- * one never fires twice. Completed tasks remind of nothing.
+ * one never fires twice. Completed tasks remind of nothing, and nor does a
+ * calendar event marked as skipped (#2554).
  *
  * @returns {Array<{ key: string, type: string, minute: number, task: object }>}
  */
-export function reminderPointsToday({ todayTasks = [], tomorrowTasks = [], reminderSettings }) {
+export function reminderPointsToday({ todayTasks = [], tomorrowTasks = [], reminderSettings, isEventSkipped = () => false }) {
   const out = [];
   const add = (task, dayOffset) => {
-    if (task.completed) return;
+    if (task.completed || isEventSkipped(task)) return;
     const catSettings = reminderSettings?.categories?.[getTaskCategory(task)];
     if (!catSettings) return;
     for (const point of getReminderPoints(task, catSettings, reminderSettings.morningReminderTime)) {
@@ -118,6 +119,7 @@ export default function useReminderEngine({
   expandedRecurringTasks,
   hgSessions = [],
   isVisibleForUser = () => true,
+  isEventSkipped,
   playUISound,
   pushUndo,
   setTasks,
@@ -262,7 +264,7 @@ export default function useReminderEngine({
       ...expandedRecurringTasks.filter(t => t.date === dateStr && isVisibleForUser(t)),
     ];
     const points = reminderPointsToday({
-      todayTasks: onDay(todayStr), tomorrowTasks: onDay(tomorrowOf(currentTime)), reminderSettings,
+      todayTasks: onDay(todayStr), tomorrowTasks: onDay(tomorrowOf(currentTime)), reminderSettings, isEventSkipped,
     });
 
     const newReminders = [];
@@ -318,7 +320,7 @@ export default function useReminderEngine({
         }
       }
     }
-  }, [currentTime, reminderSettings, tasks, expandedRecurringTasks, hgSessions, isVisibleForUser]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentTime, reminderSettings, tasks, expandedRecurringTasks, hgSessions, isVisibleForUser, isEventSkipped]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-dismiss reminders based on type
   useEffect(() => {
@@ -356,7 +358,7 @@ export default function useReminderEngine({
         ...expandedRecurringTasks.filter(t => t.date === dateStr && isVisibleForUser(t)),
       ];
       const points = reminderPointsToday({
-        todayTasks: onDay(todayStr), tomorrowTasks: onDay(tomorrowOf(new Date())), reminderSettings,
+        todayTasks: onDay(todayStr), tomorrowTasks: onDay(tomorrowOf(new Date())), reminderSettings, isEventSkipped,
       });
 
       for (const { task, ...point } of points) {
@@ -412,7 +414,7 @@ export default function useReminderEngine({
     }
 
     nativeSyncReminders(futureReminders);
-  }, [tasks, expandedRecurringTasks, reminderSettings, hgSessions, isVisibleForUser, langEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tasks, expandedRecurringTasks, reminderSettings, hgSessions, isVisibleForUser, isEventSkipped, langEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reminder snooze: push task start time forward 15 minutes
   const snoozeReminder = (reminder) => {

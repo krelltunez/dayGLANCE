@@ -348,3 +348,26 @@ describe('the hub date probe', () => {
     expect(lines).toContain('November 28');
   });
 });
+
+// #2554: on the ring, faded and striped, but never what the hub speaks for.
+describe('a skipped calendar event on the dial', () => {
+  const lesson = task({ id: 7, title: 'Lesson', imported: true });
+  const day = { dayTasks: [lesson, task({ id: 8, title: 'Report', startTime: '12:00' })], isEventSkipped: (x) => x === lesson };
+
+  it('is striped, and read as skipped in place of its time left', async () => {
+    const i18n = await i18nFor('en');
+    const html = render(i18n, day);
+    expect(html.match(/data-skipped-event/g)).toHaveLength(1);
+    expect(options(html).map((o) => o.label)).toEqual([
+      'Lesson, 09:00 – 10:00, 1h, Skipped',
+      'Report, 12:00 – 13:00, 1h, in 2h 30m',
+    ]);
+    expect(options(render(i18n, { ...day, nowMin: null }))[0].label).toBe('Lesson, 09:00 – 10:00, 1h, Skipped');
+  });
+
+  it('the hub speaks for the next block, not for it', async () => {
+    const i18n = await i18nFor('en');
+    expect(render(i18n, day)).toContain('next at 12:00');
+    expect(render(i18n, { ...day, isEventSkipped: undefined })).toContain('until 10:00');
+  });
+});

@@ -128,3 +128,25 @@ describe('ContinuationCard', () => {
     expect(ctx.handleMobileTaskTouchEnd).toHaveBeenCalledWith(e, 't1', 'timeline');
   });
 });
+
+// #2554: skipped, it looks and behaves as on its own card.
+describe('a skipped calendar event after midnight', () => {
+  const hold = night({ title: 'Hold', imported: true, nativeEventId: 'n1' });
+  const find = (root, attr) => root.root.findAll((n) => typeof n.type === 'string' && n.props[attr] !== undefined);
+
+  it('is hatched, struck through and labelled, and is not moved', () => {
+    const { card, root } = setup(hold, { isEventSkipped: (x) => x === hold });
+    expect(find(root, 'data-skipped-event')).toHaveLength(1);
+    expect(find(root, 'data-skipped-label')[0].children).toEqual(['timeline.skippedEvent']);
+    expect(JSON.stringify(root.toJSON())).toContain('line-through');
+    expect(card.props.draggable).toBe(false);
+    expect(find(setup(hold, { isTablet: true, isEventSkipped: () => true }).root, 'data-drag-handle')).toHaveLength(0);
+  });
+
+  it('not skipped, it is drawn as before and still moves', () => {
+    const { card, root } = setup(hold, { isEventSkipped: () => false });
+    expect(find(root, 'data-skipped-event')).toHaveLength(0);
+    expect(find(root, 'data-skipped-label')).toHaveLength(0);
+    expect(card.props.draggable).toBe(true);
+  });
+});

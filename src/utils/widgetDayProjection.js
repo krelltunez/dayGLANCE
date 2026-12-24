@@ -193,6 +193,8 @@ export function buildScheduleSections({ scheduled, frames, frameAvailableMinutes
  *                         or not on the calendar (utils/calendarFilter.js
  *                         isSeriesOffCalendar), as todayAgenda leaves it out
  *                         of the pushed day.
+ * @param opts.isEventSkipped (task) => true for a calendar event marked as
+ *                         skipped (hooks/useSkippedEvents.js).
  * @param opts.repeatingProjects The day's "Repeating projects" rows, already
  *                         shaped (widgetGoalsProjects.js).
  * @param opts.dialSeries  The day's repeating-project chips for the dial
@@ -206,7 +208,7 @@ export function buildProjectedDay({
   frames = [], frameAvailableMinutes = () => 0, dialFrames = null,
   dayWindow = null, coords = null, goalsDue = [], projectsDue = [],
   projectNameFor = () => '',
-  leavesOut = () => false, repeatingProjects = [], projectsToday = [], dialSeries = null,
+  leavesOut = () => false, isEventSkipped = () => false, repeatingProjects = [], projectsToday = [], dialSeries = null,
 }) {
   const serialize = (t) => serializeWidgetTask(t, projectNameFor);
   const live = dayTasks.filter(t => t && !t.isExample);
@@ -225,7 +227,13 @@ export function buildProjectedDay({
   // day, each as its piece on this day's clock (00:00 for the minutes it runs
   // into it), as today's pushed list carries them: GLANCE lists them, and the
   // native side promotes Up Next through them by the clock.
-  const carried = dayTimedBlocks([], prevDayTasks.filter(t => t && !t.isExample)).map(blockAsTodayRow);
+  const skipped = new Set(); // rows of `scheduled`: a carried row is a copy, moved to 00:00
+  const carried = dayTimedBlocks([], prevDayTasks.filter(t => t && !t.isExample)).map((block) => {
+    const row = blockAsTodayRow(block);
+    if (isEventSkipped(block.task)) skipped.add(row);
+    return row;
+  });
+  live.forEach((t) => { if (isEventSkipped(t)) skipped.add(t); });
   const scheduled = [
     ...carried,
     ...live
@@ -247,9 +255,10 @@ export function buildProjectedDay({
   // pushed day this list is NOT capped at four — cutting it would leave the
   // widget empty by mid-afternoon with tasks still ahead. Notes and subtasks
   // are today-only richness and are trimmed; tags and project stay.
+  // A skipped calendar event is never next (#2554).
   // Stable: a carried piece stays before a row of the day's own at 00:00.
   const upcoming = scheduled
-    .filter(t => !t.completed && t.startTime)
+    .filter(t => !t.completed && t.startTime && !skipped.has(t))
     .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime))
     .map(serialize);
   const nextTask = upcoming[0] || null;
@@ -277,6 +286,7 @@ export function buildProjectedDay({
       routineCompletions: null,
       frames: dialFrames,
       series: dialSeries,
+      isEventSkipped,
     }),
   };
 }

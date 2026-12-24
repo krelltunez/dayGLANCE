@@ -31,6 +31,7 @@ export default function useElectronBridge({
   tasks,
   expandedRecurringTasks,
   isVisibleForUser = () => true,
+  isEventSkipped,
   todayHGSessions,
   focusModeAvailable,
   showFocusMode,
@@ -368,8 +369,8 @@ export default function useElectronBridge({
     if (isTrayMode || !window.electronAPI?.pushCurrentTask) return;
     // The night before's task still running after midnight included (#2278):
     // utils/streamDeckPayload.js buildTrayCurrentTask.
-    window.electronAPI.pushCurrentTask(buildTrayCurrentTask({ currentTime, todayAgenda, todayHGSessions }));
-  }, [currentTime, todayAgenda, todayHGSessions]); // eslint-disable-line react-hooks/exhaustive-deps
+    window.electronAPI.pushCurrentTask(buildTrayCurrentTask({ currentTime, todayAgenda, todayHGSessions, isEventSkipped }));
+  }, [currentTime, todayAgenda, todayHGSessions, isEventSkipped]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Push state snapshot whenever relevant state changes.
   useEffect(() => {
@@ -383,7 +384,7 @@ export default function useElectronBridge({
 
     const { payload, badgeCount } = buildStreamDeckState({
       currentTime, todayAgenda, todayHGSessions, tasks, unscheduledTasks,
-      expandedRecurringTasks, isVisibleForUser,
+      expandedRecurringTasks, isVisibleForUser, isEventSkipped,
       focusModeAvailable, showFocusMode, focusShowSettings, focusShowStats,
       focusPhase, focusTimerSeconds, focusTimerRunning, focusWorkMinutes,
       focusBreakMinutes, focusLongBreakMinutes, focusCycleCount,
@@ -402,7 +403,7 @@ export default function useElectronBridge({
     // every render. The push is intentionally keyed on the state values below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    todayAgenda, currentTime, tasks, expandedRecurringTasks, todayHGSessions, focusModeAvailable,
+    todayAgenda, currentTime, tasks, expandedRecurringTasks, todayHGSessions, isEventSkipped, focusModeAvailable,
     showFocusMode, focusShowSettings, focusShowStats, focusPhase, focusTimerSeconds, focusTimerRunning,
     focusCycleCount, focusWorkMinutes, focusBreakMinutes, focusLongBreakMinutes,
     focusBlockTasks, focusCompletedTasks,

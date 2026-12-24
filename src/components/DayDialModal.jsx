@@ -83,7 +83,7 @@ const DayDialModal = () => {
   const { t } = useTranslation();
   const {
     selectedDate, setSelectedDate, showDayDial, setShowDayDial,
-    getTasksForDate, currentTime, formatTime, use24HourClock,
+    getTasksForDate, isEventSkipped, currentTime, formatTime, use24HourClock,
     weather,
     toggleComplete, openMobileEditTask, scrollToHour, isMobile,
     filteredUnscheduledTasks, getDeadlineTasksForDate,
@@ -764,6 +764,7 @@ const DayDialModal = () => {
       <DayDial
         dayTasks={dayTasks}
         series={dialSeries}
+        isEventSkipped={isEventSkipped}
         prevDayTasks={prevDayTasks}
         frames={dialFrames}
         // Routines are a today-only construct (useRoutines rolls them at

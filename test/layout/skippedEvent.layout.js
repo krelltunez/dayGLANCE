@@ -8,6 +8,7 @@
 //
 // The phone's other views draw it too: the cards of LIST and SCHED. On the
 // timelines a skipped event has no drag tab.
+// The Day Dial stripes its wedge, and MONTH fades its bar.
 import { expect, test } from '@playwright/test';
 import { VIEWPORTS, openApp, settle } from './app.js';
 
@@ -218,3 +219,37 @@ for (const { screen, storage, tab } of GLANCE_CASES) {
     await context.close();
   });
 }
+
+// The Day Dial keeps the event on its ring, striped, one stripe layer per
+// wedge; pointed at, the hub says it is skipped, and at rest it speaks for
+// the next task instead. Its hours are in no total.
+for (const screen of ['desktop1600', 'phone375']) {
+  test(`a skipped event is striped on the Day Dial · ${screen}`, async ({ browser }) => {
+    const { context, page } = await openApp(browser, {
+      viewport: VIEWPORTS[screen], now: new Date(Date.UTC(2026, 6, 2, 14, 30)), after: seed,
+    });
+    await page.locator(screen === 'phone375' ? 'button[aria-label="Day Dial"]' : 'button[title="Calendar day (O)"]').first().click();
+    const striped = page.locator('[data-skipped-event]').filter({ visible: true }).and(page.locator('path'));
+    await expect(striped).toHaveCount(3);
+    await settle(page);
+    // 08:30 in the harness's zone, inside the skipped lesson: next is the report, not "in progress".
+    await expect(page.getByText('next at 1:00 PM', { exact: false }).first()).toBeVisible();
+    await expect(striped.first()).toHaveAttribute('fill', 'url(#dial-skipped)');
+    await striped.first().dispatchEvent('click');
+    await expect(page.locator('[data-skipped-label]').filter({ hasText: 'Skipped', visible: true }).first()).toBeVisible();
+    if (process.env.SKIPPED_SHOTS) await page.screenshot({ path: `${process.env.SKIPPED_SHOTS}/dial-${screen}.png` });
+    await context.close();
+  });
+}
+
+test('a skipped event fades in MONTH', async ({ browser }) => {
+  const { context, page } = await openApp(browser, {
+    viewport: VIEWPORTS.desktop1600, now: new Date(2026, 6, 2, 7, 0),
+    storage: { 'day-planner-default-view': '"month"' }, after: seed,
+  });
+  const band = (id) => page.locator(`[data-month-cell="2026-07-02"] [data-band="${id}"]`).first();
+  await expect(band('skip-alone')).toHaveCSS('opacity', '0.5');
+  await expect(band('skip-task')).toHaveCSS('opacity', '1');
+  if (process.env.SKIPPED_SHOTS) await page.screenshot({ path: `${process.env.SKIPPED_SHOTS}/month.png` });
+  await context.close();
+});

@@ -51,12 +51,14 @@ import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
  * slice 8 they show the Do as the desktop does.
  */
 export function useMonthItemsForDate() {
-  const { getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate, getSeriesSummariesForDate } = useDayPlannerCtx();
+  const { getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate, getSeriesSummariesForDate, isEventSkipped } = useDayPlannerCtx();
   const { routinesEnabled, todayRoutines, routinesDate, routineCompletions, goals } = useFeaturesCtx();
   const readDay = typeof getDayDisplayForDate === 'function' ? getDayDisplayForDate : getTasksForDate;
   return useMemo(() => (dateStr) => {
     const date = new Date(`${dateStr}T12:00:00`);
-    const tasks = (readDay(date) || []).filter((t) => !t.isExample);
+    // A skipped event (#2554) carries `skipped` to its bar, which fades.
+    const tasks = (readDay(date) || []).filter((t) => !t.isExample)
+      .map((t) => (isEventSkipped?.(t) ? { ...t, skipped: true } : t));
     const routines = routinesEnabled
       ? tagKind(routinesForDate({ todayRoutines, routinesDate, routineCompletions }, dateStr), 'routine')
         .map((r) => ({ ...r, id: `routine-${r.id}` }))
@@ -73,7 +75,7 @@ export function useMonthItemsForDate() {
       completed: summary.total > 0 && summary.done === summary.total,
     }));
     return [...tasks, ...series, ...routines, ...deadlines];
-  }, [readDay, getDeadlineTasksForDate, getSeriesSummariesForDate, goals, routinesEnabled, todayRoutines, routinesDate, routineCompletions]);
+  }, [readDay, isEventSkipped, getDeadlineTasksForDate, getSeriesSummariesForDate, goals, routinesEnabled, todayRoutines, routinesDate, routineCompletions]);
 }
 
 /** The grid range for a month: first to last drawn cell, YYYY-MM-DD. */

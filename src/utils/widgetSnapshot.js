@@ -14,6 +14,7 @@
 // value the effect used to read from storage (steps, the weather
 // coordinates, the dial's alarm prefs) arrives as an input.
 
+import { attendedRows } from './attendedRows.js';
 import { stripWikilinksAndTags, extractTags } from './taskUtils.js';
 import { taskColorToHex } from './colorUtils.js';
 import { buildWidgetGoalsProjects, buildWidgetDueOn } from './widgetGoalsProjects.js';
@@ -62,6 +63,8 @@ const timeToMinutes = (time) => {
  * @param {object} input.projectedDays @param {object} input.monthWindow
  * @param {?{lat:number, lon:number}} input.weatherCoords
  * @param {object} input.dialAlarm   the dial's alarm prefs (utils/dialPrefs.js)
+ * @param {Function} [input.isEventSkipped] hooks/useSkippedEvents.js: never
+ *   what is next, nor in the totals
  * @param {string} input.timezone    the zone every minute above is in
  * @param {number} input.updatedAt   the push's own stamp (excluded from dedupe)
  * @param {*} input.listEndOfDayTime
@@ -73,7 +76,7 @@ const timeToMinutes = (time) => {
 export function buildWidgetSnapshot({
   now, todayStr,
   overdueTasks, todayAgenda, tasks, unscheduledTasks,
-  projects, goals, goalsProjectsEnabled, isVisibleForUser,
+  projects, goals, goalsProjectsEnabled, isVisibleForUser, isEventSkipped,
   habitsEnabled, activeHabits, getTodayHabitCount,
   todayRoutines, routineCompletions,
   hgVisibleProjects, glanceAhead, repeatingProjects = [],
@@ -209,14 +212,15 @@ export function buildWidgetSnapshot({
   // ── Next Task (for Up Next widget) ───────────────────────────────────
   // Scheduled, non-completed tasks that haven't ended yet (in progress or
   // upcoming), in chronological order. The first is the "Up Next" task; the
-  // rest fill leftover widget space when the primary task is simple.
+  // rest fill leftover widget space when the primary task is simple. Never a
+  // skipped calendar event (#2554).
   //
   // Across midnight (#2278): the night before's task still running is the
   // first, as its piece on today's clock (00:00 for the minutes it runs into
   // today), so the native side, which promotes through this list by today's
   // clock (start + duration), keeps it up until it ends and then moves on.
   // The shared rule: agendaNowAndNext's `ahead` (agenda-core nowAndNext).
-  const sortedUpcoming = agendaNowAndNext(todayAgenda, nowMin, { include: task => !task.completed })
+  const sortedUpcoming = agendaNowAndNext(todayAgenda, nowMin, { include: task => !task.completed, isEventSkipped })
     .ahead.map(blockAsTodayRow);
   const nextTaskCandidate = sortedUpcoming[0] || null;
   const nextTaskItem = nextTaskCandidate ? {
@@ -264,7 +268,7 @@ export function buildWidgetSnapshot({
 
   // ── GLANCEahead — include tomorrow preview when day is done or evening ──
   // "Day done" check: all scheduled tasks are past, or there are none
-  const scheduledToday = todayAgenda.filter(task => task._agendaType === 'scheduled');
+  const scheduledToday = attendedRows(todayAgenda, isEventSkipped).filter(task => task._agendaType === 'scheduled');
   const allPast = scheduledToday.length > 0 && scheduledToday.every(task => {
     if (!task.startTime) return true;
     // Its block today: the night before's task ends at its piece's end (#2278).
@@ -380,7 +384,7 @@ export function buildWidgetSnapshot({
     // window — the native side should show nothing rather than "0m".
     daySummary: (() => {
       const win = getDayWindow(todayStr);
-      const sum = computeDaySummary(getTasksForDate(today), listEndOfDayTime, win);
+      const sum = computeDaySummary(getTasksForDate(today), listEndOfDayTime, win, { isEventSkipped });
       return {
         date: todayStr,
         windowStart: win?.start ?? null,
@@ -449,6 +453,7 @@ export function buildWidgetSnapshot({
         frames: dialFramesForDate(today),
         // A repeating project's series as one All Day chip, as in the app.
         series: dialSeries,
+        isEventSkipped,
       });
     })(),
     // ── The next three days, keyed by date ──────────────────────────────

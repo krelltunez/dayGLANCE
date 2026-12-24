@@ -214,3 +214,17 @@ describe('MonthDayCell', () => {
   });
 });
 
+describe('a skipped event (#2554)', () => {
+  it('fades its bar and its diamond, and no other', () => {
+    const items = [
+      { id: 'e1', title: 'Lesson', date: '2026-09-16', startTime: '09:00', duration: 60, imported: true, skipped: true },
+      { id: 'e2', title: 'Call', date: '2026-09-16', startTime: '12:00', duration: 60, imported: true },
+      { id: 'e3', title: 'Ping', date: '2026-09-16', startTime: '15:00', duration: 0, imported: true, skipped: true },
+    ];
+    const html = renderToStaticMarkup(<MonthDayCell date="2026-09-16" items={items} width={160} height={120} />);
+    const tag = (attr) => html.match(new RegExp(`<[^>]*${attr}[^>]*>`))[0];
+    expect(tag('data-band="e1"')).toContain('opacity-50');
+    expect(tag('data-band="e2"')).not.toContain('opacity-50');
+    expect(tag('data-point="e3"')).toContain('opacity-50');
+  });
+});

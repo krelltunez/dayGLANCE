@@ -178,6 +178,7 @@ export function dialLaneBand(rInner, rOuter, lane = 0, laneCount = 1) {
  * @returns {{
  *   blocks: Array<{id, title, startMin, endMin, kind: 'effort'|'restore',
  *                  completed: boolean, lane: number, laneCount: number,
+ *                  skipped?: true,
  *                  endsNextDay?: boolean, endMinTrue?: number,
  *                  startedPrevDay?: boolean, startMinTrue?: number}>,
  *   allDay: Array<{id, title, completed, completable, colorHex,
@@ -195,8 +196,9 @@ export function dialLaneBand(rInner, rOuter, lane = 0, laneCount = 1) {
  *                  leaves out, as dialSeriesChips shapes them: each project
  *                  is one all-day item ("Daily Habits 1/3") in place of its
  *                  occurrences, which leave the list.
+ * @param options.isEventSkipped hooks/useSkippedEvents.js.
  */
-export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null, { series = null } = {}) {
+export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null, { series = null, isEventSkipped = () => false } = {}) {
   // Shared shape for anything that becomes a wedge.
   const toBlock = (t) => ({
     id: t.id,
@@ -207,6 +209,9 @@ export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null
     // calendar event has no completion to toggle.
     completable: !(t.imported && !t.isTaskCalendar),
     colorHex: taskColorToHex(t.color, t.nativeCalendarColor),
+    // A calendar event the user will not attend (#2554): on the ring, faded
+    // and striped, but never what is running or next, and in no total.
+    ...(isEventSkipped(t) ? { skipped: true } : {}),
   });
   const timedOnly = (t) => t && !t.isAllDay && t.startTime && (t.duration || 0) > 0;
 
@@ -304,7 +309,7 @@ export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null
     if (stopM < DIAL_DAY_MINUTES) sleep.push({ startMin: stopM, endMin: DIAL_DAY_MINUTES });
   }
 
-  const summary = computeDaySummary(dayTasks, null, dayWindow);
+  const summary = computeDaySummary(dayTasks, null, dayWindow, { isEventSkipped });
 
   return {
     blocks,
@@ -421,7 +426,8 @@ const spanLength = (spans) => spans.reduce((sum, x) => sum + (x.endMin - x.start
  *    which is the truth of the day.
  *  - percent: scheduled block minutes inside frames ÷ frame minutes. Blocks
  *    are the ring's own (tasks and calendar events, done or not; sleep and
- *    routines are never in `blocks`), merged, so lanes do not count twice.
+ *    routines are never in `blocks`; a skipped event is not scheduled time),
+ *    merged, so lanes do not count twice.
  *    Frame minutes are the union of the TOP-LEVEL frames, so neither nesting
  *    nor an overlap counts a minute twice. A frame with nothing in it is 0 %.
  *    null when the day has no frames: there is no honest number to show.
@@ -453,7 +459,7 @@ export function computeDialFrames(instances, blocks = []) {
 
   if (frames.length === 0) return { frames: out, percent: null };
   const framed = mergeSpans(frames.filter((_, i) => levels[i] === 0));
-  const busy = mergeSpans(blocks || []);
+  const busy = mergeSpans((blocks || []).filter((b) => !b.skipped));
   let filled = 0;
   for (const f of framed) {
     for (const b of busy) filled += Math.max(0, Math.min(f.endMin, b.endMin) - Math.max(f.startMin, b.startMin));
@@ -584,17 +590,18 @@ export function precipRuns(hourlyByHour) {
 /**
  * The block the hub should narrate: the one running now (latest-starting
  * cover wins, so a nested block beats its container), else the next upcoming
- * one. Returns {block, current} or null when the rest of the day is clear.
+ * one. A skipped event is passed over. Returns {block, current} or null when
+ * the rest of the day is clear.
  */
 export function findDialFocusBlock(blocks, nowMin) {
   let running = null;
   for (const b of blocks) {
-    if (b.startMin <= nowMin && nowMin < b.endMin) {
+    if (!b.skipped && b.startMin <= nowMin && nowMin < b.endMin) {
       if (!running || b.startMin >= running.startMin) running = b;
     }
   }
   if (running) return { block: running, current: true };
-  const next = (blocks || []).find((b) => b.startMin > nowMin);
+  const next = (blocks || []).find((b) => !b.skipped && b.startMin > nowMin);
   return next ? { block: next, current: false } : null;
 }
 
@@ -742,7 +749,7 @@ export function computeFocusSpans(focusLog, dateStr) {
  * @param nowMin Minutes past midnight, or null on a day with no now line.
  */
 export function canStartFocusFromBlock(block, nowMin) {
-  if (!block || nowMin == null || block.isRoutine) return false;
+  if (!block || nowMin == null || block.isRoutine || block.skipped) return false;
   if (block.startMin === undefined || block.endMin === undefined) return false;
   return block.startMin <= nowMin && nowMin < block.endMin;
 }
@@ -1291,9 +1298,9 @@ export function computeSkySnapshot(date, coords) {
  */
 export function projectDialSnapshot({
   date, dayTasks, prevDayTasks = null, dayWindow = null, routines = null, routineCompletions = null,
-  frames = null, series = null,
+  frames = null, series = null, isEventSkipped,
 }) {
-  const model = computeDialModel(dayTasks, dayWindow, prevDayTasks, { series });
+  const model = computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped });
   const bars = computeDialRoutines(routines, routineCompletions);
   // Same cleaning the Up Next projection applies: wikilinks and #tags out of
   // the display title; the first tag kept separately for the hub's italic line.

@@ -64,7 +64,7 @@ const clock = (minutes) => {
  */
 export default function LaneOverflowChip({ overflow, top, height, taskFor = (row) => row, style }) {
   const { t } = useTranslation();
-  const { darkMode, cardBg, borderClass, formatTime = (s) => s, getTaskCalendarStyle } = useDayPlannerCtx() ?? {};
+  const { darkMode, cardBg, borderClass, formatTime = (s) => s, getTaskCalendarStyle, isEventSkipped } = useDayPlannerCtx() ?? {};
   const [anchor, setAnchor] = useState(null);
   const [open, setOpen] = useState(null); // the task whose card is shown, as it was when opened
   const buttonRef = useRef(null);
@@ -169,20 +169,23 @@ export default function LaneOverflowChip({ overflow, top, height, taskFor = (row
             const task = taskFor(row);
             const start = minutesOf(row.startTime);
             const { className = '', style: swatchStyle } = swatch(task);
+            const skipped = !!isEventSkipped?.(task); // #2554
             return (
               <button
                 key={`${row.id}-${row.startTime}`}
                 type="button"
                 data-lane-overflow-row={row.id}
+                data-skipped={skipped ? 'true' : undefined}
                 onClick={(e) => { e.stopPropagation(); setOpen(task); }}
                 className={`w-full flex items-start gap-2 text-left rounded-lg px-1.5 py-1 ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`}
               >
-                <span className={`mt-1 h-3 w-3 shrink-0 rounded-sm ${className}`} style={swatchStyle} />
+                <span className={`mt-1 h-3 w-3 shrink-0 rounded-sm ${skipped ? 'opacity-50' : ''} ${className}`} style={swatchStyle} />
                 <span className="min-w-0 flex-1">
-                  <span className={`block text-sm leading-snug break-words ${task.completed ? 'line-through opacity-60' : ''}`}>
+                  <span className={`block text-sm leading-snug break-words ${task.completed || skipped ? 'line-through opacity-60' : ''}`}>
                     {stripWikilinks(task.title || task.name || '')}
                   </span>
                   <span className={`block text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                    {skipped && <span data-skipped-label className="font-bold uppercase tracking-wide mr-1">{t('timeline.skippedEvent')}</span>}
                     {formatTime(clock(start))} – {formatTime(clock(start + (row.duration || 0)))}
                   </span>
                 </span>

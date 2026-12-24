@@ -512,12 +512,31 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
 - **An un-skip is an entry (`skipped: false`), not a deletion**, so it travels
   through the merge; per key the newer stamp wins, a skip on a tie. Every
   merge and write prunes at one fixed window (`SKIPPED_EVENT_RETENTION_DAYS`).
+- **One rule for every reader: a skipped event stays visible and looks
+  skipped, its time is free, and nothing announces it.** Code that reads a
+  day's rows to count, announce or start something takes `isEventSkipped` or
+  goes through `attendedRows` (`src/utils/attendedRows.js`); code that draws
+  the day draws the skip. So it sends no reminder, is never "now" or "next"
+  (`agendaNowAndNext`: Up Next, the tray, the Stream Deck, TRMNL), is no focus
+  session, and is in no total (`computeDaySummary`), GLANCEahead or AI
+  briefing. `src/skippedEvents.test.js` holds these together, and
+  `src/skippedEvents.guard.test.js` fails when a new file reads calendar
+  events without deciding: use the reader, or list the file with a reason.
+- **The check is on the row itself.** The key is date, start and title, so a
+  copy moved to another start (a night-before row at 00:00) does not match:
+  check before moving it.
 - **Every view that draws the event draws the skip** with
-  `SkippedEventOverlay` (hatched, struck through): the timelines, WEEK, the
+  `SkippedEventOverlay` (hatched, struck through): the timelines (the
+  part after midnight and the "+N" list's rows included), WEEK, the
   phone's LIST and SCHED (`neutral`, grey stripes on a
   card in the page's colour). LIST counts its time as free, as it does a
   frame's, and neither LIST nor SCHED shows it running or next.
   `test/layout/skippedEvent.layout.js` measures each.
+- **The Day Dial and MONTH draw it in their own terms**: a faded, striped
+  wedge (`skipped` on the model's block), which the centre passes over and
+  reads as "Skipped" when pointed at; a month bar at half strength, too thin
+  to hatch. The home-screen widgets, the Stream Deck's and TRMNL's lists do
+  not mark it yet: they draw it as any event.
 - **GLANCE fades it**, in the desktop sidebar and on the phone: half opacity,
   struck through, labelled, with no "in progress" or "in 20 min". Its "free
   time" marker (`buildAgendaNowMarker`) runs through it.

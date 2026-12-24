@@ -20,7 +20,8 @@ import { taskColorToHex } from '../../utils/colorUtils.js';
 //            as a black bar once it is a textless band on a white cell). A
 //            cap on the left edge (the app's left-edge convention, as on
 //            frames and hyperGLANCE bars) is what says "event", so a gray
-//            task still reads apart from an event
+//            task still reads apart from an event. A skipped one (#2554) is
+//            at half strength, as done work is: a band is too thin to hatch
 //   routine  a thin teal rule at its start time, behind the lanes: the
 //            background thread DAY draws as a cross-line and pill, minus the
 //            pill. It takes no lane and never competes with content
@@ -96,7 +97,7 @@ function Band({ band, item, m, stripesId }) {
   }
   if (kind === 'event') {
     return (
-      <g {...common} className={dim(completed)}>
+      <g {...common} data-skipped={item?.skipped ? 'true' : undefined} className={dim(completed || item?.skipped)}>
         <rect x={x} y={y} width={width} height={height} rx={r} {...eventFillProps(item)} />
         <path data-event-edge="" d={leftCapPath(x, y, Math.min(m.capWidth, width), height, r)} className={EVENT_EDGE} />
       </g>
@@ -122,7 +123,7 @@ function Point({ point, item, x, m }) {
     <rect data-point={point.id} data-kind={kind}
       x={x - side / 2} y={y - side / 2} width={side} height={side} rx={side * 0.3}
       transform={`rotate(45 ${x} ${y})`} strokeWidth={1.25} stroke={hex || undefined}
-      className={`fill-white dark:fill-gray-800 ${hex ? '' : EVENT_DEFAULT_STROKE} ${dim(completed)}`} />
+      className={`fill-white dark:fill-gray-800 ${hex ? '' : EVENT_DEFAULT_STROKE} ${dim(completed || item?.skipped)}`} />
   );
 }
 

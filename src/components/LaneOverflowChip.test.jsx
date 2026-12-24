@@ -41,12 +41,12 @@ const rows = [
   task('c', '10:00', 60), task('d', '10:15', 30, { title: 'Read the [[Weekly review]] notes', completed: true }),
 ];
 
-async function mount(overflow, props = {}) {
+async function mount(overflow, props = {}, ctx = {}) {
   let renderer;
   const inst = await i18n();
   const tree = (o, p) => (
     <I18nextProvider i18n={inst}>
-      <DayPlannerContext.Provider value={{ darkMode: false, cardBg: 'bg-white', borderClass: 'border-gray-200', formatTime: (x) => x, getTaskCalendarStyle: () => ({}) }}>
+      <DayPlannerContext.Provider value={{ darkMode: false, cardBg: 'bg-white', borderClass: 'border-gray-200', formatTime: (x) => x, getTaskCalendarStyle: () => ({}), ...ctx }}>
         <LaneOverflowChip overflow={o} top={120} height={60} {...p} />
       </DayPlannerContext.Provider>
     </I18nextProvider>
@@ -134,5 +134,18 @@ describe('LaneOverflowChip', () => {
     await press(chip(r));
     await act(async () => { listeners.mousedown({ target: {} }); });
     expect(listRows(r)).toHaveLength(0);
+  });
+});
+
+describe('a skipped event in the list (#2554)', () => {
+  it('is struck through and labelled, and no other row is', async () => {
+    const held = rows.map((r) => (r.id === 'c' ? { ...r, imported: true } : r));
+    const overflow = { key: 'k', startMin: 600, endMin: 660, rows: held.slice(1), position: { left: '0', right: '0' } };
+    const renderer = await mount(overflow, {}, { isEventSkipped: (x) => x.id === 'c' });
+    await press(renderer.root.find((n) => n.type === 'button' && n.props['data-lane-overflow'] !== undefined));
+    const skipped = renderer.root.findAll((n) => n.type === 'button' && n.props['data-skipped'] === 'true');
+    expect(skipped.map((n) => n.props['data-lane-overflow-row'])).toEqual(['c']);
+    expect(skipped[0].findByProps({ 'data-skipped-label': true }).children).toEqual(['Skipped']);
+    expect(skipped[0].findAll((n) => String(n.props.className).includes('line-through'))).toHaveLength(1);
   });
 });

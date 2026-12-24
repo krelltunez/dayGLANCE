@@ -18,7 +18,7 @@ import { writeItem } from '../utils/storageWrites.js';
  * now" calls; the auto-sync below calls the same function with `auto`.
  */
 const useTrmnlSync = ({
-  tasks, unscheduledTasks, recurringTasks, isVisibleForUser,
+  tasks, unscheduledTasks, recurringTasks, isVisibleForUser, isEventSkipped,
   selectedDate, use24HourClock,
   activeHabits, habits, habitLogs,
   weather, weatherTempUnit, dailyNotes,
@@ -89,6 +89,7 @@ const useTrmnlSync = ({
         dailyNotes,
         todayRoutines,
         routinesEnabled,
+        isEventSkipped,
         t,
       });
       const fingerprint = trmnlContentFingerprint(mergeVars);
@@ -149,7 +150,7 @@ const useTrmnlSync = ({
     return () => { if (trmnlSyncTimerRef.current) clearTimeout(trmnlSyncTimerRef.current); };
     // Keyed on the data that feeds a TRMNL push; the policy decides at fire time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks, unscheduledTasks, habits, habitLogs, todayRoutines, routinesEnabled, trmnlAutoEnabled]);
+  }, [tasks, unscheduledTasks, habits, habitLogs, todayRoutines, routinesEnabled, isEventSkipped, trmnlAutoEnabled]);
   useEffect(() => {
     if (!trmnlAutoEnabled) return;
     const tick = setInterval(() => { performTrmnlSyncRef.current?.({ auto: true }); }, 60 * 1000);
