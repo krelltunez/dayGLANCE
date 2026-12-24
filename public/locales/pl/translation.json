@@ -1685,7 +1685,27 @@
     "habits": "Nawyki",
     "openReview": "Otwórz przegląd",
     "onHoldHint": "Wstrzymane projekty. Wznów któryś albo zarchiwizuj go w formularzu projektu.",
-    "resumeProject": "Wznów"
+    "resumeProject": "Wznów",
+    "report": {
+      "open": "Utwórz raport produktywności",
+      "title": "Raport produktywności",
+      "back": "Wróć do przeglądu",
+      "past7": "Ostatnie 7 dni",
+      "thisWeek": "Ten tydzień",
+      "lastWeek": "Poprzedni tydzień",
+      "copy": "Kopiuj",
+      "copied": "Skopiowano",
+      "copyFailed": "Zaznacz tekst i skopiuj go.",
+      "hint": "Markdown, gotowy do wklejenia. Nic nie jest nigdzie wysyłane.",
+      "summary": "Podsumowanie",
+      "completed": "Ukończone",
+      "notCompleted": "Nieukończone",
+      "scheduledDone": "Ukończone zaplanowane zadania: {{done}} z {{total}} ({{rate}}%)",
+      "extraDone": "Ukończone dodatkowo, niezaplanowane: {{count}}",
+      "timeSpent": "Czas ukończonych zadań: {{time}}",
+      "focusTime": "Czas skupienia: {{time}}",
+      "none": "Brak."
+    }
   },
   "reminders": {
     "dismissAll": "Odrzuć wszystkie",

@@ -1622,7 +1622,27 @@
     "habits": "习惯",
     "openReview": "打开回顾",
     "onHoldHint": "已暂停的项目。可以恢复，或在项目表单中将其归档。",
-    "resumeProject": "恢复"
+    "resumeProject": "恢复",
+    "report": {
+      "open": "生成效率报告",
+      "title": "效率报告",
+      "back": "返回回顾",
+      "past7": "过去 7 天",
+      "thisWeek": "本周",
+      "lastWeek": "上周",
+      "copy": "复制",
+      "copied": "已复制",
+      "copyFailed": "请选中文本后复制。",
+      "hint": "Markdown 格式，可直接粘贴。不会发送到任何地方。",
+      "summary": "摘要",
+      "completed": "已完成",
+      "notCompleted": "未完成",
+      "scheduledDone": "已完成的计划任务：{{done}}/{{total}}（{{rate}}%）",
+      "extraDone": "另外完成（未计划）：{{count}}",
+      "timeSpent": "已完成任务用时：{{time}}",
+      "focusTime": "专注时间：{{time}}",
+      "none": "无。"
+    }
   },
   "reminders": {
     "dismissAll": "全部关闭",

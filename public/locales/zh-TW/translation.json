@@ -1622,7 +1622,27 @@
     "habits": "習慣",
     "openReview": "開啟回顧",
     "onHoldHint": "已暫停的專案。可恢復其中一個，或從其專案表單中封存。",
-    "resumeProject": "恢復"
+    "resumeProject": "恢復",
+    "report": {
+      "open": "產生效率報告",
+      "title": "效率報告",
+      "back": "返回回顧",
+      "past7": "過去 7 天",
+      "thisWeek": "本週",
+      "lastWeek": "上週",
+      "copy": "複製",
+      "copied": "已複製",
+      "copyFailed": "請選取文字後複製。",
+      "hint": "Markdown 格式，可直接貼上。不會傳送到任何地方。",
+      "summary": "摘要",
+      "completed": "已完成",
+      "notCompleted": "未完成",
+      "scheduledDone": "已完成的排程任務：{{done}}/{{total}}（{{rate}}%）",
+      "extraDone": "另外完成（未排程）：{{count}}",
+      "timeSpent": "已完成任務用時：{{time}}",
+      "focusTime": "專注時間：{{time}}",
+      "none": "無。"
+    }
   },
   "reminders": {
     "dismissAll": "全部關閉",

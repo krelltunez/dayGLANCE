@@ -1627,7 +1627,27 @@
     "habits": "Habits",
     "openReview": "Open Review",
     "onHoldHint": "Paused projects. Resume one, or archive it from its project form.",
-    "resumeProject": "Resume"
+    "resumeProject": "Resume",
+    "report": {
+      "open": "Generate productivity report",
+      "title": "Productivity report",
+      "back": "Back to the review",
+      "past7": "Past 7 days",
+      "thisWeek": "This week",
+      "lastWeek": "Last week",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Select the text and copy it.",
+      "hint": "Markdown, ready to paste. Nothing is sent anywhere.",
+      "summary": "Summary",
+      "completed": "Completed",
+      "notCompleted": "Not completed",
+      "scheduledDone": "Scheduled tasks done: {{done}} of {{total}} ({{rate}}%)",
+      "extraDone": "Also completed, not scheduled: {{count}}",
+      "timeSpent": "Time on completed tasks: {{time}}",
+      "focusTime": "Focus time: {{time}}",
+      "none": "None."
+    }
   },
   "reminders": {
     "dismissAll": "Dismiss all",

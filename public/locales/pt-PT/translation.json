@@ -1627,7 +1627,27 @@
     "habits": "Hábitos",
     "openReview": "Abrir revisão",
     "onHoldHint": "Projetos em pausa. Retome um ou arquive-o no formulário do projeto.",
-    "resumeProject": "Retomar"
+    "resumeProject": "Retomar",
+    "report": {
+      "open": "Gerar relatório de produtividade",
+      "title": "Relatório de produtividade",
+      "back": "Voltar à revisão",
+      "past7": "Últimos 7 dias",
+      "thisWeek": "Esta semana",
+      "lastWeek": "Semana passada",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyFailed": "Selecione o texto e copie-o.",
+      "hint": "Markdown, pronto a colar. Nada é enviado.",
+      "summary": "Resumo",
+      "completed": "Concluídas",
+      "notCompleted": "Por concluir",
+      "scheduledDone": "Tarefas agendadas concluídas: {{done}} de {{total}} ({{rate}}%)",
+      "extraDone": "Também concluídas, não agendadas: {{count}}",
+      "timeSpent": "Tempo em tarefas concluídas: {{time}}",
+      "focusTime": "Tempo de foco: {{time}}",
+      "none": "Nenhuma."
+    }
   },
   "reminders": {
     "dismissAll": "Dispensar tudo",
