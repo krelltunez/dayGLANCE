@@ -112,4 +112,14 @@ final class WidgetAgendaRowTests: XCTestCase {
         let done = try pngData(WidgetAgendaRow(colorHex: "#3b82f6", title: "Standup", time: "9AM", completed: true), scheme: .dark)
         XCTAssertNotEqual(plain, done)
     }
+
+    /// A skipped event is told from both a plain and a completed row.
+    @MainActor
+    func testTheSkippedRowIsDrawnDifferently() throws {
+        func row(completed: Bool = false, skipped: Bool = false) throws -> Data {
+            try pngData(WidgetAgendaRow(colorHex: "#3b82f6", title: "Standup", time: "9AM", completed: completed, skipped: skipped), scheme: .dark)
+        }
+        XCTAssertNotEqual(try row(skipped: true), try row())
+        XCTAssertNotEqual(try row(skipped: true), try row(completed: true))
+    }
 }

@@ -70,7 +70,10 @@ data class MonthWindowBar(
     /** "r" a routine: a thin rule at its start, in no lane and never counted.
      *  "d" work recorded on a past day (JOBO): a bar in its lane, striped. */
     val k: String? = null,
+    /** 1 for a calendar event marked as skipped: drawn at half strength. */
+    val o: Int? = null,
 ) {
+    val isSkipped: Boolean get() = o == 1
     val isRoutine: Boolean get() = k == "r"
     val isRecorded: Boolean get() = k == "d"
 }
@@ -115,7 +118,10 @@ data class MonthAgendaRow(
     /** A "p" row's occurrences done, of [m]. */
     val n: Int? = null,
     val m: Int? = null,
+    /** 1 for a calendar event marked as skipped. */
+    val o: Int? = null,
 ) {
+    val isSkipped: Boolean get() = o == 1
     val isCompleted: Boolean get() = x == 1
     val isRepeatingProject: Boolean get() = k == "p"
     /** "1/3" for a "p" row, the count it is drawn with; null otherwise. */
@@ -178,7 +184,7 @@ object MonthWindowStore {
             // A lane past the count it claims would draw outside the cell: lane 0 of 1.
             val n = bar.optInt("n", 1).coerceIn(1, MonthGrid.MAX_LANES)
             val l = bar.optInt("l", 0).takeIf { it in 0 until n } ?: 0
-            bars += MonthWindowBar(s, d, c, l = l, n = n, k = bar.opt("k") as? String)
+            bars += MonthWindowBar(s, d, c, l = l, n = n, k = bar.opt("k") as? String, o = (bar.opt("o") as? Number)?.toInt())
         }
         return bars
     }
@@ -200,6 +206,7 @@ object MonthWindowStore {
                 x = (row.opt("x") as? Number)?.toInt(),
                 n = (row.opt("n") as? Number)?.toInt(),
                 m = (row.opt("m") as? Number)?.toInt(),
+                o = (row.opt("o") as? Number)?.toInt(),
             )
         }
         return rows

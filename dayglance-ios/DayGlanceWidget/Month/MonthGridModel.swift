@@ -118,7 +118,11 @@ struct MonthAgendaRow: Decodable, Equatable {
     var n: Int?
     var m: Int?
 
+    /// 1 for a calendar event marked as skipped.
+    var o: Int?
+
     var isCompleted: Bool { x == 1 }
+    var isSkipped: Bool { o == 1 }
     var isRepeatingProject: Bool { k == "p" }
     /// "1/3" for a "p" row, drawn where a row's time goes, so the title
     /// gives way and the count never does; nil otherwise.
@@ -139,15 +143,18 @@ struct MonthWindowBar: Decodable, Equatable {
     /// "r" a routine: a thin rule at its start, in no lane and never counted.
     /// "d" work recorded on a past day (JOBO): a bar in its lane, striped.
     var k: String?
+    /// 1 for a calendar event marked as skipped: drawn at half strength.
+    var o: Int?
 
+    var isSkipped: Bool { o == 1 }
     var isRoutine: Bool { k == "r" }
     var isRecorded: Bool { k == "d" }
 
-    init(s: Double, d: Double, c: String, l: Int = 0, n: Int = 1, k: String? = nil) {
-        self.s = s; self.d = d; self.c = c; self.l = l; self.n = n; self.k = k
+    init(s: Double, d: Double, c: String, l: Int = 0, n: Int = 1, k: String? = nil, o: Int? = nil) {
+        self.s = s; self.d = d; self.c = c; self.l = l; self.n = n; self.k = k; self.o = o
     }
 
-    private enum CodingKeys: String, CodingKey { case s, d, c, l, n, k }
+    private enum CodingKeys: String, CodingKey { case s, d, c, l, n, k, o }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -160,6 +167,7 @@ struct MonthWindowBar: Decodable, Equatable {
         n = lanes
         l = (0..<lanes).contains(lane) ? lane : 0
         k = try? c.decodeIfPresent(String.self, forKey: .k)
+        o = try? c.decodeIfPresent(Int.self, forKey: .o)
     }
 }
 

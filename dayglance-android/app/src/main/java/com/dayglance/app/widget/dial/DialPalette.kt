@@ -45,6 +45,8 @@ data class DialFaceBlock(
     val endMinTrue: Double? = null,
     val title: String? = null,
     val tag: String? = null,
+    /** A calendar event marked as skipped: drawn faded and striped, and never the hub's. */
+    val skipped: Boolean = false,
 ) {
     /** Minutes from midnight to the real end: past 1440 for a block into tomorrow. */
     val trueEndMin: Double
@@ -66,6 +68,8 @@ data class DialBlockStyle(
     val rimWidth: Double,
     val rimOpacity: Double,
     val isPast: Boolean,
+    /** Striped over the fill ([DialStripes]). */
+    val skipped: Boolean = false,
 )
 
 object DialPalette {
@@ -79,6 +83,8 @@ object DialPalette {
     const val SLEEP_MUTE = 0.6
     const val ROUTINE_OPACITY = 0.5
     const val ROUTINE_DONE_OPACITY = 0.18
+    /** A skipped event is not of the day, past or ahead: one faint tier (SKIPPED_MUTE). */
+    const val SKIPPED_MUTE = 0.5
 
     /** muteDialColor: keep the hue, cap saturation at 0.5, pin lightness at 0.73. */
     fun mute(hex: String?): String = mute(hex, 0.5, 0.73)
@@ -143,7 +149,7 @@ object DialPalette {
      * task and routine takes the past-event tone rather than "past undone".
      */
     fun tone(kind: DialBlockKind, completed: Boolean, past: Boolean,
-             startedPrevDay: Boolean = false, projectedDay: Boolean = false): DialTone = when (kind) {
+             startedPrevDay: Boolean = false, projectedDay: Boolean = false, skipped: Boolean = false): DialTone = when (kind) {
         DialBlockKind.SLEEP -> {
             val m = if (past) SLEEP_MUTE * PAST_MUTE else SLEEP_MUTE
             DialTone(m, m)
@@ -153,6 +159,7 @@ object DialPalette {
             DialTone(0.0, if (done) ROUTINE_DONE_OPACITY else ROUTINE_OPACITY)
         }
         DialBlockKind.TASK, DialBlockKind.EVENT -> when {
+            skipped -> DialTone(SKIPPED_MUTE, SKIPPED_MUTE)
             completed && !projectedDay -> DialTone(PAST_MUTE, DONE_EDGE_MUTE)
             !past -> DialTone(1.0, 1.0)
             projectedDay -> DialTone(PAST_MUTE, PAST_MUTE)
@@ -173,6 +180,26 @@ object DialBandTreatment {
     fun rimOpacity(t: Double, stateEdge: Double): Double = min(1.0, (0.45 + 0.55 * t) * stateEdge)
 }
 
+/**
+ * A skipped event's stripes, the in-app dial's `#dial-skipped` at widget
+ * scale: 45° bands running up to the right, half of each [PERIOD] wide, cut
+ * most of the way out of the fill. Placed by x + y, so they line up from one
+ * block to the next.
+ */
+object DialStripes {
+    /** Along x, in points: three to four bands across a lone block's depth. */
+    const val PERIOD = 6.0
+    const val OPACITY = 0.75
+
+    /** The x + y at which each band starts, covering sums [from]..[to]. */
+    fun starts(from: Double, to: Double): List<Double> {
+        val out = ArrayList<Double>()
+        var s = floor(from / PERIOD) * PERIOD
+        while (s < to) { out += s; s += PERIOD }
+        return out
+    }
+}
+
 object DialBand {
     /** teal-300, ROUTINE_COLOR. Not muted. */
     const val ROUTINE_COLOR_HEX = "#5eead4"
@@ -190,7 +217,7 @@ object DialBand {
 
     fun style(block: DialFaceBlock, nowMin: Double, projectedDay: Boolean): DialBlockStyle {
         val past = isPast(block, nowMin)
-        val tone = DialPalette.tone(block.kind, block.completed, past, block.startedPrevDay, projectedDay)
+        val tone = DialPalette.tone(block.kind, block.completed, past, block.startedPrevDay, projectedDay, block.skipped)
         val t = DialPalette.t(block.endMin - block.startMin)
         val (rIn, rOut) = laneBand(DialSpec.BLOCK_INNER_RADIUS, DialSpec.BLOCK_OUTER_RADIUS, block.lane, block.laneCount)
         val rimWidth = DialBandTreatment.rimWidth(t)
@@ -204,7 +231,7 @@ object DialBand {
             rim = DialBandTreatment.rimOpacity(t, tone.edge)
         }
         return DialBlockStyle(block.id, block.kind, block.startMin, block.endMin, rIn, rOut, colorHex(block),
-            fill, rOut - rimWidth / 2, rimWidth, rim, past)
+            fill, rOut - rimWidth / 2, rimWidth, rim, past, block.skipped)
     }
 
     fun styles(blocks: List<DialFaceBlock>, nowMin: Double, projectedDay: Boolean): List<DialBlockStyle> =

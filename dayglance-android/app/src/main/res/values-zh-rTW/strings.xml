@@ -115,6 +115,7 @@
     <string name="pill_project">專案</string>
     <string name="pill_up_next">接下來</string>
     <string name="badge_done">已完成</string>
+    <string name="badge_skipped">已略過</string>
     <string name="widget_no_goal">未選取目標</string>
     <string name="widget_no_project">未選取專案</string>
     <string name="upnext_empty_title">沒有接下來的事項</string>

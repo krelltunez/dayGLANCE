@@ -88,4 +88,20 @@ class DialHubTest {
         val call = DialHub.resolve(listOf(task("night", 1380.0, 1440.0, kind = DialBlockKind.SLEEP), task("call", 1390.0, 1420.0)), 1400.0)
         assertEquals("call", call.current?.id); assertNull(call.sleep)
     }
+
+    @Test fun `a skipped event is never named, and open time runs through it`() {
+        val skipped = DialFaceBlock("mtg", DialBlockKind.EVENT, 600.0, 660.0, title = "Standup", skipped = true)
+        val day = listOf(task("a", 480.0, 540.0), skipped, task("b", 720.0, 780.0, title = "Review"))
+        // Running, it is open time until what is really next.
+        val during = DialHub.resolve(day, 630.0)
+        assertNull(during.current)
+        assertEquals("Review", during.open!!.nextTitle); assertEquals(90.0, during.open!!.minutesUntil, 0.0)
+        // Before it, it does not end the open time, nor the runway.
+        assertEquals(720.0, DialHub.resolve(day, 560.0).open!!.endMin!!, 0.0)
+        assertEquals(180.0, DialHub.resolve(day, 500.0).runwayMinutes!!, 0.0)
+        // A task over it is what runs.
+        assertEquals("t", DialHub.resolve(listOf(task("t", 590.0, 650.0), skipped), 610.0).current?.id)
+        // With nothing else, the day is open to midnight.
+        assertNull(DialHub.resolve(listOf(skipped), 500.0).open!!.nextTitle)
+    }
 }

@@ -589,4 +589,14 @@ class MonthGridModelTest {
         assertEquals(250, none.portraitWidth); assertEquals(250, none.portraitHeight)
         assertEquals(250, none.landscapeWidth); assertEquals(250, none.landscapeHeight)
     }
+
+    @Test
+    fun `a skipped event is flagged on its bar and its row, and an older push has none`() {
+        val json = """{"monthWindow":{"weekStart":0,"days":[{"date":"2026-09-20","bars":[
+            {"s":570,"d":45,"c":"#6b7280","o":1},{"s":700,"d":30,"c":"#f43f5e"}],
+            "agenda":[{"t":"Standup","s":570,"d":45,"o":1},{"t":"Review","s":700,"d":30}]}]}}"""
+        val day = MonthWindowStore.decode(json)!!.days[0]
+        assertEquals(listOf(true, false), day.bars.map { it.isSkipped })
+        assertEquals(listOf(true, false), day.agenda.map { it.isSkipped })
+    }
 }

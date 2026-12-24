@@ -123,6 +123,7 @@
     <string name="pill_project">PROJEKT</string>
     <string name="pill_up_next">NASTĘPNE</string>
     <string name="badge_done">GOTOWE</string>
+    <string name="badge_skipped">POMINIĘTE</string>
     <string name="widget_no_goal">Nie wybrano celu</string>
     <string name="widget_no_project">Nie wybrano projektu</string>
     <string name="upnext_empty_title">Nic więcej w planie</string>

@@ -1288,7 +1288,7 @@ export function computeSkySnapshot(date, coords) {
  *   type: 'task'|'event'|'routine'|'sleep',
  *   startMin: number, durationMin: number,   // durationMin is the DRAWN span, clipped at midnight
  *   id?, title?, tag?, kind?: 'effort'|'restore', completed?: boolean, colorHex?,
- *   lane?: number, laneCount?: number,
+ *   lane?: number, laneCount?: number, skipped?: true,
  *   endsNextDay?: true, endMinTrue?: number, startedPrevDay?: true,
  * }>, allDay: Array<{id, title, completed: boolean, colorHex, done?: number, total?: number}>,
  *   frames: Array<{name, colorHex, startMin, endMin, depth, slots: Array<[startMin, endMin]>}>,
@@ -1331,6 +1331,8 @@ export function projectDialSnapshot({
       durationMin: minute(b.endMin - b.startMin),
       kind: b.kind,
       completed: b.completed,
+      // Sent only when true: drawn faded and striped, and never the hub's.
+      ...(b.skipped ? { skipped: true } : {}),
       colorHex: b.colorHex,
       lane: b.lane,
       laneCount: b.laneCount,

@@ -68,6 +68,12 @@
 // it; a project not on the calendar adds none. A renderer that does not know
 // `k: 'p'` leaves the row out or draws its title alone.
 //
+// ── A skipped calendar event ──────────────────────────────────────────────
+// Marked `o: 1` (off) on its bar and its agenda row (#2554): the widgets draw
+// the bar at half strength, as MONTH does, and the row struck through and
+// labelled. Left out for every other, and a renderer that does not know it
+// draws the event as before.
+//
 // ── What is not a bar ──────────────────────────────────────────────────────
 // All-day items and deadlines have no time, so they cannot be placed on a
 // time axis; they get two per-day arrays of hex colors, `allDay` and
@@ -139,8 +145,8 @@ export function monthWindowFetchDates(today, weekStartDay = 0) {
 /** The app month cell's colour for unlinked recorded work (gray-500, DO_NEUTRAL_FILL). */
 export const WIDGET_DO_NEUTRAL_HEX = '#6b7280';
 
-/** Raw [startMin, endMin, hex, kind] spans for one day's items, unclipped; kind 'r' routine, 'd' recorded Do. */
-function spansFor(dayTasks, routines) {
+/** Raw [startMin, endMin, hex, kind, off] spans for one day's items, unclipped; kind 'r' routine, 'd' recorded Do; off a skipped event. */
+function spansFor(dayTasks, routines, isEventSkipped) {
   const spans = [];
   for (const t of dayTasks || []) {
     if (!t || t.isExample || t.isAllDay || !t.startTime) continue;
@@ -151,7 +157,7 @@ function spansFor(dayTasks, routines) {
       spans.push([s, s + dur, t.color ? taskColorToHex(t.color) : WIDGET_DO_NEUTRAL_HEX, 'd']);
       continue;
     }
-    spans.push([s, s + dur, taskColorToHex(t.color, t.nativeCalendarColor)]);
+    spans.push([s, s + dur, taskColorToHex(t.color, t.nativeCalendarColor), undefined, isEventSkipped(t)]);
   }
   for (const r of routines || []) {
     if (!r || r.isAllDay || !r.startTime) continue;
@@ -175,11 +181,11 @@ const agendaTitle = (title) => {
  *   routine              s, d, k: 'r'  (today only, as the caller supplies)
  *   all-day item         k: 'a'
  *   deadline             k: 'l'
- * and x: 1 when completed — completed items stay in the list, drawn the way
+ * and x: 1 when completed, o: 1 for a skipped event — completed items stay in the list, drawn the way
  * SCHED draws them, not dropped. Order: all-day, deadlines, then the timed
  * rows by start. At most WIDGET_AGENDA_MAX_ROWS; `more` counts the rest.
  */
-function buildAgenda(dayTasks, deadlineTasks, routines, series = []) {
+function buildAgenda(dayTasks, deadlineTasks, routines, series, isEventSkipped) {
   const rows = [];
   for (const p of series || []) {
     if (!p || !(p.total > 0)) continue;
@@ -195,7 +201,7 @@ function buildAgenda(dayTasks, deadlineTasks, routines, series = []) {
   const timed = [];
   for (const t of live.filter(t => !t.isAllDay && t.startTime)) {
     timed.push({ t: agendaTitle(t.title), s: timeToMinutes(t.startTime), d: Number(t.duration) || 0,
-      c: taskColorToHex(t.color, t.nativeCalendarColor), ...(t.completed ? { x: 1 } : {}) });
+      c: taskColorToHex(t.color, t.nativeCalendarColor), ...(t.completed ? { x: 1 } : {}), ...(isEventSkipped(t) ? { o: 1 } : {}) });
   }
   for (const r of (routines || []).filter(r => r && !r.isAllDay && r.startTime)) {
     timed.push({ t: agendaTitle(r.name), s: timeToMinutes(r.startTime), d: Number(r.duration) || 0,
@@ -224,23 +230,25 @@ function buildAgenda(dayTasks, deadlineTasks, routines, series = []) {
  * @param opts.shownTasks    What the day's bars draw, when it differs from
  *                           dayTasks: a past day's display (recorded Do).
  * @param opts.prevShownTasks The same for the day before, for the carry.
- * @returns {{date, bars: Array<{s, d, c, l?, n?, k?}>, barsHidden?: number,
+ * @param opts.isEventSkipped (task) => true for a calendar event marked as
+ *                           skipped (hooks/useSkippedEvents.js).
+ * @returns {{date, bars: Array<{s, d, c, l?, n?, k?, o?}>, barsHidden?: number,
  *            allDay: string[], deadlines: string[],
- *            agenda: Array<{t, c, s?, d?, k?, x?}>, agendaMore: number}}
+ *            agenda: Array<{t, c, s?, d?, k?, x?, o?}>, agendaMore: number}}
  */
 export function buildMonthDay({
   dateStr, dayTasks = [], prevDayTasks = [], deadlineTasks = [], routines = [], prevRoutines = [],
   shownTasks = dayTasks, prevShownTasks = prevDayTasks,
-  seriesOff = () => false, series = [],
+  seriesOff = () => false, series = [], isEventSkipped = () => false,
 }) {
   const raw = [];
   // Carry-in first: the part of yesterday's late blocks that falls today.
-  for (const [s, e, c, kind] of spansFor(prevShownTasks, prevRoutines)) {
-    if (e > DAY_MINUTES) raw.push({ s: 0, d: Math.min(e - DAY_MINUTES, DAY_MINUTES), c, kind });
+  for (const [s, e, c, kind, off] of spansFor(prevShownTasks, prevRoutines, isEventSkipped)) {
+    if (e > DAY_MINUTES) raw.push({ s: 0, d: Math.min(e - DAY_MINUTES, DAY_MINUTES), c, kind, off });
   }
-  for (const [s, e, c, kind] of spansFor(shownTasks, routines)) {
+  for (const [s, e, c, kind, off] of spansFor(shownTasks, routines, isEventSkipped)) {
     if (s >= DAY_MINUTES) continue;
-    raw.push({ s, d: Math.min(e, DAY_MINUTES) - s, c, kind });
+    raw.push({ s, d: Math.min(e, DAY_MINUTES) - s, c, kind, off });
   }
   // Start order; on a tie the longer first, as the app's cell packs them.
   raw.sort((a, b) => a.s - b.s || b.d - a.d);
@@ -248,10 +256,10 @@ export function buildMonthDay({
   const bars = [];
   let barsHidden = 0;
   const packed = assignLanes(raw.filter((b) => b.kind !== 'r').map((b) => ({ ...b, startMin: b.s, endMin: b.s + b.d })));
-  for (const { s, d, c, kind, lane, laneCount } of packed) {
+  for (const { s, d, c, kind, off, lane, laneCount } of packed) {
     if (lane >= MONTH_CELL_MAX_LANES) { barsHidden += 1; continue; }
     const n = Math.min(laneCount, MONTH_CELL_MAX_LANES);
-    bars.push({ s, d, c, ...(lane ? { l: lane } : {}), ...(n > 1 ? { n } : {}), ...(kind === 'd' ? { k: 'd' } : {}) });
+    bars.push({ s, d, c, ...(lane ? { l: lane } : {}), ...(n > 1 ? { n } : {}), ...(kind === 'd' ? { k: 'd' } : {}), ...(off ? { o: 1 } : {}) });
   }
   for (const { s, d, c } of raw.filter((b) => b.kind === 'r')) bars.push({ s, d, c, k: 'r' });
   bars.sort((a, b) => a.s - b.s || b.d - a.d || (a.l || 0) - (b.l || 0));
@@ -267,7 +275,7 @@ export function buildMonthDay({
     .filter(t => t && !t.isExample && !t.completed)
     .map(t => taskColorToHex(t.color, t.nativeCalendarColor));
 
-  const { agenda, more } = buildAgenda(listed, deadlineTasks, routines, series);
+  const { agenda, more } = buildAgenda(listed, deadlineTasks, routines, series, isEventSkipped);
   return { date: dateStr, bars, ...(barsHidden ? { barsHidden } : {}), allDay, deadlines, agenda, agendaMore: more };
 }
 
@@ -289,13 +297,14 @@ export function buildMonthDay({
  * @param opts.displayForDate (dateStr, dayTasks) => what the day's bars
  *                            draw: a past day's display with JOBO on
  *                            (pastDayDisplay), else dayTasks unchanged.
+ * @param opts.isEventSkipped (task) => true for a calendar event marked as skipped.
  * @returns {{from: string, weekStart: number, days: Array}}
  */
 export function buildWidgetMonthWindow({
   today, weekStartDay = 0,
   tasksForDate = () => [], deadlinesForDate = () => [], routinesForDate = () => [],
   displayForDate = (dateStr, dayTasks) => dayTasks,
-  seriesOff = () => false, seriesForDay = () => [],
+  seriesOff = () => false, seriesForDay = () => [], isEventSkipped = () => false,
 }) {
   const dates = monthWindowDates(today, weekStartDay);
   const first = dates[0];
@@ -311,7 +320,7 @@ export function buildWidgetMonthWindow({
     const day = buildMonthDay({
       dateStr, dayTasks, prevDayTasks: prevTasks, shownTasks, prevShownTasks: prevShown,
       deadlineTasks: deadlinesForDate(dateStr), routines, prevRoutines,
-      seriesOff, series: seriesForDay(dayTasks),
+      seriesOff, series: seriesForDay(dayTasks), isEventSkipped,
     });
     prevTasks = dayTasks;
     prevShown = shownTasks;

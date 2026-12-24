@@ -111,4 +111,15 @@ class DialFaceInputTest {
         assertFalse(DialZone.changed("", denver))
         assertFalse(DialZone.changed("Not/AZone", denver))
     }
+
+    @Test fun `a skipped event is read, and names a new face`() {
+        fun day(extra: String) = JSONObject(
+            """{"dial":{"blocks":[{"id":"e","kind":"event","startMin":600,"durationMin":60,"title":"Standup"$extra}]}}""")
+        val plain = DialFaceInput.from(day(""), false)
+        val skipped = DialFaceInput.from(day(",\"skipped\":true"), false)
+        // A push from before the field is a block like any other.
+        assertFalse(plain.blocks.single().skipped)
+        assertTrue(skipped.blocks.single().skipped)
+        assertNotEquals("the cached face would stay up", plain.seed, skipped.seed)
+    }
 }

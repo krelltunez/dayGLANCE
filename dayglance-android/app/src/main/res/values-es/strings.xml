@@ -111,6 +111,7 @@
     <string name="pill_project">PROYECTO</string>
     <string name="pill_up_next">A CONTINUACIÓN</string>
     <string name="badge_done">HECHO</string>
+    <string name="badge_skipped">SALTADO</string>
     <string name="widget_no_goal">Ningún objetivo seleccionado</string>
     <string name="widget_no_project">Ningún proyecto seleccionado</string>
     <string name="upnext_empty_title">Nada a continuación</string>

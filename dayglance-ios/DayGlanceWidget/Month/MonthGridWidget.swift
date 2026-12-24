@@ -294,6 +294,9 @@ struct MonthGridCellView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: MonthGridMetrics.barRadius))
                         }
                     }
+                    // A skipped event at half strength, as the app's month cell
+                    // fades it: a bar is too thin to hatch.
+                    .opacity(bar.isSkipped ? 0.5 : 1)
                     .frame(width: lane.width, height: f.height)
                     .padding(.top, f.y)
                     .padding(.leading, lane.x)

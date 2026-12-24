@@ -72,7 +72,8 @@ struct DialFaceInput: Equatable {
                                  laneCount: max(1, b.laneCount ?? 1),
                                  endMinTrue: b.endMinTrue.map(Double.init),
                                  title: b.title,
-                                 tag: b.tag)
+                                 tag: b.tag,
+                                 skipped: b.skipped ?? false)
         }
         var segments: [DialSpec.SkySegment] = []
         var moon: DialMoonGlyph? = nil
@@ -103,7 +104,7 @@ struct DialFaceInput: Equatable {
     var seed: String {
         var parts: [String] = ["tier=\(projectedDay ? "projected" : "pushed")"]
         for b in blocks {
-            parts.append("b:\(b.id)|\(b.kind.rawValue)|\(b.startMin)|\(b.endMin)|\(b.endsNextDay ? 1 : 0)\(b.startedPrevDay ? 1 : 0)\(b.completed ? 1 : 0)|\(b.colorHex ?? "-")|\(b.lane)/\(b.laneCount)")
+            parts.append("b:\(b.id)|\(b.kind.rawValue)|\(b.startMin)|\(b.endMin)|\(b.endsNextDay ? 1 : 0)\(b.startedPrevDay ? 1 : 0)\(b.completed ? 1 : 0)|\(b.colorHex ?? "-")|\(b.lane)/\(b.laneCount)\(b.skipped ? "|skipped" : "")")
         }
         for s in sky {
             parts.append("s:\(s.hour)|\(s.body == .sun ? "sun" : "moon")|\(s.strength)")

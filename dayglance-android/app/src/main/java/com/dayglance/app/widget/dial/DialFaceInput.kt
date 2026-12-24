@@ -35,7 +35,7 @@ data class DialFaceInput(
             add("tier=${if (projectedDay) "projected" else "pushed"}")
             for (b in blocks) {
                 add("b:${b.id}|${b.kind}|${b.startMin}|${b.endMin}|${b.endsNextDay.bit()}${b.startedPrevDay.bit()}" +
-                    "${b.completed.bit()}|${b.colorHex ?: "-"}|${b.lane}/${b.laneCount}")
+                    "${b.completed.bit()}|${b.colorHex ?: "-"}|${b.lane}/${b.laneCount}${if (b.skipped) "|skipped" else ""}")
             }
             for (s in sky) add("s:${s.hour}|${s.body}|${s.strength}")
             add("rise=${sunriseMin ?: "-"}|set=${sunsetMin ?: "-"}")
@@ -72,6 +72,7 @@ data class DialFaceInput(
                     endMinTrue = if (b.has("endMinTrue") && !b.isNull("endMinTrue")) b.optDouble("endMinTrue") else null,
                     title = b.str("title"),
                     tag = b.str("tag"),
+                    skipped = b.optBoolean("skipped", false),
                 )
             }
             val sky = fields?.optJSONObject("sky")

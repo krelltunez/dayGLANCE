@@ -203,4 +203,19 @@ final class HubTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(H.width(atY: H.rowBaseline(4), inset: 6), 95)
         XCTAssertLessThan(H.rowBaseline(4), DialSpec.cy + H.radius)
     }
+
+    func testASkippedEventIsNeverNamedAndOpenTimeRunsThroughIt() {
+        let skipped = DialFaceBlock(id: "mtg", kind: .event, startMin: 600, endMin: 660, title: "Standup", skipped: true)
+        let day = [task("a", 480, 540), skipped, task("b", 720, 780, title: "Review")]
+        // Running, it is open time until what is really next.
+        XCTAssertEqual(DialHub.resolve(blocks: day, nowMin: 630).open,
+                       DialHubOpen(minutesUntil: 90, endMin: 720, nextTitle: "Review", nextIsSleep: false))
+        // Before it, it does not end the open time, nor the runway.
+        XCTAssertEqual(DialHub.resolve(blocks: day, nowMin: 560).open?.endMin, 720)
+        XCTAssertEqual(DialHub.resolve(blocks: day, nowMin: 500).runwayMinutes, 180)
+        // A task over it is what runs.
+        XCTAssertEqual(DialHub.resolve(blocks: [task("t", 590, 650), skipped], nowMin: 610).current?.id, "t")
+        // With nothing else, the day is open to midnight.
+        XCTAssertNil(DialHub.resolve(blocks: [skipped], nowMin: 500).open?.nextTitle)
+    }
 }

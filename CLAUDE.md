@@ -535,8 +535,15 @@ moved past it (`src/utils/eventObstacles.js`). The rules:
 - **The Day Dial and MONTH draw it in their own terms**: a faded, striped
   wedge (`skipped` on the model's block), which the centre passes over and
   reads as "Skipped" when pointed at; a month bar at half strength, too thin
-  to hatch. The home-screen widgets, the Stream Deck's and TRMNL's lists do
-  not mark it yet: they draw it as any event.
+  to hatch. The Stream Deck's and TRMNL's lists do not mark it yet: they draw
+  it as any event.
+- **The home-screen widgets draw it from the payload**, never deciding for
+  themselves: `skipped: true` on a row and on a `dial.blocks[]` entry, `o: 1`
+  on a month bar and agenda row, each left out when false, so an older push
+  reads as not skipped. The native dial has the in-app one's look and its hub
+  passes over the block (`DialHub.kt`, `DialHub.swift`: change both); a list
+  row is dimmed, struck through and labelled, since a row cannot hatch. A
+  dial's cached face is keyed on `DialFaceInput.seed`, which the skip is in.
 - **GLANCE fades it**, in the desktop sidebar and on the phone: half opacity,
   struck through, labelled, with no "in progress" or "in 20 min". Its "free
   time" marker (`buildAgendaNowMarker`) runs through it.

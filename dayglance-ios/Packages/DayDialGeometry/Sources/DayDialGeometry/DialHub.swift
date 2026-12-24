@@ -97,9 +97,10 @@ public struct DialHubState: Equatable {
 public enum DialHub {
     /// Which blocks the hub narrates: tasks, events and routines. Sleep is
     /// context, never schedule — it is never "current" and it is not what
-    /// follows a block ("open" time is waking time).
+    /// follows a block ("open" time is waking time). A skipped event is not
+    /// narrated either: its time is free.
     public static func isNarrated(_ block: DialFaceBlock) -> Bool {
-        block.kind != .sleep
+        block.kind != .sleep && !block.skipped
     }
 
     /// The running block at `nowMin` — `startMin <= now < endMin` on the DRAWN
@@ -122,10 +123,10 @@ public enum DialHub {
     /// The first block of ANY kind that starts at or after `minute` (the
     /// spec's `after = blocks.filter(b => b.s >= CUR_END)`, widened in Phase
     /// 5 to sleep: what ends open time can be bedtime). Nil when nothing
-    /// follows today. Ties keep list order.
+    /// follows today. Ties keep list order. A skipped event is open time.
     public static func nextBlock(startingAtOrAfter minute: Double, in blocks: [DialFaceBlock]) -> DialFaceBlock? {
         var best: DialFaceBlock? = nil
-        for b in blocks where b.startMin >= minute {
+        for b in blocks where b.startMin >= minute && !b.skipped {
             if let cur = best { if b.startMin < cur.startMin { best = b } } else { best = b }
         }
         return best
