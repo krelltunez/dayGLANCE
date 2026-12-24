@@ -1826,6 +1826,8 @@
     "events_other": "{{count}} 個事件",
     "tasks_one": "{{count}} 個待辦事項",
     "tasks_other": "{{count}} 個待辦事項",
+    "missed_one": "{{count}} 個錯過的待辦事項",
+    "missed_other": "{{count}} 個錯過的待辦事項",
     "recorded_one": "{{count}} 個已記錄的時段",
     "recorded_other": "{{count}} 個已記錄的時段",
     "routines_one": "{{count}} 個例行事項",
@@ -3322,6 +3324,11 @@
     "undoNothing": "清空大腦的內容已沒有可還原的部分。"
   },
   "missedLog": {
+    "label": "已錯過",
+    "addAgain": "再次新增",
+    "remove": "從時間軸移除",
+    "removed": "已將「{{title}}」從時間軸移除",
+    "removeUndone": "「{{title}}」已重新以錯過的待辦事項顯示在時間軸上",
     "heading": "未完成的待辦事項",
     "title": "記為錯過",
     "action": "記為錯過",

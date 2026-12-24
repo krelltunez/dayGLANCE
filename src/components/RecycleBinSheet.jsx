@@ -19,7 +19,7 @@ import { useSyncCtx } from '../context/SyncContext.jsx';
 export default function RecycleBinSheet({ variant = 'phone' }) {
   const {
     recycleBin, cardBg, darkMode, textPrimary, textSecondary, formatTime,
-    undeleteTask, emptyRecycleBin, deleteFromBin,
+    undeleteTask, emptyRecycleBin, deleteFromBin, missedTasks,
   } = useDayPlannerCtx();
   const { showMobileRecycleBin, setShowMobileRecycleBin } = useSyncCtx();
   const { t } = useTranslation();
@@ -28,6 +28,9 @@ export default function RecycleBinSheet({ variant = 'phone' }) {
 
   const desktop = variant === 'desktop';
   const items = recycleBin.filter(task => !task.isExample);
+  // A task that is here because it was logged as missed (#2261): its miss was
+  // recorded under the stamp it was binned with.
+  const missedAt = new Set(Object.values(missedTasks || {}).filter(row => !row.deleted).map(row => `${row.taskId}|${row.at}`));
   const close = () => setShowMobileRecycleBin(false);
   // Taking the last task out, either way, leaves nothing to look at.
   const closeIfLast = () => { if (items.length <= 1) close(); };
@@ -90,6 +93,9 @@ export default function RecycleBinSheet({ variant = 'phone' }) {
                   <div className="flex-1 min-w-0">
                     <div className="font-medium text-sm truncate">{renderTitle(task.title)}</div>
                     <div className="text-xs opacity-75 mt-1">
+                      {missedAt.has(`${task.id}|${task.deletedAt}`) && (
+                        <span data-missed-label className="font-bold uppercase tracking-wide mr-1">{t('missedLog.label')}</span>
+                      )}
                       {task._deletedFrom === 'inbox' ? (
                         <>{t('app.recycleBinInbox')} • {formatTaskDuration(task.duration, t)}</>
                       ) : task.startTime ? (

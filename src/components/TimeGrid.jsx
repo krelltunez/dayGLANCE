@@ -20,6 +20,8 @@ import { getHGBarsForDate } from '../hooks/useHyperGlance.js';
 import HyperGlanceBar from './HyperGlanceBar.jsx';
 import { useTranslation } from 'react-i18next';
 import PastDoCard from './jobo/PastDoCard.jsx';
+import MissedCard from './MissedTask.jsx';
+import useMissedRows from '../hooks/useMissedRows.js';
 import useTimelineZoom from '../hooks/useTimelineZoom.js';
 import { SCROLLING_HOUR_PX } from '../utils/timelineZoom.js';
 import { useTimelineSelectionState, useTimelineSweep } from '../hooks/useTimelineSelection.js';
@@ -84,6 +86,7 @@ const TimeGrid = () => {
     setHideProjectTasksInbox, setHideStandaloneTasksInbox,
     isEventSkipped,
   } = useDayPlannerCtx();
+  const missed = useMissedRows();
   const { t } = useTranslation();
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
   const {
@@ -198,12 +201,18 @@ const TimeGrid = () => {
       // A past date shows what was done (slice 6), and today does up to the
       // NOW line: recorded Do drawn as read-only PastDoCards, in place of a
       // completed task's ended block.
-      const dayTasks = (getDayDisplayForDate || getTasksForDate)(date).filter(t => !t.isAllDay && (!projectFilter || t.projectId === projectFilter));
+      // The tasks missed that day are drawn among them (#2261).
+      const dayTasks = [
+        ...(getDayDisplayForDate || getTasksForDate)(date).filter(t => !t.isAllDay && (!projectFilter || t.projectId === projectFilter)),
+        ...missed.timedOn(date),
+      ];
       // The previous date's tasks that run past midnight (#2278): drawn here
       // from 00:00, packed into lanes with this date's own cards, but not
       // among this date's tasks.
-      const continuations = (getContinuationsForDate ? getContinuationsForDate(date) : [])
-        .filter(c => !projectFilter || c.task.projectId === projectFilter);
+      const continuations = [
+        ...(getContinuationsForDate ? getContinuationsForDate(date) : []).filter(c => !projectFilter || c.task.projectId === projectFilter),
+        ...missed.continuationsOn(date),
+      ];
       const layoutTasks = continuations.length ? [...dayTasks, ...continuations.map(continuationLayoutRow)] : dayTasks;
       const frameInstances = getFrameInstancesForDate(date);
       const hgBars = getHGBarsForDate(hgVisibleProjects, dateStr, isDateToday ? new Date().getHours() * 60 + new Date().getMinutes() : undefined);
@@ -390,9 +399,10 @@ const TimeGrid = () => {
             // Clipped at 24:00; the rest is drawn on the next date, whose
             // piece holds the bottom edge (#2278).
             const runsPastMidnight = overnightSpillMinutes(task) > 0;
-            if (task.joboDo) {
+            if (task.joboDo || task.missed) {
+              const ReadOnlyCard = task.missed ? MissedCard : PastDoCard;
               return (
-                <PastDoCard
+                <ReadOnlyCard
                   key={task.id}
                   item={task}
                   showTime={height / z > 40}
@@ -682,6 +692,12 @@ const TimeGrid = () => {
             const { top, height } = calculateTaskPosition({ startTime: '00:00', duration: c.minutes });
             const pos = calculateConflictPosition(continuationLayoutRow(c), layoutTasks, { maxLanes });
             if (pos.hidden) return null;
+            if (c.task.missed) {
+              return (
+                <MissedCard key={`continuation-${c.task.id}`} item={c.task} continued zoom={z} showTime={height / z > 40}
+                  style={{ top: `${top}px`, height: `${height}px`, minHeight: `${27 * z}px`, left: pos.left, right: pos.right, width: pos.width }} />
+              );
+            }
             return (
               <ContinuationCard
                 key={`continuation-${c.task.id}`}

@@ -1923,6 +1923,10 @@
     "tasks_few": "{{count}} zadania",
     "tasks_many": "{{count}} zadań",
     "tasks_other": "{{count}} zadania",
+    "missed_one": "{{count}} niewykonane zadanie",
+    "missed_few": "{{count}} niewykonane zadania",
+    "missed_many": "{{count}} niewykonanych zadań",
+    "missed_other": "{{count}} niewykonanego zadania",
     "recorded_one": "{{count}} zapisana sesja",
     "recorded_few": "{{count}} zapisane sesje",
     "recorded_many": "{{count}} zapisanych sesji",
@@ -3488,6 +3492,11 @@
     "undoNothing": "Nie zostało nic ze zrzutu myśli do cofnięcia."
   },
   "missedLog": {
+    "label": "Niewykonane",
+    "addAgain": "Dodaj ponownie",
+    "remove": "Usuń z osi czasu",
+    "removed": "Usunięto „{{title}}” z osi czasu",
+    "removeUndone": "„{{title}}” jest znów na osi czasu jako niewykonane",
     "heading": "Pominięte zadania",
     "title": "Zapisz jako niewykonane",
     "action": "Zapisz jako niewykonane",

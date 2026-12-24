@@ -1831,6 +1831,8 @@
     "events_other": "{{count}} events",
     "tasks_one": "{{count}} task",
     "tasks_other": "{{count}} tasks",
+    "missed_one": "{{count}} missed task",
+    "missed_other": "{{count}} missed tasks",
     "recorded_one": "{{count}} recorded session",
     "recorded_other": "{{count}} recorded sessions",
     "routines_one": "{{count}} routine",
@@ -3330,6 +3332,11 @@
     "undoNothing": "Nothing of the brain dump was left to undo."
   },
   "missedLog": {
+    "label": "Missed",
+    "addAgain": "Add again",
+    "remove": "Remove from the timeline",
+    "removed": "Removed \"{{title}}\" from the timeline",
+    "removeUndone": "\"{{title}}\" is on the timeline again, as missed",
     "heading": "Missed tasks",
     "title": "Log as missed",
     "action": "Log as missed",

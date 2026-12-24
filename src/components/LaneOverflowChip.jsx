@@ -169,7 +169,7 @@ export default function LaneOverflowChip({ overflow, top, height, taskFor = (row
             const task = taskFor(row);
             const start = minutesOf(row.startTime);
             const { className = '', style: swatchStyle } = swatch(task);
-            const skipped = !!isEventSkipped?.(task); // #2554
+            const skipped = task.missed || !!isEventSkipped?.(task); // #2261, #2554
             return (
               <button
                 key={`${row.id}-${row.startTime}`}
@@ -185,7 +185,7 @@ export default function LaneOverflowChip({ overflow, top, height, taskFor = (row
                     {stripWikilinks(task.title || task.name || '')}
                   </span>
                   <span className={`block text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                    {skipped && <span data-skipped-label className="font-bold uppercase tracking-wide mr-1">{t('timeline.skippedEvent')}</span>}
+                    {skipped && <span data-skipped-label className="font-bold uppercase tracking-wide mr-1">{t(task.missed ? 'missedLog.label' : 'timeline.skippedEvent')}</span>}
                     {formatTime(clock(start))} – {formatTime(clock(start + (row.duration || 0)))}
                   </span>
                 </span>

@@ -9,6 +9,7 @@ import { TASK_COLORS } from '../../utils/colorUtils.js';
 import { EMPTY_SCHED_FILTERS, toggleSchedFilter, groupProjectsForFilter } from '../../utils/schedAgenda.js';
 import useSchedAgendaState, { LOAD_MORE_DAYS } from './useSchedAgendaState.js';
 import SchedTaskCard from './SchedTaskCard.jsx';
+import { MissedRow } from '../MissedTask.jsx';
 import SchedFilterPresets from './SchedFilterPresets.jsx';
 import { SchedDeadlineCard, SchedRoutinePills, SchedSeriesChips } from './SchedDayExtras.jsx';
 import { DayHeaderActions } from '../DayHeader.jsx';
@@ -139,11 +140,14 @@ const SchedDashboard = () => {
               {day.dateStr === todayStr && <SchedRoutinePills />}
               {/* The day before's tasks still running past midnight (#2278): shown
                   first, as their piece from 00:00, and not counted as this day's. */}
-              {day.continuations.map(c => (
-                <SchedTaskCard key={`continuation-${c.task.id}`} task={c.task} continuation={c} showProject />
+              {day.continuations.map(c => (c.task.missed
+                ? <MissedRow key={`continuation-${c.task.id}`} item={c.task} continued={c} />
+                : <SchedTaskCard key={`continuation-${c.task.id}`} task={c.task} continuation={c} showProject />
               ))}
-              {day.tasks.length > 0 ? (
-                day.tasks.map(task => <SchedTaskCard key={task.id} task={task} showProject />)
+              {day.rows.length > 0 ? (
+                day.rows.map(task => (task.missed
+                  ? <MissedRow key={task.id} item={task} />
+                  : <SchedTaskCard key={task.id} task={task} showProject />))
               ) : (
                 <button
                   onClick={() => addTaskOnDay(day.dateStr)}

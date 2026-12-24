@@ -119,8 +119,9 @@ since its exception remains as evidence.
   "Work recorded") instead of "Skipped". It is no longer counted as Skipped,
   but the group is still where it is found, because the occurrence is still
   hidden from the timeline.
-- **Restore** on every row in the group, overtaken or not; see above. It is
-  the one way back to the timeline for an occurrence that carries a skip.
+- **Restore** on every row in the group, overtaken or not; see above. The
+  record on the timeline offers it too (#2261), while the skip is not
+  overtaken.
 
 ## Work or completion after a skip
 
@@ -209,9 +210,15 @@ there is no old-versus-new boundary to explain there.
 
 ## Other views
 
-A skipped occurrence leaves the timeline in every view, JOBO's own Plan side
-included, as a moved one does today. The Check and the statistics are where
-it stays visible.
+A skipped occurrence leaves the day it was planned for in every view, JOBO's
+own Plan side included, as a moved one does today: nothing schedules around
+it, counts it or reminds of it.
+
+Since #2261 the views draw its record there, hatched, struck through and
+labelled "Missed", as they draw a one-off task logged as missed
+(`docs/missed-tasks-log.md`, "Staying on the timeline"). It is the skip that
+is drawn, never the occurrence. Pressed, it says why and offers Restore, the
+same inverse as the Check's.
 
 ## What stays as it is
 
@@ -238,7 +245,8 @@ first, by the maintainer.
    absent `skip` meaning moved.
 3. **Hidden from the timeline.** Agreed: yes, as a move is, so no consumer
    outside JOBO changes. The alternative, a greyed occurrence on the timeline,
-   would touch the engine shared with the Obsidian plugin.
+   would touch the engine shared with the Obsidian plugin. Changed by #2261:
+   the engine still hides it, and the views draw its record in its place.
 4. **Restore at any time** from the Skipped group, besides Undo while it is
    the latest step. Agreed: both, through the one targeted inverse.
 5. **MONTH and the daily summary.** **Settled: they count an active skip

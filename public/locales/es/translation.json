@@ -1831,6 +1831,8 @@
     "events_other": "{{count}} eventos",
     "tasks_one": "{{count}} tarea",
     "tasks_other": "{{count}} tareas",
+    "missed_one": "{{count}} tarea no realizada",
+    "missed_other": "{{count}} tareas no realizadas",
     "recorded_one": "{{count}} sesión registrada",
     "recorded_other": "{{count}} sesiones registradas",
     "routines_one": "{{count}} rutina",
@@ -3330,6 +3332,11 @@
     "undoNothing": "No quedaba nada del volcado mental por deshacer."
   },
   "missedLog": {
+    "label": "No realizada",
+    "addAgain": "Añadir de nuevo",
+    "remove": "Quitar de la línea de tiempo",
+    "removed": "«{{title}}» se quitó de la línea de tiempo",
+    "removeUndone": "«{{title}}» vuelve a estar en la línea de tiempo como no realizada",
     "heading": "Tareas no realizadas",
     "title": "Registrar como no realizada",
     "action": "Registrar como no realizada",

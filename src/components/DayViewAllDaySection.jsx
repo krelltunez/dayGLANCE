@@ -13,6 +13,8 @@ import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { useSyncCtx } from '../context/SyncContext.jsx';
 import { useTranslation } from 'react-i18next';
 import SeriesSummaryChip from './SeriesSummaryChip.jsx';
+import { MissedAllDayChips } from './MissedTask.jsx';
+import useMissedRows from '../hooks/useMissedRows.js';
 
 const MAX_ROWS = 2;
 
@@ -473,6 +475,7 @@ const DayViewAllDaySection = ({ columns, collapsed: collapsedProp, setCollapsed:
   const {
     projectFilter, routinesEnabled, todayRoutines, routineCompletions, toggleRoutineCompletion,
   } = useFeaturesCtx();
+  const missed = useMissedRows();
   const dayViewColumns = columns || ctxColumns;
   const todayStr = dateToString(new Date());
   // A view that draws this section over its own columns (ONE) keeps its own
@@ -500,10 +503,11 @@ const DayViewAllDaySection = ({ columns, collapsed: collapsedProp, setCollapsed:
     deadlineTasks: getDeadlineTasksForDate(group.dateStr).filter(t => !projectFilter || t.projectId === projectFilter),
     // A repeating project set to one chip a day (SeriesSummaryChip).
     seriesSummaries: (getSeriesSummariesForDate?.(group.date) || []).filter(s => !projectFilter || s.projectId === String(projectFilter)),
+    missed: missed.allDayOn(group.date),
   }));
 
   const hasAllDayRoutines = routinesEnabled && todayRoutines.some(r => r.isAllDay);
-  if (!groupsWithTasks.some(g => g.tasks.length > 0 || g.deadlineTasks.length > 0 || g.seriesSummaries.length > 0) && !hasAllDayRoutines) return null;
+  if (!groupsWithTasks.some(g => g.tasks.length > 0 || g.deadlineTasks.length > 0 || g.seriesSummaries.length > 0 || g.missed.length > 0) && !hasAllDayRoutines) return null;
 
   return (
     <div className={`border-b ${borderClass} ${cardBg}`} style={{ display: 'grid', gridTemplateColumns: `repeat(${dayViewColumns.length}, 1fr)` }}>
@@ -563,6 +567,8 @@ const DayViewAllDaySection = ({ columns, collapsed: collapsedProp, setCollapsed:
                 className={collapsed ? '' : 'mr-1 mb-1'}
               />
             ))}
+
+            <MissedAllDayChips rows={group.missed} compact={collapsed} />
 
             {/* Routine pills (today only) */}
             {routinesEnabled && group.dateStr === todayStr && todayRoutines.filter(r => r.isAllDay).map(routine => (

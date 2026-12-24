@@ -86,6 +86,28 @@ export function agendaItemSpan(item, { defaultDuration = 0 } = {}) {
 }
 
 /**
+ * The agenda as GLANCE lists it, with today's missed tasks in their places
+ * (#2261): the timed ones by start, the all-day ones after the day's own
+ * all-day items. Only GLANCE's list takes this. `todayAgenda` itself, which
+ * the tray bar, the Stream Deck, the widgets and the now marker read, never
+ * holds a miss.
+ *
+ * @param {Array} agenda the filtered agenda  @param {Array} missedRows today's
+ *   rows from getMissedForDate
+ */
+export function agendaWithMissed(agenda, missedRows = []) {
+  if (missedRows.length === 0) return agenda;
+  const rows = missedRows.map((row) => ({ ...row, _agendaType: row.isAllDay || !row.startTime ? 'allday' : 'scheduled' }));
+  const timed = (item) => item._agendaType === 'scheduled';
+  return [
+    ...agenda.filter((item) => !timed(item)),
+    ...rows.filter((row) => !timed(row)),
+    // A stable sort: at one start, the day's own task comes before the miss.
+    ...[...agenda.filter(timed), ...rows.filter(timed)].sort((a, b) => agendaItemSpan(a).start - agendaItemSpan(b).start),
+  ];
+}
+
+/**
  * What runs now and what is next among the agenda's timed items, across
  * midnight: agenda-core's nowAndNext over today's own items (plus
  * `extraDayRows`, e.g. the day's hyperGLANCE sessions) and the night

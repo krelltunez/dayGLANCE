@@ -35,7 +35,7 @@ const features = { isVisibleForUser: () => true, routinesEnabled: false, todayRo
 
 const Probe = ({ options }) => {
   const s = useSchedAgendaState(options);
-  return <pre>{JSON.stringify({ scoped: s.scoped, days: s.visibleDays.map((d) => `${d.dateStr}:${d.tasks.map((t) => t.id).join('')}:${d.deadlineTasks.map((t) => t.id).join('')}`), overdue: s.overdueTasks.map((t) => t.id) })}</pre>;
+  return <pre>{JSON.stringify({ scoped: s.scoped, days: s.visibleDays.map((d) => `${d.dateStr}:${d.tasks.map((t) => t.id).join('')}:${d.deadlineTasks.map((t) => t.id).join('')}`), overdue: s.overdueTasks.map((t) => t.id), ...(options?.rows ? { rows: s.visibleDays.map((d) => `${d.dateStr}:${d.rows.map((t) => t.id).join(',')}:${d.continuations.map((c) => c.task.id).join(',')}`) } : {}) })}</pre>;
 };
 const probe = (options, overrides = {}) => JSON.parse(renderToStaticMarkup(
   <DayPlannerContext.Provider value={{ ...planner, ...overrides }}><FeaturesContext.Provider value={features}><Probe options={options} /></FeaturesContext.Provider></DayPlannerContext.Provider>,
@@ -173,5 +173,32 @@ describe('a series summed up in one chip a day', () => {
       globalThis.localStorage = store;
     }
     expect(sum(done)).toEqual([['2026-09-16', 'b', 'p:1/1']]);
+  });
+});
+
+describe('useSchedAgendaState and what was missed (#2261)', () => {
+  const miss = (id, date, extra = {}) => ({ id, title: id, date, startTime: '09:30', duration: 30, missed: true, missedKind: 'task', ...extra });
+  const rows = { '2026-09-14': [miss('m1', '2026-09-14')], '2026-09-16': [miss('m2', '2026-09-16'), miss('m3', '2026-09-16', { isAllDay: true, startTime: null })] };
+  const asked = [];
+  const getMissedForDate = (date, filtered) => { asked.push(filtered); return rows[dateToStr(date)] || []; };
+  const getMissedContinuationsForDate = (date) => (dateToStr(date) === '2026-09-16' ? [{ task: miss('night', '2026-09-15'), minutes: 30, fromDate: '2026-09-15' }] : []);
+
+  it('lists it among the rows of its day, in order, and shows a day that holds nothing else', () => {
+    const out = probe({ rows: true }, { getMissedForDate, getMissedContinuationsForDate });
+    expect(out.rows).toEqual(['2026-09-14:m1:', '2026-09-16:c,m3,m2,b:night']);
+    // Never among the tasks, which SCHED counts and acts on.
+    expect(out.days).toEqual(['2026-09-14::', '2026-09-16:cb:dl']);
+    // SCHED has its own filter: the calendar's is not applied under it.
+    expect(new Set(asked)).toEqual(new Set([false]));
+  });
+
+  it('"next occurrence only" drops a missed occurrence, as every past one, and keeps a missed task', () => {
+    const read = globalThis.localStorage.getItem;
+    globalThis.localStorage.getItem = (key) => (key === 'day-planner-sched-next-instance-only' ? 'true' : null);
+    try {
+      const out = probe({ rows: true }, { getMissedForDate: (date) => (dateToStr(date) === '2026-09-14'
+        ? [miss('once', '2026-09-14'), miss('run', '2026-09-14', { missedKind: 'occurrence' })] : []) });
+      expect(out.rows[0]).toBe('2026-09-14:once:');
+    } finally { globalThis.localStorage.getItem = read; }
   });
 });

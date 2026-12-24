@@ -10,6 +10,8 @@ import ContinuationCard from './ContinuationCard.jsx';
 import { continuationLayoutRow, dragPreviewSpillFor, resizePreviewForDate } from '../utils/continuations.js';
 import TimelineTaskCardContent from './TimelineTaskCardContent.jsx';
 import PastDoCard from './jobo/PastDoCard.jsx';
+import MissedCard from './MissedTask.jsx';
+import useMissedRows from '../hooks/useMissedRows.js';
 import DayWindowMarkers from './DayWindowMarkers.jsx';
 import ResizeGuides from './ResizeGuides.jsx';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
@@ -92,6 +94,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
     setNewTask, setShowAddTask,
     isEventSkipped,
   } = useDayPlannerCtx();
+  const missed = useMissedRows();
 
   const colContentRef = useRef(null);
   const colStartMin = col.startHour * 60;
@@ -155,8 +158,8 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
   // plan blocks they belong to, as read-only PastDoCards below. JOBO's Plan
   // side reads the plan, through the calendar filter all the same (#2307).
   const readDay = !planOnly && typeof getDayDisplayForDate === 'function' ? getDayDisplayForDate : (getCalendarTasksForDate || getTasksForDate);
-  const allDayTasks = readDay(col.date);
-  const colTasks = allDayTasks.filter(t => {
+  // The tasks missed that day are drawn among its own (#2261).
+  const colTasks = [...readDay(col.date), ...missed.timedOn(col.date)].filter(t => {
     if (t.isAllDay || !t.startTime) return false;
     if (projectFilter && t.projectId !== projectFilter) return false;
     const start = timeToMinutes(t.startTime);
@@ -166,8 +169,10 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
   // The previous date's tasks running past midnight (#2278): drawn from 00:00
   // in the columns their piece reaches, packed into lanes with this date's
   // own cards, but not among this date's tasks.
-  const colContinuations = (getContinuationsForDate ? getContinuationsForDate(col.date, true, { asPlanned: planOnly }) : [])
-    .filter(c => (!projectFilter || c.task.projectId === projectFilter) && c.minutes > colStartMin);
+  const colContinuations = [
+    ...(getContinuationsForDate ? getContinuationsForDate(col.date, true, { asPlanned: planOnly }) : []),
+    ...missed.continuationsOn(col.date),
+  ].filter(c => (!projectFilter || c.task.projectId === projectFilter) && c.minutes > colStartMin);
   const layoutTasks = colContinuations.length ? [...colTasks, ...colContinuations.map(continuationLayoutRow)] : colTasks;
 
   const hours = Array.from({ length: col.endHour - col.startHour }, (_, i) => col.startHour + i);
@@ -208,7 +213,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
   const isOverTaskCard = (target) => {
     let el = target;
     while (el && el !== colContentRef.current) {
-      if (el.dataset?.taskId) return true;
+      if (el.dataset?.taskId || el.dataset?.missed) return true;
       el = el.parentElement;
     }
     return false;
@@ -437,9 +442,10 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
             // bar takes the column's right half whatever its lane, as before.
             if (conflictPos.hidden && !(hasBars && taskOverlapsHG(task))) return null;
 
-            if (task.joboDo) {
+            if (task.joboDo || task.missed) {
+              const ReadOnlyCard = task.missed ? MissedCard : PastDoCard;
               return (
-                <PastDoCard
+                <ReadOnlyCard
                   key={`${task.id}-${col.startHour}`}
                   item={task}
                   showTime={height / zoom > 40}
@@ -597,6 +603,12 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
             if (!slice) return null;
             const pos = calculateConflictPosition(row, layoutTasks, { maxLanes });
             if (pos.hidden) return null;
+            if (c.task.missed) {
+              return (
+                <MissedCard key={`continuation-${c.task.id}-${col.startHour}`} item={c.task} continued zoom={zoom} showTime={slice.height / zoom > 40}
+                  style={{ top: `${slice.top}px`, height: `${slice.height}px`, left: pos.left, right: pos.right, width: pos.width }} />
+              );
+            }
             return (
               <ContinuationCard
                 key={`continuation-${c.task.id}-${col.startHour}`}

@@ -1826,6 +1826,8 @@
     "events_other": "{{count}} 个日程",
     "tasks_one": "{{count}} 个任务",
     "tasks_other": "{{count}} 个任务",
+    "missed_one": "{{count}} 个错过的任务",
+    "missed_other": "{{count}} 个错过的任务",
     "recorded_one": "{{count}} 段已记录的时间",
     "recorded_other": "{{count}} 段已记录的时间",
     "routines_one": "{{count}} 个例行事项",
@@ -3322,6 +3324,11 @@
     "undoNothing": "清空大脑的内容已没有可撤销的部分。"
   },
   "missedLog": {
+    "label": "已错过",
+    "addAgain": "再次添加",
+    "remove": "从时间线移除",
+    "removed": "已将“{{title}}”从时间线移除",
+    "removeUndone": "“{{title}}”已重新作为错过的任务显示在时间线上",
     "heading": "未完成的任务",
     "title": "记为错过",
     "action": "记为错过",

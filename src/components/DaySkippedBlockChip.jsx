@@ -7,6 +7,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { countSkippedRows } from '../utils/dayViewColumns.js';
+import useMissedRows from '../hooks/useMissedRows.js';
 import { continuationLayoutRow } from '../utils/continuations.js';
 import { compactHourLabel } from '../utils/weekWindow.js';
 
@@ -18,6 +19,7 @@ const DaySkippedBlockChip = () => {
     getDayDisplayForDate, getCalendarTasksForDate, getTasksForDate, getContinuationsForDate,
     use24HourClock, darkMode,
   } = useDayPlannerCtx();
+  const missed = useMissedRows();
 
   // The rows DAY would draw for a date: the same read its columns use, and the
   // previous night's pieces that run past midnight (#2278).
@@ -28,8 +30,10 @@ const DaySkippedBlockChip = () => {
     return countSkippedRows(dayViewSkippedBlocks, dayViewColumns, (date) => [
       ...(readDay(date) || []),
       ...(getContinuationsForDate ? getContinuationsForDate(date).map(continuationLayoutRow) : []),
+      // A missed task in the hidden hours is hidden too (#2261).
+      ...missed.timedOn(date), ...missed.continuationsOn(date).map(continuationLayoutRow),
     ]);
-  }, [showSkippedDayBlock, dayViewSkippedBlocks, dayViewColumns, getDayDisplayForDate, getCalendarTasksForDate, getTasksForDate, getContinuationsForDate]);
+  }, [showSkippedDayBlock, dayViewSkippedBlocks, dayViewColumns, getDayDisplayForDate, getCalendarTasksForDate, getTasksForDate, getContinuationsForDate, missed]);
 
   if (dayViewSkipBlock === null || dayViewSkipBlock === undefined) return null;
 

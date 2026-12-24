@@ -15,6 +15,8 @@ import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { getHGBarsForDate } from '../hooks/useHyperGlance.js';
 import HyperGlanceBar from './HyperGlanceBar.jsx';
 import PastDoCard from './jobo/PastDoCard.jsx';
+import MissedCard from './MissedTask.jsx';
+import useMissedRows from '../hooks/useMissedRows.js';
 import { useTranslation } from 'react-i18next';
 import { MOBILE_HOUR_GUTTER_W } from '../constants/timeline.js';
 import ContinuationCard from './ContinuationCard.jsx';
@@ -81,6 +83,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
     updateTaskNotes, addSubtask, toggleSubtask, deleteSubtask, updateSubtaskTitle,
     showCardSubtasks,
   } = useDayPlannerCtx();
+  const missed = useMissedRows();
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
   const {
     projects,
@@ -176,11 +179,18 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
         );
       }
       const readDay = !planOnly && typeof getDayDisplayForDate === 'function' ? getDayDisplayForDate : (getCalendarTasksForDate || getTasksForDate);
-      const dayTasks = readDay(date).filter(t => !t.isAllDay && !t.isExample && (!projectFilter || t.projectId === projectFilter));
+      // The tasks missed that day are drawn among them (#2261).
+      const dayTasks = [
+        ...readDay(date).filter(t => !t.isAllDay && !t.isExample && (!projectFilter || t.projectId === projectFilter)),
+        ...missed.timedOn(date),
+      ];
       // The previous date's tasks running past midnight (#2278): drawn here
       // from 00:00, packed with this date's cards, not among its tasks.
-      const continuations = (getContinuationsForDate ? getContinuationsForDate(date, true, { asPlanned: planOnly }) : [])
-        .filter(c => !c.task.isExample && (!projectFilter || c.task.projectId === projectFilter));
+      const continuations = [
+        ...(getContinuationsForDate ? getContinuationsForDate(date, true, { asPlanned: planOnly }) : [])
+          .filter(c => !c.task.isExample && (!projectFilter || c.task.projectId === projectFilter)),
+        ...missed.continuationsOn(date),
+      ];
       const layoutTasks = continuations.length ? [...dayTasks, ...continuations.map(continuationLayoutRow)] : dayTasks;
       const frameInstances = getFrameInstancesForDate(date);
       const hgBars = getHGBarsForDate(hgVisibleProjects, dateStr, isDateToday ? new Date().getHours() * 60 + new Date().getMinutes() : undefined);
@@ -360,10 +370,12 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
             const { top, height } = calculateTaskPosition(task);
             // A recorded Do: the striped read-only card, which shows its
             // details and "Open in JOBO" on a tap. No drag, swipe or menu.
-            if (task.joboDo) {
+            // A missed task (#2261) likewise, with its panel.
+            if (task.joboDo || task.missed) {
               const pos = calculateConflictPosition(task, layoutTasks);
+              const ReadOnlyCard = task.missed ? MissedCard : PastDoCard;
               return (
-                <PastDoCard
+                <ReadOnlyCard
                   key={task.id}
                   item={task}
                   showTime={height > 40}
@@ -385,7 +397,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
             const _taskStart = timeToMinutes(task.startTime || '0:00');
             const isCurrentTask = isDateToday && !task.isAllDay && !task.completed && !isCalendarEvent && _nowMin >= _taskStart && _nowMin < _taskStart + (task.duration || 0);
             const isConflicted = !task.isAllDay && dayTasks.some(other => {
-              if (other.id === task.id || other.isAllDay || other.completed) return false;
+              if (other.id === task.id || other.isAllDay || other.completed || other.missed) return false;
               const s1 = timeToMinutes(task.startTime), e1 = s1 + task.duration;
               const s2 = timeToMinutes(other.startTime), e2 = s2 + other.duration;
               return s1 < e2 && e1 > s2;
@@ -738,6 +750,12 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
           {continuations.map(c => {
             const { top, height } = calculateTaskPosition({ startTime: '00:00', duration: c.minutes });
             const pos = calculateConflictPosition(continuationLayoutRow(c), layoutTasks);
+            if (c.task.missed) {
+              return (
+                <MissedCard key={`continuation-${c.task.id}`} item={c.task} continued showTime={height > 40}
+                  style={{ top: `${top}px`, height: `${height}px`, minHeight: '27px', left: pos.left, right: pos.right, width: pos.width ?? undefined }} />
+              );
+            }
             return (
               <ContinuationCard
                 key={`continuation-${c.task.id}`}

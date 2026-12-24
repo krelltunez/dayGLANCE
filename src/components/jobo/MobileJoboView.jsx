@@ -73,7 +73,8 @@ const cssEscape = (value) => (typeof CSS !== 'undefined' && CSS.escape
  * colour. The previous night's tasks still running after midnight
  * (`continuations`, #2278) draw from 00:00 as the phone timeline's cards do,
  * packed with the date's own, squared at the top with a dashed edge: a bar of
- * the task itself, so a tap pairs it with the same task.
+ * the task itself, so a tap pairs it with the same task. A task missed that
+ * day (#2261) is a bar at half strength, too narrow here to hatch.
  */
 function PlanBars({ tasks, continuations = [], selectedTaskId, ctx }) {
   const layout = continuations.length ? [...tasks, ...continuations.map(continuationLayoutRow)] : tasks;
@@ -87,8 +88,9 @@ function PlanBars({ tasks, continuations = [], selectedTaskId, ctx }) {
         data-jobo-bar-task={task.id}
         data-jobo-bar="plan"
         data-continuation-from={from}
+        data-missed={task.missed ? 'true' : undefined}
         data-selected={selected ? 'true' : undefined}
-        className={`absolute ${from !== undefined ? 'rounded-b-sm border-t-2 border-dashed border-white/60' : 'rounded-sm'} ${task.color || 'bg-gray-500'} ${task.completed ? 'opacity-50' : ''} ${selected ? 'ring-2 ring-blue-500 ring-offset-1 z-10' : ''}`}
+        className={`absolute ${from !== undefined ? 'rounded-b-sm border-t-2 border-dashed border-white/60' : 'rounded-sm'} ${task.color || 'bg-gray-500'} ${task.completed || task.missed ? 'opacity-50' : ''} ${selected ? 'ring-2 ring-blue-500 ring-offset-1 z-10' : ''}`}
         style={{
           top: `${top}px`,
           height: `${Math.max(3, height)}px`,
@@ -403,7 +405,13 @@ export default function MobileJoboView({ stickyHeaderRef, gutterW = HOUR_GUTTER_
               // The bars read the day as JOBO's day model does (useJoboDay):
               // untouched by the tag filter, the night before's pieces too.
               barsOverlay={planCards ? null : (
-                <PlanBars tasks={dayTasks} continuations={ctx.getContinuationsForDate?.(ctx.selectedDate, false, { asPlanned: true }) ?? []} selectedTaskId={selectedTaskId} ctx={ctx} />
+                <PlanBars
+                  tasks={[...dayTasks, ...(ctx.getMissedForDate?.(ctx.selectedDate, false) ?? []).filter((row) => !row.isAllDay && row.startTime)]}
+                  continuations={[
+                    ...(ctx.getContinuationsForDate?.(ctx.selectedDate, false, { asPlanned: true }) ?? []),
+                    ...(ctx.getMissedContinuationsForDate?.(ctx.selectedDate, false) ?? []),
+                  ]}
+                  selectedTaskId={selectedTaskId} ctx={ctx} />
               )}
             />
           </div>

@@ -1831,6 +1831,8 @@
     "events_other": "{{count}} événements",
     "tasks_one": "{{count}} tâche",
     "tasks_other": "{{count}} tâches",
+    "missed_one": "{{count}} tâche manquée",
+    "missed_other": "{{count}} tâches manquées",
     "recorded_one": "{{count}} session enregistrée",
     "recorded_other": "{{count}} sessions enregistrées",
     "routines_one": "{{count}} routine",
@@ -3330,6 +3332,11 @@
     "undoNothing": "Il ne restait rien du vidage mental à annuler."
   },
   "missedLog": {
+    "label": "Manquée",
+    "addAgain": "Ajouter à nouveau",
+    "remove": "Retirer de la chronologie",
+    "removed": "« {{title}} » retirée de la chronologie",
+    "removeUndone": "« {{title}} » est de nouveau dans la chronologie, comme manquée",
     "heading": "Tâches manquées",
     "title": "Noter comme manquée",
     "action": "Noter comme manquée",

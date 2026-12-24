@@ -30,13 +30,15 @@ const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + 
 const night = { id: 'night', title: 'Night shift', date: TUE, startTime: '23:00', duration: 150, color: 'bg-blue-500' };
 const early = { id: 'early', title: 'Gym', date: WED, startTime: '00:30', duration: 60, color: 'bg-green-500' };
 
-function render(tasks, date = WED, { records = [], now = '2026-11-10T12:00:00' } = {}) {
+function render(tasks, date = WED, { records = [], now = '2026-11-10T12:00:00', missed = [] } = {}) {
   const forDate = (d) => tasks.filter((t) => t.date === dateStrOf(d));
   fixture.ctx = {
     // A past day: Do is the wide side, Plan the narrow lane of bars.
     selectedDate: new Date(`${date}T12:00:00`), currentTime: new Date(now),
     tasks, unscheduledTasks: [], expandedRecurringTasks: [], recurringTasks: [],
     getTasksForDate: forDate,
+    getMissedForDate: (d) => missed.filter((t) => t.date === dateStrOf(d)),
+    getMissedContinuationsForDate: (d) => continuationsFromPreviousDay(missed.filter((t) => t.date === shiftDateStr(dateStrOf(d), -1))),
     getContinuationsForDate: (d, applyTagFilter, opts) => (fixture.asked = { applyTagFilter, ...opts }) && continuationsFromPreviousDay(forDate(new Date(`${shiftDateStr(dateStrOf(d), -1)}T12:00:00`))),
     calculateTaskPosition: (t) => {
       const s = toMin(t.startTime);
@@ -108,5 +110,18 @@ describe('JOBO phone: the narrow Do lane marks the rest of a Do past midnight', 
     expect(bar).toContain(`data-continuation-from="${TUE}"`);
     expect(bar).toContain('top:0px');
     expect(bar).toContain('border-dashed');
+  });
+});
+
+describe('JOBO phone: the narrow Plan lane draws what was missed (#2261)', () => {
+  it('as faded bars, the night before\'s part included, and no all-day row', () => {
+    const miss = (row) => ({ ...row, id: `missed-${row.id}`, missed: true });
+    const drawn = bars(render([], WED, { missed: [miss(night), miss(early), { ...miss(early), id: 'missed-day', isAllDay: true, startTime: null }] }));
+    expect(drawn).toHaveLength(2);
+    for (const bar of drawn) {
+      expect(bar).toContain('data-missed="true"');
+      expect(bar).toContain('opacity-50');
+    }
+    expect(drawn.find((bar) => bar.includes('missed-night'))).toContain(`data-continuation-from="${TUE}"`);
   });
 });

@@ -35,7 +35,7 @@ const tasksByDate = {
 };
 const PROJECTS = [{ id: 'household', title: 'Household' }, { id: 'work', title: 'Work' }];
 
-function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY], byDate = tasksByDate, projects = PROJECTS, isEventSkipped } = {}) {
+function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY], byDate = tasksByDate, projects = PROJECTS, isEventSkipped, missedRowsOf } = {}) {
   const { filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf } = useComputedViews({
     tasks: [], unscheduledTasks: [], recurringTasks: [], selectedDate: at(DAY),
     selectedTags, hiddenProjects,
@@ -43,7 +43,7 @@ function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY
     inboxTagFilter: [], inboxProjectFilter: [], projects, goalsProjectsEnabled: true, isVisibleForUser: () => true,
   });
   return useDayReads({
-    tasksByDate: byDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy: {}, calendarFilterDateStrs: dates, isEventSkipped,
+    tasksByDate: byDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy: {}, calendarFilterDateStrs: dates, isEventSkipped, missedRowsOf,
   });
 }
 
@@ -308,5 +308,44 @@ describe("a repeating project's series not drawn task by task", () => {
     expect(useChoresReads({}, { hiddenProjects: ['household', 'chores'] }).calendarHiddenCount).toBe(2);
     expect(useChoresReads({ seriesOnCalendar: 'summary' }).calendarHiddenCount).toBe(0);
     expect(useChoresReads({ seriesOnCalendar: 'summary' }, { hiddenProjects: ['chores'] }).calendarHiddenCount).toBe(4);
+  });
+});
+
+// A missed task is a record the views draw (#2261), never a task the day holds.
+describe('missed tasks', () => {
+  const miss = (id, extra = {}) => ({ ...row(id, extra), missed: true });
+  const byDay = {
+    [PREV]: [miss('late', { date: PREV, startTime: '23:30', duration: 60 })],
+    [DAY]: [miss('letter', { startTime: '09:00', duration: 120 }), miss('mop', { projectId: 'household' }), miss('sweep', { projectId: 'chores', isAllDay: true, startTime: null, isRecurring: true })],
+  };
+  const missedRowsOf = (dateStr) => byDay[dateStr] || [];
+  const useMisses = (extra) => useReads({ missedRowsOf, ...extra });
+
+  it('are given to the views by name, held to the calendar filter', () => {
+    expect(ids(useMisses().getMissedForDate(at(DAY)))).toEqual(['letter', 'mop', 'sweep']);
+    const hidden = useMisses({ hiddenProjects: ['household'] });
+    expect(ids(hidden.getMissedForDate(at(DAY)))).toEqual(['letter', 'sweep']);
+    expect(ids(hidden.getMissedForDate(at(DAY), false))).toEqual(['letter', 'mop', 'sweep']);
+  });
+
+  it('leave out what a repeating project keeps off the calendar, asked with the filter or without', () => {
+    const projects = [...PROJECTS, { id: 'chores', title: 'Chores', recurrence: { type: 'daily', startDate: PREV }, seriesOnCalendar: 'hidden' }];
+    const reads = useMisses({ projects });
+    expect(ids(reads.getMissedForDate(at(DAY)))).toEqual(['letter', 'mop']);
+    expect(ids(reads.getMissedForDate(at(DAY), false))).toEqual(['letter', 'mop']);
+  });
+
+  it('run on past midnight as a task does', () => {
+    const [piece, ...rest] = useMisses().getMissedContinuationsForDate(at(DAY));
+    expect(rest).toEqual([]);
+    expect(piece).toMatchObject({ minutes: 30, task: { id: 'late' } });
+  });
+
+  it('are in no read of the day as it is held or shown, and take none of a frame', () => {
+    const reads = useMisses();
+    expect(reads.getTasksForDate(at(DAY)).some((t) => t.missed)).toBe(false);
+    expect(reads.getCalendarTasksForDate(at(DAY)).some((t) => t.missed)).toBe(false);
+    expect(slots(reads.computeAvailableSlots(frame, at(DAY)))).toEqual(slots(useReads().computeAvailableSlots(frame, at(DAY))));
+    expect(reads.calendarHiddenCount).toBe(useReads().calendarHiddenCount);
   });
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleDashed, ExternalLink, LayoutGrid, Leaf, MoonStar, Sparkles, Timer, Undo2, Zap } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleDashed, ExternalLink, LayoutGrid, Leaf, MoonStar, Plus, Sparkles, Timer, Undo2, X, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { stripWikilinks, stripTags, tagsIn } from '../utils/taskUtils.js';
 import { formatDuration } from '../utils/formatDuration.js';
@@ -253,7 +253,8 @@ function FrameEnclosures({ frames, dialPx, selectedId, onEnter, onLeave, onTap }
 // it. A frame has no one hue to stand for all of them.
 const FRAMES_MARK_COLOR = '#c8c8d2';
 
-// "Skipped", in the capitals every view labels a skipped event in (#2554).
+// "Skipped", in the capitals every view labels a skipped event in (#2554),
+// and "Missed" for a missed task (#2261).
 const SkippedLabel = ({ text }) => (
   <span data-skipped-label className="font-bold uppercase tracking-wide">{text}</span>
 );
@@ -709,6 +710,11 @@ function NowLine({ nowMin }) {
  * @param isEventSkipped  (task) => true for a calendar event marked as
  *                        skipped (#2554): faded and striped on the ring, and
  *                        read as "Skipped" when pointed at.
+ * @param missed          The date's missed tasks (#2261): drawn as a skipped
+ *                        event is and read as "Missed". `prevMissed` are the
+ *                        previous date's, for the part after midnight.
+ * @param missedActions   What their sheet offers ({ offers, restore, addAgain,
+ *                        remove }, hooks/useMissedActions.js), or null.
  * @param date            Date object the dial describes (hub typography).
  * @param nowMin          Minutes-since-midnight for the now line, or null to
  *                        hide it (viewing a day other than today).
@@ -720,13 +726,13 @@ function NowLine({ nowMin }) {
  * @param alarm           The next clock-app alarm's mark (dialAlarmMark in
  *                        utils/nextAlarm.js), or null: Android only, today only.
  */
-const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayTasks = null, frames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null }) => {
+const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayTasks = null, missed = null, prevMissed = null, missedActions = null, frames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null }) => {
   const { t, i18n } = useTranslation();
   const formatMinutes = (minutes) => formatDuration(minutes, t);
 
   const model = useMemo(
-    () => computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped }),
-    [dayTasks, dayWindow, prevDayTasks, series, isEventSkipped],
+    () => computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped, missed: missed || [], prevMissed: prevMissed || [] }),
+    [dayTasks, dayWindow, prevDayTasks, series, isEventSkipped, missed, prevMissed],
   );
 
   // Today's routines as bars for the outer track. Null on any other date —
@@ -996,6 +1002,7 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
   // Relative clock phrase for a block, from the same minute tick as the now
   // line: "45m left" while running, "in 2h 10m" ahead, "ended 1h ago" behind.
   const relLabel = (b) => {
+    if (b.missed) return t('missedLog.label');
     if (b.skipped) return t('timeline.skippedEvent');
     if (nowMin === null) return null;
     if (startsAt(b) <= nowMin && nowMin < endsAt(b)) {
@@ -1385,7 +1392,7 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
                     max-w-* scale, so max-w-32 would silently generate
                     nothing and let a long title stretch the chip past
                     everything this pill is measured against. */}
-                <span className="truncate max-w-[8rem]">{renderHubTitle(item.title)}</span>
+                <span className={`truncate max-w-[8rem]${item.missed ? ' line-through' : ''}`}>{renderHubTitle(item.title)}</span>
                 {/* A repeating project's chip: the count is never cut, the
                     title gives way first (dayDial.js dialSeriesChips). */}
                 {item.series && (
@@ -1395,8 +1402,9 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
             );
             const label = item.series
               ? t('goals.seriesSummaryLabel', { title: stripWikilinks(item.title), done: item.done, total: item.total })
+              : item.missed ? `${stripWikilinks(item.title)}, ${t('missedLog.label')}`
               : undefined;
-            const tone = item.completed ? 'text-white/40' : 'text-white/90';
+            const tone = item.completed || item.missed ? 'text-white/40' : 'text-white/90';
             return allDayActionable ? (
               <button
                 key={item.id}
@@ -1827,14 +1835,41 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
                   {live.series
                     ? <>{t('task.allDay', 'All Day')}{' · '}{live.done}/{live.total}</>
                     : live.startMin === undefined
-                    ? t('task.allDay', 'All Day')
+                    ? <>{t('task.allDay', 'All Day')}{live.missed && <>{' · '}<SkippedLabel text={relLabel(live)} /></>}</>
                     : <>
                         {renderBlockRange(live)}
                         {' · '}{formatMinutes(blockMinutes(live))}
                         {live.skipped && <>{' · '}<SkippedLabel text={relLabel(live)} /></>}
                       </>}
                 </div>
-                {live.series ? (
+                {live.missed ? (
+                  // A record of the miss, not a task (#2261): why, and what
+                  // can be done about it.
+                  <>
+                    {live.missedRow.missedReason && (
+                      <div data-missed-reason className="text-white/70 text-sm mt-2 break-words whitespace-pre-wrap">{live.missedRow.missedReason}</div>
+                    )}
+                    {missedActions && (
+                      <div className="mt-3.5 space-y-1.5">
+                        {[
+                          ['restore', Undo2, t('common.restore')],
+                          ['addAgain', Plus, t('missedLog.addAgain')],
+                          ['remove', X, t('missedLog.remove')],
+                        ].filter(([action]) => missedActions.offers(live.missedRow)[action]).map(([action, Icon, text]) => (
+                          <button
+                            key={action}
+                            data-missed-action={action}
+                            onClick={() => { closeSheet(); missedActions[action](live.missedRow); }}
+                            className="w-full flex items-center gap-2.5 rounded-lg bg-white/5 hover:bg-white/10 active:bg-white/15 px-3.5 py-2.5 text-white/85 text-sm transition-colors"
+                          >
+                            <Icon size={16} className="text-white/50" />
+                            {text}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : live.series ? (
                   // The project's occurrences today, each ticked in place:
                   // the sheet stays open, and `live` is found again by id,
                   // so the count above follows the ticks.

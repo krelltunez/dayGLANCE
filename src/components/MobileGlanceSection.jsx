@@ -3,7 +3,9 @@ import TaskStarButton from './TaskStarButton.jsx';
 import LogMissedButton from './LogMissedButton.jsx';
 import TimeRange from './TimeRange.jsx';
 import ContinuesFrom from './ContinuesFrom.jsx';
-import { agendaItemSpan, agendaNowInSections } from '../utils/todayAgenda.js';
+import { agendaItemSpan, agendaNowInSections, agendaWithMissed } from '../utils/todayAgenda.js';
+import { MissedRow } from './MissedTask.jsx';
+import useMissedRows from '../hooks/useMissedRows.js';
 import GlanceRepeatingProjects from './GlanceRepeatingProjects.jsx';
 import { SERIES_OFF_AGENDA } from '../utils/calendarFilter.js';
 import {
@@ -111,6 +113,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
     mobileViewMode,
     setShowBucketList,
   } = useDayPlannerCtx();
+  const missed = useMissedRows();
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
   const {
     habitLongPressTimer,
@@ -796,8 +799,12 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
   })()}
   {(() => {
     // The calendar filter: tags and hidden projects together (#2307).
-    const filteredAgenda = (filterForCalendar || filterByTags)(todayAgenda);
+    const ownAgenda = (filterForCalendar || filterByTags)(todayAgenda);
+    // Today's missed tasks are listed in their places (#2261), and announce
+    // nothing: with only them on the list there is no "now" to mark.
+    const attendsToday = ownAgenda.length > 0;
     const today = new Date(getTodayStr() + 'T12:00:00');
+    const filteredAgenda = agendaWithMissed(ownAgenda, missed.on(today));
     const nowMinGlance = currentTime.getHours() * 60 + currentTime.getMinutes();
     const todayFrames = getFrameInstancesForDate(today).filter(f => timeToMinutes(f.end) > nowMinGlance);
     const glanceBorderColorMap = darkMode ? {
@@ -894,7 +901,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
     // Compute now marker position within sections (frame-aware)
     const { info: nowMarkerSectionInfo, afterAll: nowIsAfterAllSections } = agendaNowMarker.insideTask
       ? { info: null, afterAll: false }
-      : agendaNowInSections(sections, nowMin, isEventSkipped);
+      : agendaNowInSections(sections, nowMin, (t) => !!t.missed || !!isEventSkipped?.(t));
 
     const renderMobileNowMarker = (key) => {
       const gapStr = formatDuration(agendaNowMarker.gapMinutes, t);
@@ -921,6 +928,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
     };
 
     const renderMobileTaskItem = (task, keyPrefix) => {
+      if (task.missed) return <MissedRow key={`${keyPrefix}-${task.id}`} item={task} faded compact />;
       const colorClass = task.color === 'task-calendar' ? '' : task.color;
       let timeLabel = '';
       let relativeLabel = '';
@@ -1076,7 +1084,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
     return (
     <div className="space-y-1.5">
       {/* Now marker before first task (only when no frame sections handle positioning) */}
-      {filteredAgenda.length > 0 && sections.length === 0 && !agendaNowMarker.insideTask && agendaNowMarker.insertAfterIndex < 0 && (() => {
+      {attendsToday && sections.length === 0 && !agendaNowMarker.insideTask && agendaNowMarker.insertAfterIndex < 0 && (() => {
         const gapStr = formatDuration(agendaNowMarker.gapMinutes, t);
         return (
           <div key="mobile-now-marker" className="flex gap-2.5 py-2.5">
@@ -1178,7 +1186,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
         return <React.Fragment key={`mobile-section-${si}`}>{elements}</React.Fragment>;
       })}
       {/* Now marker after all tasks (when "now" is past the last scheduled task/frame) */}
-      {filteredAgenda.length > 0 && !agendaNowMarker.insideTask && (sections.length > 0 ? nowIsAfterAllSections : agendaNowMarker.insertAfterIndex >= todayAgenda.length - 1) && (() => {
+      {attendsToday && !agendaNowMarker.insideTask && (sections.length > 0 ? nowIsAfterAllSections : agendaNowMarker.insertAfterIndex >= todayAgenda.length - 1) && (() => {
         const hr = currentTime.getHours();
         const barColor = hr >= 22 ? 'bg-blue-500' : hr >= 19 ? 'bg-green-500' : 'bg-yellow-500';
         const textColor = hr >= 22 ? 'text-blue-500' : hr >= 19 ? 'text-green-500' : 'text-yellow-600';

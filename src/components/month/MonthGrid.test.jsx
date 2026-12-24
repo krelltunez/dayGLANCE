@@ -129,6 +129,12 @@ describe('MonthGrid', () => {
 
   // MUTATION: count a Do as a task and one task done in three sessions reads
   // as three tasks.
+  it('says a missed task was missed, not that it is one to do (#2261)', async () => {
+    const { t } = await i18nFor('en');
+    const items = [...itemsForDate('2026-09-25'), { id: 'm', title: 'Letter', startTime: '08:00', duration: 30, missed: true }];
+    expect(monthCellLabel('2026-09-25', items, false, t, 'en')).toBe('Friday, September 25: 1 task, 1 missed task');
+  });
+
   it('counts recorded sessions on a past day as sessions, not tasks', async () => {
     const { t } = await i18nFor('en');
     const session = (id, startTime) => ({ id, title: 'Deep work', date: '2026-09-25', startTime, duration: 60, isAllDay: false, completed: false, joboDo: true });

@@ -1,0 +1,66 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+// A missed task stays on the day it was planned for as a RECORD (#2261,
+// docs/missed-tasks-log.md "Staying on the timeline"). It joins what the views
+// SHOW and never what a day HOLDS, so nothing here fails by itself when a view
+// leaves it out, or when something that schedules, counts or announces takes
+// it in. This holds both: every view that draws a day draws its misses, and
+// nothing else reads them.
+
+const SRC = fileURLToPath(new URL('./', import.meta.url));
+const code = (file) => readFileSync(SRC + file, 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const sources = readdirSync(SRC, { recursive: true })
+  .map((file) => file.replaceAll('\\', '/'))
+  .filter((file) => /\.jsx?$/.test(file) && !/\.(test|fixture)\./.test(file));
+
+// Every surface that takes the misses, and what it takes them through.
+const DRAWS = {
+  'components/TimeGrid.jsx': 'useMissedRows', // MULTI
+  'components/DayView.jsx': 'useMissedRows', // DAY, ONE, JOBO's Plan side
+  'components/DayViewAllDaySection.jsx': 'useMissedRows',
+  'components/WeekView.jsx': 'useMissedRows',
+  'components/CalendarHeader.jsx': 'useMissedRows', // WEEK's and MULTI's all-day strip
+  'components/MobileTimeGrid.jsx': 'useMissedRows',
+  'components/MobileAllDaySection.jsx': 'useMissedRows',
+  'components/MobileListView.jsx': 'useMissedRows',
+  'components/sched/useSchedAgendaState.js': 'getMissedForDate',
+  'components/month/MonthView.jsx': 'getMissedForDate',
+  'components/GlanceSidebar.jsx': 'useMissedRows', // the tray's too
+  'components/MobileGlanceSection.jsx': 'useMissedRows',
+  'components/DayDialModal.jsx': 'getMissedForDate',
+  'components/jobo/MobileJoboView.jsx': 'getMissedForDate', // the narrow Plan lane
+  'components/DaySkippedBlockChip.jsx': 'useMissedRows', // counts what DAY left undrawn
+};
+// Where the read is made and handed on.
+const PLUMBING = ['App.jsx', 'hooks/useDayReads.js', 'hooks/useMissedRows.js'];
+
+describe('missed tasks reach every view, and only the views', () => {
+  it.each(Object.entries(DRAWS))('%s takes them', (file, name) => {
+    expect(code(file)).toMatch(new RegExp(`\\b${name}\\b`));
+  });
+
+  it('nothing else reads them: a scheduler, a count or a reminder never does', () => {
+    const readers = sources.filter((file) => /\b(getMissedForDate|getMissedContinuationsForDate|useMissedRows|missedRowsReader|missedRowsOf)\b/.test(code(file)));
+    expect(readers.filter((file) => !DRAWS[file] && !PLUMBING.includes(file))).toEqual([]);
+  });
+
+  it('App hands them to the views, never into the day as it holds', () => {
+    const app = code('App.jsx');
+    const lines = app.split('\n').filter((line) => /\b(getMissedForDate|getMissedContinuationsForDate|missedRowsOf)\b/.test(line)).map((line) => line.trim());
+    expect(lines).toEqual([
+      'const missedRowsOf = useMemo(',
+      'getMissedForDate, getMissedContinuationsForDate,',
+      'isEventSkipped, missedRowsOf,',
+      'getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions,',
+    ]);
+  });
+
+  // The tray is a second window over the same storage: its GLANCE draws a miss
+  // logged or restored in the main one only if it is told.
+  it('the tray is told when the records change', () => {
+    expect(code('hooks/useMissedTasks.js')).toMatch(/useNotifyTrayOnChange\(missedTasks\)/);
+  });
+});

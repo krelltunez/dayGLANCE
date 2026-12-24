@@ -83,7 +83,7 @@ const DayDialModal = () => {
   const { t } = useTranslation();
   const {
     selectedDate, setSelectedDate, showDayDial, setShowDayDial,
-    getTasksForDate, isEventSkipped, currentTime, formatTime, use24HourClock,
+    getTasksForDate, isEventSkipped, getMissedForDate, missedActions, currentTime, formatTime, use24HourClock,
     weather,
     toggleComplete, openMobileEditTask, scrollToHour, isMobile,
     filteredUnscheduledTasks, getDeadlineTasksForDate,
@@ -550,6 +550,19 @@ const DayDialModal = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [getTasksForDate, selectedDate, layers.calendars]);
 
+  // The day's missed tasks (#2261), and the night before's for the part after
+  // midnight. Not held to the calendar filter, as the ring's tasks are not.
+  const [missed, prevMissed] = useMemo(() => {
+    const prev = new Date(selectedDate);
+    prev.setDate(prev.getDate() - 1);
+    return [getMissedForDate?.(selectedDate, false) || [], getMissedForDate?.(prev, false) || []];
+  }, [getMissedForDate, selectedDate]);
+  // The task form opens in the planner, so Add again leaves the dial.
+  const dialMissedActions = missedActions && {
+    ...missedActions,
+    addAgain: (row) => { setShowDayDial(false); missedActions.addAgain(row); },
+  };
+
   // Focus sessions for the day being drawn. The log is keyed by date, so
   // paging back shows the hours actually spent in focus on that day — but
   // only from the version that started recording spans, since the entries
@@ -766,6 +779,9 @@ const DayDialModal = () => {
         series={dialSeries}
         isEventSkipped={isEventSkipped}
         prevDayTasks={prevDayTasks}
+        missed={missed}
+        prevMissed={prevMissed}
+        missedActions={dialMissedActions}
         frames={dialFrames}
         // Routines are a today-only construct (useRoutines rolls them at
         // midnight), so any other date gets none rather than a stale set.

@@ -63,6 +63,22 @@ describe('RecycleBinSheet', () => {
     expect(html(variant)).not.toContain('308');
   });
 
+  // Logged as missed (#2261): the record's stamp is the entry's own, so a task
+  // binned again since for another reason is not called missed.
+  it('says which task is here because it was missed', () => {
+    const at = '2026-07-02T15:00:00.000Z';
+    planner.recycleBin = [{ id: 7, title: 'Letter', deletedAt: at }, { id: 'b', title: 'Call', deletedAt: '2026-07-04T15:00:00.000Z' }, { id: 'c', title: 'Mop', deletedAt: at }];
+    planner.missedTasks = {
+      '7|2026-07-02': { taskId: '7', at }, 'b|2026-07-02': { taskId: 'b', at }, 'c|2026-07-02': { taskId: 'c', at, deleted: true },
+    };
+    const root = mount('desktop');
+    const row = (id) => root.find((n) => typeof n.type === 'string' && n.props['data-recycle-bin-row'] === id);
+    const labels = (id) => row(id).findAll((n) => n.props['data-missed-label'] !== undefined).map((n) => n.children.join(''));
+    expect(labels(7)).toEqual(['Missed']);
+    expect(labels('b')).toEqual([]);
+    expect(labels('c')).toEqual([]);
+  });
+
   it('gives each task a way back and a way out, both named', () => {
     const out = html('desktop');
     expect(out.match(/data-recycle-bin-restore/g)).toHaveLength(2);

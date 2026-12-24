@@ -233,6 +233,8 @@ import useDeadlinePriority from './hooks/useDeadlinePriority.js';
 import useDayWindows from './hooks/useDayWindows.js';
 import useSkippedEvents from './hooks/useSkippedEvents.js';
 import useWishes from './hooks/useWishes.js';
+import useMissedActions from './hooks/useMissedActions.js';
+import { missedRowsReader } from '@glance-apps/jobo-core/src/missedRows.js';
 import useMissedTasks from './hooks/useMissedTasks.js';
 import { eventObstacles } from './utils/eventObstacles.js';
 import useConflictDetection from './hooks/useConflictDetection.js';
@@ -4065,6 +4067,14 @@ const DayPlanner = () => {
     });
   };
 
+  // What a missed task's panel offers: Restore, Add again, Remove (#2261).
+  const missedActions = useMissedActions({
+    recycleBin, undeleteTask, missedTasksRef, recordMiss, removeMiss,
+    recurringTasks, setRecurringTasks, readRecurringTasks, pushUndoAction, setUndoToast, playUISound, t,
+    projects: goalsProjectsEnabled ? projects : [],
+    setNewTask, setShowAddTask, setMobileEditingTask, swipeSchedulingInboxTaskId, getNextQuarterHour,
+  });
+
   // "Make a task" from an unlinked Do (the Do editor, the Check): the
   // new-task form in the Inbox, pre-filled from the Do, which the save then
   // links (linkDoToNewTask). Offered only while the ledger can take the link.
@@ -5809,12 +5819,19 @@ const DayPlanner = () => {
   const calendarFilterDateStrs = useMemo(() => calendarFilterDates({
     mode: calendarFilterMode, selectedDate, visibleDates, weekViewDates, dayViewColumns, monthViewRange,
   }), [calendarFilterMode, selectedDate, visibleDates, weekViewDates, dayViewColumns, monthViewRange]);
+  // What a day still shows of the tasks missed on it (#2261), for the views
+  // alone: jobo-core's reader over the miss records and the skipped occurrences.
+  const missedRowsOf = useMemo(
+    () => missedRowsReader({ missedTasks, tasks, unscheduledTasks, recurringTasks, joboRecords, isVisibleForUser }),
+    [missedTasks, tasks, unscheduledTasks, recurringTasks, joboRecords, isVisibleForUser],
+  );
   const {
     getTasksForDate, getCalendarTasksForDate, getSeriesSummariesForDate, calendarHiddenCount,
+    getMissedForDate, getMissedContinuationsForDate,
     getPrevDayTasks, computeAvailableSlots, dialFrameSlots,
   } = useDayReads({
     tasksByDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy, calendarFilterDateStrs,
-    isEventSkipped,
+    isEventSkipped, missedRowsOf,
   });
 
   // JOBO slice 6: a date before today shows what was done
@@ -7313,7 +7330,7 @@ const DayPlanner = () => {
     spaceCardSize, setSpaceCardSize,
     unscheduledTasks, setUnscheduledTasks,
     recurringTasks, setRecurringTasks,
-    recycleBin, setRecycleBin,
+    recycleBin, setRecycleBin, missedTasks,
     completedTaskUids, setCompletedTaskUids,
     dataLoaded, setDataLoaded,
     darkMode, setDarkMode, themePref, setThemePref,
@@ -7564,7 +7581,7 @@ const DayPlanner = () => {
     filterByTags, filterForCalendar,
     seriesOffCalendar, seriesSummariesOf, getSeriesSummariesForDate,
     getTasksForDate, getCalendarTasksForDate, getDayDisplayForDate, getDoSessionsForTask, getDateIndicators, hasTasksOnDate,
-    getContinuationsForDate,
+    getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions,
     getDayName, getMonthDays, getNextQuarterHour,
     getTodayStr, getOverdueTasks,
     getTaskCalendarStyle,
