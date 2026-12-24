@@ -413,7 +413,7 @@ The skipped calendar events needed several rounds (#2642, #2643, #2645, #2646,
 **A missed task shows wherever the day it was planned on is shown, and looks
 missed; its time is free; nothing announces it.**
 
-One reader, `missedRows(dateStr)`, answers for one-off rows and skipped
+One reader, `missedRowsReader`, answers for one-off rows and skipped
 occurrences alike, scoped to the member, each row with `missed: true`, its
 plan and its reason. It is pure and lives in a package beside the skip rules,
 so the app, the headless root and MCP share one copy.
@@ -556,12 +556,12 @@ lose a miss when its row ages out.
 Each step is a PR of its own, and leaves the app right without the next.
 
 1. **The record.** The slice, its merge in both tiers, the hook, the headless
-   reader, `missedRows`, the action, Undo, Restore, Add again and the live-task
-   rule. A scenario walks save, push, pull and apply on a second device, and
+   reader, `missedRowsReader`, the action, Undo, the bin's Restore and the
+   live-task rule. A scenario walks save, push, pull and apply on a second device, and
    one has a peer that does not know the slice. Mutation-check the live-task
    rule.
 2. **The app's views:** every surface in the table that is drawn by the app, the
-   panel, the bin's label, the guard test, and a layout test beside
+   panel with Restore, Add again and Remove, the bin's label, the guard test, and a layout test beside
    `skippedEvent.layout.js`.
 3. **Figures, reviews and AI:** daily, MONTH, JOBO and Weekly Review figures,
    the Check, the briefings, and MCP with its reference.
