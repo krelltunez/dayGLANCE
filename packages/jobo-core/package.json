@@ -1,6 +1,6 @@
 {
   "name": "@glance-apps/jobo-core",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "dayGLANCE's JOBO (plan versus actual) read rules: the Do record's rules, the day model, the past-day index and the Check's summary. Pure: no storage, React or clock.",
   "license": "MIT",
   "type": "module",
@@ -11,7 +11,7 @@
   },
   "peerDependencies": {
     "@glance-apps/agenda-core": "^0.2.4",
-    "@glance-apps/dayglance-vault": "^0.2.4"
+    "@glance-apps/dayglance-vault": "^0.2.6"
   },
   "repository": {
     "type": "git",

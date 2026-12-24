@@ -8,6 +8,7 @@ export * from './occurrence.js';
 export * from './recurringSubtasks.js';
 export * from './recurringInstance.js';
 export * from './skipOccurrence.js';
+export * from './missedRows.js';
 export * from './completionMarker.js';
 export * from './viewModel.js';
 export * from './pastDay.js';

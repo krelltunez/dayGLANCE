@@ -233,6 +233,7 @@ import useDeadlinePriority from './hooks/useDeadlinePriority.js';
 import useDayWindows from './hooks/useDayWindows.js';
 import useSkippedEvents from './hooks/useSkippedEvents.js';
 import useWishes from './hooks/useWishes.js';
+import useMissedTasks from './hooks/useMissedTasks.js';
 import { eventObstacles } from './utils/eventObstacles.js';
 import useConflictDetection from './hooks/useConflictDetection.js';
 import useNewTaskInput from './hooks/useNewTaskInput.js';
@@ -2159,6 +2160,11 @@ const DayPlanner = () => {
     pushUndoAction(step.action, step.said);
     setUndoToast({ message: step.said, actionable: true });
   };
+  // One-off tasks logged as missed, synced on their own (#2261): what their day
+  // still shows of them. See src/hooks/useMissedTasks.js.
+  const { missedTasks, missedTasksRef, recordMiss, removeMiss, applyRemoteMissedTasks } = useMissedTasks({
+    tasks, unscheduledTasks, recycleBin, tidy: dataLoaded && !isTrayMode,
+  });
   // Day-window menu visibility lives here (not in SummaryStrip) so the START/
   // END marker chips on the grid can open the same popover the strip owns.
   const [dayWindowMenuOpen, setDayWindowMenuOpen] = useState(false);
@@ -2773,7 +2779,7 @@ const DayPlanner = () => {
     enabled: !isTrayMode && !!cloudSyncConfig?.enabled,
     dataLoaded, syncKeyReady, syncKeyReadyRef,
     suppressCloudUploadRef, cloudSyncDebounceRef, cloudSyncDownloadRef,
-    changeKeys: [tasks, unscheduledTasks, recycleBin, taskCalendarUrl, completedTaskUids, recurringTasks, routineDefinitions, allTodayRoutines, routinesDate, routineCompletions, removedTodayRoutineIds, use24HourClock, habits, habitLogs, habitsEnabled, routinesEnabled, dailyNotes, dayWindows, skippedEvents, wishMap, gtdFrames, frameSets, bucketConfig, multiUserEnabled, users],
+    changeKeys: [tasks, unscheduledTasks, recycleBin, taskCalendarUrl, completedTaskUids, recurringTasks, routineDefinitions, allTodayRoutines, routinesDate, routineCompletions, removedTodayRoutineIds, use24HourClock, habits, habitLogs, habitsEnabled, routinesEnabled, dailyNotes, dayWindows, skippedEvents, wishMap, missedTasks, gtdFrames, frameSets, bucketConfig, multiUserEnabled, users],
   });
 
   // ── GLANCEvault DB transport ─────────────────────────────────────────────
@@ -3392,6 +3398,7 @@ const DayPlanner = () => {
     dailyNotes, setDailyNotes, dataLoaded,
     obsidianConfig, dailyNoteTemplate, obsidianVaultHandleRef, bridgeHeartbeatRef,
     projects, pushUndoAction, setUndoToast, playUISound, t,
+    recordMiss, removeMiss,
     // Without Obsidian the line joins the app's own copy of the note, which
     // syncs whole: not before this session has pulled (syncSettledFor).
     syncSettled: () => syncSettledFor({
@@ -4882,6 +4889,7 @@ const DayPlanner = () => {
         // Aspire's notebook (#1686, hooks/useWishes.js). An automatic backup
         // holds it among the device's stored keys.
         wishes: wishesRef.current,
+        missedTasks: missedTasksRef.current,
         ...(joboRecordsRef.current !== undefined ? { joboRecords: joboRecordsRef.current } : {}),
         goalsProjectsEnabled: JSON.parse(localStorage.getItem('day-planner-goals-projects-enabled') || 'false'),
         autoBackupConfig: JSON.parse(localStorage.getItem('day-planner-auto-backup-config') || 'null'),
@@ -5191,6 +5199,7 @@ const DayPlanner = () => {
     if (data.projects) localStorage.setItem('day-planner-projects', JSON.stringify(data.projects));
     if (data.areas) localStorage.setItem('day-planner-areas', JSON.stringify(data.areas));
     if (data.wishes && typeof data.wishes === 'object' && !Array.isArray(data.wishes)) localStorage.setItem('day-planner-wishes', JSON.stringify(data.wishes));
+    if (data.missedTasks && typeof data.missedTasks === 'object' && !Array.isArray(data.missedTasks)) localStorage.setItem('day-planner-missed-tasks', JSON.stringify(data.missedTasks));
     if (data.goalsProjectsEnabled !== undefined) localStorage.setItem('day-planner-goals-projects-enabled', JSON.stringify(data.goalsProjectsEnabled));
     if (data.autoBackupConfig) localStorage.setItem('day-planner-auto-backup-config', JSON.stringify(data.autoBackupConfig));
     // Onboarding flags: the Getting Started checklist can also be re-enabled
@@ -5375,7 +5384,7 @@ const DayPlanner = () => {
     setTasks, setTodayRoutines, setUnscheduledOrderTimestamp, setUnscheduledTasks, setUse24HourClock, setUsers,
     setWeatherTempUnit, setWeatherZip, applyingRemoteDataRef, suppressClearPendingRef, suppressCloudUploadRef, suppressTimestampRef,
     applyRemoteDayWindows, applyRemoteJobo, applyRemoteSkippedEvents, stampTaskTimestamps, skippedEventsRef,
-    applyRemoteWishes, wishesRef,
+    applyRemoteWishes, wishesRef, applyRemoteMissedTasks, missedTasksRef,
   });
 
   // Refresh the engine's callback dereferences every render so they always

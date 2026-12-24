@@ -249,6 +249,29 @@ export function binEntry(task, { fromInbox, nowMs, lineRetired = false }) {
   };
 }
 
+/**
+ * What the day keeps of a one-off task once it is binned (`missedTasks`,
+ * packages/dayglance-vault/src/missedTasks.js): the plan it showed, and why it
+ * was missed. Stamped as the bin entry is, which ties the two together and
+ * puts the record after the task's own last edit.
+ */
+export function missedRecord(target, task, { reason = '', binnedAt }) {
+  const allDay = target.fromInbox || task.isAllDay === true || !task.startTime;
+  return {
+    taskId: String(task.id),
+    date: target.date,
+    title: task.title,
+    color: task.color,
+    projectId: task.projectId ?? null,
+    assignedUserSyncIds: task.assignedUserSyncIds,
+    plan: { startTime: allDay ? null : task.startTime, duration: Number(task.duration) || 0, isAllDay: allDay },
+    ...(target.fromInbox ? { fromInbox: true } : {}),
+    reason,
+    at: binnedAt,
+    updatedAt: binnedAt,
+  };
+}
+
 /** A bin entry back as a task, re-stamped to win over the bin entry (useRecycleBin.undeleteTask). */
 export function unbinEntry(entry, { nowMs }) {
   const { _deletedFrom: _from, deletedAt: _at, _lineRetiredAt: _retired, ...task } = entry;

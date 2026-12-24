@@ -5,10 +5,11 @@ import { dailyNotesSyncable } from '../utils/dailyNotesStore.js';
 import { skipOccurrence, restoreOccurrence, updateTemplate } from '../jobo/skipOccurrence.js';
 import {
   missedTarget, missedTargetKey, canLogMissed as canLogMissedAt, liveTarget, missedLogWrite, missedLogRoute,
-  binEntry, unbinEntry, appNoteText, vaultLineOf,
+  binEntry, unbinEntry, missedRecord, appNoteText, vaultLineOf,
 } from '../missedLog/core.js';
 import { appendMissedLine, removeMissedLine, setVaultLineCancelled } from '../missedLog/routes.js';
 import { pluginCancelsLines, LINE_CANCEL_MIN_PLUGIN } from '../missedLog/pluginSupport.js';
+import { missedTaskKey } from '@glance-apps/dayglance-vault';
 import { isLineRetired } from '../utils/obsidianBinRestore.js';
 
 // Log as missed (docs/missed-tasks-log.md, #2261): one line in the planned
@@ -102,6 +103,8 @@ export default function useMissedLog({
   // Every sync tier that is on has pulled once this session (App.jsx;
   // missedLog/core.js syncSettledFor). Absent: nothing to wait for.
   syncSettled = () => true,
+  // The day's record of a one-off miss (useMissedTasks.js).
+  recordMiss = () => {}, removeMiss = () => {},
   // The vault's plugin can mark a line cancelled (missedLog/pluginSupport.js).
   pluginCanCancel = pluginCancelsLines,
   notesSyncable = dailyNotesSyncable,
@@ -142,19 +145,21 @@ export default function useMissedLog({
   });
 
   // The task half, and its inverse. One-off: to the Recycle Bin as Delete
-  // stamps it, and back. Occurrence: Skip's own record and inverse.
-  function resolveTask(target, found, { lineRetired = false } = {}) {
+  // stamps it, and back, with the record its day keeps. Occurrence: Skip's own
+  // record and inverse.
+  function resolveTask(target, found, { reason, lineRetired = false } = {}) {
     if (target.kind === 'occurrence') {
       const at = completionTimestamp(now());
       const lastModified = now().toISOString();
       setRecurringTasks((prev) => updateTemplate(prev, target.templateId,
-        (template) => skipOccurrence(template, target.date, { at, lastModified })) || prev);
+        (template) => skipOccurrence(template, target.date, { at, reason, lastModified })) || prev);
       return { at };
     }
     const entry = binEntry(found.task, { fromInbox: target.fromInbox, nowMs: now().getTime(), lineRetired });
     setRecycleBin((prev) => [...prev.filter((row) => !sameId(row.id, entry.id)), entry]);
     if (target.fromInbox) setUnscheduledTasks((prev) => prev.filter((row) => !sameId(row.id, entry.id)));
     else setTasks((prev) => prev.filter((row) => !sameId(row.id, entry.id)));
+    recordMiss(missedRecord(target, found.task, { reason, binnedAt: entry.deletedAt }));
     return { binnedAt: entry.deletedAt };
   }
 
@@ -178,6 +183,7 @@ export default function useMissedLog({
     setRecycleBin((prev) => prev.filter((row) => !sameId(row.id, entry.id)));
     if (target.fromInbox) setUnscheduledTasks((prev) => [...prev.filter((row) => !sameId(row.id, task.id)), task]);
     else setTasks((prev) => [...prev.filter((row) => !sameId(row.id, task.id)), task]);
+    removeMiss(missedTaskKey(target.id, target.date));
     return true;
   }
 
@@ -246,9 +252,9 @@ export default function useMissedLog({
         await takeBack();
         return { ok: false, message: changedMessage() };
       }
-      return { ok: true, write, resolved: { ...resolveTask(target, still, { lineRetired: true }), line } };
+      return { ok: true, write, resolved: { ...resolveTask(target, still, { reason, lineRetired: true }), line } };
     }
-    return { ok: true, write, resolved: resolveTask(target, after) };
+    return { ok: true, write, resolved: resolveTask(target, after, { reason }) };
   }
 
   // One undo step for both halves. Undo takes the task back first, only as

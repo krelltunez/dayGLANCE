@@ -19,7 +19,7 @@ import {
 import { mergeRetiredTaskIds, pruneRetiredTaskIds, applyRetirementsToTaskLists } from './utils/retiredTaskIds.js';
 import { dropTombstonedObsidianTasks, dropTombstonedObsidianNotes } from './utils/obsidianDeletions.js';
 import { containObsidianGhostRows } from './utils/obsidianGhostRows.js';
-import { mergeDayWindowMaps, dayWindowMapsEqual, migrateDayWindows, mergeSkippedEvents, skippedEventsEqual, mergeWishes, wishesEqual } from '@glance-apps/dayglance-vault';
+import { mergeDayWindowMaps, dayWindowMapsEqual, migrateDayWindows, mergeSkippedEvents, skippedEventsEqual, mergeWishes, wishesEqual, mergeMissedTasks, missedTasksEqual } from '@glance-apps/dayglance-vault';
 import { mergeJoboCollections } from './jobo/ledger.js';
 import { mergeHabitLogs, mergeRoutineCompletions, mergeCompletedDates } from '@glance-apps/dayglance-vault';
 
@@ -309,6 +309,19 @@ export const mergeSyncData = (local, remote, retentionDays) => {
     result.data.wishes = mergedWishes;
     if (!wishesEqual(mergedWishes, lw)) result.localChanged = true;
     if (!wishesEqual(mergedWishes, rw)) result.remoteChanged = true;
+  }
+
+  // Tasks logged as missed (#2261): per-row newer updatedAt, a removal on a
+  // tie, pruned at the fixed window: the vault bundle's merge, through the
+  // same shared function. The upstream merge drops unknown keys, hence the
+  // wrapper, and hence a file an older build wrote is healed here too.
+  if (local?.missedTasks || remote?.missedTasks) {
+    const lm = local?.missedTasks || {};
+    const rm = remote?.missedTasks || {};
+    const mergedMissed = mergeMissedTasks(lm, rm);
+    result.data.missedTasks = mergedMissed;
+    if (!missedTasksEqual(mergedMissed, lm)) result.localChanged = true;
+    if (!missedTasksEqual(mergedMissed, rm)) result.remoteChanged = true;
   }
 
   // Bucket List config (headings / secondListHidden / notes): whole-object LWW

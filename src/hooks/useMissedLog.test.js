@@ -118,7 +118,7 @@ describe('Log as missed, in the app\'s own notes', () => {
     await settle();
     expect(h.state.notes['2026-12-09'].text).toBe(`${HEADING}\n- ❌ 07:00–07:30 Morning run — overslept [recurring:: true] #fitness\n`);
     const exception = h.state.recurring[0].exceptions['2026-12-09'];
-    expect(exception).toMatchObject({ skipped: true, skip: { plan: { startTime: '07:00', duration: 30, isAllDay: false } } });
+    expect(exception).toMatchObject({ skipped: true, skip: { plan: { startTime: '07:00', duration: 30, isAllDay: false }, reason: 'overslept' } });
     expect(typeof exception.skip.at).toBe('string');
     await h.state.steps[0].undo();
     expect(h.state.recurring[0].exceptions['2026-12-09']).toEqual({});

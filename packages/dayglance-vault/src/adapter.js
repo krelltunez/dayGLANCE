@@ -42,6 +42,7 @@ import { carriedObsidianTitle } from './obsidianTitle.js';
 import { TOMBSTONE_BUNDLE_KEYS, tombstoneCutoff, pruneCompletedTaskUids } from './tombstoneRetention.js';
 import { mergeSkippedEvents } from './skippedEvents.js';
 import { mergeWishes } from './wishes.js';
+import { mergeMissedTasks } from './missedTasks.js';
 import { mergeRetiredTaskIds } from './retiredTaskIds.js';
 import { mergeDayWindowMaps } from './dayWindowSync.js';
 import { pickJoboRecord } from './jobo.js';
@@ -701,6 +702,12 @@ function mergeBundle(data, key, value, extra) {
       // removal on a tie. Same shared merge as the file tier (./wishes.js). A
       // removed row is a tombstone row, so it travels like an edit.
       data.wishes = mergeWishes(data.wishes || {}, value || {});
+      return;
+    case 'missedTasks':
+      // Tasks logged as missed (#2261), {task|day → row}: per-row newer
+      // updatedAt, a removal on a tie, pruned at a fixed window. Same shared
+      // merge as the file tier (./missedTasks.js).
+      data.missedTasks = mergeMissedTasks(data.missedTasks || {}, value || {});
       return;
     case 'bucketConfig': {
       // Whole-object LWW by the config's embedded updatedAt (stamped on every

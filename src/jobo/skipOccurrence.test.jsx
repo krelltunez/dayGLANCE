@@ -217,7 +217,8 @@ describe('skipTask, restoreSkip and their undo steps', () => {
   });
 
   it('restores from the Skipped group with its own inverse step', async () => {
-    const start = skipOccurrence(series(), today, { at, plan: { startTime: '08:00', duration: 30, isAllDay: false } });
+    const start = skipOccurrence(series(), today, { at, plan: { startTime: '08:00', duration: 30, isAllDay: false }, reason: 'overslept' });
+    expect(start.exceptions[today].skip.reason).toBe('overslept');
     const { actions, list, steps } = setup([start]);
     const [row] = actions.skippedOn(today);
     expect(row.startTime).toBe('08:00');

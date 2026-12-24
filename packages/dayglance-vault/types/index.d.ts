@@ -146,6 +146,42 @@ export function moveWish(
   options?: { scopeId?: string | null; at?: string },
 ): WishMap;
 
+// ── missedTasks.js ───────────────────────────────────────────────────────────
+
+export interface MissedTaskRow {
+  taskId: string;
+  date: string;
+  /** The stamp of the Recycle Bin entry the miss made. */
+  at: string;
+  updatedAt: string;
+  title?: string;
+  color?: string | null;
+  projectId?: string | null;
+  assignedUserSyncIds?: string[];
+  plan?: { startTime: string | null; duration: number; isAllDay: boolean };
+  fromInbox?: true;
+  reason?: string;
+  deleted?: true;
+}
+export type MissedTaskMap = Record<string, MissedTaskRow>;
+export const MISSED_TASKS_STORAGE_KEY: string;
+export const MISSED_TASK_RETENTION_DAYS: number;
+export const MISSED_TEXT_MAX: number;
+export function missedTaskKey(taskId: string | number, date: string): string;
+export function missedTaskCutoff(nowMs?: number): string;
+export function normalizeMissedTask(raw: unknown): MissedTaskRow | null;
+export function normalizeMissedTasks(raw: unknown): MissedTaskMap;
+export function pruneMissedTasks(map: MissedTaskMap | null | undefined, cutoff?: string): MissedTaskMap;
+export function mergeMissedTasks(local: unknown, remote: unknown, cutoff?: string): MissedTaskMap;
+export function missedTasksEqual(a: MissedTaskMap | null | undefined, b: MissedTaskMap | null | undefined): boolean;
+export function recordMissedTask(map: MissedTaskMap | null | undefined, row: unknown, cutoff?: string): MissedTaskMap;
+/** One miss removed: kept as a tombstone, its text dropped. */
+export function removeMissedTask(map: MissedTaskMap | null | undefined, key: string, at?: string, cutoff?: string): MissedTaskMap;
+/** The keys of the misses whose own task is back in a list, newer than the row. */
+export function overtakenMissedTasks(
+  map: MissedTaskMap | null | undefined, liveTasks: Array<{ id?: unknown; lastModified?: unknown }> | null | undefined,
+): string[];
+
 // ── skippedEvents.js ─────────────────────────────────────────────────────────
 
 export interface SkippedEventEntry { skipped: boolean; at: string }
