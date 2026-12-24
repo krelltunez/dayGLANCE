@@ -16,6 +16,7 @@ import { aiFeatureOn } from '../ai.js';
 import { weeklyFrameInstances } from '../utils/weeklyFrameInstances.js';
 import { attendedRows } from '../utils/attendedRows.js';
 import { isOnHold } from '../utils/projectStatus.js';
+import ProductivityReport from './ProductivityReport.jsx';
 
 const WeeklyReviewModal = () => {
   const {
@@ -45,6 +46,9 @@ const WeeklyReviewModal = () => {
   // Local collapse state for past-week HABITS and FRAME UTILIZATION sections
   const [habitsCollapsed, setHabitsCollapsed] = useState(true);
   const [framesCollapsed, setFramesCollapsed] = useState(true);
+  // The productivity report takes the sheet's place while it is open.
+  const [showReport, setShowReport] = useState(false);
+  useEffect(() => { if (!showWeeklyReview) setShowReport(false); }, [showWeeklyReview]);
 
   // Reset to page 0 whenever the modal opens so chevrons are never stale
   useEffect(() => { setMobileReviewPage(0); }, [setMobileReviewPage]);
@@ -517,7 +521,7 @@ const WeeklyReviewModal = () => {
                 </div>
                 <div className="flex items-center gap-1">
                   {/* Desktop chevron nav */}
-                  {!isMobile && !isTablet && (
+                  {!isMobile && !isTablet && !showReport && (
                     <>
                       <button
                         onClick={() => {
@@ -551,10 +555,20 @@ const WeeklyReviewModal = () => {
                 </div>
               </div>
 
+              {showReport && (
+                <ProductivityReport
+                  tasks={tasks}
+                  recurringTasks={recurringTasks}
+                  unscheduledTasks={unscheduledTasks}
+                  projects={goalsProjectsEnabled ? projects : []}
+                  onBack={() => setShowReport(false)}
+                />
+              )}
+
               {/* Swipeable cards */}
               <div
                 ref={reviewScrollRef}
-                className="flex-1 min-h-0 flex overflow-x-auto overflow-y-hidden review-carousel"
+                className={showReport ? 'hidden' : "flex-1 min-h-0 flex overflow-x-auto overflow-y-hidden review-carousel"}
                 style={{ scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                 onScroll={(e) => {
                   const page = Math.round(e.target.scrollLeft / e.target.clientWidth);
@@ -564,7 +578,15 @@ const WeeklyReviewModal = () => {
                 {/* Card 1: Past 7 Days */}
                 <div className="flex-shrink-0 w-full h-full overflow-y-auto px-4 pb-4" style={{ scrollSnapAlign: 'start' }}>
                   <h3 className={`text-xs font-semibold uppercase ${textSecondary} tracking-wider mb-1`}>{t('weeklyReview.past7Days')}</h3>
-                  <p className={`text-xs ${textSecondary} mb-4`}>{formatRange(pastStartStr, pastEndStr)}</p>
+                  <p className={`text-xs ${textSecondary} mb-1`}>{formatRange(pastStartStr, pastEndStr)}</p>
+                  <button
+                    type="button"
+                    data-open-productivity-report
+                    onClick={() => setShowReport(true)}
+                    className="block text-left text-xs text-blue-500 hover:underline mb-4"
+                  >
+                    {t('weeklyReview.report.open')}
+                  </button>
 
                   {pastScheduled === 0 ? (
                     <p className={`text-sm ${textSecondary} italic`}>{t('weeklyReview.noTasksPast7Days')}</p>
@@ -873,7 +895,7 @@ const WeeklyReviewModal = () => {
               </div>
 
               {/* Dot indicators (mobile + tablet) / Page label (desktop) */}
-              <div className="flex justify-center items-center gap-2 py-3">
+              <div className={showReport ? 'hidden' : 'flex justify-center items-center gap-2 py-3'}>
                 {(isMobile || isTablet) ? (
                   [0, 1].map(i => (
                     <button

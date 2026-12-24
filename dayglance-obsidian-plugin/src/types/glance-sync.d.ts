@@ -27,6 +27,14 @@ declare module '@glance-apps/sync/src/vaultClient.js' {
   }): VaultClient;
 }
 
+// The skipped-event marks (src/skippedEvents.ts): the app's own key and lookup.
+// The deep import bundles that one dependency-free module, not the adapter.
+declare module '@glance-apps/dayglance-vault/src/skippedEvents.js' {
+  export function skippedEventKey(event: unknown, scopeId?: string | null): string | null;
+  export function normalizeSkippedEvents(raw: unknown): Record<string, { skipped: boolean; at: string }>;
+  export function isSkippedKey(map: unknown, key: string | null): boolean;
+}
+
 // The per-entity crypto half (companion spec 4.2, the sidebar view): the
 // plugin derives the account root key from the sync passphrase exactly like
 // any dayGLANCE client and uses it to READ the data plane. It never

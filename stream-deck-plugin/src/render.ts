@@ -12,11 +12,18 @@ interface KeyOpts {
   barColor?: string;
   dim?: boolean;
   strikethrough?: boolean;
+  /** A calendar event marked as skipped: struck through and faded, its sub line still legible. */
+  skipped?: boolean;
+}
+
+/** How a list entry marked as skipped is drawn, on a key and on the strip. */
+export function skippedOpts(title: string, barColor?: string): KeyOpts {
+  return { value: title, sub: "Skipped", barColor, strikethrough: true, skipped: true };
 }
 
 export function renderKey(opts: KeyOpts): string {
-  const { value, sub = "", label = "dayGLANCE", barColor = ORANGE, dim = false, strikethrough = false } = opts;
-  const valueOpacity = dim ? "0.4" : "1";
+  const { value, sub = "", label = "dayGLANCE", barColor = ORANGE, dim = false, strikethrough = false, skipped = false } = opts;
+  const valueOpacity = dim || skipped ? "0.4" : "1";
   const subOpacity = dim ? "0.25" : "0.55";
   const valueY = sub ? "78" : "88";
   const fs = fontSize(value);
@@ -27,7 +34,7 @@ export function renderKey(opts: KeyOpts): string {
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
   <rect width="${W}" height="${H}" fill="#111"/>
-  <rect width="${W}" height="5" fill="${barColor}"/>
+  <rect width="${W}" height="5" fill="${barColor}"${skipped ? ` fill-opacity="0.4"` : ""}/>
   <text x="72" y="22" font-family="${FONT}" font-size="13" fill="white" fill-opacity="0.38" text-anchor="middle" letter-spacing="0.5">day<tspan font-style="italic">GLANCE</tspan></text>
   <text x="72" y="${valueY}" font-family="${FONT}" font-size="${fs}" fill="white" fill-opacity="${valueOpacity}" text-anchor="middle" font-weight="700">${escape(value)}</text>
   ${strikethrough ? `<line x1="${72 - strikeHalfW}" y1="${strikeY}" x2="${72 + strikeHalfW}" y2="${strikeY}" stroke="white" stroke-opacity="${valueOpacity}" stroke-width="${strikeW}"/>` : ""}
@@ -39,8 +46,8 @@ export function renderKey(opts: KeyOpts): string {
 
 /** Renders a 200×100 landscape SVG for the Stream Deck+ touch strip pixmap item. */
 export function renderStrip(opts: KeyOpts): string {
-  const { value, sub = "", barColor = ORANGE, dim = false, strikethrough = false } = opts;
-  const valueOpacity = dim ? "0.4" : "1";
+  const { value, sub = "", barColor = ORANGE, dim = false, strikethrough = false, skipped = false } = opts;
+  const valueOpacity = dim || skipped ? "0.4" : "1";
   const subOpacity = dim ? "0.25" : "0.55";
   const fs = stripFontSize(value);
   const valueY = sub ? "52" : "60";
@@ -50,7 +57,7 @@ export function renderStrip(opts: KeyOpts): string {
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SW}" height="${SH}">
   <rect width="${SW}" height="${SH}" fill="#111"/>
-  <rect width="${SW}" height="4" fill="${barColor}"/>
+  <rect width="${SW}" height="4" fill="${barColor}"${skipped ? ` fill-opacity="0.4"` : ""}/>
   <text x="${SW - 8}" y="18" font-family="${FONT}" font-size="11" fill="white" fill-opacity="0.3" text-anchor="end">day<tspan font-style="italic">GLANCE</tspan></text>
   <text x="12" y="${valueY}" font-family="${FONT}" font-size="${fs}" fill="white" fill-opacity="${valueOpacity}" font-weight="700">${escape(value)}</text>
   ${strikethrough ? `<line x1="12" y1="${strikeY}" x2="${12 + strikeTextW}" y2="${strikeY}" stroke="white" stroke-opacity="${valueOpacity}" stroke-width="${strikeW}"/>` : ""}

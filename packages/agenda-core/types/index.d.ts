@@ -33,6 +33,8 @@ export interface AgendaItem {
   /** True for an event that came from a device's calendar projection (read-only). */
   projected?: boolean;
   calendarName?: string;
+  /** A calendar event marked as skipped; set by the caller, kept by buildAgenda. */
+  skipped?: boolean;
   date: string;
   projectId?: string | null;
   templateId?: string;

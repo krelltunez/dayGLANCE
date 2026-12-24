@@ -10,7 +10,7 @@ import {
   WillDisappearEvent,
 } from "@elgato/streamdeck";
 import { DayGlanceState, onState, send, MSG_DAY_TASK_COMPLETE } from "../client";
-import { renderKey, renderStrip, stripTags, truncate } from "../render";
+import { renderKey, renderStrip, skippedOpts, stripTags, truncate } from "../render";
 import { setImage, setStrip, setTitle } from "../deck";
 
 @action({ UUID: "com.dayglance.streamdeck.agenda" })
@@ -134,7 +134,8 @@ export class AgendaAction extends SingletonAction {
         : task.isAllDay ? "All Day"
         : task.startTime ? statusLabel(task.startTime, task.duration, use24Hour)
         : "";
-      renderOpts = { value: title, sub, barColor: task.colorHex, strikethrough: effectivelyDone };
+      renderOpts = task.skipped ? skippedOpts(title, task.colorHex)
+        : { value: title, sub, barColor: task.colorHex, strikethrough: effectivelyDone };
     }
 
     await setImage(act, renderKey(renderOpts));
