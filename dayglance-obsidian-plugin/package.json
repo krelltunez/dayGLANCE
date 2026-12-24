@@ -1,6 +1,6 @@
 {
   "name": "dayglance-bridge",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "dayGLANCE Bridge, the Obsidian plugin that connects a vault to dayGLANCE",
   "private": true,
   "main": "main.js",
