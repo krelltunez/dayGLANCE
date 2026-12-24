@@ -50,6 +50,7 @@ export type Task = {
   isHGSession?: boolean;
   imported?: boolean;       // true for events imported from external calendar feeds
   isTaskCalendar?: boolean; // true only for the user's own task calendar (completable)
+  skipped?: boolean;        // true for a calendar event marked as skipped; listed, but in neither day's total
 };
 
 export type FocusState = {

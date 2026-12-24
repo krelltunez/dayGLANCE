@@ -53,8 +53,8 @@ export const TRMNL_PAYLOAD_BUDGET_BYTES = 4600;
 export const payloadBytes = (payload) => new TextEncoder().encode(JSON.stringify(payload)).length;
 
 /**
- * Drop schedule rows until the payload fits, least useful first: completed,
- * then past, then the furthest ahead. What survives keeps its order.
+ * Drop schedule rows until the payload fits, least useful first: completed or
+ * skipped, then past, then the furthest ahead. What survives keeps its order.
  *
  * `total`, `completed` and `overdue` are counted from the whole day and are
  * deliberately left alone, so the device still reports the day honestly even
@@ -67,10 +67,11 @@ export function fitTrmnlPayload(payload, budget = TRMNL_PAYLOAD_BUDGET_BYTES) {
   // Indices in the order they may be sacrificed. Completed and past rows are
   // spent oldest-first; what is left goes from the end, so the next thing due
   // is the last to be dropped.
+  const over = (r) => r.done || r.skipped;
   const order = [
-    ...rows.map((r, i) => (r.done ? i : -1)).filter((i) => i >= 0),
-    ...rows.map((r, i) => (!r.done && r.past ? i : -1)).filter((i) => i >= 0),
-    ...rows.map((r, i) => (!r.done && !r.past ? i : -1)).filter((i) => i >= 0).reverse(),
+    ...rows.map((r, i) => (over(r) ? i : -1)).filter((i) => i >= 0),
+    ...rows.map((r, i) => (!over(r) && r.past ? i : -1)).filter((i) => i >= 0),
+    ...rows.map((r, i) => (!over(r) && !r.past ? i : -1)).filter((i) => i >= 0).reverse(),
   ];
 
   const dropped = new Set();
@@ -167,10 +168,16 @@ export function gatherTrmnlData({
     const isEvent = !!(t.imported && !t.isTaskCalendar);
     const startMins = toMinutes(t.startTime);
     const endMins = startMins >= 0 ? startMins + (t.duration || 0) : -1;
+    // A skipped calendar event (#2554) says so in its title: the layout is the
+    // recipe on TRMNL's side, and a row must read as skipped in one that does
+    // not know `skipped`, which is there for one that does.
+    const skipped = !!isEventSkipped?.(t);
+    const title = stripWikilinks(t.title).slice(0, 40);
     return {
       time: fmtTime(t.startTime, use24HourClock, translate),
       dur: formatDuration(t.duration, translate),
-      title: stripWikilinks(t.title).slice(0, 40),
+      title: skipped ? `${translate('timeline.skippedEvent')}: ${title}` : title,
+      ...(skipped ? { skipped: true } : {}),
       done: !!t.completed,
       pri: priorityLabel(t.priority, translate),
       // Tasks carry `isAllDay`. `allDay` is the native calendar's name for it,

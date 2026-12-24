@@ -211,9 +211,10 @@ export class AgendaView extends ItemView {
     const label = this.selected === today ? 'Today' : DAY_FMT.format(noonOf(this.selected));
     head.createSpan({ cls: 'dg-agenda-heading-date', text: label });
     // Events are not completable, so they never count as open: the count
-    // is over tasks, with events tallied separately.
+    // is over tasks, with events tallied separately. A skipped event is
+    // listed, but in no count.
     const tasks = items.filter((i) => !isCalendarEvent(i));
-    const events = items.length - tasks.length;
+    const events = items.filter((i) => isCalendarEvent(i) && !i.skipped).length;
     const parts: string[] = [];
     if (tasks.length) parts.push(`${tasks.filter((i) => !i.completed).length} open of ${tasks.length}`);
     if (events) parts.push(`${events} event${events === 1 ? '' : 's'}`);
@@ -236,19 +237,23 @@ export class AgendaView extends ItemView {
     for (const item of items) {
       const event = isCalendarEvent(item);
       // An event is "done" once it has ended (owner ruling): same
-      // strikethrough and checked box as a completed task.
-      const done = item.completed || (event && eventHasEnded(item, clock));
+      // strikethrough and checked box as a completed task. A skipped one
+      // was not attended: it looks skipped, ended or not.
+      const skipped = event && !!item.skipped;
+      const done = !skipped && (item.completed || (event && eventHasEnded(item, clock)));
       const pending = !done && this.store.isPending(item.id);
       const li = list.createEl('li', { cls: 'dg-agenda-item' });
       if (done) li.addClass('is-done');
       if (pending) li.addClass('is-pending');
+      if (skipped) li.addClass('is-skipped');
       const box = li.createEl('input', { type: 'checkbox' });
       box.checked = done || pending;
       // Completion only, and only from here for dayGLANCE-owned items:
       // calendar events are never completed by hand (they end on their
       // own); a done box stays done.
       box.disabled = done || pending || event;
-      if (event) box.setAttr('title', done ? 'This event has ended' : 'Calendar event: it will be marked done once it ends');
+      if (skipped) box.setAttr('title', 'Skipped in dayGLANCE');
+      else if (event) box.setAttr('title', done ? 'This event has ended' : 'Calendar event: it will be marked done once it ends');
       box.addEventListener('change', () => {
         if (!box.checked) return;
         box.disabled = true;
@@ -265,6 +270,7 @@ export class AgendaView extends ItemView {
       }
       const title = body.createSpan({ cls: 'dg-agenda-title' });
       this.renderTitle(title, item.title);
+      if (skipped) body.createSpan({ cls: 'dg-agenda-skipped', text: 'Skipped' });
       if (item.recurring) title.createSpan({ cls: 'dg-agenda-badge', text: '↻', attr: { title: 'Recurring' } });
       if (item.imported) title.createSpan({ cls: 'dg-agenda-badge', text: '📅', attr: { title: item.calendarName ? `Calendar: ${item.calendarName}` : 'Imported calendar event' } });
     }
