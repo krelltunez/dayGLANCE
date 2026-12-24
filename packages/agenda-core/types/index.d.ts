@@ -9,6 +9,14 @@ export function setRecurrenceFrequency(recurrence: unknown, type: string, dateSt
 export function weekdayOrder(weekStartDay?: number): number[];
 export function editedSeriesStart(recurrence: unknown, origStart: string | undefined, dateStr: string): string;
 export function movedRecurrence(recurrence: unknown, fromDate: string, toDate: string): unknown;
+export const MAX_RECURRENCE_INTERVAL: number;
+export const RECURRENCE_UNITS: readonly ['day', 'week', 'month', 'year'];
+/** How many periods apart the occurrences are; 1 with no interval, 2 for biweekly. */
+export function recurrenceInterval(recurrence: unknown): number;
+export function recurrenceUnit(recurrence: unknown): 'day' | 'week' | 'month' | 'year' | null;
+export function setRecurrenceEvery(recurrence: unknown, unit: string, count: number, dateStr: string): unknown;
+export function seriesTakesDate(recurrence: unknown): boolean;
+export function occurrenceRecurrenceType(recurrence: unknown): string | undefined;
 
 export interface AgendaItem {
   id: string;

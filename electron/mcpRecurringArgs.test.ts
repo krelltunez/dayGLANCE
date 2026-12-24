@@ -62,8 +62,8 @@ describe('planUpdateRecurringTask', () => {
     });
   });
 
-  it('a bad repeat is the repeat parser\'s by-design error', () => {
-    expect(fail({ scope: 'series', repeat: { frequency: 'daily', interval: 2 } })).toMatch(/no interval by design/);
+  it('a bad repeat is the repeat parser\'s own error', () => {
+    expect(fail({ scope: 'series', repeat: { frequency: 'daily', interval: 200 } })).toMatch(/repeat\.interval must be an integer 1-99/);
   });
 
   it('start_time is validated on the occurrence\'s date, DST included', () => {

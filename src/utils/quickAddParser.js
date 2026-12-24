@@ -19,7 +19,8 @@
 //   "@tomorrow" is never double-parsed by the NL layer.
 // - HONEST ABOUT THE ENGINE. recurrenceEngine.js supports daily / weekly /
 //   biweekly / monthly / yearly (+ daysOfWeek / monthDay / monthWeekday).
-//   Phrases it cannot represent ("every 3 days") are deliberately NOT parsed —
+//   A spacing ("every 3 days", "quarterly") is recurrence.interval.
+//   Phrases it cannot represent ("the last Friday") are deliberately NOT parsed —
 //   the text stays in the title rather than silently mis-scheduling.
 // - ONE ENTITY PER TYPE, LAST MATCH WINS. People write the title first and
 //   qualifiers last ("standup friday 9am"), so the right-most date/time/etc.
@@ -167,6 +168,9 @@ const parseDayList = (listText) => {
 const describeDays = (days) =>
   days.length === 1 ? DAY_LABELS[days[0]] : days.map((d) => DAY_SHORT[d]).join('/');
 
+// "every three months": the counts people write out.
+const COUNT_WORDS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
+
 const DAY_LIST_RE = `(?:${DAY_ALT})(?:\\s*(?:,|and|&|\\/)\\s*(?:${DAY_ALT}))*`;
 
 // Ordered most-specific-first; the first rule family that matches wins.
@@ -180,6 +184,24 @@ const RECURRENCE_RULES = [
         value: days.length ? { type: 'biweekly', daysOfWeek: days } : { type: 'biweekly' },
         display: days.length ? `Every 2 weeks on ${describeDays(days)}` : 'Every 2 weeks',
       };
+    },
+  },
+  // every N days|weeks|months|years [on <days>], every other day|month|year,
+  // quarterly: a spacing (recurrence.interval). Every 2 weeks is the rule
+  // above, which stores it as biweekly.
+  {
+    re: new RegExp(`\\bevery\\s+(\\d{1,2}|other|${Object.keys(COUNT_WORDS).join('|')})\\s+(day|week|month|year)s?(?:\\s+on\\s+(${DAY_LIST_RE}))?\\b|\\bquarterly\\b`, 'gi'),
+    build: (m) => {
+      const quarterly = !m[2];
+      const unit = quarterly ? 'month' : m[2].toLowerCase();
+      const word = quarterly ? '3' : m[1].toLowerCase();
+      const n = word === 'other' ? 2 : (COUNT_WORDS[word] ?? parseInt(word, 10));
+      if (!(n >= 1 && n <= 99) || (unit === 'week' && n === 2)) return null;
+      const type = { day: 'daily', week: 'weekly', month: 'monthly', year: 'yearly' }[unit];
+      const days = unit === 'week' && m[3] ? parseDayList(m[3]) : [];
+      const value = { type, ...(n > 1 ? { interval: n } : {}), ...(days.length ? { daysOfWeek: days } : {}) };
+      const every = n === 1 ? `Every ${unit}` : `Every ${n} ${unit}s`;
+      return { value, display: days.length ? `${every} on ${describeDays(days)}` : every };
     },
   },
   // every other <weekday>
@@ -271,8 +293,6 @@ const RECURRENCE_RULES = [
     re: /\b(?:every\s+year|yearly|annually)\b/gi,
     build: () => ({ value: { type: 'yearly' }, display: 'Every year' }),
   },
-  // NOTE deliberately absent: "every N days/weeks/months" for arbitrary N —
-  // recurrenceEngine.js cannot represent those, so we leave the text alone.
 ];
 
 const matchRecurrence = (masked, spans) => {

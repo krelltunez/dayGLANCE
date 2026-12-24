@@ -736,14 +736,23 @@ describe('repeating tasks over the wire (#2066)', () => {
       expect(journal[0]).toMatchObject({ op: { kind: 'remove_created_series' } });
     }));
 
-  it('an interval is a by-design rejection with its own message, decided before the bridge', () =>
+  it('an interval reaches the bridge as the stored pattern; one the app cannot hold never does, with its own message', () =>
     withHarness(async (client, calls) => {
-      const r = await client.callTool({ name: 'dayglance_create_task', arguments: {
-        title: 'Water plants', start: '2026-10-05 09:00', repeat: { frequency: 'daily', interval: 3 },
+      const ok = await client.callTool({ name: 'dayglance_create_task', arguments: {
+        title: 'File the quarterly return', start: '2026-10-05 09:00', repeat: { frequency: 'monthly', interval: 3 },
       } });
-      expect(r.isError).toBe(true);
-      expect(body(r)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/no interval by design/) } });
-      expect(calls).toEqual([]);
+      expect(ok.isError).toBeFalsy();
+      expect(calls[0]).toMatchObject({
+        method: 'create_task',
+        params: { recurrence: { type: 'monthly', interval: 3, monthDay: 5, monthWeekday: null } },
+      });
+
+      const bad = await client.callTool({ name: 'dayglance_create_task', arguments: {
+        title: 'Water plants', start: '2026-10-05 09:00', repeat: { frequency: 'daily', interval: 0 },
+      } });
+      expect(bad.isError).toBe(true);
+      expect(body(bad)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/repeat\.interval must be an integer 1-99/) } });
+      expect(calls).toHaveLength(1);
     }));
 
   it('update_recurring_task reaches the bridge with its plan; a bad scope or a series-only field never does', () =>

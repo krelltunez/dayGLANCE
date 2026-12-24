@@ -23,6 +23,16 @@ describe('recurrenceToWire', () => {
     });
   });
 
+  // What a read reports is what a write accepts back (parseRepeat).
+  it('reports a spacing of more than one period, and none on biweekly', () => {
+    expect(recurrenceToWire({ type: 'monthly', interval: 3, monthDay: 15, monthWeekday: null, startDate: '2026-10-15' }))
+      .toEqual({ frequency: 'monthly', day_of_month: 15, interval: 3 });
+    expect(recurrenceToWire({ type: 'daily', interval: 10, startDate: '2026-10-15' })).toEqual({ frequency: 'daily', interval: 10 });
+    expect(recurrenceToWire({ type: 'daily', interval: 1, startDate: '2026-10-15' })).toEqual({ frequency: 'daily' });
+    expect(recurrenceToWire({ type: 'biweekly', daysOfWeek: [2], startDate: '2026-10-13' }))
+      .toEqual({ frequency: 'biweekly', days_of_week: ['tue'] });
+  });
+
   it('is null without a pattern', () => {
     expect(recurrenceToWire(undefined)).toBeNull();
     expect(recurrenceToWire({})).toBeNull();

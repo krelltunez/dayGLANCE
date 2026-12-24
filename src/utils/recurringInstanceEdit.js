@@ -12,7 +12,7 @@
 // template, whichever scope is picked.
 
 import { recurringTaskInstance } from './expandRecurringTasks.js';
-import { editedSeriesStart, getOccurrencesInRange, movedRecurrence } from './recurrenceEngine.js';
+import { editedSeriesStart, getOccurrencesInRange, movedRecurrence, seriesTakesDate } from './recurrenceEngine.js';
 
 export const INSTANCE_FIELDS = ['title', 'startTime', 'duration', 'isAllDay', 'color'];
 
@@ -128,7 +128,7 @@ const patternOf = (rec) => JSON.stringify([
 export function seriesMoveRecurrence(template, { fromDate, toDate, recurrence }) {
   const current = template?.recurrence;
   const picked = recurrence || current;
-  if (!current || !picked || picked.type === 'daily' || !fromDate || !toDate || fromDate === toDate) return null;
+  if (!current || !picked || !seriesTakesDate(picked) || !fromDate || !toDate || fromDate === toDate) return null;
   const moved = patternOf(picked) === patternOf(current)
     ? movedRecurrence({ ...picked, startDate: current.startDate }, fromDate, toDate)
     : { ...picked, startDate: editedSeriesStart(picked, current.startDate, toDate) };

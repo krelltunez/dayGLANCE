@@ -6,9 +6,9 @@ import {
   getRecurrencePresets,
   getSelectedWeekdays,
   toggleRecurrenceDay,
-  setRecurrenceFrequency,
   weekdayOrder,
 } from '../utils/recurrenceEngine.js';
+import RecurrenceIntervalField from './RecurrenceIntervalField.jsx';
 
 /**
  * The Repeat dropdown, shared by the mobile and desktop task editors — the two
@@ -23,6 +23,10 @@ import {
  *
  * The grid is not a separate "custom" mode: it reflects whatever is selected,
  * so picking "Every weekday" lights Mon-Fri and tapping Saturday extends it.
+ *
+ * Under it, "Every [N] [period]" for a spacing no preset has: every 3 months,
+ * every 10 days (RecurrenceIntervalField). It took the place of the
+ * week / 2 weeks switch, which is its N at 1 and 2.
  *
  * `placement` puts the popover above (mobile, where the field sits low in a
  * sheet) or below (desktop) the trigger.
@@ -40,7 +44,6 @@ const RecurrencePicker = ({ placement = 'bottom', highlightSelected = false }) =
   const presets = getRecurrencePresets(dateStr, t, locale);
   const recurrence = newTask.recurrence;
   const selectedDays = getSelectedWeekdays(recurrence, dateStr);
-  const isWeekly = recurrence?.type === 'weekly' || recurrence?.type === 'biweekly';
 
   // Narrow weekday initials in the user's own language, so the row reads
   // M T W T F S S / L M M J V S D without shipping seven more strings.
@@ -68,26 +71,13 @@ const RecurrencePicker = ({ placement = 'bottom', highlightSelected = false }) =
   const applyDay = (dow) =>
     setNewTask({ ...newTask, recurrence: { ...toggleRecurrenceDay(recurrence, dow, dateStr), ...endFields() } });
 
-  const applyFrequency = (type) =>
-    setNewTask({ ...newTask, recurrence: { ...setRecurrenceFrequency(recurrence, type, dateStr), ...endFields() } });
-
-  const freqButton = (type, label) => (
-    <button
-      type="button"
-      onClick={() => applyFrequency(type)}
-      className={`flex-1 px-2 py-1 text-xs rounded-md border ${borderClass} transition-colors ${
-        recurrence?.type === type
-          ? 'bg-blue-600 text-white border-blue-600'
-          : `${darkMode ? 'bg-gray-700 text-gray-200' : 'bg-white'} ${textPrimary}`
-      }`}
-    >
-      {label}
-    </button>
-  );
+  // setRecurrenceEvery keeps the end conditions itself.
+  const applyEvery = (next) => setNewTask({ ...newTask, recurrence: next });
 
   return (
     <div
-      className={`absolute ${placement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'} left-0 ${cardBg} rounded-lg shadow-xl z-30 border ${borderClass} min-w-[250px] max-h-[320px] flex flex-col`}
+      data-recurrence-picker
+      className={`absolute ${placement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'} left-0 ${cardBg} rounded-lg shadow-xl z-30 border ${borderClass} min-w-[250px] max-h-[360px] flex flex-col`}
     >
       {/* Only the presets scroll. The day grid is pinned below them: it is the
           part people will not think to look for, and eight presets are enough
@@ -132,12 +122,10 @@ const RecurrencePicker = ({ placement = 'bottom', highlightSelected = false }) =
             );
           })}
         </div>
-        {isWeekly && (
-          <div className="flex gap-1 mt-1.5">
-            {freqButton('weekly', t('task.everyWeek'))}
-            {freqButton('biweekly', t('task.every2Weeks'))}
-          </div>
-        )}
+        <RecurrenceIntervalField
+          recurrence={recurrence} dateStr={dateStr} onChange={applyEvery} className="mt-2"
+          darkMode={darkMode} borderClass={borderClass} textSecondary={textSecondary}
+        />
       </div>
     </div>
   );

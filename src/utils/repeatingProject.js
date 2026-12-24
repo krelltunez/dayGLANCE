@@ -30,7 +30,7 @@
 //   it is made, so it has no occurrences from before it existed and keeps
 //   the project's phase.
 
-import { getOccurrencesInRange, editedSeriesStart, shiftDateStr } from './recurrenceEngine.js';
+import { getOccurrencesInRange, editedSeriesStart, recurrenceInterval, shiftDateStr } from './recurrenceEngine.js';
 
 const TYPES = new Set(['daily', 'weekly', 'biweekly', 'monthly', 'yearly']);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -78,6 +78,10 @@ function patternKey(rec) {
   if (n.daysOfWeek) key.daysOfWeek = n.daysOfWeek;
   if (n.monthDay) key.monthDay = n.monthDay;
   if (n.monthWeekday) key.monthWeekday = n.monthWeekday;
+  // A project's cadence carries no spacing (normalizeProjectRecurrence), so a
+  // series every 3 months is never on a monthly cadence: it is the user's
+  // own, and a cadence change leaves it alone.
+  if (recurrenceInterval(rec) > 1 && rec.type !== 'biweekly') key.interval = recurrenceInterval(rec);
   return JSON.stringify(key);
 }
 
