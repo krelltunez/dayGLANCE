@@ -11,8 +11,9 @@ vault](#a-task-that-is-a-line-in-the-vault), the wait for [the first
 sync](#when-the-notes-are-not-ready), and the refusal of [a note missing
 from this copy of the vault](#where-the-line-is-written).
 
-A follow-up is proposed and not built: a missed task
-[stays on the timeline](#staying-on-the-timeline), drawn as missed.
+A missed task also [stays on the timeline](#staying-on-the-timeline), drawn as
+missed. Steps 1 and 2 of [building it](#building-it) are built; steps 3 to 6
+are to come.
 
 ## The problem
 
