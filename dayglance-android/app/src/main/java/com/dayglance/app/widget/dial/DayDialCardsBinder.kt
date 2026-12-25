@@ -3,6 +3,9 @@ package com.dayglance.app.widget.dial
 import android.content.res.Resources
 import android.graphics.Color
 import android.os.Build
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StrikethroughSpan
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -12,7 +15,7 @@ import com.dayglance.app.R
  * Fills the All Day card and the legend in the tall and wide layouts
  * (widget_day_dial_tall.xml, widget_day_dial_wide.xml) from [DialCards], in
  * the in-app dial's tones: an incomplete all-day item at white 90 %, a done
- * one at 40 %, each with its muted colour dot.
+ * or missed one at 40 %, each with its muted colour dot.
  *
  * It only ever touches ids the arrangement's layout carries: the tall row
  * has three chips, the wide list five, the dial-only layout none. A
@@ -66,8 +69,10 @@ internal object DayDialCardsBinder {
                 continue
             }
             views.setViewVisibility(chip.row, View.VISIBLE)
-            views.setTextViewText(chip.title, item.title)
-            views.setTextColor(chip.title, if (item.completed) TEXT_DONE else TEXT_ON)
+            views.setTextViewText(chip.title, if (item.missed) {
+                SpannableString(item.title).apply { setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+            } else item.title)
+            views.setTextColor(chip.title, if (item.dimmed) TEXT_DONE else TEXT_ON)
             // A repeating project's "1/3", after the title and never cut.
             val count = item.count
             views.setViewVisibility(chip.count, if (count != null) View.VISIBLE else View.GONE)

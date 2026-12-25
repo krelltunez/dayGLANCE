@@ -113,6 +113,7 @@
     <string name="pill_up_next">接下来</string>
     <string name="badge_done">已完成</string>
     <string name="badge_skipped">已跳过</string>
+    <string name="badge_missed">已错过</string>
     <string name="widget_no_goal">未选择目标</string>
     <string name="widget_no_project">未选择项目</string>
     <string name="upnext_empty_title">接下来没有任务</string>

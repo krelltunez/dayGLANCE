@@ -11,7 +11,7 @@ import DayDialGeometry
 // Sizes are fixed points, like the rest of the dial: the geometry is fixed,
 // and DialExtraLarge's metrics (how many all-day rows fit under the legend)
 // are what this lays out. The rows are the in-app pill's: incomplete items
-// at white 90 %, done ones at 40 %, each with its muted colour dot.
+// at white 90 %, done and missed ones at 40 %, each with its muted colour dot.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// The two cards' content for one entry.
@@ -86,7 +86,8 @@ struct DialCardsColumn: View {
                         .frame(width: 6, height: 6)
                     Text(verbatim: item.title ?? "")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Color.white.opacity((item.completed ?? false) ? 0.4 : 0.9))
+                        .strikethrough(item.missed ?? false)
+                        .foregroundStyle(Color.white.opacity(item.isDimmed ? 0.4 : 0.9))
                         .lineLimit(1)
                         .truncationMode(.tail)
                     // A repeating project's count, never cut: the title

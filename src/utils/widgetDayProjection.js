@@ -74,6 +74,13 @@ export function projectionDates(today, days = WIDGET_PROJECTION_DAYS) {
 }
 
 /**
+ * A missed task's mark on a widget row (#2261). `skipped` carries everything
+ * the widgets do with it (dimmed, struck through, never in progress);
+ * `missed` says which word labels it, and that no task is there to open.
+ */
+export const missedMark = (row) => (row?.missed ? { skipped: true, missed: true } : {});
+
+/**
  * The one task shape every widget list draws (the SCHEDULED sections on
  * Android, the light rows on both). Same rule everywhere: no [[wikilinks]] (a
  * widget cannot open a note) and no #tags in the title — they ride `tags`.
@@ -91,6 +98,7 @@ export function serializeWidgetTask(t, projectNameFor, skipped = false) {
     tags: (t.tags || []).slice(0, 3),
     projectName: projectNameFor ? projectNameFor(t) : '',
     ...(skipped ? { skipped: true } : {}),
+    ...missedMark(t),
   };
 }
 
@@ -197,6 +205,9 @@ export function buildScheduleSections({ scheduled, frames, frameAvailableMinutes
  *                         of the pushed day.
  * @param opts.isEventSkipped (task) => true for a calendar event marked as
  *                         skipped (hooks/useSkippedEvents.js).
+ * @param opts.missed      The day's missed tasks (#2261), for its lists and
+ *                         its dial, and `prevMissed` the day before's, for the
+ *                         dial's part after midnight.
  * @param opts.repeatingProjects The day's "Repeating projects" rows, already
  *                         shaped (widgetGoalsProjects.js).
  * @param opts.dialSeries  The day's repeating-project chips for the dial
@@ -211,18 +222,20 @@ export function buildProjectedDay({
   dayWindow = null, coords = null, goalsDue = [], projectsDue = [],
   projectNameFor = () => '',
   leavesOut = () => false, isEventSkipped = () => false, repeatingProjects = [], projectsToday = [], dialSeries = null,
+  missed = [], prevMissed = [],
 }) {
   const live = dayTasks.filter(t => t && !t.isExample);
 
   // Same partition todayAgenda makes, minus the clock: on a day that has not
   // started nothing has ended, so every timed task is "scheduled".
-  const allDay = live
-    .filter(t => t.isAllDay && !t.completed && !leavesOut(t))
+  const missedAllDay = missed.filter(t => t.isAllDay || !t.startTime);
+  const allDay = [...live.filter(t => t.isAllDay && !t.completed && !leavesOut(t)), ...missedAllDay]
     .map(t => ({
       id: t.id,
       title: stripWikilinksAndTags(t.title),
       colorHex: taskColorToHex(t.color, t.nativeCalendarColor),
       projectName: projectNameFor(t),
+      ...missedMark(t),
     }));
   // The day before's tasks still running after midnight (#2278) open the
   // day, each as its piece on this day's clock (00:00 for the minutes it runs
@@ -249,7 +262,10 @@ export function buildProjectedDay({
     projectName: projectNameFor(t),
   }));
 
-  const sections = buildScheduleSections({ scheduled, frames, frameAvailableMinutes, serialize });
+  const missedTimed = missed.filter(t => !missedAllDay.includes(t));
+  const listed = missedTimed.length === 0 ? scheduled : [...scheduled, ...missedTimed]
+    .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+  const sections = buildScheduleSections({ scheduled: listed, frames, frameAvailableMinutes, serialize });
 
   // Up Next for a day that has not started: the whole incomplete timed list
   // in order. The native side promotes through it by the clock when the day
@@ -289,6 +305,8 @@ export function buildProjectedDay({
       frames: dialFrames,
       series: dialSeries,
       isEventSkipped,
+      missed,
+      prevMissed,
     }),
   };
 }

@@ -124,6 +124,7 @@
     <string name="pill_up_next">ДАЛІ</string>
     <string name="badge_done">ВИКОНАНО</string>
     <string name="badge_skipped">ПРОПУЩЕНО</string>
+    <string name="badge_missed">ПРОПУЩЕНЕ</string>
     <string name="widget_no_goal">Ціль не вибрано</string>
     <string name="widget_no_project">Проєкт не вибрано</string>
     <string name="upnext_empty_title">Більше нічого в плані</string>

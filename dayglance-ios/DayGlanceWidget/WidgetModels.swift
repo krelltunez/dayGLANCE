@@ -264,6 +264,10 @@ struct DialAllDayItem: Codable {
     /// "Daily Habits 1/3" (dayDial.js dialSeriesChips); nil on any other.
     var done: Int?
     var total: Int?
+    /// A missed task: dimmed as a done item is, and struck through.
+    var missed: Bool?
+
+    var isDimmed: Bool { completed == true || missed == true }
 
     /// "1/3" on a repeating project's chip, nil on any other.
     var count: String? {
@@ -297,7 +301,7 @@ struct DialBlock: Codable {
     /// "effort" | "restore" — the energy axis. Tasks/events only.
     var kind: String?
     var completed: Bool?
-    /// True on a calendar event marked as skipped; absent on every other block.
+    /// True on a skipped calendar event or a missed task; absent on every other block.
     var skipped: Bool?
     /// Tasks/events only; routine and sleep take the widget's fixed colours.
     var colorHex: String?

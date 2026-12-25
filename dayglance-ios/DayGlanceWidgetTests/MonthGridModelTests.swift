@@ -491,4 +491,19 @@ final class MonthGridModelTests: XCTestCase {
             ##"[{"t":"Standup","s":570,"d":45,"o":1},{"t":"Review","s":700,"d":30}]"##.utf8))
         XCTAssertEqual(rows.map(\.isSkipped), [true, false])
     }
+
+    func testAMissedTaskIsASkippedRowWithItsOwnWord() throws {
+        let rows = try JSONDecoder().decode([MonthAgendaRow].self, from: Data(
+            ##"[{"t":"Run","s":570,"d":45,"o":1,"u":1},{"t":"Standup","s":600,"d":30,"o":1},{"t":"Review","s":700,"d":30}]"##.utf8))
+        XCTAssertEqual(rows.map(\.isSkipped), [true, true, false])
+        XCTAssertEqual(rows.map(\.isMissed), [true, false, false])
+    }
+
+    /// On the iPad dial's All Day card: dimmed, and not done.
+    func testAMissedAllDayItemIsDimmed() throws {
+        let items = try JSONDecoder().decode([DialAllDayItem].self, from: Data(
+            ##"[{"id":"a","title":"Garden","completed":false,"missed":true},{"id":"b","title":"Post","completed":false},{"id":"c","title":"Bins","completed":true}]"##.utf8))
+        XCTAssertEqual(items.map(\.isDimmed), [true, false, true])
+        XCTAssertEqual(items.map { $0.completed ?? false }, [false, false, true])
+    }
 }
