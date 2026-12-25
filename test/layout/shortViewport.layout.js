@@ -214,6 +214,38 @@ for (const screen of ['communicator360', 'foldClosed393']) {
   });
 }
 
+// Focusing the title scrolled the sheet, and Close went off its top with it.
+for (const screen of SHORT) {
+  test(`the task form keeps Close and the field in view over the keyboard · ${screen}`, async ({ browser }) => {
+    const { context, page } = await open(browser, screen);
+    await page.evaluate(() => document.documentElement.style.setProperty('--dg-status-bar', '24px'));
+    await openTaskForm(page);
+    const sheet = page.locator('.sheet-scroll');
+    const close = sheet.locator('.sheet-head button');
+    const check = async (field, when) => {
+      const [s, c, h, f] = [await box(sheet), await box(close), await box(sheet.locator('.sheet-head')), await box(field)];
+      expect(c.top, `Close, ${when}`).toBeGreaterThanOrEqual(s.top - 0.5);
+      expect(c.bottom, `Close, ${when}`).toBeLessThanOrEqual(s.bottom + 0.5);
+      expect(f.top, `field, ${when}`).toBeGreaterThanOrEqual(h.bottom - 0.5);
+      expect(f.bottom, `field, ${when}`).toBeLessThanOrEqual(s.bottom + 0.5);
+    };
+    const title = page.getByPlaceholder(/title/i).first();
+    await title.focus();
+    await page.evaluate(() => window.__dayglanceKeyboardInset(220));
+    await settle(page);
+    await check(title, 'keyboard up');
+    // Down to the last field and back up, as Shift+Tab does.
+    await sheet.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await title.evaluate((el) => { el.blur(); el.scrollIntoView({ block: 'nearest' }); });
+    await settle(page);
+    await check(title, 'scrolled back');
+    await page.evaluate(() => window.__dayglanceKeyboardInset(0));
+    await settle(page);
+    await check(title, 'keyboard down');
+    await context.close();
+  });
+}
+
 test('the month day sheet leaves no dead Back press behind when a fold closes it', async ({ browser }) => {
   const { context, page } = await open(browser, 'foldClosed393', { storage: { 'day-planner-mobile-default-view': '"month"' } });
   await tab(page, 'timeline');

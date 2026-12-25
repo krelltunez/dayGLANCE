@@ -81,15 +81,15 @@ const MobileNewTaskModal = () => {
         <div className="fixed inset-0 z-[80] flex flex-col justify-end" style={EDITOR_SHEET.overlay} onClick={closeEditor}>
           <div className="bg-black/30 absolute inset-0" />
           <div
-            className={`relative ${cardBg} rounded-t-2xl shadow-xl overflow-y-auto`}
+            className={`relative ${cardBg} rounded-t-2xl shadow-xl overflow-y-auto sheet-scroll`}
             style={{ ...EDITOR_SHEET.sheet, paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className={`flex items-center justify-between p-4 border-b ${borderClass}`}>
+            <div className={`sheet-head flex items-center justify-between p-4 short:py-2 border-b ${borderClass} ${cardBg}`}>
               <h3 className={`font-semibold ${textPrimary} text-lg`}>
                 {mobileEditingTask ? t('task.editTask') : newTask.openInInbox ? t('task.newInbox') : t('task.newScheduled')}
               </h3>
-              <button onClick={() => { setShowAddTask(false); setShowNewTaskDeadlinePicker(false); setMobileEditingTask(null); setMobileEditIsInbox(false); }} className={`p-1 rounded-lg ${hoverBg}`}>
+              <button onClick={() => { setShowAddTask(false); setShowNewTaskDeadlinePicker(false); setMobileEditingTask(null); setMobileEditIsInbox(false); }} className={`p-1 rounded-lg ${hoverBg}`} aria-label={t('common.close')}>
                 <X size={18} className={textSecondary} />
               </button>
             </div>
@@ -533,11 +533,11 @@ const MobileNewTaskModal = () => {
         <div className="fixed inset-0 z-50 flex flex-col justify-end" style={EDITOR_SHEET.overlay} onClick={() => setMobileEditingNativeEvent(null)}>
           <div className="bg-black/30 absolute inset-0" />
           <div
-            className={`relative ${cardBg} rounded-t-2xl shadow-xl overflow-y-auto`}
+            className={`relative ${cardBg} rounded-t-2xl shadow-xl overflow-y-auto sheet-scroll`}
             style={{ ...EDITOR_SHEET.sheet, paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className={`flex items-center justify-between p-4 border-b ${borderClass}`}>
+            <div className={`sheet-head flex items-center justify-between p-4 short:py-2 border-b ${borderClass} ${cardBg}`}>
               <div className="flex items-center gap-2">
                 {mobileEditingNativeEvent.nativeCalendarColor && !newTask.color && (
                   <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: mobileEditingNativeEvent.nativeCalendarColor }} />
@@ -547,7 +547,7 @@ const MobileNewTaskModal = () => {
                 )}
                 <h3 className={`font-semibold ${textPrimary} text-lg`}>{t('task.editEvent')}</h3>
               </div>
-              <button onClick={() => setMobileEditingNativeEvent(null)} className={`p-1 rounded-lg ${hoverBg}`}>
+              <button onClick={() => setMobileEditingNativeEvent(null)} className={`p-1 rounded-lg ${hoverBg}`} aria-label={t('common.close')}>
                 <X size={18} className={textSecondary} />
               </button>
             </div>

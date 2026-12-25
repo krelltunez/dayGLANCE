@@ -1419,11 +1419,11 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
       <div className="notes-panel-container fixed inset-0 z-50 flex flex-col justify-end" style={NOTES_SHEET.overlay} onClick={() => setExpandedNotesTaskId(null)}>
         <div className="bg-black/30 absolute inset-0" />
         <div
-          className={`relative ${cardBg} rounded-t-2xl shadow-xl overflow-y-auto`}
+          className={`relative ${cardBg} rounded-t-2xl shadow-xl overflow-y-auto sheet-scroll`}
           style={{ ...NOTES_SHEET.sheet, paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className={`flex items-center justify-between p-4 border-b ${borderClass}`}>
+          <div className={`sheet-head flex items-center justify-between p-4 short:py-2 border-b ${borderClass} ${cardBg}`}>
             <div className={`font-medium ${textPrimary} truncate flex-1`}>{renderTitle(agendaTask.title)}</div>
             <button onClick={() => setExpandedNotesTaskId(null)} className={`p-1 rounded-lg ${hoverBg} transition-colors`} aria-label={t('common.close')}>
               <X size={18} className={textSecondary} />

@@ -82,7 +82,8 @@ the rules; its screens are in `test/layout/app.js`.
 - **A dialog is covered by its shape**: `src/index.css` caps and scrolls a
   centred card (`fixed inset-0 items-center justify-center`) and a bottom sheet
   on a short viewport. Build a new one like the others, and give a sheet that
-  holds fields its cap through `keyboardSheet`.
+  holds fields its cap through `keyboardSheet`, with `sheet-scroll` on the sheet
+  and `sheet-head` on its title row, or focusing a field scrolls Close away.
 - **What is placed from a measurement measures again.** A `ResizeObserver` for
   a box, `useViewportResize` for anything pinned to where a button was: it
   closes, or places itself again if it may hold typing.

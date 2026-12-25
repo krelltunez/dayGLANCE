@@ -89,11 +89,11 @@ const DailyNotesModal = ({ dateStr, note, onSave, onClose, darkMode, isMobile, t
       >
         <div className="bg-black/30 absolute inset-0" />
         <div
-          className={`relative ${cardBg} rounded-t-2xl shadow-xl overflow-y-auto`}
+          className={`relative ${cardBg} rounded-t-2xl shadow-xl overflow-y-auto sheet-scroll`}
           style={{ ...NOTE_SHEET.sheet, paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className={`flex items-center justify-between p-4 border-b ${borderClass}`}>
+          <div className={`sheet-head flex items-center justify-between p-4 short:py-2 border-b ${borderClass} ${cardBg}`}>
             <div className="flex items-center gap-2">
               <NotebookPen size={18} className={textSecondary} />
               <span className={`font-medium ${textPrimary}`}>{t('common.dailyNote')} · {displayDate}</span>
