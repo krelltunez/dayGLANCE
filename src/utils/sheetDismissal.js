@@ -54,12 +54,40 @@ const isTextTarget = (target) => {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!target?.isContentEditable;
 };
 
+// A sheet can also go without being dismissed: a fold swaps the layout it was
+// drawn in. Its history entry would stay, and the next Back press would do
+// nothing. So the entry is let go on dispose too: a tick later, so that a sheet
+// mounted again at once (React StrictMode, a fold back) keeps it, and only when
+// it is the entry on top. A task editor opened over the sheet outlives the
+// fold, and its entry copies ours: popping that one would close the editor and
+// lose what was typed, so ours then waits until the editor's is gone.
+const releases = new Map();    // key -> cancel
+const entrySizes = new Map();  // key -> how many marks our own entry carries
+
+const releaseEntry = (key, win) => {
+  const state = () => win.history?.state || {};
+  const stop = () => {
+    win.clearTimeout(timer);
+    win.removeEventListener('popstate', check);
+    releases.delete(key);
+  };
+  const check = () => {
+    if (!state()[key]) { stop(); return; }
+    if (Object.keys(state()).length > entrySizes.get(key)) return; // covered
+    stop();
+    win.history.back();
+  };
+  const timer = win.setTimeout(check, 0);
+  win.addEventListener('popstate', check);
+  releases.set(key, stop);
+};
+
 /**
  * @param {object} deps
  * @param {string} deps.key      history-state key that marks this sheet's entry
  * @param {(reason: string) => void} deps.onClose
  * @param {(delta: -1 | 1) => void} [deps.onPage]  page to the previous/next day
- * @param {object} deps.win      window-like: { history, addEventListener, removeEventListener, hasInnerOverlay? }
+ * @param {object} deps.win      window-like: { history, addEventListener, removeEventListener, setTimeout, clearTimeout, hasInnerOverlay? }
  */
 export function createSheetController({ key, onClose, onPage, win }) {
   let opened = false;
@@ -133,18 +161,23 @@ export function createSheetController({ key, onClose, onPage, win }) {
   const open = () => {
     if (opened) return;
     opened = true;
+    releases.get(key)?.();
     // Push one entry per sheet, not per controller: React StrictMode mounts
     // an effect twice in development, and a second push would leave a stale
     // entry that the next back press swallows instead of leaving the view.
     if (win.history?.pushState && !ownsHistoryEntry()) {
       win.history.pushState({ ...(win.history.state || {}), [key]: true }, '');
+      entrySizes.set(key, Object.keys(win.history.state || {}).length);
     }
+    // Left by an earlier page load: taken to be the entry on top.
+    if (!entrySizes.has(key)) entrySizes.set(key, Object.keys(win.history?.state || {}).length);
     win.addEventListener('popstate', onPopState);
     win.addEventListener('keydown', onKeyDown);
   };
   const dispose = () => {
     win.removeEventListener('popstate', onPopState);
     win.removeEventListener('keydown', onKeyDown);
+    if (opened && ownsHistoryEntry()) releaseEntry(key, win);
   };
 
   return { open, dispose, dismiss, onKeyDown, onPopState, onDragStart, onDragMove, onDragEnd, isDragging: () => drag !== null };

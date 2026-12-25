@@ -89,7 +89,15 @@ the rules; its screens are in `test/layout/app.js`.
 - **A fold is a resize, and nothing open is lost.** `MainActivity` lists every
   change a fold makes in `configChanges` (one left out reloads the page). App
   swaps `MobileLayout` and `DesktopLayout` at 721px: a form that lives inside a
-  layout holds it until it closes (`src/utils/layoutHold.js`).
+  layout holds it until it closes (`src/utils/layoutHold.js`). A sheet that
+  goes with its layout lets its history entry go (`src/utils/sheetDismissal.js`),
+  or the next Back press does nothing.
+- **The top inset is `var(--dg-safe-top)`, never `env(safe-area-inset-top)`**
+  (`src/index.css`). Android WebView before 144 reports 0 for ours, so
+  `MainActivity` hands the status bar's height over.
+- **Android holds portrait only from 1.6:1** (`ScreenShape.kt`, the web's
+  `SIDEWAYS_RATIO`): a flip cover can be wider than tall held upright. It is
+  asked again on every configuration change, since a fold swaps the screen.
 
 # Bridge plugin mirror
 

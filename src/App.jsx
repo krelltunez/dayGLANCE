@@ -8065,7 +8065,7 @@ const DayPlanner = () => {
     <DayPlannerContext.Provider value={ctx}>
     <SyncContext.Provider value={syncCtx}>
     <FeaturesContext.Provider value={featuresCtx}>
-    <div className={`app-shell ${bgClass}`} style={{ paddingTop: 'env(safe-area-inset-top)' }}
+    <div className={`app-shell ${bgClass}`} style={{ paddingTop: 'var(--dg-safe-top, 0px)' }}
       onContextMenu={(e) => {
         // Allow native context menu on inputs/textareas/contenteditable
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable) return;
@@ -8076,7 +8076,7 @@ const DayPlanner = () => {
     >
       {/* Safe-area cover: fills the status bar inset with the header color so
            bg-gray-900 (which has a blue tint) doesn't peek through as a visible line */}
-      <div className={`fixed top-0 left-0 right-0 ${cardBg} z-[60]`} style={{ height: 'env(safe-area-inset-top, 0px)' }} />
+      <div className={`fixed top-0 left-0 right-0 ${cardBg} z-[60]`} style={{ height: 'var(--dg-safe-top, 0px)' }} />
       {/* Landscape blocker overlay for phones only (not tablets or narrow desktop windows) */}
       {isPhone && isOnItsSide && (
         <div className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-4 ${bgClass}`}>

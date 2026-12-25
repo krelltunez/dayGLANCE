@@ -99,7 +99,7 @@ describe('keyboardInset', () => {
   it('lifts a sheet by the keyboard and takes the same height off its cap', () => {
     expect(keyboardSheet('85vh')).toEqual({
       overlay: { paddingBottom: KEYBOARD_INSET },
-      sheet: { maxHeight: `calc(max(85vh, min(26rem, 100dvh - env(safe-area-inset-top, 0px) - 0.75rem)) - ${KEYBOARD_INSET})` },
+      sheet: { maxHeight: `calc(max(85vh, min(26rem, 100dvh - var(--dg-safe-top, 0px) - 0.75rem)) - ${KEYBOARD_INSET})` },
     });
   });
 

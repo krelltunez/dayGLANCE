@@ -210,12 +210,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // Lock phones to portrait; tablets (smallestScreenWidthDp >= 600) rotate freely.
-        // The manifest uses screenOrientation="unspecified" so this runtime check is the
-        // only thing preventing landscape on phones.
-        if (resources.configuration.smallestScreenWidthDp < 600) {
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        }
+        orientForScreen()
 
         // Store shortcut intent so JS can pick it up via getPendingAction()
         // after the WebView finishes loading.
@@ -355,6 +350,13 @@ class MainActivity : AppCompatActivity() {
             v.setPadding(0, 0, 0, navBottom)
             imeOverlapPx = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom - navBottom
             publishKeyboardInset()
+            // What is drawn over the top of the page, for a WebView that does
+            // not say so itself (src/index.css, --dg-safe-top). Not padding:
+            // the page paints its header colour behind the status bar.
+            statusBarPx = insets.getInsets(
+                WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+            ).top
+            publishStatusBar()
             insets
         }
         // Where the IME inset never arrives (#2272), a hidden popup that the
@@ -480,6 +482,7 @@ class MainActivity : AppCompatActivity() {
                 // Re-apply status bar appearance after the WebView's first paint,
                 // which can reset the icon colour on Android 15 edge-to-edge mode.
                 applyStatusBarAppearance()
+                publishStatusBar()
                 // Safety fallback: if JS never calls notifyAppReady() (e.g. Obsidian
                 // not configured, or a JS error), dismiss the splash after 10 seconds.
                 Handler(Looper.getMainLooper()).postDelayed({ appReady = true }, 10_000)
@@ -781,8 +784,41 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var statusBarPx = 0
+
+    /** Asked again once the page has loaded: a figure set before that is lost with the old document. */
+    private fun publishStatusBar() {
+        if (!::webView.isInitialized) return
+        val css = statusBarPx / resources.displayMetrics.density
+        webView.post {
+            webView.evaluateJavascript(
+                "document.documentElement.style.setProperty('--dg-status-bar', '${css}px');", null
+            )
+        }
+    }
+
+    /**
+     * Holds a phone to portrait. A tablet turns freely, and so does a screen
+     * too near square to gain from turning (ScreenShape): a flip phone's cover
+     * can be wider than tall held upright, and portrait turned the app on its
+     * side there. The manifest says "unspecified", so this is the only thing
+     * that stops landscape on a phone. The physical mode, not the window: one
+     * already held to portrait would report the shape it was forced into.
+     */
+    private fun orientForScreen() {
+        @Suppress("DEPRECATION") // Activity.getDisplay() needs API 30
+        val mode = windowManager.defaultDisplay.mode
+        val free = resources.configuration.smallestScreenWidthDp >= 600 ||
+            ScreenShape.isNearSquare(mode.physicalWidth, mode.physicalHeight)
+        val want = if (free) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (requestedOrientation != want) requestedOrientation = want
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        // A fold swaps the screen under the running activity.
+        orientForScreen()
         applyStatusBarAppearance()
         onLocaleMaybeChanged(newConfig)
     }

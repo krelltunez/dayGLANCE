@@ -777,7 +777,7 @@ const DayDialModal = () => {
         style={{
           transform: `translate(${orbitX}px, ${orbitY}px)`,
           // Tight, the dial starts at the top edge, so it clears the status bar.
-          ...(tight ? { paddingTop: 'calc(3vmin + env(safe-area-inset-top, 0px))' } : {}),
+          ...(tight ? { paddingTop: 'calc(3vmin + var(--dg-safe-top, 0px))' } : {}),
           transition: 'transform 5s ease-in-out',
         }}
       >
@@ -790,17 +790,17 @@ const DayDialModal = () => {
           phones. The wide-viewport variant sits at top-12: on macOS
           Electron (titleBarStyle hiddenInset, traffic lights at y:8) the
           window controls own the top ~20px of this corner, and the mark
-          must clear them. All the top chrome adds env(safe-area-inset-top):
+          must clear them. All the top chrome adds var(--dg-safe-top, 0px):
           on the phones the dial underlaps the status bar / notch, and the
           inset collapses to 0 when fullscreen hides the bars (and on
           desktops, which never have one). */}
       {!tight && (
-        <div className="absolute top-[calc(1.25rem+env(safe-area-inset-top,0px))] left-4 sm:top-[calc(3rem+env(safe-area-inset-top,0px))] sm:left-6 z-10 opacity-70 pointer-events-none">
+        <div className="absolute top-[calc(1.25rem+var(--dg-safe-top,0px))] left-4 sm:top-[calc(3rem+var(--dg-safe-top,0px))] sm:left-6 z-10 opacity-70 pointer-events-none">
           <Wordmark className="text-xl sm:text-2xl" darkMode dayClassName="text-white/60" />
         </div>
       )}
       {!tight && (
-        <div className={`absolute top-[calc(1rem+env(safe-area-inset-top,0px))] right-4 z-10 flex items-center gap-1 ${chromeClass}`}>
+        <div className={`absolute top-[calc(1rem+var(--dg-safe-top,0px))] right-4 z-10 flex items-center gap-1 ${chromeClass}`}>
           {ambientButton}
           {layersButton}
           {fullscreenButton}
@@ -856,7 +856,7 @@ const DayDialModal = () => {
             role="dialog"
             aria-label={t('dial.layers', 'Layers')}
             // Taller than a short screen with everything on: it scrolls there.
-            className="absolute top-[calc(4rem+env(safe-area-inset-top,0px))] short:top-[calc(0.5rem+env(safe-area-inset-top,0px))] right-4 w-64 rounded-2xl border border-white/10 bg-[#12151c] p-1.5 shadow-2xl overflow-y-auto overscroll-contain max-h-[calc(100dvh-5rem-env(safe-area-inset-top,0px))] short:max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px))]"
+            className="absolute top-[calc(4rem+var(--dg-safe-top,0px))] short:top-[calc(0.5rem+var(--dg-safe-top,0px))] right-4 w-64 rounded-2xl border border-white/10 bg-[#12151c] p-1.5 shadow-2xl overflow-y-auto overscroll-contain max-h-[calc(100dvh-5rem-var(--dg-safe-top,0px))] short:max-h-[calc(100dvh-1rem-var(--dg-safe-top,0px))]"
             onClick={(e) => e.stopPropagation()}
           >
             <ToggleRow

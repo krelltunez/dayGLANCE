@@ -594,7 +594,7 @@ function BrainDumpDialog({ brainDump }) {
         className={`${cardBg} flex flex-col ${isMobile
           ? 'w-full h-full'
           : `rounded-xl shadow-2xl ${borderClass} border w-full max-w-2xl mx-4 max-h-[85vh]`}`}
-        style={isMobile ? { paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : undefined}
+        style={isMobile ? { paddingTop: 'var(--dg-safe-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : undefined}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 pt-5 pb-3">

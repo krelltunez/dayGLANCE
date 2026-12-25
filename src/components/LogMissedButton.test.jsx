@@ -103,7 +103,7 @@ describe('the reason prompt', () => {
   it('sits on the keyboard on a phone, and gives up that height', () => {
     const phone = renderToStaticMarkup(<MissedLogPrompt task={task} isMobile {...props} />);
     expect(phone).toContain('style="padding-bottom:var(--dg-keyboard-inset, 0px)"');
-    expect(phone).toContain('style="max-height:calc(max(100dvh, min(26rem, 100dvh - env(safe-area-inset-top, 0px) - 0.75rem)) - var(--dg-keyboard-inset, 0px))"');
+    expect(phone).toContain('style="max-height:calc(max(100dvh, min(26rem, 100dvh - var(--dg-safe-top, 0px) - 0.75rem)) - var(--dg-keyboard-inset, 0px))"');
     expect(phone).toContain('overflow-y-auto');
     const desktop = renderToStaticMarkup(<MissedLogPrompt task={task} {...props} />);
     expect(desktop).not.toContain('--dg-keyboard-inset');

@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import React from 'react';
 import { act, create } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isSideways, SHORT_MAX_HEIGHT } from './viewport.js';
+import { isSideways, SHORT_MAX_HEIGHT, SIDEWAYS_RATIO } from './viewport.js';
 import { holdLayout } from './layoutHold.js';
 import { isLandscapeNow, isSidewaysNow } from '../hooks/useIsLandscape.js';
 import useDeviceType from '../hooks/useDeviceType.js';
@@ -56,6 +56,23 @@ describe('a phone on its side', () => {
 
   it('is not a phone held upright with the keyboard up (#2258)', () => {
     expect(isSidewaysNow(win(400, 200, 'portrait-primary'))).toBe(false);
+  });
+});
+
+describe('the Android shell', () => {
+  // A screen it lets turn must never meet the "rotate your device" cover.
+  it('stops holding portrait at the ratio where the rotate cover starts', () => {
+    const kotlin = read('dayglance-android/app/src/main/java/com/dayglance/app/ScreenShape.kt');
+    expect(Number(kotlin.match(/PHONE_MIN_RATIO = ([\d.]+)/)[1])).toBe(SIDEWAYS_RATIO);
+  });
+
+  // An older WebView does not report the status bar in env().
+  it('is asked for the status bar through --dg-safe-top everywhere', () => {
+    const files = readdirSync(new URL('../', import.meta.url), { recursive: true })
+      .filter((f) => /\.(jsx?|css)$/.test(f) && !/\.test\./.test(f));
+    const raw = files.filter((f) => read(`src/${f}`).includes('env(safe-area-inset-top'));
+    expect(raw).toEqual(['index.css']);
+    expect(read('src/index.css').match(/: [^;]*env\(safe-area-inset-top/g)).toHaveLength(1);
   });
 });
 

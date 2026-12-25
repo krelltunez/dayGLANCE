@@ -334,7 +334,7 @@ export default function AspireModal({ onClose, onAddGoal, onOpenFan }) {
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-4"
       style={{
-        paddingTop: 'calc(1rem + env(safe-area-inset-top, 0px))',
+        paddingTop: 'calc(1rem + var(--dg-safe-top, 0px))',
         paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
       }}
       onClick={onClose}

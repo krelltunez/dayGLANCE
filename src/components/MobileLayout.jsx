@@ -524,7 +524,7 @@ const MobileLayout = () => {
   return (
         <>
           {/* Mobile Layout */}
-          <div className="mobile-timeline-layout" style={isNativeAndroid() ? { height: 'calc(100dvh - 3.5rem - env(safe-area-inset-top, 0px))' } : undefined}>
+          <div className="mobile-timeline-layout" style={isNativeAndroid() ? { height: 'calc(100dvh - 3.5rem - var(--dg-safe-top, 0px))' } : undefined}>
             {/* Mobile Header */}
             {mobileActiveTab === 'timeline' && (
               <div className={`${cardBg} border-b ${borderClass} flex-shrink-0 relative ${showMonthView ? 'z-50' : 'z-30'}`}>
@@ -561,7 +561,7 @@ const MobileLayout = () => {
                 {showMonthView && (
                   <div className={`month-view-container absolute left-4 right-4 top-full mt-1 ${cardBg} rounded-lg shadow-xl border ${borderClass} p-4 short:p-2 z-50 overflow-y-auto overscroll-contain`}
                     // The room between the header and the tab bar, whatever the month's rows.
-                    style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 3.5rem - 100% - 0.5rem)' }}>
+                    style={{ maxHeight: 'calc(100dvh - var(--dg-safe-top, 0px) - env(safe-area-inset-bottom, 0px) - 3.5rem - 100% - 0.5rem)' }}>
                     <div className="flex items-center justify-between mb-3 short:mb-1">
                       <button
                         type="button"

@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* What the status bar covers of the top of the page. env() says it on iOS and
+   on Android WebView 144 and later; an older one reports nothing here (136 to
+   143 only for a WebView that fills the window, and ours ends above the
+   navigation bar), so MainActivity hands the figure over in --dg-status-bar.
+   The larger of the two, so where both speak nothing is counted twice. Read
+   this, never env(safe-area-inset-top). */
+:root {
+  --dg-safe-top: max(env(safe-area-inset-top, 0px), var(--dg-status-bar, 0px));
+}
+
 /* dayGLANCE wordmark — self-hosted Lora (SIL OFL), latin subset only.
    500 normal for "day", 700 italic for "GLANCE". */
 @font-face {
@@ -167,11 +177,11 @@ body.using-pointer a:focus-visible {
    on each: a new dialog is covered by being built like the others. */
 @media (max-height: 500px) {
   .fixed.inset-0.items-center.justify-center > :not(.absolute):not(svg) {
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 1rem);
+    max-height: calc(100dvh - var(--dg-safe-top, 0px) - 1rem);
     overflow-y: auto;
   }
   .fixed.inset-0.justify-end > .rounded-t-2xl {
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 0.75rem);
+    max-height: calc(100dvh - var(--dg-safe-top, 0px) - 0.75rem);
   }
 }
 
@@ -179,8 +189,8 @@ body.using-pointer a:focus-visible {
 .mobile-timeline-layout {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 3.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  height: calc(100dvh - 3.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  height: calc(100vh - 3.5rem - var(--dg-safe-top, 0px) - env(safe-area-inset-bottom, 0px));
+  height: calc(100dvh - 3.5rem - var(--dg-safe-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow: hidden;
 }
 

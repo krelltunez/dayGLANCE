@@ -190,6 +190,43 @@ test('the goal on screen is still the goal on screen after a fold', async ({ bro
   await context.close();
 });
 
+// Android WebView before 144 leaves env(safe-area-inset-top) at 0 and draws the
+// status bar over the page; the shell then sets --dg-status-bar (MainActivity).
+for (const screen of ['communicator360', 'foldClosed393']) {
+  test(`nothing to press is under the status bar · ${screen}`, async ({ browser }) => {
+    const { context, page } = await open(browser, screen);
+    const BAR = 48;
+    await page.evaluate((px) => document.documentElement.style.setProperty('--dg-status-bar', `${px}px`), BAR);
+    await settle(page);
+    const clear = async (locator, what) => expect((await box(locator)).top, what).toBeGreaterThanOrEqual(BAR - 0.5);
+    const dial = page.locator('button[aria-label="Day Dial"]').first();
+    await clear(dial, 'Day Dial button');
+    await dial.click();
+    await settle(page);
+    for (const button of await page.locator('[data-dial-area]').locator('xpath=ancestor::*[contains(@class,"fixed")][1]').getByRole('button').all()) {
+      if (await button.isVisible()) await clear(button, 'dial button');
+    }
+    await page.keyboard.press('Escape');
+    await settle(page);
+    await openTaskForm(page);
+    await clear(page.locator('[data-task-form]'), 'task form');
+    await context.close();
+  });
+}
+
+test('the month day sheet leaves no dead Back press behind when a fold closes it', async ({ browser }) => {
+  const { context, page } = await open(browser, 'foldClosed393', { storage: { 'day-planner-mobile-default-view': '"month"' } });
+  await tab(page, 'timeline');
+  await page.locator('[data-month-cell="2026-08-12"]').click();
+  await expect(page.locator('[data-month-day-sheet]')).toHaveCount(1);
+  const marked = () => page.evaluate(() => !!window.history.state?.monthDaySheet);
+  expect(await marked()).toBe(true);
+  await fold(page, 'foldOpen1092');
+  await expect(page.locator('[data-month-day-sheet]')).toHaveCount(0);
+  await expect.poll(marked).toBe(false);
+  await context.close();
+});
+
 test('the view menu does not stay behind where its button was', async ({ browser }) => {
   const { context, page } = await open(browser, 'foldClosed393');
   await tab(page, 'timeline');

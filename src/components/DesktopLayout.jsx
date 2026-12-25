@@ -736,7 +736,7 @@ const DesktopLayout = () => {
       )}
 
       {/* Content area: side panel + calendar, or the Goals & Projects space */}
-      <div className="flex relative" style={{ height: isTablet ? 'calc(100vh - 56px - env(safe-area-inset-top, 0px))' : `calc(100vh - ${80 + titlebarH}px - env(safe-area-inset-top, 0px))` }}>
+      <div className="flex relative" style={{ height: isTablet ? 'calc(100vh - 56px - var(--dg-safe-top, 0px))' : `calc(100vh - ${80 + titlebarH}px - var(--dg-safe-top, 0px))` }}>
 
         {/* Calendar space: kept mounted while the Goals space is up (see goalsSpace). */}
         <div
