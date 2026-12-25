@@ -12,8 +12,8 @@ sync](#when-the-notes-are-not-ready), and the refusal of [a note missing
 from this copy of the vault](#where-the-line-is-written).
 
 A missed task also [stays on the timeline](#staying-on-the-timeline), drawn as
-missed. Steps 1 to 3 and 5 of [building it](#building-it) are built (the
-launcher's own drawing is in its repository); steps 4 and 6 are to come.
+missed. Steps 1 to 5 of [building it](#building-it) are built (the
+launcher's own drawing is in its repository); step 6 is to come.
 
 ## The problem
 
