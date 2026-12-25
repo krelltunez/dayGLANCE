@@ -4,6 +4,8 @@ import { X } from 'lucide-react';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { isAheadReminder } from '../hooks/useReminderEngine.js';
+import useMediaQuery from '../hooks/useMediaQuery.js';
+import { SHORT_QUERY } from '../utils/viewport.js';
 
 const ReminderToasts = () => {
   const { t } = useTranslation();
@@ -14,11 +16,15 @@ const ReminderToasts = () => {
     dismissReminder, snoozeReminder, dismissAllReminders,
   } = useFeaturesCtx();
 
+  // The stack grows up from the foot: five of them run off the top of a short
+  // viewport, where one is shown and the rest are counted.
+  const shown = useMediaQuery(SHORT_QUERY) ? 1 : 5;
+
   if (activeReminders.length === 0) return null;
 
   return (
         <div className={`fixed right-6 z-50 flex flex-col-reverse gap-2 w-64 ${showWeeklyReviewReminder && !showWeeklyReview ? 'bottom-36' : 'bottom-6'}`}>
-          {activeReminders.slice(0, 5).map((reminder) => (
+          {activeReminders.slice(0, shown).map((reminder) => (
             <div
               key={reminder.id}
               className={`w-full ${cardBg} rounded-lg shadow-xl ${borderClass} border p-3 animate-in slide-in-from-right`}
@@ -70,8 +76,8 @@ const ReminderToasts = () => {
               </div>
             </div>
           ))}
-          {activeReminders.length > 5 && (
-            <p className={`text-xs ${textSecondary} text-right`}>{t('reminders.more', { count: activeReminders.length - 5 })}</p>
+          {activeReminders.length > shown && (
+            <p className={`text-xs ${textSecondary} text-right`}>{t('reminders.more', { count: activeReminders.length - shown })}</p>
           )}
           {activeReminders.length > 1 && (
             <button

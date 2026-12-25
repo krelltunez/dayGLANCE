@@ -85,12 +85,17 @@
         android:theme="@style/Theme.DayGlance"
         android:networkSecurityConfig="@xml/network_security_config">
 
-        <!-- Main activity — WebView shell -->
+        <!-- Main activity — WebView shell.
+             configChanges: a change left out of the list recreates the activity,
+             which reloads the page and loses whatever was open or half typed. A
+             fold changes smallestScreenSize (and often density) with the size,
+             and a physical keyboard connecting changes keyboard. uiMode is left
+             out on purpose (see MainActivity.onDestroy). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="unspecified"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|locale|layoutDirection"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|locale|layoutDirection"
             android:windowSoftInputMode="adjustNothing"
             android:launchMode="singleTop"
             android:theme="@style/Theme.DayGlance.Starting">

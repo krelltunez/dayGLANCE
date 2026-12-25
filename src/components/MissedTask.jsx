@@ -6,6 +6,7 @@ import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { renderTitleWithoutTags } from '../utils/textFormatting.jsx';
 import { taskColorToHex } from '../utils/colorUtils.js';
 import { isTrayMode } from '../utils/trayMode.js';
+import useViewportResize from '../hooks/useViewportResize.js';
 
 // A task that was missed, drawn on the day it was planned for
 // (docs/missed-tasks-log.md, "Staying on the timeline"; #2261). The row comes
@@ -117,6 +118,7 @@ function MissedPanel({ item, anchorRef, onClose }) {
       top: Math.max(8, Math.min(top, window.innerHeight - height - 8)),
     });
   }, [anchorRef]);
+  useViewportResize(true, onClose);
   useEffect(() => {
     const outside = (event) => {
       if (ref.current?.contains(event.target) || anchorRef.current?.contains(event.target)) return;

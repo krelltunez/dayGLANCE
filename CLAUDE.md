@@ -69,6 +69,28 @@ check it fails with the fix removed. Two rules it holds today:
   Plan side, MULTI and WEEK. Never a fixed lane count, and never lanes that
   only grow narrower (`test/layout/laneOverflow.layout.js`).
 
+# Short viewports and folds
+
+The hard screen is short, not narrow: a Clicks Communicator (about 360-393 x
+427-465) and a flip phone's cover. `test/layout/shortViewport.layout.js` holds
+the rules; its screens are in `test/layout/app.js`.
+
+- **One height breakpoint, `short`** (`src/utils/viewport.js`, 500px, the same
+  name and value in every GLANCE app): the `short:` variant in Tailwind and
+  `useMediaQuery(SHORT_QUERY)` in code. It is a variant, never a `screens`
+  entry, which would switch off the `max-*` variants.
+- **A dialog is covered by its shape**: `src/index.css` caps and scrolls a
+  centred card (`fixed inset-0 items-center justify-center`) and a bottom sheet
+  on a short viewport. Build a new one like the others, and give a sheet that
+  holds fields its cap through `keyboardSheet`.
+- **What is placed from a measurement measures again.** A `ResizeObserver` for
+  a box, `useViewportResize` for anything pinned to where a button was: it
+  closes, or places itself again if it may hold typing.
+- **A fold is a resize, and nothing open is lost.** `MainActivity` lists every
+  change a fold makes in `configChanges` (one left out reloads the page). App
+  swaps `MobileLayout` and `DesktopLayout` at 721px: a form that lives inside a
+  layout holds it until it closes (`src/utils/layoutHold.js`).
+
 # Bridge plugin mirror
 
 The Obsidian plugin is developed in `dayglance-obsidian-plugin/` and published

@@ -7,6 +7,7 @@ import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { getProjectColor, TAILWIND_TO_HEX } from '../utils/colorUtils.js';
 import { SeriesTaskRow } from './projects/RecurringSeriesRow.jsx';
 import { stripWikilinks } from '../utils/taskUtils.js';
+import useViewportResize from '../hooks/useViewportResize.js';
 
 // One chip for a repeating project's all-day tasks on one day, in place of a
 // chip per task (the project's setting "On the calendar: One chip a day",
@@ -53,6 +54,8 @@ export default function SeriesSummaryChip({ summary, compact = false, className 
       document.removeEventListener('keydown', onKey);
     };
   }, [anchor]);
+  // Pinned to where the chip was: a fold or a resize closes it.
+  useViewportResize(!!anchor, () => setAnchor(null));
 
   const toggle = (e) => {
     e.stopPropagation();

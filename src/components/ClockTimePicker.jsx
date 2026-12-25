@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Clock, Keyboard, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { minuteAtPoint, parseTimeInput } from '../utils/timeInput.js';
+import useMediaQuery from '../hooks/useMediaQuery.js';
+import { SHORT_QUERY } from '../utils/viewport.js';
 
 // Any minute, not only the face's 5-minute marks (#2249): drag the minute
 // hand (or press anywhere on the ring), step with the arrow keys, or type the
@@ -55,12 +57,15 @@ const ClockTimePicker = ({ value, onChange, onClose, darkMode, isTablet, use24Ho
   const textSecondary = darkMode ? 'text-gray-400' : 'text-stone-600';
   const hoverBg = darkMode ? 'hover:bg-gray-700' : 'hover:bg-stone-100';
 
-  const clockSize = isTablet ? 280 : 240;
+  // A short viewport: a smaller face and tighter card, so the buttons under it
+  // stay on screen.
+  const short = useMediaQuery(SHORT_QUERY);
+  const clockSize = short ? 204 : isTablet ? 280 : 240;
   const cx = clockSize / 2;
-  const outerR = isTablet ? 114 : 97;
+  const outerR = short ? 84 : isTablet ? 114 : 97;
   const innerR = Math.round(outerR * 0.62);
-  const outerBtn = isTablet ? 44 : 36;
-  const innerBtn = isTablet ? 36 : 28;
+  const outerBtn = short ? 34 : isTablet ? 44 : 36;
+  const innerBtn = short ? 26 : isTablet ? 36 : 28;
 
   const handleConfirm = () => {
     if (typing) {
@@ -244,8 +249,8 @@ const ClockTimePicker = ({ value, onChange, onClose, darkMode, isTablet, use24Ho
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[90]" onClick={onClose}>
-      <div className={`${cardBg} rounded-3xl shadow-2xl ${isTablet ? 'p-7' : 'p-5'}`} onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-4">
+      <div className={`${cardBg} rounded-3xl shadow-2xl ${isTablet ? 'p-7' : 'p-5'} short:p-3`} onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4 short:mb-1">
           <h3 className={`${isTablet ? 'text-base' : 'text-sm'} font-semibold tracking-wide uppercase ${textSecondary}`}>{t('shortcuts.setTime')}</h3>
           <div className="flex items-center gap-1">
             <button type="button" data-time-type-toggle onClick={toggleTyping}
@@ -277,8 +282,8 @@ const ClockTimePicker = ({ value, onChange, onClose, darkMode, isTablet, use24Ho
           </div>
         ) : (<>
 
-        <div className="flex justify-center mb-5">
-          <div className={`flex items-center gap-1 px-4 py-2 rounded-2xl ${darkMode ? 'bg-gray-900/60' : 'bg-stone-100'}`}>
+        <div className="flex justify-center mb-5 short:mb-2">
+          <div className={`flex items-center gap-1 px-4 py-2 short:py-1 rounded-2xl ${darkMode ? 'bg-gray-900/60' : 'bg-stone-100'}`}>
             <button type="button"onClick={() => setMode('hour')}
               className={`${isTablet ? 'text-4xl w-16' : 'text-3xl w-12'} font-bold rounded-xl py-1 text-center transition-colors ${mode === 'hour' ? 'bg-blue-600 text-white' : textPrimary}`}>
               {displayHour}
@@ -297,7 +302,7 @@ const ClockTimePicker = ({ value, onChange, onClose, darkMode, isTablet, use24Ho
           </div>
         </div>
 
-        <div className="flex justify-center mb-5">{renderClock()}</div>
+        <div className="flex justify-center mb-5 short:mb-2">{renderClock()}</div>
         </>)}
 
         <div className={`flex gap-2`}>

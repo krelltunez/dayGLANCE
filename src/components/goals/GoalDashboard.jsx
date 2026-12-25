@@ -83,6 +83,8 @@ import { sortProjectsByOrder, TASK_SORT_DEADLINE } from '../../utils/projectOrde
 import { projectFocusTarget } from '../../utils/goalsLink.js';
 import { CARD_SIZES, cardColumns, cardScale, clampCardSize } from '../../utils/cardSize.js';
 import { keyboardSheet } from '../../utils/keyboardInset.js';
+import { holdLayout } from '../../utils/layoutHold.js';
+import useViewportResize from '../../hooks/useViewportResize.js';
 
 // ─── Tiny helpers ─────────────────────────────────────────────────────────────
 
@@ -915,6 +917,8 @@ export const ProjectForm = ({ initial, goals, defaultGoalId, onSave, onCancel, m
 // The phone form sheet sits on the soft keyboard rather than under it.
 const FORM_SHEET = keyboardSheet('85vh');
 export const FormOverlay = ({ children, onClose, mobile, cardBg }) => {
+  // A fold while the form is open must not swap the layout it is drawn in.
+  useEffect(() => holdLayout(), []);
   useEffect(() => {
     const handler = (e) => {
       if (e.key !== 'Escape') return;
@@ -1951,6 +1955,15 @@ const MobileDashboard = ({
     if (Math.round(el.scrollLeft / el.clientWidth) === page) return;
     el.scrollLeft = page * el.clientWidth;
   }, [isActive, carouselMounted, page, goals]);
+  // A fold changes the pages' width under the scroll position, which would then
+  // name another goal. Put it back on this one before the scroll is read.
+  useViewportResize(isActive && carouselMounted, () => {
+    const el = scrollRef.current;
+    if (el?.clientWidth) el.scrollLeft = page * el.clientWidth;
+    const strip = chipsRef.current;
+    const chip = strip?.querySelector(`[data-goal-chip="${CSS.escape(goals[page]?.id ?? '')}"]`);
+    if (chip) strip.scrollLeft = Math.max(0, chip.offsetLeft - 12);
+  });
 
   // ── Touch drag handlers (within-page project reorder) ────────────────────────
   const handleGripTouchStart = useCallback((e, projId, goalId) => {

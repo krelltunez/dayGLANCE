@@ -3,6 +3,7 @@ import TimelineTaskCardContent from './TimelineTaskCardContent.jsx';
 import { PastDoDetails, pastDoChipStyle, pastDoColor } from './jobo/PastDoCard.jsx';
 import { MissedDetails } from './MissedTask.jsx';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
+import useViewportResize from '../hooks/useViewportResize.js';
 
 // A task's whole card in a popover beside `anchor` (a DOMRect): its title
 // whole, its actions on a row of their own. WEEK opens it from a narrow card;
@@ -28,6 +29,11 @@ const TaskCardPopover = ({ task, anchor, onClose }) => {
   const isImported = task.imported;
   const isCalendarEvent = isImported && !task.isTaskCalendar;
   const taskCalStyle = getTaskCalendarStyle(task, darkMode);
+
+  // A fold or a resize places the card again rather than closing it: its notes
+  // may be half typed.
+  const [, placeAgain] = useState(0);
+  useViewportResize(true, () => placeAgain((n) => n + 1));
 
   let left = anchor.right + 8;
   if (left + POPOVER_W > window.innerWidth - 8) left = anchor.left - POPOVER_W - 8;

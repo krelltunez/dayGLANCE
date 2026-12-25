@@ -528,11 +528,11 @@ const MobileLayout = () => {
             {/* Mobile Header */}
             {mobileActiveTab === 'timeline' && (
               <div className={`${cardBg} border-b ${borderClass} flex-shrink-0 relative ${showMonthView ? 'z-50' : 'z-30'}`}>
-                <div className="flex items-center justify-between px-4 py-3">
+                <div className="flex items-center justify-between px-4 py-3 short:py-0.5">
                   <button onClick={() => changeDate(-1)} className={`p-2 rounded-lg hover:bg-black/5 active:bg-black/10 dark:hover:bg-white/5 dark:active:bg-white/10 transition-colors`} aria-label={t('shortcuts.prevStep')}>
                     <ChevronLeft size={20} className={textSecondary} />
                   </button>
-                  <div className="flex flex-col items-center gap-1">
+                  <div className="flex flex-col short:flex-row items-center gap-1">
                     <button
                       onClick={() => {
                         if (!showMonthView) setViewedMonth(new Date(selectedDate));
@@ -559,8 +559,10 @@ const MobileLayout = () => {
                 </div>
                 {/* Month View Popup for mobile */}
                 {showMonthView && (
-                  <div className={`month-view-container absolute left-4 right-4 top-full mt-1 ${cardBg} rounded-lg shadow-xl border ${borderClass} p-4 z-50`}>
-                    <div className="flex items-center justify-between mb-3">
+                  <div className={`month-view-container absolute left-4 right-4 top-full mt-1 ${cardBg} rounded-lg shadow-xl border ${borderClass} p-4 short:p-2 z-50 overflow-y-auto overscroll-contain`}
+                    // The room between the header and the tab bar, whatever the month's rows.
+                    style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 3.5rem - 100% - 0.5rem)' }}>
+                    <div className="flex items-center justify-between mb-3 short:mb-1">
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); changeViewedMonth(-1); }}
@@ -600,7 +602,7 @@ const MobileLayout = () => {
                             onClick={() => day && goToDate(day)}
                             disabled={!day}
                             className={`
-                              h-10 rounded text-sm relative
+                              h-10 short:h-9 rounded text-sm relative
                               ${!day ? 'invisible' : ''}
                               ${isSelected ? 'bg-blue-600 text-white font-bold' : ''}
                               ${!isSelected && isDayToday ? 'bg-blue-100 dark:bg-blue-900 font-semibold' : ''}
@@ -624,8 +626,9 @@ const MobileLayout = () => {
                 )}
               </div>
             )}
+            {/* A short viewport drops these three titles: the tab bar names the tab. */}
             {mobileActiveTab === 'inbox' && (
-              <div className={`${cardBg} border-b ${borderClass} sticky top-0 z-30`} data-inbox-container>
+              <div className={`short:hidden ${cardBg} border-b ${borderClass} sticky top-0 z-30`} data-inbox-container>
                 {/* Title only, like the Goals tab: New Task and Schedule are the
                     tab's FABs, and the filters sit under this header. */}
                 <div className="px-4 py-3">
@@ -637,7 +640,7 @@ const MobileLayout = () => {
             )}
 
             {mobileActiveTab === 'goals' && (
-              <div className={`${cardBg} border-b ${borderClass} sticky top-0 z-30`}>
+              <div className={`short:hidden ${cardBg} border-b ${borderClass} sticky top-0 z-30`}>
                 {/* Title only: creating things is the tab's FAB (GoalDashboard),
                     as in the desktop space; Add Area lives in Manage Areas. */}
                 <div className="px-4 py-3">
@@ -648,7 +651,7 @@ const MobileLayout = () => {
               </div>
             )}
             {mobileActiveTab === 'settings' && (
-              <div className={`${cardBg} border-b ${borderClass} sticky top-0 z-30`}>
+              <div className={`short:hidden ${cardBg} border-b ${borderClass} sticky top-0 z-30`}>
                 <div className="flex items-center justify-between px-4 py-3">
                   <h2 className={`font-bold text-lg ${textPrimary} flex items-center gap-2`}>
                     <Settings size={20} /> {t('common.settings')}
@@ -658,14 +661,14 @@ const MobileLayout = () => {
             )}
             {mobileActiveTab === 'dayglance' && (
               <div className={`${cardBg} border-b ${borderClass} sticky top-0 z-30`}>
-                <div className="relative flex items-center justify-center px-4 py-3">
-                  <Wordmark className="text-3xl" darkMode={darkMode} />
+                <div className="relative flex items-center justify-center px-4 py-3 short:py-1.5">
+                  <Wordmark className="text-3xl short:text-2xl" darkMode={darkMode} />
                   {/* Touch entry to the Day Dial — mirrors the desktop header
                       button; the wordmark stays centered, the dial sits in the
                       header's empty right flank. */}
                   <button
                     onClick={() => setShowDayDial(true)}
-                    className={`absolute right-3 p-2.5 rounded-lg ${hoverBg} active:bg-black/10 dark:active:bg-white/10 transition-colors`}
+                    className={`absolute right-3 p-2.5 short:p-2 rounded-lg ${hoverBg} active:bg-black/10 dark:active:bg-white/10 transition-colors`}
                     title={t('shortcuts.dayDial', { defaultValue: 'Day Dial' })}
                     aria-label={t('shortcuts.dayDial', { defaultValue: 'Day Dial' })}
                   >
@@ -978,6 +981,7 @@ const MobileLayout = () => {
                 onClick={() => openNewTaskForm()}
                 className="fixed right-4 z-40 w-14 h-14 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700 active:bg-blue-800 flex items-center justify-center transition-colors"
                 style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom, 0px))' }}
+                aria-label={t('task.newScheduled')}
               >
                 <Plus size={28} />
               </button>

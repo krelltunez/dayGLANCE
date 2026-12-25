@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlarmClock, AlertCircle, AlertTriangle, BookOpen, BrainCircuit, Calendar, CalendarClock, CalendarDays, Check, CheckCircle, CheckSquare, ChevronDown, ChevronUp, Clock, Filter, Flag, Hash, Inbox, LayoutGrid, Loader, Mic, Minus, Moon, Plus, RefreshCw, Repeat, Search, Settings, SkipForward, Sparkles, Sun, Target, Telescope, Trash2, X, Zap, FileText,
 } from 'lucide-react';
@@ -32,6 +32,7 @@ import { aiFeatureOn } from '../ai.js';
 import { cardDoubleClickHandler } from '../utils/cardDoubleClick.js';
 import GlanceRepeatingProjects from './GlanceRepeatingProjects.jsx';
 import { SERIES_OFF_AGENDA } from '../utils/calendarFilter.js';
+import useViewportResize from '../hooks/useViewportResize.js';
 
 const GlanceSidebar = ({ variant = 'desktop' }) => {
   const {
@@ -130,6 +131,9 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
     isVisibleForUser,
   } = useFeaturesCtx();
   const { t, i18n } = useTranslation();
+  // The filter's popover is placed from its button as it renders: again on a resize.
+  const [, placeFilterAgain] = useState(0);
+  useViewportResize(!!showMobileTagFilter, () => placeFilterAgain((n) => n + 1));
   const calendarFilter = useCalendarFilterSummary();
 
   const isHealthSyncPaused = (habit) => {

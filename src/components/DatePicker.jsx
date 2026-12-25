@@ -51,10 +51,10 @@ const DatePicker = ({ value, onChange, onClose }) => {
     return (
       <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[90]" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }} tabIndex={-1} ref={(el) => el && el.focus()}>
         <div
-          className={`${cardBg} rounded-lg shadow-xl p-6 ${borderClass} border max-w-sm w-full mx-4`}
+          className={`${cardBg} rounded-lg shadow-xl p-6 short:p-3 ${borderClass} border max-w-sm w-full mx-4`}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-4 short:mb-0">
             <button
               type="button"
               onClick={() => changeMonth(-1)}
@@ -74,9 +74,9 @@ const DatePicker = ({ value, onChange, onClose }) => {
             </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 mb-2">
+          <div className="grid grid-cols-7 gap-1 mb-2 short:mb-1">
             {orderedWeekdays.map((day, index) => (
-              <div key={`${index}-${day}`} className={`text-center text-sm font-semibold p-2 ${textSecondary}`}>
+              <div key={`${index}-${day}`} className={`text-center text-sm font-semibold p-2 short:py-0 ${textSecondary}`}>
                 {day}
               </div>
             ))}
@@ -99,7 +99,7 @@ const DatePicker = ({ value, onChange, onClose }) => {
                     onChange(dayStr);
                     onClose();
                   }}
-                  className={`p-2 text-center rounded-lg transition-colors ${
+                  className={`p-2 short:py-1 text-center rounded-lg transition-colors ${
                     isSelected 
                       ? 'bg-blue-600 text-white font-bold' 
                       : isToday
@@ -115,7 +115,7 @@ const DatePicker = ({ value, onChange, onClose }) => {
             })}
           </div>
 
-          <div className="flex gap-2 mt-4">
+          <div className="flex gap-2 mt-4 short:mt-2">
             <button
               type="button"
               onClick={() => {

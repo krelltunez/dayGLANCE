@@ -17,10 +17,13 @@ export const KEYBOARD_INSET = `var(${KEYBOARD_INSET_VAR}, 0px)`;
 
 // A bottom sheet held above the keyboard: the full-screen backdrop container
 // pads its bottom by the keyboard (so the sheet, pushed to the end, sits on
-// top of it) and the sheet gives up the same height from its cap.
+// top of it) and the sheet gives up the same height from its cap. The cap is a
+// share of the screen on a tall one; on a short one that share is too little
+// to type in, so a sheet may always take SHEET_MIN_CAP, or all but a sliver.
+const SHEET_MIN_CAP = 'min(26rem, 100dvh - env(safe-area-inset-top, 0px) - 0.75rem)';
 export const keyboardSheet = (maxHeight) => ({
   overlay: { paddingBottom: KEYBOARD_INSET },
-  sheet: { maxHeight: `calc(${maxHeight} - ${KEYBOARD_INSET})` },
+  sheet: { maxHeight: `calc(max(${maxHeight}, ${SHEET_MIN_CAP}) - ${KEYBOARD_INSET})` },
 });
 
 let current = 0;
@@ -32,9 +35,9 @@ export const isTextEntry = (el) => !!el && (
   (el.tagName === 'INPUT' && !NON_TEXT_INPUTS.test(el.type || ''))
 );
 
-// Scroll the focused field into whatever room the keyboard left. Next frame,
+// Scroll the focused field into whatever room the keyboard, or a fold, left. Next frame,
 // so the layouts have already shrunk by the new inset.
-const revealFocused = () => {
+export const revealFocused = () => {
   requestAnimationFrame(() => {
     const el = document.activeElement;
     if (isTextEntry(el)) el.scrollIntoView?.({ block: 'nearest' });

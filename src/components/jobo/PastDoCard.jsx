@@ -4,6 +4,7 @@ import { Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { renderTitleWithoutTags } from '../../utils/textFormatting.jsx';
+import useViewportResize from '../../hooks/useViewportResize.js';
 
 // A recorded Do on a past day, in DAY, MULTI and WEEK (slice 6,
 // docs/jobo-past-days.md). The item comes from pastDayItems: task-shaped so
@@ -62,6 +63,7 @@ function PastDoPopover({ item, anchorRef, onClose }) {
     if (top + height > window.innerHeight - 8) top = window.innerHeight - height - 8;
     setPos({ left: Math.max(8, left), top: Math.max(8, top) });
   }, [anchorRef]);
+  useViewportResize(true, onClose);
   useEffect(() => {
     const outside = (event) => {
       if (ref.current?.contains(event.target) || anchorRef.current?.contains(event.target)) return;

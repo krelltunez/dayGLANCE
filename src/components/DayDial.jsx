@@ -726,7 +726,13 @@ function NowLine({ nowMin }) {
  * @param alarm           The next clock-app alarm's mark (dialAlarmMark in
  *                        utils/nextAlarm.js), or null: Android only, today only.
  */
-const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayTasks = null, missed = null, prevMissed = null, missedActions = null, frames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null }) => {
+const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayTasks = null, missed = null, prevMissed = null, missedActions = null, frames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null,
+  // A short, narrow viewport (DayDialModal): the legend and the all-day pill
+  // give their height to the dial, and the modal's buttons (`corners`) sit in
+  // the corners the round face leaves empty.
+  tight = false,
+  corners = null,
+}) => {
   const { t, i18n } = useTranslation();
   const formatMinutes = (minutes) => formatDuration(minutes, t);
 
@@ -1189,6 +1195,8 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
     return () => ro.disconnect();
   }, []);
   const compact = !!wrapBox && wrapBox.width < wrapBox.height;
+  // Both pills take the band's whole width, one over the other.
+  const stacks = compact || tight;
 
   // The dial's drawn diameter, shared by everything sized against the face.
   const dialPx = areaBox
@@ -1230,7 +1238,7 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
     if (allDayCellRef.current) ro.observe(allDayCellRef.current);
     measure();
     return () => ro.disconnect();
-  }, [hasAllDay, compact]);
+  }, [hasAllDay, stacks]);
 
   // One question decides the band in every orientation: can both pills live
   // on their own side of the centre line, i.e. does the legend fit in half
@@ -1241,7 +1249,8 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
   // has ample room for two pills; only a phone genuinely has to stack, and
   // stacking a band that could sit side by side wastes the width and reads
   // as two stranded bars.
-  const seamFits = !bandMetrics || !wrapBox
+  // Tight always stacks: its legend wraps, so it has no natural width to test.
+  const seamFits = tight ? false : !bandMetrics || !wrapBox
     ? true
     : bandMetrics.legendW <= (wrapBox.width - ALLDAY_SEAM_GAP_PX) / 2;
 
@@ -1251,7 +1260,7 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
   // so neither side outgrows the other across the seam.
   const allDayRoom = !bandMetrics
     ? null
-    : compact
+    : stacks
       ? bandMetrics.trackW || null
       : Math.min(bandMetrics.legendW || Infinity, bandMetrics.trackW || Infinity);
 
@@ -1259,7 +1268,7 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
   // "+N", because portrait is exactly where vertical space is cheap and
   // horizontal space is not. Per-row flooring, never total area: chips are
   // laid out by flex-wrap, so overpromising spills onto a third row.
-  const allDayRows = compact ? 2 : 1;
+  const allDayRows = compact && !tight ? 2 : 1;
   const allDayFit = allDayRoom === null
     ? null
     : Math.max(1, Math.floor((allDayRoom - ALLDAY_PILL_CHROME_PX) / ALLDAY_CHIP_PX)) * allDayRows;
@@ -1328,7 +1337,8 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
   // loudest thing on the wall.
   const legendPill = (
     <div
-      className={`rounded-2xl bg-white/[0.04] px-8 py-3 ${compact ? 'w-full' : 'flex-shrink-0'}`}
+      data-dial-legend
+      className={`rounded-2xl bg-white/[0.04] ${tight ? 'px-3 py-1' : 'px-8 py-3'} ${stacks ? 'w-full' : 'flex-shrink-0'}`}
     >
       {/* The shell above stretches to its share of the band; this inner box
           keeps its natural width (w-max), which is what the seam test below
@@ -1338,8 +1348,10 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
           side. */}
       <div
         ref={legendRef}
-        className={`w-max mx-auto ${
-          compact
+        className={`${tight ? '' : 'w-max'} mx-auto ${
+          tight
+            ? 'flex flex-wrap items-center justify-center gap-x-3.5 gap-y-0.5'
+            : compact
             // Width-constrained: a deliberate 2×2 grid instead of flex-wrap's
             // lopsided 3+1 spill.
             ? 'grid grid-cols-2 justify-items-start gap-x-10 gap-y-2.5'
@@ -1347,11 +1359,13 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
         }`}
       >
         {legend.map((item) => (
-          <div key={item.key} className="flex items-center gap-2.5">
-            <item.Icon size={15} strokeWidth={1.75} style={{ color: item.color }} aria-hidden="true" />
+          // Tight: the icon names the figure, its label left to the title and
+          // the screen reader.
+          <div key={item.key} className={`flex items-center ${tight ? 'gap-1.5' : 'gap-2.5'}`} title={tight ? item.label : undefined}>
+            <item.Icon size={tight ? 13 : 15} strokeWidth={1.75} style={{ color: item.color }} aria-hidden="true" />
             <div className="leading-tight">
-              <div className="text-white/45 text-xs">{item.label}</div>
-              <div className="text-white/90 text-sm font-medium tabular-nums">
+              <div className={tight ? 'sr-only' : 'text-white/45 text-xs'}>{item.label}</div>
+              <div className={`text-white/90 ${tight ? 'text-xs' : 'text-sm'} font-medium tabular-nums`}>
               {item.value ?? formatMinutes(item.minutes)}
             </div>
             </div>
@@ -1373,13 +1387,13 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
   const allDayActionable = !!(onToggleComplete || onOpenInPlanner);
   const allDayPill = (
     <div
-      className={`rounded-2xl bg-white/[0.04] px-6 py-3 flex items-center gap-2.5 min-w-0 ${
-        compact ? 'w-full' : ''}`}
-      style={!compact && allDayRoom ? { maxWidth: allDayRoom } : undefined}
+      className={`rounded-2xl bg-white/[0.04] ${tight ? 'px-3 py-1' : 'px-6 py-3'} flex items-center gap-2.5 min-w-0 ${
+        stacks ? 'w-full' : ''}`}
+      style={!stacks && allDayRoom ? { maxWidth: allDayRoom } : undefined}
     >
       <CalendarDays size={15} strokeWidth={1.75} className="text-white/45 flex-shrink-0" aria-hidden="true" />
       <div className="leading-tight min-w-0">
-        <div className="text-white/45 text-xs">{t('task.allDay', 'All Day')}</div>
+        <div className={tight ? 'sr-only' : 'text-white/45 text-xs'}>{t('task.allDay', 'All Day')}</div>
         <div className={`flex items-center gap-x-3 min-w-0 ${compact ? 'flex-wrap gap-y-1' : ''}`}>
           {allDayShown.map((item) => {
             const body = (
@@ -1437,7 +1451,8 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
 
   return (
     <div ref={wrapRef} className="w-full h-full flex flex-col items-center justify-center gap-2 select-none">
-      <div ref={areaRef} className="relative w-full flex-1 min-h-0 flex items-center justify-center">
+      <div ref={areaRef} data-dial-area className="relative w-full flex-1 min-h-0 flex items-center justify-center">
+        {tight && corners}
         {/* The horizontal viewBox margin exists only for the 3/9-o'clock
             labels, which extend past the dial's square; compact mode drops
             those labels, so it reclaims the margin too. */}
@@ -1973,7 +1988,7 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
           <div ref={allDayCellRef} className="min-w-0 flex justify-end">{allDayPill}</div>
           <div className="min-w-0 flex justify-start">{legendPill}</div>
         </div>
-      ) : compact ? (
+      ) : stacks ? (
         // Only a genuinely narrow band stacks — a phone. Both pills take
         // the whole width, which in compact is also the dial's own width
         // (square viewBox, width the constrained axis), so the block below

@@ -661,9 +661,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        // Required, not cleanup: this activity handles orientation/screenSize/
-        // screenLayout/keyboardHidden config changes itself but NOT uiMode or
-        // locale, so a dark-mode toggle or language change recreates the
+        // Required, not cleanup: this activity handles size, fold, density,
+        // keyboard and locale config changes itself but NOT uiMode, so a
+        // dark-mode toggle recreates the
         // activity and builds a new BillingManager + client. The old binding
         // used to be released by onStop's disconnect purely by accident;
         // without this call, every recreation would leak a service binding.

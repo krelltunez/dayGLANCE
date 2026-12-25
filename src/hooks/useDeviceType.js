@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { layoutHeld, onLayoutReleased } from '../utils/layoutHold.js';
 
 // Hook to detect device type using touch-primary detection + viewport width.
 // Touch-primary (pointer: coarse + hover: none) distinguishes tablets from
@@ -29,7 +30,8 @@ const useDeviceType = () => {
     // on Android adjustResize fires resize events without changing isMobile/isTablet).
     // Returning the same reference lets React bail out and avoids a full app re-render
     // on every keyboard open/close.
-    const update = () => setDevice(prev => {
+    // While a form inside the layout is open the answer waits (layoutHold.js).
+    const update = () => !layoutHeld() && setDevice(prev => {
       const next = compute();
       if (prev.isPhone === next.isPhone && prev.isMobile === next.isMobile && prev.isTablet === next.isTablet && prev.touchPrimary === next.touchPrimary) {
         return prev;
@@ -41,10 +43,12 @@ const useDeviceType = () => {
     // Also listen for pointer/hover changes (e.g. tablet keyboard attached/detached)
     const mq = window.matchMedia('(pointer: coarse) and (hover: none)');
     mq.addEventListener('change', update);
+    const stopWaiting = onLayoutReleased(update);
     return () => {
       window.removeEventListener('resize', update);
       window.removeEventListener('orientationchange', update);
       mq.removeEventListener('change', update);
+      stopWaiting();
     };
   }, []);
 

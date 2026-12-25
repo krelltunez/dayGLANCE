@@ -15,6 +15,8 @@ import { useTranslation } from 'react-i18next';
 import SeriesSummaryChip from './SeriesSummaryChip.jsx';
 import { MissedAllDayChips } from './MissedTask.jsx';
 import useMissedRows from '../hooks/useMissedRows.js';
+import useViewportResize from '../hooks/useViewportResize.js';
+import { isTextEntry } from '../utils/keyboardInset.js';
 
 const MAX_ROWS = 2;
 
@@ -117,6 +119,9 @@ export const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode,
       document.removeEventListener('keydown', onKey);
     };
   }, [overflowOpen]);
+  // Pinned to where its button was, so a resize closes it, unless a title in it
+  // is being typed.
+  useViewportResize(overflowOpen, () => { if (!isTextEntry(document.activeElement)) setPopoverKind(null); });
 
   const handleTogglePopover = () => {
     if (!overflowOpen && buttonRef.current) {

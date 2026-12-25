@@ -55,6 +55,11 @@ harness at that one: `LAYOUT_PORT=5173 npm run test:layout`.
   Day chip with its count; the count must be whole inside its chip while a
   long title is cut, and the chip's sheet lists the day's tasks and stays
   open as one is ticked (`dialSeriesChips` in `src/utils/dayDial.js`).
+- **`shortViewport.layout.js`**: a phone-wide screen half a phone tall (360 x
+  427, and a flip phone's cover), and a foldable closed and open. The month
+  popup, the pickers and the filter must be whole on screen, the Day Dial take
+  two thirds of the height with its buttons clear of the ring, and a
+  half-typed task or goal survive the fold (`src/utils/viewport.js`).
 
 The first two were found in a store screenshot pass, by looking at the renders, and
 neither is specific to the language that showed them: the axis overlapped in
