@@ -118,11 +118,14 @@ struct MonthAgendaRow: Decodable, Equatable {
     var n: Int?
     var m: Int?
 
-    /// 1 for a calendar event marked as skipped.
+    /// 1 for a skipped calendar event or a missed task.
     var o: Int?
+    /// 1 for a missed task, beside `o`: only the label differs.
+    var u: Int?
 
     var isCompleted: Bool { x == 1 }
     var isSkipped: Bool { o == 1 }
+    var isMissed: Bool { u == 1 }
     var isRepeatingProject: Bool { k == "p" }
     /// "1/3" for a "p" row, drawn where a row's time goes, so the title
     /// gives way and the count never does; nil otherwise.
@@ -143,7 +146,7 @@ struct MonthWindowBar: Decodable, Equatable {
     /// "r" a routine: a thin rule at its start, in no lane and never counted.
     /// "d" work recorded on a past day (JOBO): a bar in its lane, striped.
     var k: String?
-    /// 1 for a calendar event marked as skipped: drawn at half strength.
+    /// 1 for a skipped calendar event or a missed task: drawn at half strength.
     var o: Int?
 
     var isSkipped: Bool { o == 1 }

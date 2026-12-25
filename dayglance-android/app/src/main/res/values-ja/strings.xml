@@ -116,6 +116,7 @@
     <string name="pill_up_next">次の予定</string>
     <string name="badge_done">完了</string>
     <string name="badge_skipped">スキップ</string>
+    <string name="badge_missed">未実行</string>
     <string name="widget_no_goal">目標が選択されていません</string>
     <string name="widget_no_project">プロジェクトが選択されていません</string>
     <string name="upnext_empty_title">次の予定はありません</string>

@@ -122,4 +122,13 @@ final class WidgetAgendaRowTests: XCTestCase {
         XCTAssertNotEqual(try row(skipped: true), try row())
         XCTAssertNotEqual(try row(skipped: true), try row(completed: true))
     }
+
+    /// A missed task's row says so: the same row but for its label.
+    @MainActor
+    func testTheMissedRowHasItsOwnLabel() throws {
+        func row(missed: Bool) throws -> Data {
+            try pngData(WidgetAgendaRow(colorHex: "#3b82f6", title: "Run", time: "9AM", skipped: true, missed: missed), scheme: .dark)
+        }
+        XCTAssertNotEqual(try row(missed: true), try row(missed: false))
+    }
 }

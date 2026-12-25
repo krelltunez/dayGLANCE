@@ -495,6 +495,13 @@ are load-bearing, each covered by a test:
   holds one, so nothing is scheduled around it, counts it or announces it.
   `src/missedTasks.guard.test.js` lists the surfaces: a new view that draws a
   day goes on it. `test/layout/missedTask.layout.js` opens each.
+- **The home-screen widgets draw it from the payload** (`src/missedWidgets.test.js`):
+  a row, dial block or all-day item goes out `skipped: true`, so it takes all a
+  skipped event's drawing and never counts as now or next, with `missed: true`
+  where a word labels it or a tap would open it; a month bar is `o: 1` and an
+  agenda row `o: 1, u: 1`. Only the lists and the dial take the rows
+  (`agendaWithMissed`): Up Next, the totals and the day-is-done rule read
+  `todayAgenda`. The reason is never sent: a home screen is seen by others.
 - **What it offers follows the bin** (`src/missedLog/missedActions.js`):
   Restore while the bin holds the task, Add again (the new-task form filled
   in, a new task, the record staying) once it does not, and Remove from the

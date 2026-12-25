@@ -112,6 +112,7 @@
     <string name="pill_up_next">ALS NÄCHSTES</string>
     <string name="badge_done">ERLEDIGT</string>
     <string name="badge_skipped">AUSGELASSEN</string>
+    <string name="badge_missed">VERPASST</string>
     <string name="widget_no_goal">Kein Ziel ausgewählt</string>
     <string name="widget_no_project">Kein Projekt ausgewählt</string>
     <string name="upnext_empty_title">Nichts mehr geplant</string>

@@ -112,6 +112,7 @@
     <string name="pill_up_next">A SEGUIRE</string>
     <string name="badge_done">FATTO</string>
     <string name="badge_skipped">SALTATO</string>
+    <string name="badge_missed">MANCATA</string>
     <string name="widget_no_goal">Nessun obiettivo selezionato</string>
     <string name="widget_no_project">Nessun progetto selezionato</string>
     <string name="upnext_empty_title">Niente a seguire</string>

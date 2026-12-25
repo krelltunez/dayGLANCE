@@ -22,7 +22,11 @@ import kotlin.math.min
  * are set only there, and the count is drawn whole, the title giving way.
  */
 data class DialAllDayItem(val id: String, val title: String, val completed: Boolean, val colorHex: String?,
-                          val done: Int? = null, val total: Int? = null) {
+                          val done: Int? = null, val total: Int? = null,
+                          /** A missed task: dimmed as a done item is, and struck through. */
+                          val missed: Boolean = false) {
+    val dimmed: Boolean get() = completed || missed
+
     /** "1/3" on a repeating project's chip, null on any other. */
     val count: String? get() = if (done != null && total != null) "$done/$total" else null
 }
@@ -39,7 +43,7 @@ data class DialCards(val allDay: List<DialAllDayItem>, val legend: List<DialLege
     /** What the cards draw, for the face key: a push that changes them redraws. */
     val key: String
         get() = buildList {
-            allDay.forEach { add("a:${it.id}|${it.title}|${it.completed}|${it.colorHex}|${it.count ?: ""}") }
+            allDay.forEach { add("a:${it.id}|${it.title}|${it.completed}|${it.colorHex}|${it.count ?: ""}${if (it.missed) "|missed" else ""}") }
             legend.forEach { add("l:${it.key}|${it.minutes}|${it.done}/${it.total}|${it.percent ?: ""}") }
         }.joinToString("\n")
 
@@ -63,7 +67,8 @@ data class DialCards(val allDay: List<DialAllDayItem>, val legend: List<DialLege
                 // Both or neither: a count needs its total.
                 val counted = a.has("done") && a.has("total") && !a.isNull("done") && !a.isNull("total")
                 allDay += DialAllDayItem(a.str("id") ?: "allday-$i", title, a.optBoolean("completed", false), a.str("colorHex"),
-                    done = if (counted) a.optInt("done") else null, total = if (counted) a.optInt("total") else null)
+                    done = if (counted) a.optInt("done") else null, total = if (counted) a.optInt("total") else null,
+                    missed = a.optBoolean("missed", false))
             }
             val totals = dial.optJSONObject("totals")
             val legend = ArrayList<DialLegendItem>()

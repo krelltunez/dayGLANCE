@@ -308,4 +308,15 @@ class MonthAgendaModelTest {
         assertTrue(item.skipped)
         assertEquals("10:00 – 10:30", item.time)
     }
+
+    @Test fun `a missed task keeps its place, all day or timed, and is flagged`() {
+        val rows = listOf(MonthAgendaRow(t = "Garden", k = "a", o = 1, u = 1), MonthAgendaRow(t = "Run", s = 600.0, d = 30.0, o = 1, u = 1),
+            MonthAgendaRow(t = "Standup", s = 660.0, d = 30.0, o = 1))
+        val items = MonthAgendaContent.windowLines(rows, more = 0, use24Hour = true, locale = Locale.US)
+            .filterIsInstance<MonthAgendaLine.Item>()
+        assertEquals(listOf("Garden", "Run", "Standup"), items.map { it.title })
+        assertEquals(listOf(true, true, true), items.map { it.skipped })
+        assertEquals(listOf(true, true, false), items.map { it.missed })
+        assertEquals("10:00 – 10:30", items[1].time)
+    }
 }

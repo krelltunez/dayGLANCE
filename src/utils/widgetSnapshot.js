@@ -18,7 +18,7 @@ import { attendedRows } from './attendedRows.js';
 import { stripWikilinksAndTags, extractTags } from './taskUtils.js';
 import { taskColorToHex } from './colorUtils.js';
 import { buildWidgetGoalsProjects, buildWidgetDueOn } from './widgetGoalsProjects.js';
-import { buildScheduleSections, serializeWidgetTask } from './widgetDayProjection.js';
+import { buildScheduleSections, missedMark, serializeWidgetTask } from './widgetDayProjection.js';
 import { computeSkySnapshot, projectDialSnapshot } from './dayDial.js';
 import { computeDaySummary } from './daySummary.js';
 import { buildUpNextFact } from './liveActivity.js';
@@ -27,7 +27,7 @@ import { formatDuration } from './formatDuration.js';
 import { formatLocalizedDate } from './localeFormatting.js';
 import { getGlanceHGInstances } from '../hooks/useHyperGlance.js';
 import { HABIT_COLORS } from '../constants/habits.js';
-import { agendaItemAsTodayRow, agendaItemSpan, agendaNowAndNext, blockAsTodayRow } from './todayAgenda.js';
+import { agendaItemAsTodayRow, agendaItemSpan, agendaNowAndNext, agendaWithMissed, blockAsTodayRow } from './todayAgenda.js';
 
 // App.jsx's own HH:MM → minutes, kept identical so the snapshot is unchanged
 // (the shared ones in utils/ differ on malformed input).
@@ -65,6 +65,9 @@ const timeToMinutes = (time) => {
  * @param {object} input.dialAlarm   the dial's alarm prefs (utils/dialPrefs.js)
  * @param {Function} [input.isEventSkipped] hooks/useSkippedEvents.js: never
  *   what is next, nor in the totals; its rows and blocks go out `skipped`
+ * @param {Function} [input.getMissedForDate] Date → the day's missed tasks
+ *   (#2261): drawn in the day's lists and on its dial as `skipped` and
+ *   `missed`, and read for nothing else here
  * @param {string} input.timezone    the zone every minute above is in
  * @param {number} input.updatedAt   the push's own stamp (excluded from dedupe)
  * @param {*} input.listEndOfDayTime
@@ -85,9 +88,12 @@ export function buildWidgetSnapshot({
   projectedDays, monthWindow, weatherCoords, dialAlarm, timezone, updatedAt,
   listEndOfDayTime,
   getFrameInstancesForDate, computeAvailableSlots, getTasksForDate, getDayWindow,
-  dialFramesForDate, formatTime, t,
+  dialFramesForDate, formatTime, t, getMissedForDate = () => [],
 }) {
   const today = now;
+  // What the day's lists draw. Everything that counts, or says what is next,
+  // reads todayAgenda itself, which never holds a miss.
+  const listedAgenda = agendaWithMissed(todayAgenda, getMissedForDate(today));
 
   // ── Overdue tasks (split: prior-day vs today-past-endtime) ────────────
   const getProjectName = task => (goalsProjectsEnabled && task.projectId)
@@ -145,13 +151,14 @@ export function buildWidgetSnapshot({
   }) : [];
 
   // ── All-day tasks/events ───────────────────────────────────────────────
-  const allDayItems = todayAgenda
+  const allDayItems = listedAgenda
     .filter(task => task._agendaType === 'allday')
     .map(task => ({
       id: task.id,
       title: stripWikilinksAndTags(task.title),
       colorHex: taskColorToHex(task.color, task.nativeCalendarColor),
       projectName: getProjectName(task),
+      ...missedMark(task),
     }));
 
   // ── Deadline tasks (due today) ─────────────────────────────────────────
@@ -175,7 +182,7 @@ export function buildWidgetSnapshot({
   // Whether an event is skipped is read off the item itself: the piece is a
   // copy moved to 00:00, which the mark's key would not match.
   const skippedRows = new Set();
-  const scheduled = todayAgenda
+  const scheduled = listedAgenda
     .filter(task => task._agendaType === 'scheduled' && !overdueIdSet.has(String(task.id)))
     .map((task) => {
       const row = agendaItemAsTodayRow(task);
@@ -461,6 +468,8 @@ export function buildWidgetSnapshot({
         // A repeating project's series as one All Day chip, as in the app.
         series: dialSeries,
         isEventSkipped,
+        missed: getMissedForDate(today),
+        prevMissed: getMissedForDate(yesterday),
       });
     })(),
     // ── The next three days, keyed by date ──────────────────────────────

@@ -79,6 +79,8 @@ class DayGlanceWidgetListFactory(
             val completed: Boolean = false,
             /** A calendar event marked as skipped: struck through, badged, dimmed. */
             val skipped: Boolean = false,
+            /** A missed task: drawn as skipped, badged MISSED. */
+            val missed: Boolean = false,
             /** Where a tap goes (WidgetLinks.task); empty = the row default. */
             val link: String = "",
         ) : AgendaItem(TYPE_TASK)
@@ -212,7 +214,7 @@ class DayGlanceWidgetListFactory(
                     is MonthAgendaLine.Section -> AgendaItem.Section(line.key)
                     is MonthAgendaLine.Item -> AgendaItem.Task(
                         title = line.title, colorHex = line.colorHex, badge = line.badge,
-                        timeStr = line.time, completed = line.completed, skipped = line.skipped,
+                        timeStr = line.time, completed = line.completed, skipped = line.skipped, missed = line.missed,
                     )
                     is MonthAgendaLine.More -> AgendaItem.Note(
                         context.resources.getQuantityString(R.plurals.widget_more_items, line.count, line.count),
@@ -305,6 +307,8 @@ class DayGlanceWidgetListFactory(
                     title = t.optString("title", "").ifEmpty { context.getString(R.string.widget_untitled) },
                     colorHex = t.optString("colorHex", "#3b82f6"),
                     badge = "ALL DAY",
+                    skipped = t.optBoolean("skipped", false),
+                    missed = t.optBoolean("missed", false),
                     timeStr = "",
                     projectName = t.optString("projectName", ""),
                     link = taskLink(t),
@@ -382,6 +386,7 @@ class DayGlanceWidgetListFactory(
                                     colorHex = t.optString("colorHex", "#3b82f6"),
                                     badge = if (isInProgress(t)) "IN PROGRESS" else "",
                                     skipped = t.optBoolean("skipped", false),
+                                    missed = t.optBoolean("missed", false),
                                     timeStr = buildTimeStr(t),
                                     indent = true,
                                     projectName = t.optString("projectName", ""),
@@ -399,6 +404,7 @@ class DayGlanceWidgetListFactory(
                                 colorHex = t.optString("colorHex", "#3b82f6"),
                                 badge = if (isInProgress(t)) "IN PROGRESS" else "",
                                 skipped = t.optBoolean("skipped", false),
+                                missed = t.optBoolean("missed", false),
                                 timeStr = buildTimeStr(t),
                                 indent = false,
                                 projectName = t.optString("projectName", ""),
@@ -567,8 +573,9 @@ class DayGlanceWidgetListFactory(
     private fun rowFillIn(link: String = ""): android.content.Intent =
         android.content.Intent().apply { data = android.net.Uri.parse(link.ifEmpty { rowLink }) }
 
+    /** A missed task's row has no task behind it to open: the row default, its day. */
     private fun taskLink(t: JSONObject): String =
-        t.optString("id", "").takeIf { it.isNotEmpty() }?.let { WidgetLinks.task(it) } ?: ""
+        t.optString("id", "").takeIf { it.isNotEmpty() && !t.optBoolean("missed", false) }?.let { WidgetLinks.task(it) } ?: ""
 
     private fun buildView(item: AgendaItem): RemoteViews = when (item) {
         is AgendaItem.Habits -> buildHabitsView(item)
@@ -706,7 +713,8 @@ class DayGlanceWidgetListFactory(
         val rv = RemoteViews(context.packageName, R.layout.widget_item_task)
         // A done item (month + agenda widget, another day): struck through,
         // badged DONE — the Project widget's word for it — and dimmed. A
-        // skipped event the same, badged SKIPPED (a row cannot hatch). Alpha
+        // skipped event the same, badged SKIPPED (a row cannot hatch), and a
+        // missed task badged MISSED. Alpha
         // is set on every row, so a recycled row never keeps a dimmed state.
         rv.setTextViewText(R.id.tv_task_title, if (item.completed || item.skipped) {
             android.text.SpannableString(item.title).apply {
@@ -739,7 +747,7 @@ class DayGlanceWidgetListFactory(
         }
 
         // Badge
-        val badge = if (item.skipped) "SKIPPED" else if (item.completed) "DONE" else item.badge
+        val badge = if (item.missed) "MISSED" else if (item.skipped) "SKIPPED" else if (item.completed) "DONE" else item.badge
         if (badge.isNotEmpty()) {
             rv.setTextViewText(R.id.tv_task_badge, localizedBadge(badge))
             rv.setViewVisibility(R.id.tv_task_badge, View.VISIBLE)
@@ -974,6 +982,7 @@ class DayGlanceWidgetListFactory(
         "IN PROGRESS" -> context.getString(R.string.badge_in_progress)
         "ALL DAY" -> context.getString(R.string.section_all_day)
         "DUE" -> context.getString(R.string.badge_due)
+        "MISSED" -> context.getString(R.string.badge_missed)
         "SKIPPED" -> context.getString(R.string.badge_skipped)
         "DONE" -> context.getString(R.string.badge_done)
         else -> badge

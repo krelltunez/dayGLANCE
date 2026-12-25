@@ -74,6 +74,13 @@
 // labelled. Left out for every other, and a renderer that does not know it
 // draws the event as before.
 //
+// ── A missed task ─────────────────────────────────────────────────────────
+// Its record (#2261) is on the day it was planned for, never among its tasks,
+// so the caller hands it over beside them (`missedForDate`). The same `o: 1`,
+// drawn the same; its agenda row adds `u: 1` (undone), which only changes the
+// label to "Missed". An all-day one is a row and no `allDay` colour: that mark
+// says something is still open, which a miss, as a done item, is not.
+//
 // ── What is not a bar ──────────────────────────────────────────────────────
 // All-day items and deadlines have no time, so they cannot be placed on a
 // time axis; they get two per-day arrays of hex colors, `allDay` and
@@ -169,6 +176,8 @@ function spansFor(dayTasks, routines, isEventSkipped) {
   return spans;
 }
 
+const isTimed = (row) => !row.isAllDay && !!row.startTime;
+
 const agendaTitle = (title) => {
   const clean = stripWikilinksAndTags(title || '').trim();
   return clean.length > WIDGET_AGENDA_MAX_TITLE ? `${clean.slice(0, WIDGET_AGENDA_MAX_TITLE - 1).trimEnd()}…` : clean;
@@ -181,11 +190,12 @@ const agendaTitle = (title) => {
  *   routine              s, d, k: 'r'  (today only, as the caller supplies)
  *   all-day item         k: 'a'
  *   deadline             k: 'l'
- * and x: 1 when completed, o: 1 for a skipped event — completed items stay in the list, drawn the way
+ * and x: 1 when completed, o: 1 for a skipped event or a missed task (the
+ * latter with u: 1 too) — completed items stay in the list, drawn the way
  * SCHED draws them, not dropped. Order: all-day, deadlines, then the timed
  * rows by start. At most WIDGET_AGENDA_MAX_ROWS; `more` counts the rest.
  */
-function buildAgenda(dayTasks, deadlineTasks, routines, series, isEventSkipped) {
+function buildAgenda(dayTasks, deadlineTasks, routines, series, isEventSkipped, missed) {
   const rows = [];
   for (const p of series || []) {
     if (!p || !(p.total > 0)) continue;
@@ -195,6 +205,10 @@ function buildAgenda(dayTasks, deadlineTasks, routines, series, isEventSkipped) 
   for (const t of live.filter(t => t.isAllDay)) {
     rows.push({ t: agendaTitle(t.title), c: taskColorToHex(t.color, t.nativeCalendarColor), k: 'a', ...(t.completed ? { x: 1 } : {}) });
   }
+  const off = { o: 1, u: 1 };
+  for (const t of missed.filter(t => !isTimed(t))) {
+    rows.push({ t: agendaTitle(t.title), c: taskColorToHex(t.color), k: 'a', ...off });
+  }
   for (const t of (deadlineTasks || []).filter(t => t && !t.isExample && !t.completed)) {
     rows.push({ t: agendaTitle(t.title), c: taskColorToHex(t.color, t.nativeCalendarColor), k: 'l' });
   }
@@ -202,6 +216,9 @@ function buildAgenda(dayTasks, deadlineTasks, routines, series, isEventSkipped) 
   for (const t of live.filter(t => !t.isAllDay && t.startTime)) {
     timed.push({ t: agendaTitle(t.title), s: timeToMinutes(t.startTime), d: Number(t.duration) || 0,
       c: taskColorToHex(t.color, t.nativeCalendarColor), ...(t.completed ? { x: 1 } : {}), ...(isEventSkipped(t) ? { o: 1 } : {}) });
+  }
+  for (const t of missed.filter(isTimed)) {
+    timed.push({ t: agendaTitle(t.title), s: timeToMinutes(t.startTime), d: Number(t.duration) || 0, c: taskColorToHex(t.color), ...off });
   }
   for (const r of (routines || []).filter(r => r && !r.isAllDay && r.startTime)) {
     timed.push({ t: agendaTitle(r.name), s: timeToMinutes(r.startTime), d: Number(r.duration) || 0,
@@ -232,21 +249,24 @@ function buildAgenda(dayTasks, deadlineTasks, routines, series, isEventSkipped) 
  * @param opts.prevShownTasks The same for the day before, for the carry.
  * @param opts.isEventSkipped (task) => true for a calendar event marked as
  *                           skipped (hooks/useSkippedEvents.js).
+ * @param opts.missed        The day's missed tasks (#2261), and
+ * @param opts.prevMissed    the day before's, for the carry.
  * @returns {{date, bars: Array<{s, d, c, l?, n?, k?, o?}>, barsHidden?: number,
  *            allDay: string[], deadlines: string[],
- *            agenda: Array<{t, c, s?, d?, k?, x?, o?}>, agendaMore: number}}
+ *            agenda: Array<{t, c, s?, d?, k?, x?, o?, u?}>, agendaMore: number}}
  */
 export function buildMonthDay({
   dateStr, dayTasks = [], prevDayTasks = [], deadlineTasks = [], routines = [], prevRoutines = [],
   shownTasks = dayTasks, prevShownTasks = prevDayTasks,
-  seriesOff = () => false, series = [], isEventSkipped = () => false,
+  seriesOff = () => false, series = [], isEventSkipped = () => false, missed = [], prevMissed = [],
 }) {
+  const isOff = (t) => !!t.missed || isEventSkipped(t);
   const raw = [];
   // Carry-in first: the part of yesterday's late blocks that falls today.
-  for (const [s, e, c, kind, off] of spansFor(prevShownTasks, prevRoutines, isEventSkipped)) {
+  for (const [s, e, c, kind, off] of spansFor([...prevShownTasks, ...prevMissed], prevRoutines, isOff)) {
     if (e > DAY_MINUTES) raw.push({ s: 0, d: Math.min(e - DAY_MINUTES, DAY_MINUTES), c, kind, off });
   }
-  for (const [s, e, c, kind, off] of spansFor(shownTasks, routines, isEventSkipped)) {
+  for (const [s, e, c, kind, off] of spansFor([...shownTasks, ...missed], routines, isOff)) {
     if (s >= DAY_MINUTES) continue;
     raw.push({ s, d: Math.min(e, DAY_MINUTES) - s, c, kind, off });
   }
@@ -275,7 +295,7 @@ export function buildMonthDay({
     .filter(t => t && !t.isExample && !t.completed)
     .map(t => taskColorToHex(t.color, t.nativeCalendarColor));
 
-  const { agenda, more } = buildAgenda(listed, deadlineTasks, routines, series, isEventSkipped);
+  const { agenda, more } = buildAgenda(listed, deadlineTasks, routines, series, isEventSkipped, missed);
   return { date: dateStr, bars, ...(barsHidden ? { barsHidden } : {}), allDay, deadlines, agenda, agendaMore: more };
 }
 
@@ -298,6 +318,7 @@ export function buildMonthDay({
  *                            draw: a past day's display with JOBO on
  *                            (pastDayDisplay), else dayTasks unchanged.
  * @param opts.isEventSkipped (task) => true for a calendar event marked as skipped.
+ * @param opts.missedForDate  (Date) => the day's missed tasks (#2261).
  * @returns {{from: string, weekStart: number, days: Array}}
  */
 export function buildWidgetMonthWindow({
@@ -305,6 +326,7 @@ export function buildWidgetMonthWindow({
   tasksForDate = () => [], deadlinesForDate = () => [], routinesForDate = () => [],
   displayForDate = (dateStr, dayTasks) => dayTasks,
   seriesOff = () => false, seriesForDay = () => [], isEventSkipped = () => false,
+  missedForDate = () => [],
 }) {
   const dates = monthWindowDates(today, weekStartDay);
   const first = dates[0];
@@ -312,19 +334,22 @@ export function buildWidgetMonthWindow({
   let prevTasks = tasksForDate(prevOfFirst);
   let prevShown = displayForDate(dateToString(prevOfFirst), prevTasks);
   let prevRoutines = routinesForDate(dateToString(prevOfFirst));
+  let prevMissed = missedForDate(prevOfFirst);
   const days = dates.map((date) => {
     const dateStr = dateToString(date);
     const dayTasks = tasksForDate(date);
     const shownTasks = displayForDate(dateStr, dayTasks);
     const routines = routinesForDate(dateStr);
+    const missed = missedForDate(date);
     const day = buildMonthDay({
       dateStr, dayTasks, prevDayTasks: prevTasks, shownTasks, prevShownTasks: prevShown,
       deadlineTasks: deadlinesForDate(dateStr), routines, prevRoutines,
-      seriesOff, series: seriesForDay(dayTasks), isEventSkipped,
+      seriesOff, series: seriesForDay(dayTasks), isEventSkipped, missed, prevMissed,
     });
     prevTasks = dayTasks;
     prevShown = shownTasks;
     prevRoutines = routines;
+    prevMissed = missed;
     return day;
   });
   return { from: dateToString(first), weekStart: weekStartDay, days };
