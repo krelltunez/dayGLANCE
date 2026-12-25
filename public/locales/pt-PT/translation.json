@@ -3346,6 +3346,7 @@
     "hintTask": "Acrescenta uma linha à nota diária de {{day}} e depois move a tarefa para a reciclagem.",
     "hintVaultTask": "Acrescenta uma linha à nota diária de {{day}}, marca como cancelada ([-]) a linha da tarefa no seu vault Obsidian e depois move a tarefa para a reciclagem.",
     "hintOccurrence": "Acrescenta uma linha à nota diária de {{day}} e depois salta esta ocorrência. A série mantém-se como está.",
+    "hintStays": "A cronologia continua a mostrar a tarefa nesse dia, marcada como não realizada.",
     "logged": "\"{{title}}\" registada como não realizada",
     "loggedShort": "Registada como não realizada",
     "logging": "A registar…",

@@ -197,7 +197,7 @@ there once its day has passed. A task of your own offers:
 - **Move to Inbox**, or **Move to its project** when it has one;
 - **Log as missed**, once its planned end has passed: it asks why, writes a
   line under **Missed tasks** in that day's note, and moves the task to the
-  Recycle Bin (see [Missed tasks](../README.md#missed-tasks));
+  Recycle Bin, leaving it on the timeline marked as missed (see [Missed tasks](../README.md#missed-tasks));
 - **Delete**, to the Recycle Bin.
 
 A task from a task calendar offers Continue only, since a move or a delete
@@ -209,18 +209,22 @@ planned time is over also offers **Skip this occurrence**, to say you
 decided not to do it today. Skip asks why, optionally, and writes a line
 under **Missed tasks** in the day's note, as Log as missed does elsewhere,
 so a recurring miss has one record wherever you logged it. The occurrence
-leaves the timeline and moves to the **Skipped** group. Skip changes that
+moves to the **Skipped** group, and stays in its place on the timeline, hatched,
+struck through and labelled "Missed", with its time free. Skip changes that
 one date only, never the series. The Check does not offer it on past days,
 or for an all-day occurrence; there, the occurrence's right-click menu
 offers Log as missed, which skips it the same way.
 
 ### Skipped
 
-**Skipped** lists the day's skipped occurrences, each with the plan it had
-when you skipped it. A later change to the series does not rewrite that plan.
+**Skipped** lists the day's skipped occurrences, and the one-off tasks logged
+as missed that day, which it calls Missed. Each shows the plan it had when you
+skipped or logged it. A later change to the series does not rewrite that plan.
 If you complete the occurrence after all, or record work against it, its row
-says **Completed later** or **Work recorded**. Every row offers **Restore**,
-which puts the occurrence back on the timeline as it was.
+says **Completed later** or **Work recorded**. An occurrence's row offers
+**Restore**, which puts it back on the timeline as it was. A missed one-off
+task's offers Restore while the task is in the Recycle Bin, and **Add again**
+once it is not: a new task filled in from the record.
 
 Continue, Skip, Restore and the Not started actions can be undone from the
 entry itself, and each is one step of the app's normal undo history. Undoing
@@ -267,7 +271,8 @@ How the numbers are counted:
   plan is a late start, and on time means the planned minute exactly.
 - **Missed recurring occurrences** on past days are not counted: only
   occurrences that were completed, changed, skipped, or have work recorded.
-- **A skipped occurrence counts as planned and not done,** so skipping never
+- **A skipped occurrence counts as planned and not done,** and so does a
+  one-off task logged as missed, so skipping never
   raises a completion rate, here, in MONTH or in the daily summary. It is not
   counted under No Do recorded or compared with its plan. The Scheduled tasks
   tile's tooltip and the Overview say how many occurrences were skipped. One

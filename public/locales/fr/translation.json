@@ -3346,6 +3346,7 @@
     "hintTask": "Ajoute une ligne à la note du jour du {{day}}, puis déplace la tâche vers la corbeille.",
     "hintVaultTask": "Ajoute une ligne à la note du jour du {{day}}, marque comme annulée ([-]) la ligne de la tâche dans votre coffre, puis déplace la tâche vers la corbeille.",
     "hintOccurrence": "Ajoute une ligne à la note du jour du {{day}}, puis passe cette occurrence. La série reste telle quelle.",
+    "hintStays": "La chronologie affiche toujours la tâche ce jour-là, marquée comme manquée.",
     "logged": "« {{title}} » notée comme manquée",
     "loggedShort": "Notée comme manquée",
     "logging": "Enregistrement…",

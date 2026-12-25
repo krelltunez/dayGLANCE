@@ -3348,6 +3348,7 @@
     "hintTask": "Aggiunge una riga alla nota del giorno del {{day}}, poi sposta l’attività nel cestino.",
     "hintVaultTask": "Aggiunge una riga alla nota del giorno del {{day}}, segna come annullata ([-]) la riga dell’attività nel tuo vault, poi sposta l’attività nel cestino.",
     "hintOccurrence": "Aggiunge una riga alla nota del giorno del {{day}}, poi salta questa occorrenza. La serie resta com’è.",
+    "hintStays": "La timeline continua a mostrare l’attività in quel giorno, segnata come mancata.",
     "logged": "«{{title}}» segnata come mancata",
     "loggedShort": "Segnata come mancata",
     "logging": "Registrazione…",

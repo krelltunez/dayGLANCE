@@ -338,7 +338,7 @@ they add one line to the vault's own note and never send the app's copy.
 
 ## Staying on the timeline
 
-Proposed 2026-12-24, not built. Youli tried the action in 5.22 and asked why
+Proposed 2026-12-24 and built since. Youli tried the action in 5.22 and asked why
 the task had vanished from the timeline: "I'd like it to stay on the timeline,
 so I can see at a glance: oh, I missed something" (#2261). The line in the
 note says what was missed to someone who opens the note. The day itself still

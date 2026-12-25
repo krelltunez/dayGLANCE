@@ -3346,6 +3346,7 @@
     "hintTask": "Fügt der Tagesnotiz vom {{day}} eine Zeile hinzu und verschiebt die Aufgabe dann in den Papierkorb.",
     "hintVaultTask": "Fügt der Tagesnotiz vom {{day}} eine Zeile hinzu, markiert die Zeile der Aufgabe in deinem Obsidian-Tresor als abgebrochen ([-]) und verschiebt die Aufgabe dann in den Papierkorb.",
     "hintOccurrence": "Fügt der Tagesnotiz vom {{day}} eine Zeile hinzu und überspringt dann dieses Vorkommen. Die Serie bleibt unverändert.",
+    "hintStays": "Die Zeitleiste zeigt die Aufgabe an diesem Tag weiterhin, als verpasst markiert.",
     "logged": "„{{title}}“ als verpasst festgehalten",
     "loggedShort": "Als verpasst festgehalten",
     "logging": "Wird festgehalten…",
