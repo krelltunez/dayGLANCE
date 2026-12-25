@@ -13,3 +13,4 @@ export * from './noteDescriptions.js';
 export * from './habits.js';
 export * from './wishes.js';
 export * from './jobo.js';
+export * from './missed.js';

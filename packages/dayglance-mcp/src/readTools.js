@@ -108,6 +108,14 @@ const CONTINUATION_NOTE =
   'occupies that time, so treat it as busy, but it is not another task on this date: its own block, ' +
   'with its full duration, is on the date it started, and a write targets it by its id there.';
 
+// What was missed (missed.js): beside the blocks, so a caller must be told both
+// that the list is there and that it holds no time.
+const MISSED_NOTE =
+  ' missed lists the tasks planned for this day that were not done and that the user logged as missed or ' +
+  'skipped, each with the plan it had, recurring, missed_at, and reason (the user\'s own words, or null). ' +
+  'They are NOT in blocks and hold no time. A one-off task there is in the Recycle Bin, so no task tool ' +
+  'finds it; for a recurring one task_id is the series. Read-only: a miss is logged and taken back in the app.';
+
 // A task's plan history (planHistory.js): the fields answer "what keeps
 // slipping?", and a model that does not know they exist, or reads deferrals
 // as every move, answers it wrong. Omitted when empty, so their absence is
@@ -153,7 +161,7 @@ export function registerReadTools(server, deps) {
       description:
         "Today's schedule from dayGLANCE. Resolves the current LOCAL calendar date on the " +
         'user\'s machine. Use this instead of guessing the date. Response echoes the resolved ' +
-        'date and IANA timezone; times are local wall-clock HH:MM.' + NATIVE_NOTE + ROUTINE_NOTE + FRAME_NOTE + CONTINUATION_NOTE + PLAN_HISTORY_NOTE + ENERGY_NOTE,
+        'date and IANA timezone; times are local wall-clock HH:MM.' + NATIVE_NOTE + ROUTINE_NOTE + FRAME_NOTE + CONTINUATION_NOTE + MISSED_NOTE + PLAN_HISTORY_NOTE + ENERGY_NOTE,
     },
     async () => getDay(localDateOf(deps.now(), deps.timeZone())),
   );
@@ -164,7 +172,7 @@ export function registerReadTools(server, deps) {
       description:
         'The dayGLANCE schedule for one LOCAL calendar date (YYYY-MM-DD, no time component, ' +
         'no UTC, no offsets). Response echoes the resolved date and IANA timezone; times are ' +
-        'local wall-clock HH:MM. For the current date, prefer dayglance_get_today.' + NATIVE_NOTE + ROUTINE_NOTE + FRAME_NOTE + CONTINUATION_NOTE + PLAN_HISTORY_NOTE + ENERGY_NOTE,
+        'local wall-clock HH:MM. For the current date, prefer dayglance_get_today.' + NATIVE_NOTE + ROUTINE_NOTE + FRAME_NOTE + CONTINUATION_NOTE + MISSED_NOTE + PLAN_HISTORY_NOTE + ENERGY_NOTE,
       inputSchema: z.object({
         date: z.string().describe('Local calendar date, strict YYYY-MM-DD. Not a timestamp.'),
       }),
@@ -391,8 +399,9 @@ export function registerReadTools(server, deps) {
         'a start and an end, each with minutes, source ("completion", "manual" or "focus"), progress ("started", ' +
         '"partial", "mostly", "completed") and planned; one marked estimated was given its plan\'s length by the ' +
         'user and is not a measurement. completed_without_time lists completions with no interval: they have no ' +
-        'length. skipped lists occurrences of a recurring task skipped for the day, with the plan they had and ' +
-        'state ("skipped", or "worked" / "completed" if done after all); they are not in plan but stay counted ' +
+        'length. skipped lists occurrences of a recurring task skipped for the day and one-off tasks logged as missed, ' +
+        'with the plan they had, the user\'s reason if any, and ' +
+        'state ("skipped", or "worked" / "completed" if done after all; "missed" for a one-off task); they are not in plan but stay counted ' +
         'as planned. summary counts the day: planned_tasks, planned_completed, planned_minutes, skipped, recorded_minutes ' +
         '(null when nothing was measured, never 0), and how the compared tasks started, finished and ran ' +
         'against plan. Read-only. jobo_enabled is false while JOBO is turned off in dayGLANCE Settings, and ' +

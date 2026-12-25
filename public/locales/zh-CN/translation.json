@@ -1626,6 +1626,7 @@
     "projectQueueDone": "项目队列已完成",
     "dayStreak": "连续 {{count}} 天，继续保持！",
     "incompleteCount": "{{count}} 项未完成",
+    "missedCount": "已错过 {{count}} 项",
     "scheduled": "已安排",
     "planned": "计划时长",
     "busiest": "最繁忙",

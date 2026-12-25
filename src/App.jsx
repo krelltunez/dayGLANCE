@@ -234,7 +234,7 @@ import useDayWindows from './hooks/useDayWindows.js';
 import useSkippedEvents from './hooks/useSkippedEvents.js';
 import useWishes from './hooks/useWishes.js';
 import useMissedActions from './hooks/useMissedActions.js';
-import { missedRowsReader } from '@glance-apps/jobo-core/src/missedRows.js';
+import { missedOneOffRows, missedRowsReader } from '@glance-apps/jobo-core/src/missedRows.js';
 import useMissedTasks from './hooks/useMissedTasks.js';
 import { eventObstacles } from './utils/eventObstacles.js';
 import useConflictDetection from './hooks/useConflictDetection.js';
@@ -1909,38 +1909,6 @@ const DayPlanner = () => {
     setDesktopSpace,
   });
 
-  const {
-    allTimeScheduledCount,
-    allTimeCompletedCount,
-    totalCompletedMinutes,
-    totalScheduledMinutes,
-    actualTodayNonImportedTasks,
-    actualTodayCompletedTasks,
-    actualTodayCompletedMinutes,
-    actualTodayPlannedMinutes,
-    actualTodayFocusMinutes,
-    allTimeFocusMinutes,
-    inboxCompletedTodayCount,
-    inboxCompletedTodayMinutes,
-    allTimeInboxCompletedCount,
-    allTimeInboxCompletedMinutes,
-    projectTasksCompletedTodayCount,
-    projectTasksCompletedTodayMinutes,
-    allTimeUnscheduledProjectDoneCount,
-    allTimeUnscheduledProjectDoneMinutes,
-    allTimeGoalsCreated,
-    allTimeGoalsCompleted,
-    allTimeProjectsCreated,
-    allTimeProjectsCompleted,
-    todayCompletedGoals,
-    todayCompletedProjects,
-    todayDueGoals,
-    todayDueProjects,
-    consecutiveDayStreak,
-    todayIncompleteTasks,
-    allTimeIncompleteTasks,
-  } = useStats({ tasks, unscheduledTasks, recurringTasks, goals, projects, isVisibleForUser });
-
   // WebDAV intent transport — both hooks no-op until configured via intent settings (PR #11).
   useIntentPoller({
     tasks, unscheduledTasks, recurringTasks, recycleBin, projects,
@@ -2167,6 +2135,50 @@ const DayPlanner = () => {
   const { missedTasks, missedTasksRef, recordMiss, removeMiss, applyRemoteMissedTasks } = useMissedTasks({
     tasks, unscheduledTasks, recycleBin, tidy: dataLoaded && !isTrayMode,
   });
+  // Those the figures count: planned and not done, though out of every list.
+  const missedOneOffs = useMemo(
+    () => missedOneOffRows({ missedTasks, tasks, unscheduledTasks, isVisibleForUser }),
+    [missedTasks, tasks, unscheduledTasks, isVisibleForUser],
+  );
+  // What a day still shows of the tasks missed on it (#2261), for the views
+  // and the evening reflection: jobo-core's reader over the miss records and the skipped occurrences.
+  const missedRowsOf = useMemo(
+    () => missedRowsReader({ missedTasks, tasks, unscheduledTasks, recurringTasks, joboRecords, isVisibleForUser }),
+    [missedTasks, tasks, unscheduledTasks, recurringTasks, joboRecords, isVisibleForUser],
+  );
+
+  const {
+    allTimeScheduledCount,
+    allTimeCompletedCount,
+    totalCompletedMinutes,
+    totalScheduledMinutes,
+    actualTodayNonImportedTasks,
+    actualTodayCompletedTasks,
+    actualTodayCompletedMinutes,
+    actualTodayPlannedMinutes,
+    actualTodayFocusMinutes,
+    allTimeFocusMinutes,
+    inboxCompletedTodayCount,
+    inboxCompletedTodayMinutes,
+    allTimeInboxCompletedCount,
+    allTimeInboxCompletedMinutes,
+    projectTasksCompletedTodayCount,
+    projectTasksCompletedTodayMinutes,
+    allTimeUnscheduledProjectDoneCount,
+    allTimeUnscheduledProjectDoneMinutes,
+    allTimeGoalsCreated,
+    allTimeGoalsCompleted,
+    allTimeProjectsCreated,
+    allTimeProjectsCompleted,
+    todayCompletedGoals,
+    todayCompletedProjects,
+    todayDueGoals,
+    todayDueProjects,
+    consecutiveDayStreak,
+    todayIncompleteTasks,
+    allTimeIncompleteTasks,
+  } = useStats({ tasks, unscheduledTasks, recurringTasks, goals, projects, missedOneOffs, isVisibleForUser });
+
   // Day-window menu visibility lives here (not in SummaryStrip) so the START/
   // END marker chips on the grid can open the same popover the strip owns.
   const [dayWindowMenuOpen, setDayWindowMenuOpen] = useState(false);
@@ -5429,7 +5441,7 @@ const DayPlanner = () => {
     aiConfig,
     tasks, recurringTasks, unscheduledTasks,
     goalsProjectsEnabled,
-    isVisibleForUser, isEventSkipped, getOverdueTasks,
+    isVisibleForUser, isEventSkipped, getOverdueTasks, missedRowsOf,
     setMorningGlanceText, setMorningGlanceLoading, setMorningGlanceError, setMorningGlanceDismissed,
     setEveningGlanceText, setEveningGlanceLoading, setEveningGlanceError, setEveningGlanceDismissed,
   });
@@ -5819,12 +5831,6 @@ const DayPlanner = () => {
   const calendarFilterDateStrs = useMemo(() => calendarFilterDates({
     mode: calendarFilterMode, selectedDate, visibleDates, weekViewDates, dayViewColumns, monthViewRange,
   }), [calendarFilterMode, selectedDate, visibleDates, weekViewDates, dayViewColumns, monthViewRange]);
-  // What a day still shows of the tasks missed on it (#2261), for the views
-  // alone: jobo-core's reader over the miss records and the skipped occurrences.
-  const missedRowsOf = useMemo(
-    () => missedRowsReader({ missedTasks, tasks, unscheduledTasks, recurringTasks, joboRecords, isVisibleForUser }),
-    [missedTasks, tasks, unscheduledTasks, recurringTasks, joboRecords, isVisibleForUser],
-  );
   const {
     getTasksForDate, getCalendarTasksForDate, getSeriesSummariesForDate, calendarHiddenCount,
     getMissedForDate, getMissedContinuationsForDate,
@@ -6358,6 +6364,9 @@ const DayPlanner = () => {
     // Calendar events marked as skipped (#2554): every member's marks; the read
     // model looks up this user's.
     skippedEvents,
+    // One-off tasks logged as missed (#2261): the whole map; the read model lists
+    // this user's, with the skipped occurrences, as a day's `missed`.
+    missedTasks,
     // ASPIRE (#1686, read-only): the notebook's whole map, listed for this
     // user by the read model with the notebook's own rule, and this
     // device's switch. With it off nothing of the notebook is read.
@@ -6384,7 +6393,7 @@ const DayPlanner = () => {
   }), [
     tasks, recurringTasks, unscheduledTasks, allTodayRoutines, routinesDate, routineCompletions,
     routinesEnabled, gtdFrames, frameSets, recycleBin, goals, projects, areas, dailyNotes, bucketConfig, users,
-    multiUserEnabled, habits, habitLogs, habitsEnabled, skippedEvents, wishMap, aspireEnabled, joboRecords, joboEnabled, currentTime, meUserSyncId, weekStartDay,
+    multiUserEnabled, habits, habitLogs, habitsEnabled, skippedEvents, missedTasks, wishMap, aspireEnabled, joboRecords, joboEnabled, currentTime, meUserSyncId, weekStartDay,
   ]);
   useMcpBridge(mcpReadState, {
     // Write setters (Phase 3): handleMcpWrite applies the canonical shapes
@@ -7581,7 +7590,7 @@ const DayPlanner = () => {
     filterByTags, filterForCalendar,
     seriesOffCalendar, seriesSummariesOf, getSeriesSummariesForDate,
     getTasksForDate, getCalendarTasksForDate, getDayDisplayForDate, getDoSessionsForTask, getDateIndicators, hasTasksOnDate,
-    getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions,
+    getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions, missedOneOffs,
     getDayName, getMonthDays, getNextQuarterHour,
     getTodayStr, getOverdueTasks,
     getTaskCalendarStyle,

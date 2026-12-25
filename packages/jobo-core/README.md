@@ -15,7 +15,7 @@ tasks, the ledger's records and the date.
 | `occurrence.js` | `resolveOccurrence`: one occurrence of a series, its date's exception over the template. |
 | `recurringSubtasks.js` | The subtasks ticked on one occurrence. |
 | `recurringInstance.js` | `recurringTaskInstance`: an occurrence, task-shaped. |
-| `missedRows.js` | `missedRowsReader(state)`: what a date shows of the tasks missed on it, one-off (the vault package's `missedTasks`) and skipped occurrences alike. |
+| `missedRows.js` | `missedRowsReader(state)`: what a date shows of the tasks missed on it, one-off (the vault package's `missedTasks`) and skipped occurrences alike. `missedOneOffRows` is its one-off half, for figures over many days; `daySkips` puts those beside a day's skips, for the Check and `summarizeJoboDayModel`. |
 | `skipOccurrence.js` | An occurrence skipped from the Check: the exception that marks it, its frozen plan, what it is now (`skippedOccurrences`, `skipState`), and its totals over a range. |
 | `completionMarker.js` | The marker of a completion with no measured time. |
 | `viewModel.js` | The day model: `buildJoboDayModel`, `projectJoboRecords`, `buildJoboTaskResolver`, `timedSliceOnDate`. |

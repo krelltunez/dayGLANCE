@@ -1631,6 +1631,7 @@
     "projectQueueDone": "プロジェクトキューを完了",
     "dayStreak": "{{count}}日連続。この調子で続けましょう",
     "incompleteCount": "未完了{{count}}件",
+    "missedCount": "未実行: {{count}}件",
     "scheduled": "予定あり",
     "planned": "計画",
     "busiest": "最も忙しい日",

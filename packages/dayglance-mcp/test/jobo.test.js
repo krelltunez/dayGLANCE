@@ -144,7 +144,7 @@ describe('occurrences skipped from the Check', () => {
     const day = read([stretch]);
     expect(day.plan).toEqual([]);
     expect(day.skipped).toEqual([
-      { task_id: 'stretch', title: 'Stretch', all_day: false, start_time: '06:00', duration_minutes: 15, skipped_at: AT, state: 'skipped' },
+      { task_id: 'stretch', title: 'Stretch', all_day: false, start_time: '06:00', duration_minutes: 15, skipped_at: AT, reason: null, state: 'skipped' },
     ]);
     expect(day.summary).toMatchObject({ planned_tasks: 1, planned_completed: 0, planned_minutes: 15, skipped: 1 });
   });
@@ -173,9 +173,23 @@ describe('occurrences skipped from the Check', () => {
     const allDay = { ...stretch, id: 'vitamins', title: 'Vitamins', isAllDay: true, exceptions: { [DAY]: skip({ startTime: null, duration: 0, isAllDay: true }) } };
     const day = read([moved, allDay]);
     expect(day.skipped).toEqual([
-      { task_id: 'vitamins', title: 'Vitamins', all_day: true, start_time: null, duration_minutes: null, skipped_at: AT, state: 'skipped' },
+      { task_id: 'vitamins', title: 'Vitamins', all_day: true, start_time: null, duration_minutes: null, skipped_at: AT, reason: null, state: 'skipped' },
     ]);
     expect(day.summary).toMatchObject({ planned_tasks: 0, planned_minutes: 0, skipped: 0 });
+  });
+
+  // MUTATION: read the skips alone and a one-off task logged as missed leaves
+  // the count, so logging it raises the day's rate.
+  it('a one-off task logged as missed is listed with them as missed, and counted as planned', () => {
+    const missedTasks = { [`call|${DAY}`]: {
+      taskId: 'call', date: DAY, title: 'Call the bank', plan: { startTime: '14:00', duration: 20, isAllDay: false }, reason: 'no time', at: AT, updatedAt: AT,
+    } };
+    const day = read([stretch], { missedTasks });
+    expect(day.skipped.map((row) => [row.task_id, row.state])).toEqual([['stretch', 'skipped'], ['call', 'missed']]);
+    expect(day.skipped[1]).toEqual({
+      task_id: 'call', title: 'Call the bank', all_day: false, start_time: '14:00', duration_minutes: 20, skipped_at: AT, reason: 'no time', state: 'missed',
+    });
+    expect(day.summary).toMatchObject({ planned_tasks: 2, planned_completed: 0, planned_minutes: 35, skipped: 2 });
   });
 
   it("leaves another member's skip out", () => {

@@ -185,3 +185,49 @@ test('the panel tells why, and puts back or takes off', async ({ browser }) => {
   await expect(cards('Run')).toHaveCount(0);
   await context.close();
 });
+
+// The figures and the review are fed through the app's contexts, which a unit
+// test of the arithmetic cannot see: unfed, the review simply shows no misses.
+for (const screen of ['desktop1600', 'phone375']) {
+  test(`the Weekly Review counts and lists what was missed, with its reasons · ${screen}`, async ({ browser }) => {
+    const { context, page } = await open(browser, screen, { 'day-planner-default-view': '"day"' }, new Date(Date.UTC(2026, 6, 2, 22, 0)));
+    await page.locator('[data-glance-fab="weeklyReview"]').click();
+    const group = page.locator('[data-review-missed]');
+    await expect(group).toContainText('4 missed');
+    await expect(page.getByText('0/5', { exact: true }), 'four misses and the report, none done').toBeVisible();
+    await expect(page.getByText('1 incomplete')).toBeVisible();
+    await group.scrollIntoViewIfNeeded();
+    await settle(page);
+    await expect(group.locator('[data-review-missed-reason]')).toHaveText(['The office was closed', 'Raining']);
+    const m = await group.evaluate((el) => {
+      const box = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right }; };
+      return { group: box(el), rows: [...el.querySelectorAll('[data-review-missed-row], [data-review-missed-reason]')].map(box) };
+    });
+    for (const row of m.rows) {
+      expect(row.left).toBeGreaterThanOrEqual(m.group.left);
+      expect(row.right).toBeLessThanOrEqual(m.group.right);
+    }
+    await shot(page, `review-${screen}`);
+    await page.locator('[data-open-productivity-report]').click();
+    await expect(page.locator('[data-report-text]')).toHaveValue(/0 of 5 \(0%\)[^]*- \[ \] Write to the landlord/);
+    await expect(page.locator('[data-report-text]')).not.toHaveValue(/office was closed|Raining/);
+    await context.close();
+  });
+}
+
+test('the Check lists them as Missed, and Restore puts one back', async ({ browser }) => {
+  const { context, page } = await open(browser, 'desktop1600', {
+    'day-planner-default-view': '"jobo"', 'day-planner-jobo-enabled': 'true',
+  }, new Date(Date.UTC(2026, 6, 2, 22, 0)));
+  await page.locator('[data-jobo-check-toggle]').first().click();
+  const group = page.locator('[data-check-skipped-group]');
+  await expect(group.locator('[data-check-skip-state="missed"]')).toHaveCount(3);
+  await expect(group.locator('[data-check-skip-state="skipped"]')).toHaveCount(1);
+  await shot(page, 'check');
+  await group.locator('li').filter({ hasText: 'Write to the landlord' }).locator('[data-check-restore]').click();
+  await expect(group.locator('[data-check-skip-state="missed"]')).toHaveCount(2);
+  await expect(page.locator('[data-check-not-started="gone"]')).toBeVisible();
+  await group.locator('li').filter({ hasText: 'Sort the photos' }).locator('[data-check-add-again]').click();
+  await expect(page.locator('input:focus, textarea:focus').first()).toHaveValue(/Sort the photos/);
+  await context.close();
+});

@@ -85,8 +85,22 @@ Branch on `read_only` rather than on `type`: more than one type carries it, and 
 user marked as skipped in dayGLANCE carries `skipped: true`; every other block omits the field. The
 event stays on the day, but treat its time as free: each frame's `available_slots` already does.
 Under multi-user it is this user's own mark. Read-only over MCP: skipping is done in the app.
-Not the same as `skipped` in `dayglance_get_jobo_day`, which lists occurrences of a recurring **task**
-skipped from the Check: those are not on the day at all, and stay counted as planned.
+Not the same as `skipped` in `dayglance_get_jobo_day`, which lists **tasks** that were skipped or
+missed: those are not blocks at all, and stay counted as planned.
+
+**`missed`: what was planned and not done.** Beside `blocks`, every day read carries `missed`, the
+tasks planned for that date that the user logged as missed or skipped, as the app's timeline draws
+them: `{ task_id, title, all_day, start_time, duration_minutes, recurring, reason, missed_at }`.
+
+- They are **not blocks and hold no time**. An all-day one, or an Inbox task missed on its deadline
+  day, has `all_day: true` and `null` for `start_time` and `duration_minutes`.
+- `reason` is the user's own words, or `null` when none was given. An assistant that reads the day
+  sends it to its provider with everything else it reads.
+- `recurring: true` is one occurrence of a series, and `task_id` is the series'. Otherwise it is a
+  one-off task, which is in the Recycle Bin: no task tool finds its `task_id` until it is restored.
+- An occurrence completed, or worked on, after it was skipped is not listed. A miss is kept for a
+  year, and the list is `[]` when there is none.
+- Read-only: a miss is logged, restored and removed in the app.
 
 **`end_date` and `end_time`: where a block ends.** Every block carries its planned end, derived from
 `date`, `start_time` and `duration_minutes`: `end_time` is local `"HH:MM"` and `end_date` the
@@ -475,11 +489,12 @@ summary, unreadable_records }`:
   plan's length by the user: it is not a measurement and is in no sum.
 - `completed_without_time`: completions with no interval, `{ id, task_id, title, time, source,
   progress, planned }`. `time` is when it was ticked. They have no length.
-- `skipped`: occurrences of a recurring task skipped for this day from the Check: `{ task_id,
-  title, all_day, start_time, duration_minutes, skipped_at, state }`, with the plan the occurrence
-  had when it was skipped (a later edit of the series does not change it). `state` is `skipped`,
-  or `worked` (time was recorded on it afterwards) or `completed` (it was completed afterwards).
-  A skipped occurrence is not in `plan`; a timed one stays in `summary` as planned, and as not
+- `skipped`: occurrences of a recurring task skipped for this day, and one-off tasks logged as
+  missed on it: `{ task_id, title, all_day, start_time, duration_minutes, skipped_at, reason,
+  state }`, with the plan each had at the time (a later edit of the series does not change it).
+  `state` is `skipped`, or `worked` (time was recorded on it afterwards) or `completed` (it was
+  completed afterwards), or `missed` for a one-off task, whose `task_id` is in the Recycle Bin.
+  None of them is in `plan`; a timed one stays in `summary` as planned, and as not
   done unless completed, so skipping never raises the rate. An occurrence moved to another day is
   not a skip and is not listed.
 - `summary`: `planned_tasks`, `planned_completed`, `planned_minutes`, `skipped` (of the planned

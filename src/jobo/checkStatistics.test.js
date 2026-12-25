@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDoRecord } from './core.js';
 import {
-  aggregateCheckSummaries, isPagedStatisticsScope, shiftStatisticsAnchor, STATISTICS_SCOPES,
+  aggregateCheckSummaries, buildStatisticsReports, isPagedStatisticsScope, shiftStatisticsAnchor, STATISTICS_SCOPES,
   statisticsDatesForScope, statisticsEvidenceDates, statisticsWeekDates,
 } from './checkStatistics.js';
 
@@ -188,4 +188,14 @@ describe('range aggregation', () => {
   });
 
   it('returns null for no reports', () => expect(aggregateCheckSummaries([])).toBeNull());
+});
+
+describe('one-off tasks logged as missed', () => {
+  const miss = { id: 'missed-a', taskId: 'a', title: 'Call', date: '2026-10-05', startTime: '14:00', duration: 20, isAllDay: false, missed: true, missedKind: 'task', missedAt: 'at' };
+  it('count on their day as planned and not done, and make it a day with evidence', () => {
+    const [before, on] = buildStatisticsReports({ dates: ['2026-10-04', '2026-10-05'], missedOneOffs: [miss], now: { date: '2026-10-06', time: '12:00' } });
+    expect(before.stats.native.total).toBe(0);
+    expect(on.stats.native).toEqual({ completed: 0, total: 1, plannedMinutes: 20, skipped: 1 });
+    expect(statisticsEvidenceDates({ missedOneOffs: [miss], anchorDate: '2026-10-06', throughDate: '2026-10-06' })).toEqual(['2026-10-05', '2026-10-06']);
+  });
 });

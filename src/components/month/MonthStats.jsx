@@ -31,13 +31,13 @@ export default function MonthStats({ className = '', dense = false, compact = fa
   const { t, i18n } = useTranslation();
   const planner = useDayPlannerCtx();
   const features = useFeaturesCtx();
-  const { selectedDate, tasks, unscheduledTasks, recurringTasks, textPrimary, textSecondary, borderClass } = planner;
+  const { selectedDate, tasks, unscheduledTasks, recurringTasks, missedOneOffs, textPrimary, textSecondary, borderClass } = planner;
   const isVisibleForUser = planner.isVisibleForUser || features.isVisibleForUser;
   const today = dateToString(new Date());
   const { year, month } = monthOf(dateToString(selectedDate));
   const stats = useMemo(
-    () => monthStats({ tasks, unscheduledTasks, recurringTasks, year, month, today, isVisibleForUser }),
-    [tasks, unscheduledTasks, recurringTasks, year, month, today, isVisibleForUser],
+    () => monthStats({ tasks, unscheduledTasks, recurringTasks, missedOneOffs, year, month, today, isVisibleForUser }),
+    [tasks, unscheduledTasks, recurringTasks, missedOneOffs, year, month, today, isVisibleForUser],
   );
   if (!stats.counted) return null;
 

@@ -34,6 +34,22 @@ const DRAWS = {
   'components/jobo/MobileJoboView.jsx': 'getMissedForDate', // the narrow Plan lane
   'components/DaySkippedBlockChip.jsx': 'useMissedRows', // counts what DAY left undrawn
 };
+// What tells the user's day in words, and says what was missed as such.
+const TELLS = { 'hooks/useDailyBriefings.js': 'missedRowsOf' }; // the evening reflection, never the morning's
+
+// What counts a day, a week, a month or all of it. A miss is out of every list
+// these count, and was still planned: a figure that leaves it out goes UP when
+// one is logged. Occurrences are in each as skips; this is the one-off half.
+const COUNTS = {
+  'hooks/useStats.js': 'missedOneOffs', // today and all time
+  'components/month/MonthStats.jsx': 'missedOneOffs',
+  'components/WeeklyReviewModal.jsx': 'missedOneOffs',
+  'components/ProductivityReport.jsx': 'missedOneOffs',
+  'hooks/useJoboStatistics.js': 'daySkips',
+  'jobo/checkStatistics.js': 'daySkips',
+  'jobo/carryForwardActions.js': 'daySkips', // the Check's Skipped group
+};
+const COUNTED_BY = ['utils/monthStats.js', 'utils/pastWeekStats.js', 'utils/productivityReport.js']; // the pure halves
 // Where the read is made and handed on.
 const PLUMBING = ['App.jsx', 'hooks/useDayReads.js', 'hooks/useMissedRows.js'];
 
@@ -42,9 +58,18 @@ describe('missed tasks reach every view, and only the views', () => {
     expect(code(file)).toMatch(new RegExp(`\\b${name}\\b`));
   });
 
-  it('nothing else reads them: a scheduler, a count or a reminder never does', () => {
+  it.each([...Object.entries(TELLS), ...Object.entries(COUNTS)])('%s takes them', (file, name) => {
+    expect(code(file)).toMatch(new RegExp(`\\b${name}\\b`));
+  });
+
+  it('nothing else counts them', () => {
+    const readers = sources.filter((file) => /\b(missedOneOffs|missedOneOffRows|daySkips)\b/.test(code(file)));
+    expect(readers.filter((file) => !COUNTS[file] && !COUNTED_BY.includes(file) && file !== 'App.jsx')).toEqual([]);
+  });
+
+  it('nothing else reads them: a scheduler or a reminder never does', () => {
     const readers = sources.filter((file) => /\b(getMissedForDate|getMissedContinuationsForDate|useMissedRows|missedRowsReader|missedRowsOf)\b/.test(code(file)));
-    expect(readers.filter((file) => !DRAWS[file] && !PLUMBING.includes(file))).toEqual([]);
+    expect(readers.filter((file) => !DRAWS[file] && !TELLS[file] && !PLUMBING.includes(file))).toEqual([]);
   });
 
   it('App hands them to the views, never into the day as it holds', () => {
@@ -52,9 +77,10 @@ describe('missed tasks reach every view, and only the views', () => {
     const lines = app.split('\n').filter((line) => /\b(getMissedForDate|getMissedContinuationsForDate|missedRowsOf)\b/.test(line)).map((line) => line.trim());
     expect(lines).toEqual([
       'const missedRowsOf = useMemo(',
+      'isVisibleForUser, isEventSkipped, getOverdueTasks, missedRowsOf,',
       'getMissedForDate, getMissedContinuationsForDate,',
       'isEventSkipped, missedRowsOf,',
-      'getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions,',
+      'getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions, missedOneOffs,',
     ]);
   });
 

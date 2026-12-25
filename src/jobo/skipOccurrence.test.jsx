@@ -286,9 +286,9 @@ describe('statistics: a skip is planned and not done (decision 5)', () => {
 
   it('keeps the daily summary\'s rate as if the occurrence were missed', () => {
     vi.useFakeTimers({ now: new Date('2026-10-13T12:00:00') });
-    const read = recurringTasks => {
+    const read = (recurringTasks, extra = {}) => {
       let stats;
-      const Probe = () => { stats = useStats({ tasks: [], unscheduledTasks: [], recurringTasks }); return null; };
+      const Probe = () => { stats = useStats({ tasks: [], unscheduledTasks: [], recurringTasks, ...extra }); return null; };
       renderToStaticMarkup(<Probe />);
       return stats;
     };
@@ -297,5 +297,13 @@ describe('statistics: a skip is planned and not done (decision 5)', () => {
     for (const key of ['allTimeScheduledCount', 'allTimeCompletedCount', 'totalScheduledMinutes', 'totalCompletedMinutes',
       'actualTodayPlannedMinutes', 'actualTodayCompletedMinutes']) expect(withSkip[key]).toBe(missed[key]);
     expect(withSkip.actualTodayNonImportedTasks).toHaveLength(missed.actualTodayNonImportedTasks.length);
+    // And a one-off task logged as missed, as if it were still there undone.
+    const row = (date) => ({ id: `one-${date}`, title: 'Call', date, startTime: '08:00', duration: 20 });
+    const days = [row(today), row('2026-10-01')];
+    const undone = read([], { tasks: days });
+    const logged = read([], { missedOneOffs: [...days, row('2026-10-20')].map(item => ({ ...item, missed: true })) });
+    expect(undone).toMatchObject({ allTimeScheduledCount: 2, totalScheduledMinutes: 40, actualTodayPlannedMinutes: 20 });
+    for (const key of ['allTimeScheduledCount', 'allTimeCompletedCount', 'totalScheduledMinutes', 'actualTodayPlannedMinutes']) expect(logged[key], key).toBe(undone[key]);
+    expect(logged.actualTodayNonImportedTasks).toHaveLength(1);
   });
 });

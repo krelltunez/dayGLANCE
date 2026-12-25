@@ -1,5 +1,5 @@
 import { buildCheckSummary, CHECK_PRIORITIES, groupSessionCount } from './checkSummary.js';
-import { skippedOccurrences } from './skipOccurrence.js';
+import { daySkips } from '@glance-apps/jobo-core/src/missedRows.js';
 import { createJoboDayModelReader, buildJoboTaskResolver, projectJoboRecords, timedSliceOnDate } from './viewModel.js';
 import { completionMarker } from './completionMarker.js';
 import { validCivilDate } from './viewDates.js';
@@ -27,7 +27,7 @@ export const STATISTICS_SCOPES = ['day', 'week', 'month', 'allTime'];
  * an untouched recurring occurrence is not historical evidence in the ledger.
  */
 export function statisticsEvidenceDates({
-  records = [], tasks = [], recurringTasks = [], anchorDate, throughDate, isVisibleForUser,
+  records = [], tasks = [], recurringTasks = [], missedOneOffs = [], anchorDate, throughDate, isVisibleForUser,
 } = {}) {
   const through = dateKey(throughDate);
   const dates = new Set();
@@ -70,6 +70,8 @@ export function statisticsEvidenceDates({
       if (dateKey(day) && visible(recurringTaskInstance(template, day))) add(day);
     }
   }
+  // A task logged as missed is gone from the lists; its record is the evidence.
+  for (const row of missedOneOffs) add(row.date);
   add(anchorDate);
   if (!dates.size) add(throughDate || anchorDate);
   return [...dates].sort();
@@ -85,7 +87,7 @@ export function buildStatisticsDayReport({ date, ...source } = {}) {
 
 /** Build a range with one shared day-model preparation, not one per date. */
 export function buildStatisticsReports({
-  dates = [], tasks = [], inboxTasks = [], recurringTasks = [], records = [], now, isVisibleForUser,
+  dates = [], tasks = [], inboxTasks = [], recurringTasks = [], records = [], missedOneOffs = [], now, isVisibleForUser,
 } = {}) {
   if (!dates.length) return [];
   const taskLookup = [...tasks, ...inboxTasks];
@@ -134,10 +136,11 @@ export function buildStatisticsReports({
     recurringTasks, records, isVisibleForUser, dates,
   });
   // A skip from the Check is evidence captured at the time, so every date
-  // reads its skipped occurrences (skipOccurrence.js); a move is still dropped.
+  // reads its skipped occurrences (skipOccurrence.js), and its one-off tasks
+  // logged as missed beside them; a move is still dropped.
   return dates.map(date => statisticsReportFromModel(readDay({
     date, tasks: inputsByDate.get(date).tasks, now,
-  }), { date, inboxTasks: inboxByDate.get(date) || [], skips: skippedOccurrences(recurringTasks, date, { records, isVisibleForUser }) }));
+  }), { date, inboxTasks: inboxByDate.get(date) || [], skips: daySkips(recurringTasks, date, { records, isVisibleForUser, oneOffs: missedOneOffs }) }));
 }
 
 export function statisticsReportFromModel(model, { date, inboxTasks = [], isVisibleForUser, skips = [] } = {}) {

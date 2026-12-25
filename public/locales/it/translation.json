@@ -1633,6 +1633,7 @@
     "projectQueueDone": "Coda dei progetti completata",
     "dayStreak": "Serie di {{count}} giorni: continua così!",
     "incompleteCount": "Da completare: {{count}}",
+    "missedCount": "Mancate: {{count}}",
     "scheduled": "Programmate",
     "planned": "Pianificato",
     "busiest": "Più intenso",

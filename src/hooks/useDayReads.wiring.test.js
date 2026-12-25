@@ -92,7 +92,7 @@ describe('App reads the calendar filter nowhere else', () => {
     /^\s*filteredUnscheduledTasks, filteredTodayTasks,$/,
     /^\s*filterByTags, filterForCalendar,$/,
     /^\s*getTasksForDate, getCalendarTasksForDate, getDayDisplayForDate, getDoSessionsForTask, getDateIndicators, hasTasksOnDate,$/,
-    /^\s*getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions,$/,
+    /^\s*getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions, missedOneOffs,$/,
   ];
 
   it('names a filtered read only at the known view-side sites', () => {

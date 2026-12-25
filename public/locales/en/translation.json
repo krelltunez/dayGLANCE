@@ -1631,6 +1631,7 @@
     "projectQueueDone": "Project queue done",
     "dayStreak": "{{count}} day streak — keep it going!",
     "incompleteCount": "{{count}} incomplete",
+    "missedCount": "{{count}} missed",
     "scheduled": "Scheduled",
     "planned": "Planned",
     "busiest": "Busiest",

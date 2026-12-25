@@ -961,6 +961,7 @@ describe('JOBO over the wire (#1726)', () => {
   const bridgeOver = (extra: Record<string, unknown>) => {
     const state = buildMcpReadState({ ...data, ...extra }, { now: NOW, timeZone: TZ });
     return fakeBridge({
+      get_day: (params) => handleMcpRequest(state, { method: 'get_day', params }) as RendererResult,
       jobo_day: (params) => handleMcpRequest(state, { method: 'jobo_day', params }) as RendererResult,
       jobo_time_summary: (params) => handleMcpRequest(state, { method: 'jobo_time_summary', params }) as RendererResult,
     });
@@ -985,6 +986,25 @@ describe('JOBO over the wire (#1726)', () => {
     });
   });
 
+  it('a day read lists what was missed beside its blocks, never among them, and says so', async () => {
+    const AT = '2026-10-04T05:00:00.000Z';
+    const missedTasks = { [`gone|${TODAY}`]: {
+      taskId: 'gone', date: TODAY, title: 'Call the bank', plan: { startTime: '14:00', duration: 20, isAllDay: false }, reason: 'no time', at: AT, updatedAt: AT,
+    } };
+    await over({ tasks: [], recurringTasks: [], missedTasks }, async (client) => {
+      const listed = { task_id: 'gone', title: 'Call the bank', all_day: false, start_time: '14:00', duration_minutes: 20, recurring: false, reason: 'no time', missed_at: AT };
+      for (const call of [{ name: 'dayglance_get_today', arguments: {} }, { name: 'dayglance_get_day', arguments: { date: TODAY } }]) {
+        const day = body(await client.callTool(call)) as Record<string, any>;
+        expect(day.missed).toEqual([listed]);
+        expect(day.blocks.filter((b: any) => b.title === 'Call the bank')).toEqual([]);
+      }
+      const { tools } = await client.listTools();
+      for (const name of ['dayglance_get_today', 'dayglance_get_day']) {
+        expect(tools.find((tool) => tool.name === name)?.description).toMatch(/missed lists the tasks planned for this day/);
+      }
+    });
+  });
+
   it('get_jobo_day: an occurrence skipped from the Check is listed, and still counted as planned', async () => {
     const SKIPPED_AT = '2026-10-04T05:00:00.000Z';
     const stretch = {
@@ -995,7 +1015,7 @@ describe('JOBO over the wire (#1726)', () => {
       const day = body(await client.callTool({ name: 'dayglance_get_jobo_day', arguments: {} })) as Record<string, any>;
       expect(day.plan).toEqual([]);
       expect(day.skipped).toEqual([
-        { task_id: 's1', title: 'Stretch', all_day: false, start_time: '06:00', duration_minutes: 15, skipped_at: SKIPPED_AT, state: 'skipped' },
+        { task_id: 's1', title: 'Stretch', all_day: false, start_time: '06:00', duration_minutes: 15, skipped_at: SKIPPED_AT, reason: null, state: 'skipped' },
       ]);
       expect(day.summary).toMatchObject({ planned_tasks: 1, planned_completed: 0, planned_minutes: 15, skipped: 1 });
     });

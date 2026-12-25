@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { AlertCircle, BarChart3, CalendarDays, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Flag, Flame, FolderOpen, Loader, RefreshCw, Sparkles, Target, TrendingUp, Trophy, X, Zap } from 'lucide-react';
+import { AlertCircle, BarChart3, CalendarDays, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleX, Clock, Flag, Flame, FolderOpen, Loader, RefreshCw, Sparkles, Target, TrendingUp, Trophy, X, Zap } from 'lucide-react';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
-import { dateToString, formatDateRange, stripWikilinks, tagsIn } from '../utils/taskUtils.js';
+import { dateToString, formatDateRange, stripWikilinks } from '../utils/taskUtils.js';
 import { getOccurrencesInRange } from '../utils/recurrenceEngine.js';
 import { calculateProjectProgress, isProjectStalled } from '../utils/projectProgress.js';
 import { calculateGoalProgress } from '../utils/goalProgress.js';
@@ -13,6 +13,7 @@ import { notBucketed } from '../utils/bucketList.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { formatDuration } from '../utils/formatDuration.js';
 import { aiFeatureOn } from '../ai.js';
+import { countedMisses, missForAi, pastWeekStats } from '../utils/pastWeekStats.js';
 import { weeklyFrameInstances } from '../utils/weeklyFrameInstances.js';
 import { attendedRows } from '../utils/attendedRows.js';
 import { isOnHold } from '../utils/projectStatus.js';
@@ -23,7 +24,7 @@ const WeeklyReviewModal = () => {
     mobileReviewPage, setMobileReviewPage,
     reviewScrollRef,
     tasks: allTasks, recurringTasks: allRecurringTasks, unscheduledTasks: allUnscheduledTasks,
-    selectedDate, setSelectedDate,
+    selectedDate, setSelectedDate, missedOneOffs,
     isMobile, isTablet,
     darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg,
     use24HourClock, formatTime, timeToMinutes, isEventSkipped,
@@ -36,7 +37,7 @@ const WeeklyReviewModal = () => {
     generateWeeklyAISummary,
     goals: allGoals, projects: allProjects, goalsProjectsEnabled,
     habitsEnabled, habits, habitLogs,
-    gtdFrames, frameSets,
+    gtdFrames, frameSets, joboRecords,
     aiConfig,
     ownedBy, meUserSyncId,
     isVisibleForUser,
@@ -96,95 +97,15 @@ const WeeklyReviewModal = () => {
         const nextStartStr = nextWeekDates[0];
         const nextEndStr = nextWeekDates[6];
 
-        // Helper to identify today's tasks that haven't started yet
+        // The days behind (utils/pastWeekStats.js): what was missed counts as
+        // planned and not done, and is listed apart from what is incomplete.
         const todayStr = dateToString(today);
         const actualNow = new Date();
-        const actualNowMin = actualNow.getHours() * 60 + actualNow.getMinutes();
-        const isFutureToday = (date, startTime) => {
-          if (date !== todayStr) return false;
-          if (!startTime) return false;
-          const [h, m] = startTime.split(':').map(Number);
-          return h * 60 + m > actualNowMin;
-        };
-
-        // Past week stats - regular tasks (exclude future today tasks)
-        const pastRegular = tasks.filter(t => !t.imported && pastWeekDates.includes(t.date) && !isFutureToday(t.date, t.startTime));
-        const pastRegularCompleted = pastRegular.filter(t => t.completed);
-
-        // Past week stats - recurring tasks
-        let pastRecurringScheduled = 0;
-        let pastRecurringCompleted = 0;
-        const pastRecurringIncomplete = [];
-        recurringTasks.forEach(t => {
-          const occurrences = getOccurrencesInRange(t, pastStartStr, pastEndStr)
-            .filter(ds => !isFutureToday(ds, t.exceptions?.[ds]?.startTime || t.startTime));
-          pastRecurringScheduled += occurrences.length;
-          occurrences.forEach(ds => {
-            const completed = (t.completedDates || []).includes(ds);
-            if (completed) {
-              pastRecurringCompleted++;
-            } else {
-              pastRecurringIncomplete.push({
-                id: `recurring-${t.id}-${ds}`,
-                title: t.title,
-                date: ds,
-                startTime: t.exceptions?.[ds]?.startTime || t.startTime,
-                color: t.color,
-                duration: t.duration || 0,
-                isRecurring: true,
-              });
-            }
-          });
+        const past = pastWeekStats({
+          tasks, recurringTasks, unscheduledTasks, missedOneOffs, joboRecords,
+          dates: pastWeekDates, todayStr, nowMinutes: actualNow.getHours() * 60 + actualNow.getMinutes(),
         });
-
-        const pastScheduled = pastRegular.length + pastRecurringScheduled;
-        const pastCompleted = pastRegularCompleted.length + pastRecurringCompleted;
-        const pastCompletionRate = pastScheduled > 0 ? Math.round((pastCompleted / pastScheduled) * 100) : 0;
-
-        // Time stats
-        const pastTimeSpent = pastRegularCompleted.reduce((sum, t) => sum + (t.duration || 0), 0)
-          + recurringTasks.reduce((sum, t) => {
-            const occs = getOccurrencesInRange(t, pastStartStr, pastEndStr)
-              .filter(ds => !isFutureToday(ds, t.exceptions?.[ds]?.startTime || t.startTime));
-            return sum + occs.filter(ds => (t.completedDates || []).includes(ds)).length * (t.duration || 0);
-          }, 0);
-        const pastTimePlanned = pastRegular.reduce((sum, t) => sum + (t.duration || 0), 0)
-          + recurringTasks.reduce((sum, t) => {
-            return sum + getOccurrencesInRange(t, pastStartStr, pastEndStr)
-              .filter(ds => !isFutureToday(ds, t.exceptions?.[ds]?.startTime || t.startTime)).length * (t.duration || 0);
-          }, 0);
-        const pastFocusMinutes = pastRegularCompleted.reduce((sum, t) => sum + (t.focusMinutes || 0), 0)
-          + unscheduledTasks.filter(t => t.completed && t.completedAt && t.completedAt >= pastStartStr && t.completedAt <= pastEndStr + 'T99').reduce((sum, t) => sum + (t.focusMinutes || 0), 0);
-
-        // Best day
-        const dayCompletions = {};
-        pastRegularCompleted.forEach(t => {
-          dayCompletions[t.date] = (dayCompletions[t.date] || 0) + 1;
-        });
-        recurringTasks.forEach(t => {
-          const occs = getOccurrencesInRange(t, pastStartStr, pastEndStr)
-            .filter(ds => !isFutureToday(ds, t.exceptions?.[ds]?.startTime || t.startTime));
-          occs.forEach(ds => {
-            if ((t.completedDates || []).includes(ds)) {
-              dayCompletions[ds] = (dayCompletions[ds] || 0) + 1;
-            }
-          });
-        });
-        let bestDay = null;
-        let bestDayCount = 0;
-        Object.entries(dayCompletions).forEach(([ds, count]) => {
-          if (count > bestDayCount) {
-            bestDay = ds;
-            bestDayCount = count;
-          }
-        });
-        const bestDayName = bestDay ? formatLocalizedDate(new Date(bestDay + 'T12:00:00'), { weekday: 'short' }) : null;
-
-        // Incomplete list (future-today tasks already excluded from pastRegular/pastRecurringIncomplete)
-        const pastIncomplete = [
-          ...pastRegular.filter(t => !t.completed).map(t => ({ ...t, isRecurring: false })),
-          ...pastRecurringIncomplete,
-        ].sort((a, b) => a.date.localeCompare(b.date));
+        const bestDayName = past.bestDay ? formatLocalizedDate(new Date(past.bestDay + 'T12:00:00'), { weekday: 'short' }) : null;
 
         // Next week stats - regular tasks
         const nextRegular = tasks.filter(t => !t.imported && nextWeekDates.includes(t.date));
@@ -264,18 +185,6 @@ const WeeklyReviewModal = () => {
 
         const formatMinutes = (min) => formatDuration(min, t);
 
-        // Tag breakdown for AI summary
-        const tagStats = {};
-        pastRegular.forEach(t => {
-          const taskTags = tagsIn(t.title);
-          taskTags.forEach(tag => {
-            if (!tagStats[tag]) tagStats[tag] = { total: 0, completed: 0 };
-            tagStats[tag].total++;
-            if (t.completed) tagStats[tag].completed++;
-          });
-        });
-        const tagBreakdown = Object.entries(tagStats).map(([tag, s]) => ({ tag, ...s })).sort((a, b) => b.total - a.total).slice(0, 8);
-
         // Habit stats for past week
         const habitColorMap = {
           blue: '#3b82f6', green: '#22c55e', red: '#ef4444', amber: '#f59e0b',
@@ -313,6 +222,10 @@ const WeeklyReviewModal = () => {
                 timeToMinutes(t.startTime) >= timeToMinutes(instanceStart) &&
                 timeToMinutes(t.startTime) < timeToMinutes(instanceEnd))
               .forEach(t => { scheduledMin += (t.duration || 0); });
+            const inInstance = (row) => row.date === ds
+              && timeToMinutes(row.startTime) >= timeToMinutes(instanceStart)
+              && timeToMinutes(row.startTime) < timeToMinutes(instanceEnd);
+            past.offDay.filter(inInstance).forEach(row => { scheduledMin += (row.duration || 0); });
             recurringTasks.forEach(rt => {
               if (getOccurrencesInRange(rt, ds, ds).length === 0) return;
               const rtStart = rt.exceptions?.[ds]?.startTime || rt.startTime;
@@ -387,7 +300,8 @@ const WeeklyReviewModal = () => {
                 const projectTasks = allTasksCombined.filter(t => t.projectId === p.id && !t.archived);
                 const weekTasks = projectTasks.filter(t => pastWeekDates.includes(t.date));
                 const weekCompleted = weekTasks.filter(t => t.completed).length;
-                const weekTotal = weekTasks.length;
+                const weekTotal = weekTasks.length + countedMisses(missedOneOffs)
+                  .filter(row => row.projectId === p.id && pastWeekDates.includes(row.date)).length;
                 const overallProgress = calculateProjectProgress(p.id, allTasksCombined);
                 // On hold (utils/projectStatus.js): paused, so neither stalled
                 // nor up against its target date.
@@ -468,18 +382,19 @@ const WeeklyReviewModal = () => {
 
         const weeklyAIStats = {
           dateRange: `${pastStartStr} to ${pastEndStr}`,
-          tasksCompleted: pastCompleted,
-          tasksScheduled: pastScheduled,
-          completionRate: pastCompletionRate,
-          timeSpent: pastTimeSpent,
-          timePlanned: pastTimePlanned,
-          focusMinutes: pastFocusMinutes,
-          recurringCompleted: pastRecurringCompleted,
-          recurringScheduled: pastRecurringScheduled,
+          tasksCompleted: past.completed,
+          tasksScheduled: past.scheduled,
+          completionRate: past.completionRate,
+          timeSpent: past.timeSpent,
+          timePlanned: past.timePlanned,
+          focusMinutes: past.focusMinutes,
+          recurringCompleted: past.recurringCompleted,
+          recurringScheduled: past.recurringScheduled,
           bestDay: bestDayName,
-          bestDayCount,
-          incompleteCount: pastIncomplete.length,
-          tagBreakdown,
+          bestDayCount: past.bestDayCount,
+          incompleteCount: past.incomplete.length,
+          missedTasks: past.missed.map(row => missForAi(row, stripWikilinks(row.title))),
+          tagBreakdown: past.tagBreakdown,
           inboxCount: unscheduledTasks.filter(t => notBucketed(t) && !t.completed && !t.isExample && (!goalsProjectsEnabled || !t.projectId)).length,
           projectTaskCount: goalsProjectsEnabled ? unscheduledTasks.filter(t => !t.completed && !t.isExample && t.projectId).length : 0,
           nextWeekTaskCount: nextScheduled,
@@ -557,6 +472,8 @@ const WeeklyReviewModal = () => {
 
               {showReport && (
                 <ProductivityReport
+                  missedOneOffs={missedOneOffs}
+                  joboRecords={joboRecords}
                   tasks={tasks}
                   recurringTasks={recurringTasks}
                   unscheduledTasks={unscheduledTasks}
@@ -588,22 +505,22 @@ const WeeklyReviewModal = () => {
                     {t('weeklyReview.report.open')}
                   </button>
 
-                  {pastScheduled === 0 ? (
+                  {past.scheduled === 0 ? (
                     <p className={`text-sm ${textSecondary} italic`}>{t('weeklyReview.noTasksPast7Days')}</p>
                   ) : (
                     <>
                       <div className="grid grid-cols-2 gap-3 mb-3">
-                        <StatCard value={`${pastCompleted}/${pastScheduled}`} label={t('weeklyReview.tasksDone')} icon={<CheckSquare size={16} className="text-green-400" />} />
-                        <StatCard value={`${pastCompletionRate}%`} label={t('weeklyReview.completion')} icon={<Target size={16} className="text-blue-400" />} />
+                        <StatCard value={`${past.completed}/${past.scheduled}`} label={t('weeklyReview.tasksDone')} icon={<CheckSquare size={16} className="text-green-400" />} />
+                        <StatCard value={`${past.completionRate}%`} label={t('weeklyReview.completion')} icon={<Target size={16} className="text-blue-400" />} />
                       </div>
                       <div className="grid grid-cols-2 gap-3 mb-3">
-                        <StatCard value={formatMinutes(pastTimeSpent)} label={t('weeklyReview.timeSpent')} icon={<Clock size={16} className="text-orange-400" />} />
-                        <StatCard value={formatMinutes(pastFocusMinutes)} label={t('weeklyReview.focusTime')} icon={<Target size={16} className="text-purple-400" />} />
+                        <StatCard value={formatMinutes(past.timeSpent)} label={t('weeklyReview.timeSpent')} icon={<Clock size={16} className="text-orange-400" />} />
+                        <StatCard value={formatMinutes(past.focusMinutes)} label={t('weeklyReview.focusTime')} icon={<Target size={16} className="text-purple-400" />} />
                       </div>
                       <div className="grid grid-cols-2 gap-3 mb-3">
-                        <StatCard value={`${pastRecurringCompleted}/${pastRecurringScheduled}`} label={t('weeklyReview.recurring')} icon={<RefreshCw size={14} className="text-blue-400" />} />
+                        <StatCard value={`${past.recurringCompleted}/${past.recurringScheduled}`} label={t('weeklyReview.recurring')} icon={<RefreshCw size={14} className="text-blue-400" />} />
                         {bestDayName && (
-                          <StatCard value={bestDayName} label={t('weeklyReview.bestDay', { count: bestDayCount })} icon={<Trophy size={16} className="text-yellow-400" />} />
+                          <StatCard value={bestDayName} label={t('weeklyReview.bestDay', { count: past.bestDayCount })} icon={<Trophy size={16} className="text-yellow-400" />} />
                         )}
                       </div>
                       {goalsProjectsEnabled && (pastCompletedGoals.length > 0 || pastCompletedProjects.length > 0 || pastUnscheduledProjectDone.length > 0) && (
@@ -697,14 +614,14 @@ const WeeklyReviewModal = () => {
                   )}
 
                   {/* Incomplete list */}
-                  {pastIncomplete.length > 0 && (
+                  {past.incomplete.length > 0 && (
                     <div className={`rounded-lg border ${darkMode ? 'border-red-800 bg-red-900/20' : 'border-red-200 bg-red-50'} p-3`}>
                       <div className={`flex items-center gap-2 ${darkMode ? 'text-red-300' : 'text-red-700'} font-bold text-sm mb-2`}>
                         <AlertCircle size={16} />
-                        {t('weeklyReview.incompleteCount', { count: pastIncomplete.length })}
+                        {t('weeklyReview.incompleteCount', { count: past.incomplete.length })}
                       </div>
                       <div className="max-h-40 overflow-y-auto -mx-1">
-                        {pastIncomplete.map((task) => (
+                        {past.incomplete.map((task) => (
                           <button
                             key={task.id}
                             className={`w-full flex items-center gap-3 px-2 py-1.5 rounded text-left ${isMobile || isTablet ? (darkMode ? 'active:bg-red-900/40' : 'active:bg-red-100/60') : (darkMode ? 'hover:bg-red-900/40' : 'hover:bg-red-100/60')} transition-colors`}
@@ -720,6 +637,44 @@ const WeeklyReviewModal = () => {
                             <span className={`text-xs ${darkMode ? 'text-red-400' : 'text-red-500'} flex-shrink-0`}>
                               {formatLocalizedDate(new Date(task.date + 'T12:00:00'), { month: 'short', day: 'numeric' })}
                               {!isMobile && task.startTime ? ` \u00b7 ${formatTime(task.startTime)}` : ''}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* What was missed: logged, so no longer to do. Its reason is read
+                      whole; pressed, it opens its day, where it is drawn. */}
+                  {past.missed.length > 0 && (
+                    <div data-review-missed className={`mt-3 rounded-lg border ${borderClass} ${darkMode ? 'bg-gray-700/50' : 'bg-stone-50'} p-3`}>
+                      <div className={`flex items-center gap-2 ${textPrimary} font-bold text-sm mb-2`}>
+                        <CircleX size={16} className={textSecondary} />
+                        {t('weeklyReview.missedCount', { count: past.missed.length })}
+                      </div>
+                      <div className="max-h-48 overflow-y-auto -mx-1">
+                        {past.missed.map((row) => (
+                          <button
+                            key={row.id}
+                            type="button"
+                            data-review-missed-row={row.id}
+                            className={`w-full flex items-start gap-3 px-2 py-1.5 rounded text-left ${isMobile || isTablet ? (darkMode ? 'active:bg-gray-700' : 'active:bg-stone-200') : hoverBg} transition-colors`}
+                            onClick={() => {
+                              setSelectedDate(new Date(row.date + 'T12:00:00'));
+                              setShowWeeklyReview(false);
+                              setMobileReviewPage(0);
+                            }}
+                          >
+                            <span className={`mt-1 w-2.5 h-2.5 rounded-full flex-shrink-0 opacity-50 ${row.color || 'bg-blue-500'}`} />
+                            <span className="flex-1 min-w-0">
+                              <span className="flex items-baseline gap-3">
+                                <span className={`text-xs ${textPrimary} line-through truncate flex-1`}>{stripWikilinks(row.title)}</span>
+                                <span className={`text-xs ${textSecondary} flex-shrink-0`}>
+                                  {formatLocalizedDate(new Date(row.date + 'T12:00:00'), { month: 'short', day: 'numeric' })}
+                                  {!row.isAllDay && row.startTime ? ` \u00b7 ${formatTime(row.startTime)}` : ''}
+                                </span>
+                              </span>
+                              {row.missedReason && <span data-review-missed-reason className={`block text-xs ${textSecondary} break-words`}>{row.missedReason}</span>}
                             </span>
                           </button>
                         ))}

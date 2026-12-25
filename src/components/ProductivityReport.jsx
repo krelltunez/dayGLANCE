@@ -10,7 +10,7 @@ import { REPORT_PERIODS, buildProductivityReport, productivityReportMarkdown, re
 // The Weekly Review's productivity report (utils/productivityReport.js): the
 // period's tasks by name as Markdown, to copy into a work report. It takes
 // the review's own scoped lists, so it lists what the review counts.
-const ProductivityReport = ({ tasks, recurringTasks, unscheduledTasks, projects, onBack }) => {
+const ProductivityReport = ({ tasks, recurringTasks, unscheduledTasks, missedOneOffs, joboRecords, projects, onBack }) => {
   const { darkMode, borderClass, textPrimary, textSecondary, weekStartDay } = useDayPlannerCtx();
   const { t, i18n } = useTranslation();
   const [period, setPeriod] = useState('past7');
@@ -21,7 +21,7 @@ const ProductivityReport = ({ tasks, recurringTasks, unscheduledTasks, projects,
   const markdown = useMemo(() => {
     const now = new Date();
     const report = buildProductivityReport({
-      tasks, recurringTasks, unscheduledTasks, projects,
+      tasks, recurringTasks, unscheduledTasks, missedOneOffs, joboRecords, projects,
       dates: reportDates(period, { today: now, weekStartDay }),
       todayStr: dateToString(now),
       nowMinutes: now.getHours() * 60 + now.getMinutes(),
@@ -33,7 +33,7 @@ const ProductivityReport = ({ tasks, recurringTasks, unscheduledTasks, projects,
       formatRange: (start, end) => formatDateRange([at(start), at(end)], t, language),
       formatMinutes: (minutes) => formatDuration(minutes, t),
     });
-  }, [tasks, recurringTasks, unscheduledTasks, projects, period, weekStartDay, t, language]);
+  }, [tasks, recurringTasks, unscheduledTasks, missedOneOffs, joboRecords, projects, period, weekStartDay, t, language]);
 
   const copy = async () => {
     try {

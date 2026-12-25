@@ -1631,6 +1631,7 @@
     "projectQueueDone": "Projektwarteschlange erledigt",
     "dayStreak": "{{count}}-Tage-Serie – weiter so!",
     "incompleteCount": "Noch offen: {{count}}",
+    "missedCount": "{{count}} verpasst",
     "scheduled": "Geplant",
     "planned": "Eingeplant",
     "busiest": "Am meisten los",

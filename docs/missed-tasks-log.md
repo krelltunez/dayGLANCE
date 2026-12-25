@@ -12,7 +12,7 @@ sync](#when-the-notes-are-not-ready), and the refusal of [a note missing
 from this copy of the vault](#where-the-line-is-written).
 
 A missed task also [stays on the timeline](#staying-on-the-timeline), drawn as
-missed. Steps 1 and 2 of [building it](#building-it) are built; steps 3 to 6
+missed. Steps 1 to 3 of [building it](#building-it) are built; steps 4 to 6
 are to come.
 
 ## The problem
@@ -330,8 +330,9 @@ they add one line to the vault's own note and never send the app's copy.
 - **Recurring occurrences** count as a skip already does: planned and not
   done, in JOBO, MONTH's day statistics and the daily summary
   (`docs/jobo-skip-occurrence.md`, decision 5). No rate rises.
-- **One-off tasks** count as Delete does today: a deleted task leaves the
-  figures, so the day's completion rate rises. That breaks the rule the Skip
+- **One-off tasks** counted as Delete does: a deleted task leaves the
+  figures, so the day's completion rate rose. Mended since, by the record
+  ([The figures](#the-figures)). That broke the rule the Skip
   work kept, that a skip is "never removed in a way that improves a rate".
   Decision 2 asks whether that is acceptable.
 
@@ -462,7 +463,9 @@ take the missed rows**, or a new reader of a day does not decide.
 ### Reviews and AI
 
 - **The Weekly Review** counts a miss as planned and not done, in the
-  completion rate, the planned time and the frames' use. It gets a **Missed**
+  completion rate, the planned time and the frames' use (`pastWeekStats.js`). An
+  Inbox task missed on its deadline day is listed and not counted, since the
+  review counts no Inbox task, done or not. It gets a **Missed**
   group of its own, apart from the incomplete tasks: each with its day, planned
   time and reason. A task that is missed week after week is the thing a review
   is for.
@@ -470,19 +473,24 @@ take the missed rows**, or a new reader of a day does not decide.
   occurrences from the engine, which hides the skipped ones, so skipping an
   occurrence raises the week's completion rate. The daily figures already add
   them back (`skipTotals`); the review never did.
+- **The productivity report** (#2650) follows the review: a miss is counted and
+  listed under Not completed. It never carries the reason, since it is written
+  to be handed to someone else.
 - **The AI weekly summary** is given the missed tasks with their reasons, apart
   from the incomplete count, and is asked to name a pattern if there is one,
   without scolding.
 - **The evening reflection** is given today's misses the same way, and they
-  count in its completion rate. **The morning summary** is not: it is about the
+  count in its completion rate, as far as the rate counts their kind: it is of
+  one-off tasks scheduled today, done or not, so a skipped occurrence or an Inbox
+  task is told and not counted. **The morning summary** is not: it is about the
   day ahead.
 - **Reasons then reach the AI provider the user chose.** They are the user's
   own words, and more personal than a title. Only these two texts get them, and
   the README says so where it describes them.
 - **MCP** gives each day read a `missed` list beside `blocks`, not among them,
   since a block holds time: `{ task_id, title, all_day, start_time,
-  duration_minutes, reason, missed_at, recurring }`. `dayglance_get_jobo_day`'s
-  `skipped` and `summary` take in one-off tasks. The time summary does not
+  duration_minutes, reason, missed_at, recurring }` (`missed.js`).
+  `dayglance_get_jobo_day`'s `skipped` and `summary` take in one-off tasks. The time summary does not
   change: it sums recorded time only. No tool writes a miss, as
   [now](#mcp). A client no longer has to read reasons out of the note's text.
 
@@ -519,7 +527,8 @@ occurrence does, in the daily summary, MONTH's statistics, the Weekly Review
 and JOBO. Today it leaves the figures and the day's rate rises (see
 [Statistics](#statistics)).
 The rows are added where the skips already are (`skipTotals`,
-`skippedOccurrences`), so no figure is counted a second way. All-time figures
+`skippedOccurrences`), through `missedOneOffRows` and `daySkips` in jobo-core, so
+no figure is counted a second way. All-time figures
 lose a miss when its row ages out.
 
 ### What does not change
@@ -580,9 +589,10 @@ the figures. #2261 closes with step 2.
 
 Every day read already carries the day's note (`daily_note` in
 `dayglance_get_today`, `dayglance_get_day` and the schedule resources), and
-tasks in the Recycle Bin are never listed. So the Missed tasks section, with
-its reasons, is how an assistant sees the misses: "Read my last two weeks:
-what do I keep missing, and why?" No MCP tool is added, and the action is
+tasks in the Recycle Bin are never listed as tasks. The Missed tasks section, with
+its reasons, was how an assistant saw the misses: "Read my last two weeks:
+what do I keep missing, and why?" Since step 3 each day read also carries them as
+data, in `missed` ([above](#reviews-and-ai)). No MCP tool is added, and the action is
 not offered over MCP in this note.
 
 ## What stays as it is

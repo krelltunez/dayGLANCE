@@ -291,9 +291,15 @@ own note, which syncs as usual (after the app has synced once since it was
 opened, so the line joins the latest copy of the note). Undo takes back the task and the line, unless
 you have edited the line since. Through the Bridge, Undo restores the task and
 asks you to remove the line in Obsidian yourself, until the plugin learns to do
-it. The heading can be renamed in Settings → General. An assistant reading
-your days over MCP sees the section, reasons included: "what do I keep
-missing, and why?"
+it. The heading can be renamed in Settings → General.
+
+A missed task still counts as planned and not done in the day's, the month's
+and JOBO's figures, so logging one never raises a completion rate. The Weekly
+Review lists the week's misses with their reasons. With the AI features on, the
+**evening reflection** and the **weekly insights** are given them too, reasons
+included, so your words go to the AI provider you chose; no other AI feature
+gets them. An assistant reading your days over MCP sees them as well: "what do I
+keep missing, and why?"
 
 ### Visual Time-Blocking
 

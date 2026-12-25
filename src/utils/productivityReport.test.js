@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import i18next from 'i18next';
 import en from '../../public/locales/en/translation.json';
+import { pastWeekStats } from './pastWeekStats.js';
 import { buildProductivityReport, productivityReportMarkdown, reportDates } from './productivityReport.js';
 
 // Thursday 24 December 2026.
@@ -171,5 +172,32 @@ describe('productivityReportMarkdown', () => {
     expect(line).toContain('Ship \\*v2\\*');
     expect(line).toContain('now');
     expect(line).not.toContain('[[');
+  });
+});
+
+// MUTATION: leave either kind out and logging a miss raises the rate; write
+// the reason and "overslept" goes to the user's manager.
+describe('what was missed', () => {
+  const at = '2026-12-23T09:00:00.000Z';
+  const series = {
+    id: 'run', title: 'Morning run', startTime: '07:00', duration: 30, recurrence: { type: 'daily', startDate: '2026-12-22', endDate: '2026-12-23' }, completedDates: ['2026-12-22'],
+    exceptions: { '2026-12-23': { skipped: true, skip: { at, plan: { startTime: '07:00', duration: 30, isAllDay: false }, reason: 'overslept' } } },
+  };
+  const missedOneOffs = [
+    { id: 'missed-a', title: 'Call the bank', date: '2026-12-23', startTime: '14:00', duration: 15, missed: true, missedKind: 'task', missedReason: 'no time' },
+    { id: 'missed-b', title: 'File the form', date: '2026-12-23', isAllDay: true, fromInbox: true, missed: true, missedKind: 'task', missedReason: '' },
+  ];
+
+  it('is counted and listed as not completed, with no reason', () => {
+    const report = build({ recurringTasks: [series], missedOneOffs });
+    expect(report.totals).toMatchObject({ scheduled: 3, scheduledDone: 1, rate: 33 });
+    expect(day(report, '2026-12-23').open.map((row) => row.title)).toEqual(['Morning run', 'Call the bank']);
+    expect(productivityReportMarkdown(report, text)).not.toMatch(/overslept|no time/);
+  });
+
+  it('agrees with the Weekly Review\'s own figures', () => {
+    const past = pastWeekStats({ recurringTasks: [series], missedOneOffs, dates: reportDates('past7', { today: TODAY }), todayStr: TODAY_STR, nowMinutes: 600 });
+    const { totals } = build({ recurringTasks: [series], missedOneOffs });
+    expect([past.scheduled, past.completed, past.completionRate]).toEqual([totals.scheduled, totals.scheduledDone, totals.rate]);
   });
 });

@@ -20,7 +20,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function setup() {
+function setup(extra = {}) {
   const setters = {
     setMorningGlanceText: vi.fn(), setMorningGlanceLoading: vi.fn(),
     setMorningGlanceError: vi.fn(), setMorningGlanceDismissed: vi.fn(),
@@ -38,6 +38,7 @@ function setup() {
     isVisibleForUser: () => true,
     getOverdueTasks: () => [],
     ...setters,
+    ...extra,
   });
   return { hook, setters };
 }
@@ -98,5 +99,36 @@ describe('useDailyBriefings refresh guard', () => {
 
     morning.resolve('morning');
     await m;
+  });
+});
+
+describe('what was missed (docs/missed-tasks-log.md)', () => {
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const missedRowsOf = (date) => (date === todayStr ? [
+    { title: 'Call the bank', date, startTime: '14:00', missedKind: 'task', missedReason: 'no time' },
+    { title: 'Run', date, startTime: '07:00', missedKind: 'occurrence', missedReason: '' },
+    { title: 'File the form', date, isAllDay: true, fromInbox: true, missedKind: 'task', missedReason: '' },
+  ] : []);
+  beforeEach(() => {
+    aiComplete.mockReset().mockResolvedValue('text');
+    globalThis.localStorage = { getItem: vi.fn(() => null), setItem: vi.fn(), removeItem: vi.fn() };
+  });
+  afterEach(() => { delete globalThis.localStorage; });
+  const ask = async (fn) => {
+    const { hook } = setup({ tasks: [{ id: 'd', title: 'Done', date: todayStr, completed: true }], missedRowsOf });
+    await hook[fn](true);
+    return aiComplete.mock.calls[0][1];
+  };
+
+  it('the evening reflection is told each with its reason, and rates the scheduled one-off task as not done', async () => {
+    const prompt = await ask('generateEveningReflection');
+    expect(prompt).toContain('Logged as missed today (3): Call the bank, planned at 14:00, reason given: "no time"; Run (recurring), planned at 07:00; File the form.');
+    expect(prompt).toContain('Completion rate: 50%.');
+    expect(prompt).not.toMatch(/To consider for tomorrow[^\n]*Call the bank/);
+  });
+
+  it('the morning summary is not: its reasons go nowhere else', async () => {
+    expect(await ask('generateMorningSummary')).not.toMatch(/Call the bank|no time/);
   });
 });

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { missedRowsReader } from './missedRows.js';
+import { summarizeJoboDayModel } from './dayStats.js';
+import { daySkips, missedOneOffRows, missedRowsReader } from './missedRows.js';
+import { buildJoboDayModel } from './viewModel.js';
 import { skipOccurrence } from './skipOccurrence.js';
 
 const DAY = '2026-12-08';
@@ -60,5 +62,25 @@ describe('missedRowsReader', () => {
     const plan = { startTime: null, duration: 30, isAllDay: true };
     const [first] = rows({ missedTasks: { ...one('c1'), ...one('i1', { title: 'Tax', plan, fromInbox: true }) } });
     expect(first).toMatchObject({ title: 'Tax', isAllDay: true, startTime: null, fromInbox: true });
+  });
+});
+
+describe('the one-off half, for the figures', () => {
+  it('is the reader\'s own rows over every day, without the occurrences', () => {
+    const state = { cutoff, missedTasks: { ...one('late', { date: '2026-12-09' }), ...one('c1') }, recurringTasks: [missedRun] };
+    expect(missedOneOffRows(state).map((row) => row.taskId)).toEqual(['c1', 'late']);
+    expect(missedOneOffRows(state)[0]).toEqual(rows(state).find((row) => row.missedKind === 'task'));
+    expect(missedOneOffRows({ ...state, tasks: [{ id: 'c1' }] }).map((row) => row.taskId)).toEqual(['late']);
+    expect(missedOneOffRows({ ...state, isVisibleForUser: () => false })).toEqual([]);
+  });
+
+  it('daySkips lists both by time, and the day counts both as planned and not done', () => {
+    const oneOffs = missedOneOffRows({ cutoff, missedTasks: { ...one('c1'), ...one('other', { date: '2026-12-09' }) } });
+    const skips = daySkips([missedRun], DAY, { oneOffs });
+    expect(skips.map((row) => [row.title, row.skipState, row.skipReason, row.missedKind])).toEqual([
+      ['Morning run', 'skipped', 'overslept', undefined], ['Call the bank', 'skipped', 'no time', 'task'],
+    ]);
+    const model = buildJoboDayModel({ date: DAY, tasks: [], taskLookup: [], recurringTasks: [], records: [] });
+    expect(summarizeJoboDayModel(model, { skips }).native).toEqual({ completed: 0, total: 2, plannedMinutes: 45, skipped: 2 });
   });
 });

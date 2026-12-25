@@ -9,13 +9,19 @@
 //   - a recurring task counts once per occurrence in the period;
 //   - an Inbox or project task that was never scheduled has no planned day,
 //     so it is listed, when completed, on the day it was completed, and
-//     counted apart from "done of scheduled".
+//     counted apart from "done of scheduled";
+//   - what was missed (a one-off task logged as missed, a skipped occurrence)
+//     was planned and not done, so it is counted and listed as not completed,
+//     like any other. Never with its reason: that is the user's own note, and
+//     this text is written to be handed to someone else.
 // A day after today is never in a period: what is planned is not unfinished.
 
 import { shiftDateStr } from '@glance-apps/agenda-core';
 import { getOccurrencesInRange } from './recurrenceEngine.js';
 import { recurringTaskInstance } from './expandRecurringTasks.js';
 import { dateToString, stripWikilinks } from './taskUtils.js';
+import { countedMisses } from './pastWeekStats.js';
+import { skippedOccurrences } from '../jobo/skipOccurrence.js';
 
 export const REPORT_PERIODS = ['past7', 'thisWeek', 'lastWeek'];
 
@@ -45,6 +51,8 @@ const oneLine = (title) => stripWikilinks(String(title || '')).replace(/\s+/g, '
 
 /**
  * @param input.tasks, recurringTasks, unscheduledTasks  the user's own (already scoped)
+ * @param input.missedOneOffs  jobo-core's missedOneOffRows, already the user's
+ * @param input.joboRecords    the ledger, as the review reads it
  * @param input.projects   for the project's name beside a task; [] names none
  * @param input.dates      from reportDates
  * @param input.todayStr   'YYYY-MM-DD'
@@ -52,7 +60,7 @@ const oneLine = (title) => stripWikilinks(String(title || '')).replace(/\s+/g, '
  * @returns {{ dates, days: Array<{date, done, open}>, totals }}
  */
 export function buildProductivityReport({
-  tasks = [], recurringTasks = [], unscheduledTasks = [], projects = [], dates = [], todayStr, nowMinutes = 0,
+  tasks = [], recurringTasks = [], unscheduledTasks = [], missedOneOffs = [], joboRecords, projects = [], dates = [], todayStr, nowMinutes = 0,
 }) {
   const inPeriod = new Set(dates);
   const projectName = new Map(projects.map((p) => [String(p.id), p.title || p.name || '']));
@@ -101,6 +109,12 @@ export function buildProductivityReport({
         place(date, occurrence);
       }
     }
+  }
+
+  // Gone from the lists and hidden by the engine, and still planned.
+  for (const row of countedMisses(missedOneOffs)) if (inPeriod.has(row.date)) place(row.date, row);
+  for (const date of dates) {
+    for (const row of skippedOccurrences(recurringTasks, date, { records: joboRecords ?? [] })) place(date, row);
   }
 
   let extraDone = 0;
