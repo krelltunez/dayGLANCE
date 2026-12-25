@@ -1631,6 +1631,7 @@
     "projectQueueDone": "Fila de projetos concluída",
     "dayStreak": "Sequência de {{count}} dias — continue assim!",
     "incompleteCount": "Por concluir: {{count}}",
+    "missedCount": "Não realizadas: {{count}}",
     "scheduled": "Agendadas",
     "planned": "Planeado",
     "busiest": "Mais preenchido",

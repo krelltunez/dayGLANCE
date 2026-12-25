@@ -35,6 +35,25 @@ describe('weeklySummaryUserPrompt project target dates', () => {
   });
 });
 
+describe('weeklySummaryUserPrompt: what was missed', () => {
+  const base = { dateRange: 'w', tasksCompleted: 5, tasksScheduled: 8, completionRate: 62, timeSpent: 300, timePlanned: 420, focusMinutes: 0, incompleteCount: 1 };
+  const missed = (n, reason = 'overslept') => Array.from({ length: n }, () => ({ title: 'Run', date: '2026-12-22', time: '07:00', recurring: true, reason }));
+
+  it('names each with its weekday, time and reason, apart from the incomplete ones', () => {
+    const prompt = weeklySummaryUserPrompt({ ...base, missedTasks: missed(1) });
+    expect(prompt).toContain('1 tasks were left incomplete.');
+    expect(prompt).toContain('Planned but logged as missed, apart from the incomplete ones (1): Run (recurring), planned Tuesday 2026-12-22 at 07:00, reason given: "overslept".');
+    expect(weeklySummaryUserPrompt(base)).not.toContain('logged as missed');
+  });
+
+  it('is bounded, and says how many it left out', () => {
+    const prompt = weeklySummaryUserPrompt({ ...base, missedTasks: missed(23, 'x'.repeat(500)) });
+    expect(prompt).toContain('(23)');
+    expect(prompt).toContain('; and 3 more.');
+    expect(prompt).not.toContain('x'.repeat(161));
+  });
+});
+
 // Brain dump (docs/brain-dump-spec.md, "The AI contract").
 describe('brain dump prompts', () => {
   const context = {

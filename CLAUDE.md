@@ -487,8 +487,19 @@ are load-bearing, each covered by a test:
   and nothing in it can restore one. A row whose task is live is never shown,
   and is removed once that task is the newer of the two, whichever way it came
   back. Emptying the bin leaves the row; rows go after 365 days.
-- **The views draw that record in the task's place, and nothing else reads
-  it** (`getMissedForDate` in `useDayReads`, through `useMissedRows`): the
+- **A miss counts as planned and not done, wherever a day is counted**: today
+  and all time (`useStats`), MONTH, JOBO and its Check, the Weekly Review
+  (`src/utils/pastWeekStats.js`) and its report, and MCP's JOBO day. Left out,
+  logging one raises the rate. An occurrence is there as its skip; the one-off
+  half is `missedOneOffRows` (`daySkips` puts the two together for JOBO). A
+  figure that counts no Inbox task counts no missed one. The guard test lists
+  the readers (`COUNTS`): a new figure goes on it.
+- **A reason goes to two AI texts, the evening reflection and the weekly
+  summary, and to MCP's reads; never to the productivity report**, which is
+  written to be handed to someone else. On MCP a miss is in a day's `missed`,
+  beside `blocks`, since a block holds time (`packages/dayglance-mcp/src/missed.js`).
+- **The views draw that record in the task's place, and nothing schedules,
+  announces or starts by it** (`getMissedForDate` in `useDayReads`, through `useMissedRows`): the
   timelines, all-day strips, LIST, SCHED, MONTH, the Day Dial, GLANCE and
   JOBO's Plan side, hatched, struck through and labelled "Missed"
   (`MissedTask.jsx`; a skip from JOBO's Check too). `getTasksForDate` never

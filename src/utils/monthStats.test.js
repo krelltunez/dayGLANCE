@@ -80,4 +80,11 @@ describe('monthStats', () => {
     expect(s.spentMinutes).toBe(0);
     expect(s.percent).toBe(100);
   });
+
+  it('counts a one-off task logged as missed as planned and not done, on a counted day of the month', () => {
+    const miss = (date) => ({ id: `missed-${date}`, date, duration: 40, missed: true, missedKind: 'task' });
+    const base = { tasks: [t('x', '2026-09-01', { duration: 30, completed: true })], year: 2026, month: 9, today: '2026-09-13' };
+    const s = monthStats({ ...base, missedOneOffs: [miss('2026-09-02'), miss('2026-08-31'), miss('2026-09-14')] });
+    expect(s).toMatchObject({ scheduled: 2, completed: 1, incomplete: 1, percent: 50, plannedMinutes: 70, spentMinutes: 30 });
+  });
 });

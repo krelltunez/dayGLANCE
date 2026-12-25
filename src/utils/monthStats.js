@@ -2,7 +2,9 @@
 // definitions (hooks/useStats.js) narrowed to one calendar month:
 //
 //  • scheduled: the user's non-imported tasks dated in the month, recurring
-//    occurrences that fall in it, and inbox tasks whose deadline falls in it;
+//    occurrences that fall in it, inbox tasks whose deadline falls in it, and
+//    the one-off tasks logged as missed on one of its days, which are out of
+//    the lists and were still planned (docs/missed-tasks-log.md);
 //  • completed: those of them that are done; incomplete: the rest;
 //  • percent: completed out of scheduled, null when nothing was scheduled;
 //  • plannedMinutes / spentMinutes: the durations of the scheduled items and
@@ -33,6 +35,7 @@ const EMPTY = { scheduled: 0, completed: 0, incomplete: 0, percent: null, planne
  * @param {Array} args.tasks
  * @param {Array} [args.unscheduledTasks]
  * @param {Array} [args.recurringTasks]
+ * @param {Array} [args.missedOneOffs]   jobo-core's missedOneOffRows, already the user's
  * @param {number} args.year
  * @param {number} args.month            1..12
  * @param {string} args.today            YYYY-MM-DD
@@ -40,7 +43,7 @@ const EMPTY = { scheduled: 0, completed: 0, incomplete: 0, percent: null, planne
  * @returns {{ counted: boolean, from: string, to: string, scheduled: number, completed: number, incomplete: number,
  *   percent: number|null, plannedMinutes: number, spentMinutes: number, inboxDone: number, focusMinutes: number }}
  */
-export function monthStats({ tasks = [], unscheduledTasks = [], recurringTasks = [], year, month, today, isVisibleForUser = () => true }) {
+export function monthStats({ tasks = [], unscheduledTasks = [], recurringTasks = [], missedOneOffs = [], year, month, today, isVisibleForUser = () => true }) {
   const from = `${year}-${pad(month)}-01`;
   const monthEnd = `${year}-${pad(month)}-${pad(daysInMonth(year, month))}`;
   const to = monthEnd < today ? monthEnd : today;
@@ -67,7 +70,7 @@ export function monthStats({ tasks = [], unscheduledTasks = [], recurringTasks =
     recurringSpent += doneCount * minutes(template) + skips.completedMinutes;
   }
 
-  const dated = [...own, ...deadlines];
+  const dated = [...own, ...deadlines, ...missedOneOffs.filter((t) => inSpan(t.date))];
   const datedDone = dated.filter((t) => t.completed);
   const scheduled = dated.length + recurringScheduled;
   const completed = datedDone.length + recurringCompleted;

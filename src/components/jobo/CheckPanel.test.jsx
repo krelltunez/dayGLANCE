@@ -269,6 +269,16 @@ describe('the Check reviews the whole plan: Not started and the summary line (ad
     expect(html).toContain('07:00–08:00');
     expect(html).not.toMatch(/jobo\.check\.|\{\{|NaN|undefined/);
   });
+  it.each(locales)('lists a one-off task logged as missed with the skips, as Missed, with what the bin still allows, in %s', async lng => {
+    const model = buildJoboDayModel({ date: today, records: [], tasks: [], taskLookup: [], now: { date: today, time: '18:00' } });
+    const miss = (id) => ({ ...plain(`missed-${id}`, { date: today }), taskId: id, missedKind: 'task', skippedAt: 'at', skipState: 'skipped' });
+    const offers = row => ({ restore: row.taskId === 'binned', addAgain: row.taskId !== 'binned', remove: true });
+    const { html, t } = await render(lng, { model, date: today, today, dayTasks: [],
+      carry: { ...carry, restoreSkip: vi.fn(), skippedOn: () => [miss('binned'), miss('emptied')], missed: { offers, restore: vi.fn(), addAgain: vi.fn() } } });
+    expect([...html.matchAll(/data-check-skip-state="(\w+)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2]])).toEqual([['missed', t('missedLog.label')], ['missed', t('missedLog.label')]]);
+    expect(html).toMatch(/data-check-skipped="missed-binned"[^]*data-check-restore[^]*data-check-skipped="missed-emptied"[^]*data-check-add-again/);
+    expect(html.match(/data-check-(restore|add-again)=/g)).toHaveLength(2);
+  });
   it('offers Skip through Log as missed, which asks for a reason (docs/missed-tasks-log.md)', async () => {
     const occurrence = plain(`recurring-tpl-${today}`, { date: today, recurringTemplateId: 'tpl', isRecurring: true });
     const model = buildJoboDayModel({ date: today, records: [], tasks: [occurrence], taskLookup: [occurrence], now: { date: today, time: '18:00' } });

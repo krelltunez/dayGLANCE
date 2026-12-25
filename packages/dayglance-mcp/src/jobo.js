@@ -25,10 +25,11 @@
 
 import {
   buildJoboDayModel, summarizeJoboDayModel, buildPastDaySlices, buildJoboTaskResolver, groupSessionCount,
-  skippedOccurrences,
+  daySkips,
 } from '@glance-apps/jobo-core';
 import { shiftDateStr } from '@glance-apps/agenda-core';
 import { rowsForDate } from './dayRows.js';
+import { missedOneOffsOf } from './missed.js';
 import { wishesOf, wishOfGoal } from './wishes.js';
 
 /** The longest range one call sums: a year and a day, both ends inside. */
@@ -120,15 +121,17 @@ const untimedItem = (item) => ({
 
 // An occurrence skipped from the Check, with the plan it had when skipped.
 // `state`: "skipped", or "worked" (time was recorded on it after) or
-// "completed" (it was completed after), which no longer count as skipped.
+// "completed" (it was completed after), which no longer count as skipped; or
+// "missed", a one-off task logged as missed, which counts as a skip does.
 const skipItem = (task) => ({
-  task_id: taskIdOf(task),
+  task_id: task.missedKind === 'task' ? idOf(task.taskId) : taskIdOf(task),
   title: task.title ?? '',
   all_day: task.isAllDay === true,
   start_time: task.isAllDay ? null : task.startTime ?? null,
   duration_minutes: task.isAllDay ? null : Number(task.duration) || 0,
   skipped_at: task.skippedAt,
-  state: task.skipState,
+  reason: task.skipReason || null,
+  state: task.missedKind === 'task' ? 'missed' : task.skipState,
 });
 
 /**
@@ -155,11 +158,13 @@ export function buildJoboDay(state, params = {}) {
     // the clock for that, and has none for a host that gave none.
     ...(today && Number.isFinite(state.nowMinutes) ? { now: { date: today, time: clock(state.nowMinutes) } } : {}),
   });
-  // Occurrences skipped from the Check on this date. The recurrence engine
-  // hides them, so they are not in `plan`; they were still planned, so they
+  // Occurrences skipped from the Check on this date, and one-off tasks logged
+  // as missed. Neither is on the day, so they are not in `plan`; they were still planned, so they
   // stay in the day's count as planned and not done (jobo-core's
   // skipOccurrence.js), exactly as the app's own figures count them.
-  const skips = skippedOccurrences(state.recurringTasks ?? [], date, { records, isVisibleForUser: state.isVisibleForUser });
+  const skips = daySkips(state.recurringTasks ?? [], date, {
+    records, isVisibleForUser: state.isVisibleForUser, oneOffs: missedOneOffsOf(state),
+  });
   const stats = summarizeJoboDayModel(model, { skips });
   const byStart = (a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute;
   return {

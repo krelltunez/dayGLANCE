@@ -34,6 +34,8 @@ export interface McpReadData {
   habitsEnabled?: boolean;
   /** Skipped calendar events (#2554): the whole map, every member's marks. */
   skippedEvents?: Record<string, unknown>;
+  /** One-off tasks logged as missed (#2261): the whole map, every member's rows. */
+  missedTasks?: Record<string, unknown>;
   /** Aspire's notebook: the whole map, every member's rows. wishes.js lists it for the user. */
   wishes?: Record<string, unknown>;
   /** JOBO's ledger rows, tombstones included; omit (never []) while the ledger has not loaded. */
@@ -95,6 +97,8 @@ export interface McpReadState {
   habitsEnabled?: boolean;
   /** Skipped calendar events' map, unscoped; a day's blocks and frames read this user's marks. */
   skippedEvents?: Record<string, unknown>;
+  /** One-off tasks logged as missed, unscoped; read through missedReader. */
+  missedTasks?: Record<string, unknown>;
   /** Aspire's notebook map, unscoped; read through wishesOf / buildWishes. */
   wishes?: Record<string, unknown>;
   /** JOBO's ledger rows, or undefined while not loaded; read through jobo.js. */
@@ -174,7 +178,8 @@ export function continuationBlock(
 export function buildDayBlocks(
   state: Partial<McpReadState>,
   params: { date: string; include_native?: boolean },
-): { blocks: Record<string, unknown>[]; frames: FrameObject[]; daily_note: { text: string; last_modified?: string } | null };
+  missedOn?: (date: string) => MissedItem[],
+): { blocks: Record<string, unknown>[]; frames: FrameObject[]; missed: MissedItem[]; daily_note: { text: string; last_modified?: string } | null };
 export function weekDatesFor(dateStr: string, weekStartDay?: number): string[];
 export function buildWeek(
   state: Partial<McpReadState>,
@@ -316,6 +321,23 @@ export function buildWishes(state: Partial<McpReadState> | null | undefined): {
   wishes: Array<{ id: string; text: string; goal_ids: unknown[] }>;
   mottos: Array<{ id: string; text: string }>;
 };
+
+// ── missed.js ────────────────────────────────────────────────────────────────
+
+/** A task planned for a day that was missed: a one-off logged so, or a skipped occurrence. */
+export interface MissedItem {
+  task_id: string | null;
+  title: string;
+  all_day: boolean;
+  start_time: string | null;
+  duration_minutes: number | null;
+  recurring: boolean;
+  reason: string | null;
+  missed_at: string;
+}
+export function missedReader(state: Partial<McpReadState> | null | undefined): (date: string) => MissedItem[];
+export function missedOneOffsOf(state: Partial<McpReadState> | null | undefined): Array<Record<string, unknown>>;
+export function missedItem(row: Record<string, unknown>): MissedItem;
 
 // ── jobo.js ──────────────────────────────────────────────────────────────────
 

@@ -53,12 +53,12 @@ describe('package.json', () => {
       for (const [, spec] of read(`src/${f}`).matchAll(/^(?:import|export) [^;]*? from '([^']+)';/gms)) {
         if (spec.startsWith('./')) walk(spec.slice(2));
         // The notebook's one listing rule is dayglance-vault's wishes.js, and
-        // the skipped-event key its skippedEvents.js, modules with no imports
-        // of their own: those files, never the package root.
-        else expect(['@glance-apps/agenda-core', '@glance-apps/mcp-host/dates', '@glance-apps/dayglance-vault/src/wishes.js', '@glance-apps/dayglance-vault/src/skippedEvents.js', '@glance-apps/jobo-core'], `${f} imports ${spec}`).toContain(spec);
+        // the skipped-event key its skippedEvents.js, and a miss's retention its
+        // missedTasks.js, modules with no imports of their own: those files, never the package root.
+        else expect(['@glance-apps/agenda-core', '@glance-apps/mcp-host/dates', '@glance-apps/dayglance-vault/src/wishes.js', '@glance-apps/dayglance-vault/src/skippedEvents.js', '@glance-apps/dayglance-vault/src/missedTasks.js', '@glance-apps/jobo-core'], `${f} imports ${spec}`).toContain(spec);
       }
     };
     walk('model.js');
-    expect([...seen].sort()).toEqual(['blockEnd.js', 'dayRows.js', 'frames.js', 'habits.js', 'jobo.js', 'model.js', 'noteDescriptions.js', 'planHistory.js', 'readModel.js', 'readState.js', 'repeat.js', 'wireStamp.js', 'wishes.js']);
+    expect([...seen].sort()).toEqual(['blockEnd.js', 'dayRows.js', 'frames.js', 'habits.js', 'jobo.js', 'missed.js', 'model.js', 'noteDescriptions.js', 'planHistory.js', 'readModel.js', 'readState.js', 'repeat.js', 'wireStamp.js', 'wishes.js']);
   });
 });

@@ -9,7 +9,8 @@
 import { followUpDraft } from './carryForward.js';
 import { obstacleName } from '../utils/dayOccupancy.js';
 import { completionTimestamp } from '../utils/taskUtils.js';
-import { restoreOccurrence, skipOccurrence, skippedOccurrences, updateTemplate } from './skipOccurrence.js';
+import { daySkips } from '@glance-apps/jobo-core/src/missedRows.js';
+import { restoreOccurrence, skipOccurrence, updateTemplate } from './skipOccurrence.js';
 import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
 
 const sameId = (a, b) => String(a) === String(b);
@@ -19,7 +20,7 @@ export function createCarryForwardActions({
   openMobileEditTask, setNewTask, setShowAddTask, setMobileEditingTask, swipeSchedulingInboxTaskId,
   getNextQuarterHour, newTaskInputRef, projects = [], moveToInbox, moveToRecycleBin, openMakeTask,
   recurringTasks = [], setRecurringTasks, readRecurringTasks, pushUndoAction, joboRecords = [], isVisibleForUser, t,
-  missedLog,
+  missedLog, missedOneOffs = [], missedActions,
   now = () => new Date(),
   schedule = callback => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(callback) : setTimeout(callback, 0)),
 }) {
@@ -188,8 +189,12 @@ export function createCarryForwardActions({
   /** Whether a one-off task is offered Log as missed: its planned end has passed. */
   const canLogMissed = logMissed ? task => missedLog.canLogMissed(task) : () => false;
 
-  /** The occurrences on `date` that carry a skip, for the Skipped group. */
-  const skippedOn = date => skippedOccurrences(recurringTasks, date, { records: joboRecords, isVisibleForUser });
+  /**
+   * What the Skipped group lists on `date`: the occurrences that carry a skip,
+   * and the one-off tasks logged as missed, which `missed` acts on (the
+   * timeline panel's own Restore and Add again, useMissedActions).
+   */
+  const skippedOn = date => daySkips(recurringTasks, date, { records: joboRecords, isVisibleForUser, oneOffs: missedOneOffs });
 
-  return { continueTask, editOn, openFollowUp, unscheduleTask, deleteTask, makeTask, skipTask, restoreSkip, skippedOn, logMissed, canLogMissed };
+  return { continueTask, editOn, openFollowUp, unscheduleTask, deleteTask, makeTask, skipTask, restoreSkip, skippedOn, logMissed, canLogMissed, missed: missedActions };
 }

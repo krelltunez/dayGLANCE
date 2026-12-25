@@ -179,6 +179,7 @@ export default function JoboView() {
     canLogMissed: carryActions.canLogMissed,
     restoreSkip: carryActions.restoreSkip,
     skippedOn: carryActions.skippedOn,
+    missed: carryActions.missed && { ...carryActions.missed, addAgain: (row) => { setCheckOpen(false); carryActions.missed.addAgain(row); } },
   };
   const canOpenCheckNotes = typeof ctx.handleSpotlightSelect === 'function'
     && typeof ctx.setExpandedNotesTaskId === 'function';

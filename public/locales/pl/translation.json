@@ -1711,6 +1711,7 @@
     "projectQueueDone": "Kolejka projektu ukończona",
     "dayStreak": "Seria dni: {{count}} — tak trzymać!",
     "incompleteCount": "Nieukończone: {{count}}",
+    "missedCount": "Niewykonane: {{count}}",
     "scheduled": "Zaplanowane",
     "planned": "Zaplanowano",
     "busiest": "Najbardziej zajęty dzień",

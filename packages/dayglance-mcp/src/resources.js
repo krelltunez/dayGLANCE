@@ -56,7 +56,8 @@ export function registerResources(server, deps) {
         "user's note for the day, read-only. Items with type \"routine\" " +
         'are routine blocks: they occupy the time they cover and are read-only over MCP. The ' +
         '"frames" array carries the day\'s set-aside windows with their free slots, already net of ' +
-        'tasks, routines and elapsed time.',
+        'tasks, routines and elapsed time. "missed" lists the tasks planned for the day that were logged ' +
+        'as missed or skipped, with their reasons; they are not blocks and hold no time.',
       mimeType: MIME,
     },
     async (uri) => {
@@ -81,7 +82,8 @@ export function registerResources(server, deps) {
         'time they cover but exist only for the current day, so exactly one day of this week can ' +
         'carry them and the other six showing none is expected, not missing data. Each day also ' +
         'carries its "frames" with free slots, which is what makes this resource answer "when this ' +
-        'week could I fit two hours of deep work".',
+        'week could I fit two hours of deep work", and its "missed": the tasks planned for it that were ' +
+        'logged as missed or skipped, with their reasons, which hold no time.',
       mimeType: MIME,
     },
     async (uri) => {

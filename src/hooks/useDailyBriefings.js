@@ -8,6 +8,7 @@ import { attendedRows } from '../utils/attendedRows.js';
 import { dateToString, localDateStr, stripWikilinks } from '../utils/taskUtils.js';
 import { getOccurrencesInRange } from '../utils/recurrenceEngine.js';
 import { notBucketed } from '../utils/bucketList.js';
+import { countedMisses, missForAi } from '../utils/pastWeekStats.js';
 import i18next from 'i18next';
 import { currentAiLanguage } from '../utils/aiLanguage.js';
 import { readBriefingCache, writeBriefingCache, parseBriefingCache, isBriefingCurrent } from '../utils/briefingCache.js';
@@ -28,7 +29,7 @@ export default function useDailyBriefings({
   aiConfig,
   tasks, recurringTasks, unscheduledTasks,
   goalsProjectsEnabled,
-  isVisibleForUser, isEventSkipped, getOverdueTasks,
+  isVisibleForUser, isEventSkipped, getOverdueTasks, missedRowsOf = () => [],
   setMorningGlanceText, setMorningGlanceLoading, setMorningGlanceError, setMorningGlanceDismissed,
   setEveningGlanceText, setEveningGlanceLoading, setEveningGlanceError, setEveningGlanceDismissed,
 }) {
@@ -176,7 +177,13 @@ export default function useDailyBriefings({
       const inboxItems = unscheduledTasks.filter(t => notBucketed(t) && !t.completed && !t.isExample && (!goalsProjectsEnabled || !t.projectId) && isVisibleForUser(t))
         .sort((a, b) => (b.priority || 0) - (a.priority || 0));
 
-      const total = completedToday.length + incompleteToday.length;
+      // What was logged as missed today, told apart from what is still open: it
+      // has been dealt with, so it is no suggestion for tomorrow. The rate is of
+      // one-off tasks scheduled today, as it was, so only those of them count.
+      const missedToday = missedRowsOf(todayStr);
+      const missedCounted = countedMisses(missedToday).filter(row => row.missedKind === 'task').length;
+
+      const total = completedToday.length + incompleteToday.length + missedCounted;
       const completionRate = total > 0 ? Math.round((completedToday.length / total) * 100) : 0;
 
       const data = {
@@ -184,6 +191,7 @@ export default function useDailyBriefings({
         dayOfWeek,
         completedTasks: completedToday.map(t => ({ title: stripWikilinks(t.title), priority: t.priority || 0 })),
         incompleteTasks: incompleteToday.map(t => ({ title: stripWikilinks(t.title), priority: t.priority || 0 })),
+        missedTasks: missedToday.map(row => missForAi(row, stripWikilinks(row.title))),
         completionRate,
         tomorrowTasks: tomorrowTasks.map(t => ({ title: stripWikilinks(t.title), time: t.startTime })),
         tomorrowCalendarEvents,
@@ -204,7 +212,7 @@ export default function useDailyBriefings({
     // are read at call time; the setters are stable. Listing the unstable helper
     // would defeat this callback's memoization.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aiConfig, tasks, unscheduledTasks, isEventSkipped]);
+  }, [aiConfig, tasks, unscheduledTasks, isEventSkipped, missedRowsOf]);
 
   const dismissEveningGlance = useCallback(() => {
     setEveningGlanceDismissed(true);

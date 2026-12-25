@@ -163,15 +163,30 @@ function NotStartedItem({ item, date, carry, outcome, setOutcome, undoable, onUn
 
 const SKIP_STATE_LABEL = { skipped: 'jobo.check.skipped', completed: 'jobo.check.completedLater', worked: 'jobo.check.workRecorded' };
 
-// One occurrence in the Skipped group (docs/jobo-skip-occurrence.md): the plan
-// frozen when it was skipped, what it is now, and Restore, which puts it back
-// on the timeline. A skip overtaken by later work keeps its row and Restore.
+// One row of the Skipped group (docs/jobo-skip-occurrence.md): the plan frozen
+// when it was skipped, what it is now, and Restore, which puts it back on the
+// timeline. A skip overtaken by later work keeps its row and Restore. A one-off
+// task logged as missed (docs/missed-tasks-log.md) is listed as Missed, with
+// what the timeline offers for it: Restore, or Add again once the Recycle Bin
+// has let go of it. Restored, it is a task again and leaves this group for the
+// one above, so it needs no confirmation here.
 function SkippedItem({ row, date, carry, outcome, setOutcome, undoable, onUndo, formatTime, language, textSecondary }) {
   const { t } = useTranslation();
   const color = taskColorToHex(row.color || 'bg-purple-500', row.nativeCalendarColor);
   const planned = row.isAllDay ? t('task.allDay')
     : journalPlanRange({ date: row.date, startTime: row.startTime, duration: Number(row.duration) }, date, formatTime, language);
-  const body = outcome?.kind === 'restored'
+  const missed = row.missedKind === 'task';
+  const offers = missed ? carry?.missed?.offers(row) : null;
+  const named = text => `${text}: ${stripWikilinks(row.title)}`;
+  const body = missed
+    ? <p data-check-carry="missed" className="text-xs flex flex-wrap items-center gap-x-4 gap-y-1">
+      <span data-check-skip-state="missed" className={textSecondary}>{t('missedLog.label')}</span>
+      {offers?.restore && <button type="button" data-check-restore className={linkButton}
+        aria-label={named(t('jobo.check.restore'))} onClick={() => carry.missed.restore(row)}>{t('jobo.check.restore')}</button>}
+      {offers?.addAgain && <button type="button" data-check-add-again className={linkButton}
+        aria-label={named(t('missedLog.addAgain'))} onClick={() => carry.missed.addAgain(row)}>{t('missedLog.addAgain')}</button>}
+    </p>
+    : outcome?.kind === 'restored'
     ? <p role="status" data-check-carry="restored" className="text-xs flex flex-wrap items-center gap-x-2">
       <span>{t('jobo.check.restored')}</span>
       {undoable && onUndo && <button type="button" data-check-undo onClick={onUndo} className={linkButton}>{t('shortcuts.undoAction')}</button>}
@@ -214,7 +229,8 @@ export function CheckJournal({ model, date, loaded, error, onOpenNotes, formatTi
   const [notStartedOutcomes, setNotStartedOutcomes] = useState({});
   const [skippedOutcomes, setSkippedOutcomes] = useState({});
   const [lastAction, setLastAction] = useState(null);
-  // Occurrences skipped on this date, read from the series as they stand.
+  // Occurrences skipped on this date, read from the series as they stand, and
+  // the one-off tasks logged as missed on it.
   const skips = entries && carry?.skippedOn ? carry.skippedOn(date) : [];
   if (error) return <p role="alert">{t('jobo.check.unavailable')}</p>;
   if (!entries) return <p role="status">{t('common.loading')}</p>;
@@ -228,9 +244,10 @@ export function CheckJournal({ model, date, loaded, error, onOpenNotes, formatTi
   const notStartedRows = [...notStarted.filter(item => !restoredHere.has(item.id)), ...Object.values(notStartedOutcomes)
     .filter(({ item, outcome }) => !present.has(item.id) && outcome.kind !== 'clash').map(({ item }) => item)]
     .sort((a, b) => a.startMinute - b.startMinute || String(a.task.title).localeCompare(String(b.task.title)));
-  const skippedHere = new Set(Object.entries(notStartedOutcomes).filter(([, value]) => value.outcome.kind === 'skipped').map(([id]) => id));
+  const skippedHere = new Set(Object.entries(notStartedOutcomes)
+    .filter(([, value]) => value.outcome.kind === 'skipped' || value.outcome.kind === 'missed').map(([id]) => id));
   const skipIds = new Set(skips.map(row => String(row.id)));
-  const skippedRows = [...skips.filter(row => !skippedHere.has(String(row.id))), ...Object.values(skippedOutcomes)
+  const skippedRows = [...skips.filter(row => !skippedHere.has(String(row.missedKind === 'task' ? row.taskId : row.id))), ...Object.values(skippedOutcomes)
     .filter(({ row }) => !skipIds.has(String(row.id))).map(({ row }) => row)]
     .sort((a, b) => String(a.startTime || '').localeCompare(String(b.startTime || '')) || String(a.title).localeCompare(String(b.title)));
   return <article data-jobo-check-journal className="space-y-4 text-sm leading-relaxed break-words">

@@ -1631,6 +1631,7 @@
     "projectQueueDone": "File de projets traitée",
     "dayStreak": "Série de {{count}} jours — continuez ainsi !",
     "incompleteCount": "À terminer : {{count}}",
+    "missedCount": "Manquées : {{count}}",
     "scheduled": "Planifiées",
     "planned": "Temps planifié",
     "busiest": "Journée la plus chargée",

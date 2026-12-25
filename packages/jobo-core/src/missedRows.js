@@ -16,6 +16,50 @@ const byTime = (a, b) => Number(b.isAllDay) - Number(a.isAllDay)
   || (a.id < b.id ? -1 : 1);
 
 /**
+ * The one-off half: every task logged as missed, one task-shaped row each, in
+ * date order. For the figures that cover more than a day: an occurrence's miss
+ * is already in them as a skip (skipTotals, skippedOccurrences), so a figure
+ * that adds these counts each miss once.
+ *
+ * Left out: a row whose task is back in a list, another member's, and anything
+ * older than a miss is kept for.
+ */
+export function missedOneOffRows({
+  missedTasks, tasks = [], unscheduledTasks = [], isVisibleForUser, cutoff = missedTaskCutoff(),
+} = {}) {
+  const live = new Set([...tasks, ...unscheduledTasks].map((task) => String(task?.id)));
+  const rows = [];
+  for (const [key, row] of Object.entries(normalizeMissedTasks(missedTasks))) {
+    if (row.deleted || row.date < cutoff || live.has(row.taskId)) continue;
+    if (typeof isVisibleForUser === 'function' && !isVisibleForUser(row)) continue;
+    const { taskId, date, title, color, projectId, assignedUserSyncIds, plan, fromInbox, reason, at } = row;
+    rows.push({
+      id: `missed-${key}`, date, title, color, projectId, assignedUserSyncIds, ...plan,
+      missed: true, missedKind: 'task', missedAt: at, missedReason: reason ?? '',
+      taskId, missedKey: key, ...(fromInbox ? { fromInbox: true } : {}),
+    });
+  }
+  return rows.sort((a, b) => a.date.localeCompare(b.date) || byTime(a, b));
+}
+
+/**
+ * JOBO's skips on `date` with the one-off tasks missed on it, in one list and
+ * one shape (skippedOccurrences'), for the Check's Skipped group and the
+ * figures beside it. `oneOffs` is missedOneOffRows' list, already the user's.
+ * A one-off keeps `missedKind: 'task'`, which tells the two apart.
+ */
+export function daySkips(recurringTasks, date, { records = [], isVisibleForUser, oneOffs = [] } = {}) {
+  return [
+    ...skippedOccurrences(recurringTasks, date, { records, isVisibleForUser }),
+    ...(oneOffs || []).filter((row) => row.date === date).map((row) => ({
+      ...row, completed: false, skippedAt: row.missedAt, skipState: 'skipped',
+      ...(row.missedReason ? { skipReason: row.missedReason } : {}),
+    })),
+  ].sort((a, b) => String(a.startTime || '').localeCompare(String(b.startTime || ''))
+    || String(a.title).localeCompare(String(b.title)));
+}
+
+/**
  * The reader: `(dateStr) => rows`, over one state, so a month asks thirty
  * times and the lists are walked once. A row is task-shaped, with an id of its
  * own that no task has:
@@ -35,18 +79,10 @@ export function missedRowsReader({
   missedTasks, tasks = [], unscheduledTasks = [], recurringTasks = [], joboRecords, isVisibleForUser,
   cutoff = missedTaskCutoff(),
 } = {}) {
-  const visible = (row) => typeof isVisibleForUser !== 'function' || isVisibleForUser(row);
-  const live = new Set([...tasks, ...unscheduledTasks].map((task) => String(task?.id)));
   const oneOffs = new Map();
-  for (const [key, row] of Object.entries(normalizeMissedTasks(missedTasks))) {
-    if (row.deleted || row.date < cutoff || live.has(row.taskId) || !visible(row)) continue;
-    const { taskId, date, title, color, projectId, assignedUserSyncIds, plan, fromInbox, reason, at } = row;
-    if (!oneOffs.has(date)) oneOffs.set(date, []);
-    oneOffs.get(date).push({
-      id: `missed-${key}`, date, title, color, projectId, assignedUserSyncIds, ...plan,
-      missed: true, missedKind: 'task', missedAt: at, missedReason: reason ?? '',
-      taskId, missedKey: key, ...(fromInbox ? { fromInbox: true } : {}),
-    });
+  for (const row of missedOneOffRows({ missedTasks, tasks, unscheduledTasks, isVisibleForUser, cutoff })) {
+    if (!oneOffs.has(row.date)) oneOffs.set(row.date, []);
+    oneOffs.get(row.date).push(row);
   }
   const skipping = (recurringTasks || []).filter((template) => Object.values(template?.exceptions || {}).some(isSkipException));
   const occurrences = (date) => skippedOccurrences(skipping, date, { records: joboRecords ?? [], isVisibleForUser })

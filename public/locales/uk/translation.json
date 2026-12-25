@@ -1717,6 +1717,7 @@
     "projectQueueDone": "Черга проєктів виконана",
     "dayStreak": "Серія: {{count}} дн. — так тримати!",
     "incompleteCount": "Не завершено: {{count}}",
+    "missedCount": "Пропущено: {{count}}",
     "scheduled": "Заплановано",
     "planned": "Заплановано",
     "busiest": "Найзавантаженіший",

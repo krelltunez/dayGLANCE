@@ -4,7 +4,13 @@ import { getOccurrencesInRange } from '../utils/recurrenceEngine.js';
 import { notBucketed } from '../utils/bucketList.js';
 import { skipTotals, skippedOccurrences } from '../jobo/skipOccurrence.js';
 
-export default function useStats({ tasks: rawTasks, unscheduledTasks: rawUnscheduled, recurringTasks: rawRecurring, goals: rawGoals = [], projects: rawProjects = [], isVisibleForUser = () => true }) {
+const NONE = [];
+
+// `missedOneOffs`: the one-off tasks logged as missed (jobo-core's
+// missedOneOffRows, already the user's). They are out of every task list and
+// were still planned, so they count as planned and not done, as a skipped
+// occurrence does (docs/missed-tasks-log.md, "The figures").
+export default function useStats({ tasks: rawTasks, unscheduledTasks: rawUnscheduled, recurringTasks: rawRecurring, goals: rawGoals = [], projects: rawProjects = [], missedOneOffs = NONE, isVisibleForUser = () => true }) {
   const todayStr = dateToString(new Date());
 
   // Multi-user: stats reflect only the current user's tasks. Filtering the
@@ -49,13 +55,15 @@ export default function useStats({ tasks: rawTasks, unscheduledTasks: rawUnsched
         completedMinutes: acc.completedMinutes + completed * (t.duration || 0) + skips.completedMinutes,
       };
     }, { scheduled: 0, completed: 0, scheduledMinutes: 0, completedMinutes: 0 });
+    const missed = missedOneOffs.filter(t => t.date <= todayStr);
     return {
-      allTimeScheduledCount: nonImportedTasks.length + recurringAllTimeStats.scheduled + deadlineInboxTasks.length,
+      allTimeScheduledCount: nonImportedTasks.length + recurringAllTimeStats.scheduled + deadlineInboxTasks.length + missed.length,
       allTimeCompletedCount: allCompletedTasks.length + recurringAllTimeStats.completed + deadlineInboxCompleted.length,
       totalCompletedMinutes: allCompletedTasks.reduce((sum, task) => sum + task.duration, 0) + recurringAllTimeStats.completedMinutes + deadlineInboxCompleted.reduce((sum, t) => sum + (t.duration || 0), 0),
-      totalScheduledMinutes: nonImportedTasks.reduce((sum, task) => sum + task.duration, 0) + recurringAllTimeStats.scheduledMinutes + deadlineInboxTasks.reduce((sum, t) => sum + (t.duration || 0), 0),
+      totalScheduledMinutes: nonImportedTasks.reduce((sum, task) => sum + task.duration, 0) + recurringAllTimeStats.scheduledMinutes + deadlineInboxTasks.reduce((sum, t) => sum + (t.duration || 0), 0)
+        + missed.reduce((sum, t) => sum + (t.duration || 0), 0),
     };
-  }, [nonImportedTasks, deadlineInboxTasks, recurringTasks, todayStr]);
+  }, [nonImportedTasks, deadlineInboxTasks, recurringTasks, missedOneOffs, todayStr]);
 
   // Daily summary stats — always use actual current date, not selected date
   // Compute today's recurring instances directly from templates (not expandedRecurringTasks
@@ -84,6 +92,7 @@ export default function useStats({ tasks: rawTasks, unscheduledTasks: rawUnsched
     ...todayRecurringInstances,
     ...todaySkippedInstances,
     ...todayDeadlineInboxTasks,
+    ...missedOneOffs.filter(t => t.date === actualTodayStr),
   ];
   const actualTodayNonImportedTasks = actualTodayTasks.filter(t => !t.imported);
   const actualTodayCompletedTasks = actualTodayNonImportedTasks.filter(t => t.completed);

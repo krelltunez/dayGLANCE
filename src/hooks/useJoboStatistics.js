@@ -5,7 +5,7 @@ import { dateToString } from '../utils/taskUtils.js';
 import { buildJoboDayModel } from '../jobo/viewModel.js';
 import { summarizeJoboDayModel } from '../jobo/dayStats.js';
 import { buildStatisticsReports, statisticsEvidenceDates, statisticsReportFromModel } from '../jobo/checkStatistics.js';
-import { skippedOccurrences } from '../jobo/skipOccurrence.js';
+import { daySkips } from '@glance-apps/jobo-core/src/missedRows.js';
 
 /**
  * What JOBO's statistics read for the selected date, shared by the desktop's
@@ -19,7 +19,7 @@ import { skippedOccurrences } from '../jobo/skipOccurrence.js';
 export default function useJoboStatistics({ open = false } = {}) {
   const planner = useDayPlannerCtx();
   const features = useFeaturesCtx();
-  const { selectedDate, getTasksForDate, tasks, unscheduledTasks, expandedRecurringTasks, recurringTasks } = planner;
+  const { selectedDate, getTasksForDate, tasks, unscheduledTasks, expandedRecurringTasks, recurringTasks, missedOneOffs } = planner;
   const { joboLoaded, joboRecords, joboError } = features;
   const isVisibleForUser = planner.isVisibleForUser || features.isVisibleForUser;
   const date = dateToString(selectedDate);
@@ -36,11 +36,12 @@ export default function useJoboStatistics({ open = false } = {}) {
     });
   }, [date, selectedDate, getTasksForDate, tasks, unscheduledTasks, expandedRecurringTasks, recurringTasks,
     joboLoaded, joboRecords, isVisibleForUser, nowDate, nowTime]);
-  // Occurrences skipped from the Check on this date: hidden by the engine, so
-  // not in the model, but still planned, so still in the denominator.
+  // Occurrences skipped from the Check on this date, and one-off tasks logged
+  // as missed: not on the day, so not in the model, but still planned, so
+  // still in the denominator.
   const skips = useMemo(() => (Array.isArray(joboRecords)
-    ? skippedOccurrences(recurringTasks, date, { records: joboRecords, isVisibleForUser }) : []),
-  [recurringTasks, date, joboRecords, isVisibleForUser]);
+    ? daySkips(recurringTasks, date, { records: joboRecords, isVisibleForUser, oneOffs: missedOneOffs }) : []),
+  [recurringTasks, date, joboRecords, isVisibleForUser, missedOneOffs]);
   const stats = useMemo(() => summarizeJoboDayModel(model, { skips }), [model, skips]);
   // What the panel needs to find a week for whichever day it has stepped to:
   // the WEEK view's own setting, so its Week tab and that view agree.
@@ -49,8 +50,8 @@ export default function useJoboStatistics({ open = false } = {}) {
   }), [planner.weekViewMode, planner.weekStartDay, nowDate]);
   const evidenceDates = useMemo(() => open ? statisticsEvidenceDates({
     records: joboRecords, tasks: [...(tasks || []), ...(unscheduledTasks || [])],
-    recurringTasks, anchorDate: date, throughDate: nowDate, isVisibleForUser,
-  }) : [], [open, joboRecords, tasks, unscheduledTasks, recurringTasks, date, nowDate, isVisibleForUser]);
+    recurringTasks, missedOneOffs, anchorDate: date, throughDate: nowDate, isVisibleForUser,
+  }) : [], [open, joboRecords, tasks, unscheduledTasks, recurringTasks, missedOneOffs, date, nowDate, isVisibleForUser]);
   const buildReports = useCallback((reportDates, scope) => {
     if (!joboLoaded || joboError || !Array.isArray(joboRecords)) return [];
     // Day uses the selected header's actual model, including now/notStarted.
@@ -62,8 +63,8 @@ export default function useJoboStatistics({ open = false } = {}) {
     })];
     return buildStatisticsReports({
       dates: reportDates, tasks, inboxTasks: unscheduledTasks, recurringTasks,
-      records: joboRecords, isVisibleForUser, now: { date: nowDate, time: nowTime },
+      records: joboRecords, missedOneOffs, isVisibleForUser, now: { date: nowDate, time: nowTime },
     });
-  }, [date, joboLoaded, joboError, joboRecords, model, skips, tasks, unscheduledTasks, recurringTasks, isVisibleForUser, nowDate, nowTime]);
+  }, [date, joboLoaded, joboError, joboRecords, model, skips, tasks, unscheduledTasks, recurringTasks, missedOneOffs, isVisibleForUser, nowDate, nowTime]);
   return { date, model, stats, week, evidenceDates, buildReports, loaded: joboLoaded, error: joboError };
 }

@@ -277,6 +277,24 @@ export function morningSummaryUserPrompt(data) {
   return lines.join('\n');
 }
 
+// --- What was missed (docs/missed-tasks-log.md, "Reviews and AI") ---
+
+// The tasks logged as missed, with the reasons the user wrote. Only the evening
+// reflection and the weekly summary are given it. Bounded: a reason can be long,
+// and a week can hold many.
+const MISSED_LISTED = 20;
+const MISSED_REASON_CHARS = 160;
+function missedLine(heading, missed, { withDate = true } = {}) {
+  const listed = missed.slice(0, MISSED_LISTED).map((m) => {
+    const weekday = new Date(`${m.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
+    const when = [withDate ? `${weekday} ${m.date}` : null, m.time ? `at ${m.time}` : null].filter(Boolean).join(' ');
+    const reason = m.reason.length > MISSED_REASON_CHARS ? `${m.reason.slice(0, MISSED_REASON_CHARS)}…` : m.reason;
+    return `${m.title}${m.recurring ? ' (recurring)' : ''}${when ? `, planned ${when}` : ''}${reason ? `, reason given: "${reason}"` : ''}`;
+  });
+  const more = missed.length - listed.length;
+  return `${heading} (${missed.length}): ${listed.join('; ')}${more > 0 ? `; and ${more} more` : ''}.`;
+}
+
 // --- Evening Reflection ---
 
 export function eveningReflectionSystemPrompt() {
@@ -286,6 +304,7 @@ Rules:
 - Keep it to 2-4 short sentences
 - Open by acknowledging what was accomplished — be specific about high-priority completions if any
 - If tasks went undone, note it briefly and neutrally (not critically)
+- Tasks logged as missed are ones the user has already owned up to: acknowledge them without scolding, use a reason they gave only if it helps, and do not tell them to do those tasks tomorrow
 - Suggest 1-2 concrete things worth putting on tomorrow's plate from the inbox or incomplete list, if any exist
 - If tomorrow already has tasks scheduled, briefly acknowledge what's coming
 - Close with a brief, natural wind-down note — not motivational-poster cheesy, just human
@@ -294,7 +313,7 @@ Rules:
 }
 
 export function eveningReflectionUserPrompt(data) {
-  const { todayDate, dayOfWeek, completedTasks, incompleteTasks, completionRate, tomorrowTasks, tomorrowCalendarEvents = [], inboxSuggestions } = data;
+  const { todayDate, dayOfWeek, completedTasks, incompleteTasks, missedTasks = [], completionRate, tomorrowTasks, tomorrowCalendarEvents = [], inboxSuggestions } = data;
   const lines = [`Today is ${dayOfWeek}, ${todayDate}.`];
 
   if (completedTasks.length > 0) {
@@ -314,6 +333,8 @@ export function eveningReflectionUserPrompt(data) {
       return s;
     }).join('; ')}.`);
   }
+
+  if (missedTasks.length > 0) lines.push(missedLine('Logged as missed today', missedTasks, { withDate: false }));
 
   lines.push(`Completion rate: ${completionRate}%.`);
 
@@ -352,6 +373,7 @@ Rules:
 - If there's a clear best day or pattern, mention it
 - If recurring tasks have low completion, note which ones gently
 - If there are many incomplete tasks, suggest prioritizing or breaking them down
+- If tasks were logged as missed, look for a pattern across them (the same task, weekday, time of day or reason) and name it if there is one, as an observation to act on; never scold, and do not list them one by one
 - Mention any notable tag patterns if data is available
 - If habit data is provided, comment on consistency — celebrate streaks, gently note habits that were missed frequently
 - If frame utilization data is provided, highlight underutilized frames (below 30%) or overloaded ones (above 100%) as actionable observations
@@ -365,7 +387,7 @@ Rules:
 export function weeklySummaryUserPrompt(data) {
   const { dateRange, tasksCompleted, tasksScheduled, completionRate, timeSpent, timePlanned, focusMinutes,
     recurringCompleted, recurringScheduled, bestDay, bestDayCount,
-    incompleteCount, tagBreakdown, inboxCount, projectTaskCount = 0,
+    incompleteCount, missedTasks = [], tagBreakdown, inboxCount, projectTaskCount = 0,
     nextWeekTaskCount = 0, nextWeekTopTasks = [], nextWeekCalendarEvents = [],
     habitStats = [], frameStats = [],
     goalStats = [], projectStats = [] } = data;
@@ -387,6 +409,8 @@ export function weeklySummaryUserPrompt(data) {
   if (incompleteCount > 0) {
     lines.push(`${incompleteCount} tasks were left incomplete.`);
   }
+
+  if (missedTasks.length > 0) lines.push(missedLine('Planned but logged as missed, apart from the incomplete ones', missedTasks));
 
   if (tagBreakdown && tagBreakdown.length > 0) {
     lines.push(`Tag breakdown: ${tagBreakdown.map(t => `#${t.tag}: ${t.completed}/${t.total}`).join(', ')}.`);

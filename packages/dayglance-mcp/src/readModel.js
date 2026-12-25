@@ -35,6 +35,7 @@ import {
 } from '@glance-apps/agenda-core';
 import { buildFrames } from './frames.js';
 import { expandRecurringForDate, isEventSkipped, rowsForDate } from './dayRows.js';
+import { missedReader } from './missed.js';
 import { recurrenceToWire } from './repeat.js';
 import { wireStamp } from './wireStamp.js';
 import { wirePlanHistory } from './planHistory.js';
@@ -295,8 +296,12 @@ export function continuationBlock(continuation, date, { timeZone } = {}) {
  * continuation (continuationBlock). An event the user marked as skipped
  * (#2554) carries `skipped: true`, on its continuation too; the field is
  * omitted on every other block.
+ *
+ * `missed` lists the tasks planned for the date that were missed (missed.js),
+ * beside the blocks and not among them: their time is free. `missedOn` lets a
+ * read of several days walk the records once.
  */
-export function buildDayBlocks(state, params) {
+export function buildDayBlocks(state, params, missedOn = missedReader(state)) {
   const { date, include_native: includeNative = false } = params;
 
   const { concrete, recurring } = rowsForDate(state, date, includeNative);
@@ -328,7 +333,7 @@ export function buildDayBlocks(state, params) {
   // what is still empty. Putting frames in `blocks` would make every existing
   // caller that iterates blocks start seeing windows as if they were work.
   const frames = buildFrames(state, date, { includeNative });
-  return { blocks, frames, daily_note: dailyNoteFor(state, date) };
+  return { blocks, frames, missed: missedOn(date), daily_note: dailyNoteFor(state, date) };
 }
 
 /**
@@ -358,9 +363,10 @@ export function weekDatesFor(dateStr, weekStartDay) {
 export function buildWeek(state, params) {
   const { date, include_native: includeNative = false } = params;
   const weekStartDay = Number.isInteger(state.weekStartDay) ? state.weekStartDay : 0;
+  const missedOn = missedReader(state);
   const days = weekDatesFor(date, weekStartDay).map((dayDate) => ({
     date: dayDate,
-    ...buildDayBlocks(state, { date: dayDate, include_native: includeNative }),
+    ...buildDayBlocks(state, { date: dayDate, include_native: includeNative }, missedOn),
   }));
   return { week_start_day: weekStartDay, days };
 }
