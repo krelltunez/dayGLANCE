@@ -3346,6 +3346,7 @@
     "hintTask": "Adds a line to the daily note for {{day}}, then moves the task to the Recycle Bin.",
     "hintVaultTask": "Adds a line to the daily note for {{day}}, marks the task's own line in your vault as cancelled ([-]), then moves the task to the Recycle Bin.",
     "hintOccurrence": "Adds a line to the daily note for {{day}}, then skips this occurrence. The series stays as it is.",
+    "hintStays": "The timeline still shows the task on that day, marked as missed.",
     "logged": "Logged \"{{title}}\" as missed",
     "loggedShort": "Logged as missed",
     "logging": "Logging…",

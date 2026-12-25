@@ -80,6 +80,7 @@ describe('the reason prompt', () => {
     const html = renderToStaticMarkup(<MissedLogPrompt task={occurrence} kind="skip" {...props} />);
     expect(html).toContain('missedLog.skipTitle');
     expect(html).toMatch(/missedLog\.hintOccurrence\(/);
+    expect(html).toContain('missedLog.hintStays');
   });
   it('says the line in the vault is cancelled, for a one-off task that is one', () => {
     expect(renderToStaticMarkup(<MissedLogPrompt task={task} vaultLine {...props} />)).toMatch(/missedLog\.hintVaultTask\(/);

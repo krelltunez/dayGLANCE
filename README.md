@@ -277,6 +277,20 @@ SCHED, or the task's right-click menu on any day) asks why, optionally, then:
 - moves a one-off task to the Recycle Bin, or skips a recurring occurrence for
   that day, leaving the series alone.
 
+The task **stays on the timeline** where it was planned, drawn as missed:
+hatched, struck through and labelled, in every view of the day. It is a record,
+not a task: its time is free, it is not Overdue, and nothing reminds you of it.
+The home-screen widgets, the Stream Deck, TRMNL and the Obsidian sidebar show
+it too. Click it for its planned time and your reason, and to:
+
+- **Restore** it as it was, while a one-off task is still in the Recycle Bin;
+- **Add again**, once the Recycle Bin has been emptied: the new-task form opens
+  filled in from the record, and the record stays;
+- **Remove from the timeline**, if you would rather not see it.
+
+An occurrence of a recurring task can always be restored, and offers only that.
+A one-off task's record is kept for a year.
+
 A task that is a line in your Obsidian vault has that line marked cancelled
 (`- [-]`), so the vault does not bring the task back; nothing else on the line
 changes, and Undo or Restore from the Recycle Bin opens it again. Through the

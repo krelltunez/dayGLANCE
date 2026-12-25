@@ -18,6 +18,7 @@ const MISSED_SHEET = keyboardSheet('100dvh');
 // changes nothing. A small sheet on a phone, a small dialog elsewhere. The
 // action itself is useMissedLog's: this only asks. For a task that is a line
 // in the Obsidian vault (`vaultLine`) the hint says the line is cancelled.
+// Whichever it is, the hint says the day still shows it.
 export function MissedLogPrompt({ task, kind = 'missed', vaultLine = false, onConfirm, onCancel, isMobile, darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg }) {
   const { t, i18n } = useTranslation();
   const [reason, setReason] = useState('');
@@ -77,9 +78,10 @@ export function MissedLogPrompt({ task, kind = 'missed', vaultLine = false, onCo
           aria-label={t('missedLog.reasonPlaceholder')}
           className={`w-full px-3 py-2 rounded-lg border ${borderClass} ${darkMode ? 'bg-gray-800 text-gray-100' : 'bg-white text-gray-900'} text-base focus:outline-none focus:ring-2 focus:ring-blue-500`}
         />
-        <p className={`text-xs ${textSecondary}`}>
-          {t(target.kind === 'occurrence' ? 'missedLog.hintOccurrence' : vaultLine ? 'missedLog.hintVaultTask' : 'missedLog.hintTask', { day })}
-        </p>
+        <div className={`text-xs space-y-1 ${textSecondary}`}>
+          <p>{t(target.kind === 'occurrence' ? 'missedLog.hintOccurrence' : vaultLine ? 'missedLog.hintVaultTask' : 'missedLog.hintTask', { day })}</p>
+          <p>{t('missedLog.hintStays')}</p>
+        </div>
         <div className="flex gap-2 justify-end">
           <button type="button" onClick={onCancel} className={`px-3 py-2 text-sm rounded-lg ${hoverBg} ${textSecondary}`}>
             {t('common.cancel')}

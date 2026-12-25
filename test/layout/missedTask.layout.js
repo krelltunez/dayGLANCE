@@ -6,6 +6,7 @@
 // What it guards: each view gathers its own rows, so a view can leave the
 // miss out with every unit test passing; and the hatch, positioned by the
 // card it sits in, can cover a strip of it only.
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { VIEWPORTS, openApp, settle } from './app.js';
 
@@ -231,3 +232,26 @@ test('the Check lists them as Missed, and Restore puts one back', async ({ brows
   await expect(page.locator('input:focus, textarea:focus').first()).toHaveValue(/Sort the photos/);
   await context.close();
 });
+
+// The prompt says both where the task goes and that its day still shows it:
+// in the longest wording, on the smallest phone, it still fits with its button.
+for (const locale of ['de', 'ja', 'en']) {
+  test(`the prompt says the day still shows the task, and fits a small phone · ${locale}`, async ({ browser }) => {
+    const { context, page } = await openApp(browser, { viewport: VIEWPORTS.phone375, locale, now: new Date(Date.UTC(2026, 6, 2, 20, 30)), after: seed });
+    await page.locator('[data-mobile-tab="dayglance"]').click();
+    await page.locator('[data-log-missed="kept"]').filter({ visible: true }).first().click();
+    const dialog = page.locator('[data-missed-log-dialog] [role="dialog"]');
+    await expect(dialog).toBeVisible();
+    const words = JSON.parse(readFileSync(new URL(`../../public/locales/${locale}/translation.json`, import.meta.url), 'utf8')).missedLog;
+    await expect(dialog).toContainText(words.hintStays);
+    await shot(page, `prompt-${locale}`);
+    const m = await dialog.evaluate((el) => {
+      const button = el.querySelector('[data-missed-log-confirm]').getBoundingClientRect();
+      return { over: el.scrollWidth - el.clientWidth, scrolls: el.scrollHeight - el.clientHeight, bottom: button.bottom, screen: window.innerHeight };
+    });
+    expect(m.over).toBeLessThanOrEqual(0);
+    expect(m.scrolls).toBeLessThanOrEqual(0);
+    expect(m.bottom).toBeLessThanOrEqual(m.screen);
+    await context.close();
+  });
+}

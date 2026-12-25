@@ -3346,6 +3346,7 @@
     "hintTask": "Añade una línea a la nota diaria del {{day}} y luego mueve la tarea a la papelera.",
     "hintVaultTask": "Añade una línea a la nota diaria del {{day}}, marca como cancelada ([-]) la línea de la tarea en tu vault de Obsidian y luego mueve la tarea a la papelera.",
     "hintOccurrence": "Añade una línea a la nota diaria del {{day}} y luego omite esta repetición. La serie no cambia.",
+    "hintStays": "La línea de tiempo sigue mostrando la tarea ese día, marcada como no realizada.",
     "logged": "Se registró «{{title}}» como no realizada",
     "loggedShort": "Registrada como no realizada",
     "logging": "Registrando…",

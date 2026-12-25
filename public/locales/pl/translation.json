@@ -3506,6 +3506,7 @@
     "hintTask": "Dodaje wiersz do notatki dnia z {{day}}, a potem przenosi zadanie do kosza.",
     "hintVaultTask": "Dodaje wiersz do notatki dnia z {{day}}, oznacza wiersz zadania w twoim magazynie jako anulowany ([-]), a potem przenosi zadanie do kosza.",
     "hintOccurrence": "Dodaje wiersz do notatki dnia z {{day}}, a potem pomija to wystąpienie. Seria zostaje bez zmian.",
+    "hintStays": "Zadanie nadal widać tego dnia na osi czasu, oznaczone jako niewykonane.",
     "logged": "Zapisano „{{title}}” jako niewykonane",
     "loggedShort": "Zapisano jako niewykonane",
     "logging": "Zapisywanie…",
