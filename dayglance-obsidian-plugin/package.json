@@ -23,7 +23,8 @@
   },
   "dependencies": {
     "@glance-apps/agenda-core": "file:../packages/agenda-core",
-    "@glance-apps/dayglance-vault": "0.2.5",
+    "@glance-apps/dayglance-vault": "file:../packages/dayglance-vault",
+    "@glance-apps/jobo-core": "file:../packages/jobo-core",
     "@glance-apps/obsidian-format": "file:../packages/obsidian-format",
     "@glance-apps/sync": "2.4.0"
   },

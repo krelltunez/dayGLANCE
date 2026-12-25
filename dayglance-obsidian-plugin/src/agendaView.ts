@@ -15,6 +15,7 @@ import {
   type AgendaItem, type RoutineItem,
 } from '@glance-apps/agenda-core';
 import type { AgendaStore } from './agenda';
+import { withMissed, type DayRow, type MissedItem } from './missedTasks';
 import { waitingLine } from './sentCreates';
 
 export const AGENDA_VIEW_TYPE = 'dayglance-agenda';
@@ -148,10 +149,11 @@ export class AgendaView extends ItemView {
     const from = shiftDateStr(today, -AGENDA_WINDOW_DAYS);
     const to = shiftDateStr(today, AGENDA_WINDOW_DAYS);
     const agenda = this.store.agenda(from, to);
-    const dotted = datesWithItems(agenda);
+    const missed = this.store.missed(from, to);
+    const dotted = new Set([...datesWithItems(agenda), ...Object.keys(missed)]);
 
     this.renderMonth(root, today, dotted, from, to);
-    this.renderDay(root, today, agenda[this.selected] ?? [], from, to);
+    this.renderDay(root, today, agenda[this.selected] ?? [], missed[this.selected] ?? [], from, to);
     this.renderStatus(root, status);
     this.renderWaiting(root, status);
   }
@@ -206,35 +208,40 @@ export class AgendaView extends ItemView {
     this.render();
   }
 
-  private renderDay(root: HTMLElement, today: string, items: AgendaItem[], from: string, to: string): void {
+  private renderDay(root: HTMLElement, today: string, items: AgendaItem[], missed: MissedItem[], from: string, to: string): void {
     const head = root.createDiv({ cls: 'dg-agenda-heading' });
     const label = this.selected === today ? 'Today' : DAY_FMT.format(noonOf(this.selected));
     head.createSpan({ cls: 'dg-agenda-heading-date', text: label });
     // Events are not completable, so they never count as open: the count
     // is over tasks, with events tallied separately. A skipped event is
-    // listed, but in no count.
+    // listed, but in no count, and a missed task is neither open nor done:
+    // it is said on its own.
     const tasks = items.filter((i) => !isCalendarEvent(i));
     const events = items.filter((i) => isCalendarEvent(i) && !i.skipped).length;
     const parts: string[] = [];
     if (tasks.length) parts.push(`${tasks.filter((i) => !i.completed).length} open of ${tasks.length}`);
     if (events) parts.push(`${events} event${events === 1 ? '' : 's'}`);
+    if (missed.length) parts.push(`${missed.length} missed`);
     head.createSpan({ cls: 'dg-agenda-heading-count', text: parts.join(', ') });
 
     if (this.selected < from || this.selected > to) {
       root.createDiv({ cls: 'dg-agenda-empty', text: `Only ${AGENDA_WINDOW_DAYS} days either side of today are loaded here. Open dayGLANCE for the rest.` });
       return;
     }
-    if (!items.length) {
+    const rows = withMissed(items, missed);
+    if (!rows.length) {
       root.createDiv({ cls: 'dg-agenda-empty', text: 'Nothing scheduled.' });
     }
-    if (items.length) this.renderItems(root, items);
+    if (rows.length) this.renderItems(root, rows);
     this.renderRoutines(root, this.store.routinesFor(this.selected));
   }
 
-  private renderItems(root: HTMLElement, items: AgendaItem[]): void {
+  private renderItems(root: HTMLElement, rows: DayRow[]): void {
     const list = root.createEl('ul', { cls: 'dg-agenda-list' });
     const clock = agendaClock();
-    for (const item of items) {
+    for (const row of rows) {
+      if (row.missed) { this.renderMissed(list, row.item); continue; }
+      const { item } = row;
       const event = isCalendarEvent(item);
       // An event is "done" once it has ended (owner ruling): same
       // strikethrough and checked box as a completed task. A skipped one
@@ -264,16 +271,32 @@ export class AgendaView extends ItemView {
       const swatch = swatchColor(item.color);
       if (swatch) li.createDiv({ cls: 'dg-agenda-swatch' }).setCssProps({ '--dg-agenda-swatch': swatch });
       const body = li.createDiv({ cls: 'dg-agenda-body' });
-      if (!item.isAllDay && item.startTime) {
-        const end = item.duration ? endOf(item.startTime, item.duration) : null;
-        body.createSpan({ cls: 'dg-agenda-time', text: end ? `${formatTime(item.startTime)} to ${end}` : formatTime(item.startTime) });
-      }
+      this.renderTime(body, item);
       const title = body.createSpan({ cls: 'dg-agenda-title' });
       this.renderTitle(title, item.title);
       if (skipped) body.createSpan({ cls: 'dg-agenda-skipped', text: 'Skipped' });
       if (item.recurring) title.createSpan({ cls: 'dg-agenda-badge', text: '↻', attr: { title: 'Recurring' } });
       if (item.imported) title.createSpan({ cls: 'dg-agenda-badge', text: '📅', attr: { title: item.calendarName ? `Calendar: ${item.calendarName}` : 'Imported calendar event' } });
     }
+  }
+
+  // A task logged as missed (missedTasks.ts): faded, struck through and
+  // labelled at its planned time, with no checkbox, since it is over.
+  private renderMissed(list: HTMLElement, item: MissedItem): void {
+    const li = list.createEl('li', { cls: 'dg-agenda-item is-missed', attr: { title: 'Logged as missed in dayGLANCE' } });
+    li.createDiv({ cls: 'dg-agenda-nobox' });
+    const swatch = swatchColor(item.color);
+    if (swatch) li.createDiv({ cls: 'dg-agenda-swatch' }).setCssProps({ '--dg-agenda-swatch': swatch });
+    const body = li.createDiv({ cls: 'dg-agenda-body' });
+    this.renderTime(body, item);
+    this.renderTitle(body.createSpan({ cls: 'dg-agenda-title' }), item.title);
+    body.createSpan({ cls: 'dg-agenda-skipped', text: 'Missed' });
+  }
+
+  private renderTime(body: HTMLElement, item: Pick<AgendaItem, 'isAllDay' | 'startTime' | 'duration'>): void {
+    if (item.isAllDay || !item.startTime) return;
+    const end = item.duration ? endOf(item.startTime, item.duration) : null;
+    body.createSpan({ cls: 'dg-agenda-time', text: end ? `${formatTime(item.startTime)} to ${end}` : formatTime(item.startTime) });
   }
 
   // Tags faded and italic; wikilinks shown as their display text and

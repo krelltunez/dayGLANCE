@@ -32,8 +32,9 @@ body.dg-hide-completed .markdown-reading-view li.task-list-item.dg-done { displa
 .dg-agenda-item input[type=checkbox] { margin-top: 2px; flex: 0 0 auto; }
 .dg-agenda-item.is-done .dg-agenda-title { text-decoration: line-through; color: var(--text-muted); }
 .dg-agenda-item.is-pending .dg-agenda-title { color: var(--text-muted); font-style: italic; }
-.dg-agenda-item.is-skipped { opacity: 0.6; }
-.dg-agenda-item.is-skipped .dg-agenda-title { text-decoration: line-through; color: var(--text-muted); }
+.dg-agenda-item.is-skipped, .dg-agenda-item.is-missed { opacity: 0.6; }
+.dg-agenda-item.is-skipped .dg-agenda-title, .dg-agenda-item.is-missed .dg-agenda-title { text-decoration: line-through; color: var(--text-muted); }
+.dg-agenda-nobox { flex: 0 0 auto; width: var(--checkbox-size); }
 .dg-agenda-skipped { color: var(--text-muted); font-size: var(--font-ui-smaller); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
 .dg-agenda-body { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 .dg-agenda-time { color: var(--text-muted); font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums; }

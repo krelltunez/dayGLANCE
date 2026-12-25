@@ -42,6 +42,7 @@ export function fixtureInputs() {
       { id: 'recurring-1-2026-08-17', title: 'Daily standup', date: '2026-08-17', startTime: '15:30', duration: 15 },
       { id: 'recurring-allday-2026-08-16', title: 'Recurring all day', date: '2026-08-16', isAllDay: true },
     ],
+    missedRowsOf: (date) => (date === '2026-08-16' ? [{ id: 'missed-m-1|2026-08-16', title: 'Missed this morning', date, startTime: '07:00', duration: 20, isAllDay: false, color: 'bg-red-500', missed: true, fromInbox: true }] : []),
     isVisibleForUser: (t) => !(t.assignedUserSyncIds ?? []).includes('someone-else'),
     // Focus
     focusModeAvailable: true,

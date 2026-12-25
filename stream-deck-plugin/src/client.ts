@@ -24,7 +24,7 @@ import {
 } from "../../electron/protocol";
 
 // Re-export everything action files need — keeps their imports pointing at ../client only
-export type { DayGlanceState, Task, FocusState, HGState, HGScheduledSession, HGActiveSession } from "../../electron/protocol";
+export type { DayGlanceState, Task, MissedTask, FocusState, HGState, HGScheduledSession, HGActiveSession } from "../../electron/protocol";
 export {
   MSG_DAY_FOCUS_START, MSG_DAY_FOCUS_TIMER_START, MSG_DAY_FOCUS_STOP, MSG_DAY_FOCUS_SKIP,
   MSG_DAY_FOCUS_SET_DURATION, MSG_DAY_FOCUS_DISMISS_STATS,

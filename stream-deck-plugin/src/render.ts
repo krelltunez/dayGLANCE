@@ -12,13 +12,18 @@ interface KeyOpts {
   barColor?: string;
   dim?: boolean;
   strikethrough?: boolean;
-  /** A calendar event marked as skipped: struck through and faded, its sub line still legible. */
+  /** A calendar event marked as skipped, or a missed task: struck through and faded, its sub line still legible. */
   skipped?: boolean;
 }
 
 /** How a list entry marked as skipped is drawn, on a key and on the strip. */
 export function skippedOpts(title: string, barColor?: string): KeyOpts {
   return { value: title, sub: "Skipped", barColor, strikethrough: true, skipped: true };
+}
+
+/** A task logged as missed, drawn as a skipped event is and called what it is. */
+export function missedOpts(title: string, barColor?: string): KeyOpts {
+  return { ...skippedOpts(title, barColor), sub: "Missed" };
 }
 
 export function renderKey(opts: KeyOpts): string {

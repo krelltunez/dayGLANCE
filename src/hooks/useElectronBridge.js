@@ -32,6 +32,7 @@ export default function useElectronBridge({
   expandedRecurringTasks,
   isVisibleForUser = () => true,
   isEventSkipped,
+  missedRowsOf,
   todayHGSessions,
   focusModeAvailable,
   showFocusMode,
@@ -384,7 +385,7 @@ export default function useElectronBridge({
 
     const { payload, badgeCount } = buildStreamDeckState({
       currentTime, todayAgenda, todayHGSessions, tasks, unscheduledTasks,
-      expandedRecurringTasks, isVisibleForUser, isEventSkipped,
+      expandedRecurringTasks, isVisibleForUser, isEventSkipped, missedRowsOf,
       focusModeAvailable, showFocusMode, focusShowSettings, focusShowStats,
       focusPhase, focusTimerSeconds, focusTimerRunning, focusWorkMinutes,
       focusBreakMinutes, focusLongBreakMinutes, focusCycleCount,
@@ -403,7 +404,7 @@ export default function useElectronBridge({
     // every render. The push is intentionally keyed on the state values below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    todayAgenda, currentTime, tasks, expandedRecurringTasks, todayHGSessions, isEventSkipped, focusModeAvailable,
+    todayAgenda, currentTime, tasks, expandedRecurringTasks, todayHGSessions, isEventSkipped, missedRowsOf, focusModeAvailable,
     showFocusMode, focusShowSettings, focusShowStats, focusPhase, focusTimerSeconds, focusTimerRunning,
     focusCycleCount, focusWorkMinutes, focusBreakMinutes, focusLongBreakMinutes,
     focusBlockTasks, focusCompletedTasks,

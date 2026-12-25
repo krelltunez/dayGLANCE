@@ -34,6 +34,16 @@ const DRAWS = {
   'components/jobo/MobileJoboView.jsx': 'getMissedForDate', // the narrow Plan lane
   'components/DaySkippedBlockChip.jsx': 'useMissedRows', // counts what DAY left undrawn
 };
+// What sends them to a client released apart from the app: in a list of its own
+// there, or with the title saying so (src/missedCompanions.test.js). The
+// headless root pushes the launcher the same snapshot.
+const SENDS = {
+  'hooks/useElectronBridge.js': 'missedRowsOf',
+  'hooks/useTrmnlSync.js': 'missedRowsOf',
+  'utils/streamDeckPayload.js': 'missedRowsOf',
+  'utils/launcherSnapshot.js': 'missedRowsOf',
+  'headless/HeadlessRefresh.jsx': 'missedRowsReader',
+};
 // What tells the user's day in words, and says what was missed as such.
 const TELLS = { 'hooks/useDailyBriefings.js': 'missedRowsOf' }; // the evening reflection, never the morning's
 
@@ -58,7 +68,7 @@ describe('missed tasks reach every view, and only the views', () => {
     expect(code(file)).toMatch(new RegExp(`\\b${name}\\b`));
   });
 
-  it.each([...Object.entries(TELLS), ...Object.entries(COUNTS)])('%s takes them', (file, name) => {
+  it.each([...Object.entries(SENDS), ...Object.entries(TELLS), ...Object.entries(COUNTS)])('%s takes them', (file, name) => {
     expect(code(file)).toMatch(new RegExp(`\\b${name}\\b`));
   });
 
@@ -69,7 +79,7 @@ describe('missed tasks reach every view, and only the views', () => {
 
   it('nothing else reads them: a scheduler or a reminder never does', () => {
     const readers = sources.filter((file) => /\b(getMissedForDate|getMissedContinuationsForDate|useMissedRows|missedRowsReader|missedRowsOf)\b/.test(code(file)));
-    expect(readers.filter((file) => !DRAWS[file] && !TELLS[file] && !PLUMBING.includes(file))).toEqual([]);
+    expect(readers.filter((file) => !DRAWS[file] && !SENDS[file] && !TELLS[file] && !PLUMBING.includes(file))).toEqual([]);
   });
 
   it('App hands them to the views, never into the day as it holds', () => {
@@ -77,9 +87,13 @@ describe('missed tasks reach every view, and only the views', () => {
     const lines = app.split('\n').filter((line) => /\b(getMissedForDate|getMissedContinuationsForDate|missedRowsOf)\b/.test(line) && !/\bwidgetMissedForDate\b/.test(line)).map((line) => line.trim());
     expect(lines).toEqual([
       'const missedRowsOf = useMemo(',
+      'missedRowsOf,', // TRMNL
       'isVisibleForUser, isEventSkipped, getOverdueTasks, missedRowsOf,',
       'getMissedForDate, getMissedContinuationsForDate,',
       'isEventSkipped, missedRowsOf,',
+      'missedRowsOf,', // the Stream Deck
+      'missedRowsOf,', // the launcher's snapshot, and its effect's deps
+      'missedRowsOf,',
       'getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions, missedOneOffs,',
     ]);
   });

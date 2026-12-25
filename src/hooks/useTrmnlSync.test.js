@@ -92,6 +92,13 @@ describe('useTrmnlSync: the push', () => {
     expect(JSON.parse(store.get(TRMNL_PUSH_STATE_KEY))).toMatchObject({ lastPushAt: Date.now(), backoffCount: 0, lastFingerprint: expect.any(String) });
   });
 
+  it('sends what was missed on the day it shows, and offers a push when that changes (#2261)', async () => {
+    const missedRowsOf = (date) => [{ id: `missed on ${date}` }];
+    await render(ENABLED, { missedRowsOf }).performTrmnlSync();
+    expect(gatherTrmnlData.mock.calls[0][0].missed).toEqual([{ id: 'missed on 2026-10-09' }]);
+    expect(effects.some(({ deps: list }) => list?.includes(missedRowsOf))).toBe(true);
+  });
+
   it('an auto sync with unchanged content sends nothing; a manual one always sends', async () => {
     const hook = render(ENABLED);
     await hook.performTrmnlSync();

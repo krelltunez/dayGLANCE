@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 export const PLUGIN_DIR = 'dayglance-obsidian-plugin';
 export const MIRROR_ONLY_DIR = 'mirror';
 // Shared packages the plugin bundles; each is copied whole, minus installs.
-export const PACKAGES = ['agenda-core', 'obsidian-format'];
+export const PACKAGES = ['agenda-core', 'dayglance-vault', 'jobo-core', 'obsidian-format'];
 // Never copied from the plugin directory into the mirror.
 export const PLUGIN_EXCLUDES = new Set(['test', 'node_modules', 'main.js', 'package-lock.json', MIRROR_ONLY_DIR]);
 
