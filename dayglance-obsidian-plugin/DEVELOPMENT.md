@@ -236,7 +236,7 @@ reports, or applies; Add to dayGLANCE has its own,
 ## Build
 
 ```
-npm install
+npm install            # here and in the repository's root, where the linked packages find each other
 npm run build          # type-checks, then bundles src/main.ts → main.js
 npm run build:stamped  # the same, with the build time shown in the settings tab
 npm run lint           # Obsidian's lint rules (eslint-plugin-obsidianmd)
@@ -292,12 +292,16 @@ Settings → Community plugins.
 
 The plugin is developed here, in the dayGLANCE repository, because its tests
 run the real plugin against the app's real sync hook, and because it shares
-its vault format with the app. It depends on three packages, all bundled into
+its vault format with the app. It depends on five packages, all bundled into
 `main.js`:
 
 - `@glance-apps/obsidian-format`, the shared vault-format core, and
   `@glance-apps/agenda-core`, the shared agenda core: both `file:`-linked to
   `packages/` in this repository;
+- `@glance-apps/dayglance-vault` and `@glance-apps/jobo-core`, linked the same
+  way, for the app's rules on skipped events and missed tasks. Import their
+  single modules (`src/skippedEvents.js`, `src/missedRows.js`), never the
+  package root, which would bring the whole adapter into the bundle;
 - `@glance-apps/sync`, from npm; only `vaultClient.js` and `dbCrypto.js` are
   imported, so the bundle carries the HTTP client and the crypto and none of
   the sync engine.
@@ -308,7 +312,7 @@ Obsidian's community directory and BRAT read a repository with
 which is generated from here and never edited directly:
 
 - `scripts/bridge-mirror/assemble.mjs` builds its tree: this directory at the
-  root without `test/`, the two shared packages under `packages/` with the
+  root without `test/`, the shared packages it links (`PACKAGES`) under `packages/` with the
   `file:` links pointed at them, and the files in `mirror/` (the mirror's
   release workflow, `.gitignore`, `CONTRIBUTING.md`) at the root. The
   mirror's `LICENSE` is its own.

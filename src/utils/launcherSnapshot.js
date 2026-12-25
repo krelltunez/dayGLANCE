@@ -17,7 +17,7 @@ import { computeAvailableSlots } from './dayOccupancy.js';
 import { shiftDateStr } from '@glance-apps/agenda-core';
 import { isSkippedKey, normalizeSkippedEvents, skippedEventKey } from '@glance-apps/dayglance-vault';
 import { sortProjectsByOrder } from './projectOrder.js';
-import { liveSeriesModes, seriesSummaries, SERIES_OFF_AGENDA } from './calendarFilter.js';
+import { isSeriesOffCalendar, liveSeriesModes, seriesSummaries, SERIES_OFF_AGENDA } from './calendarFilter.js';
 import { dialSeriesChips } from './dayDial.js';
 
 export const LAUNCHER_SNAPSHOT_VERSION = 1;
@@ -178,6 +178,30 @@ function seriesGroupRows(kept, { projects, goals, enabled }) {
   return out;
 }
 
+/**
+ * The tasks missed on each date (#2261, docs/missed-tasks-log.md), as rows for
+ * the launcher to draw in their place. A collection of its own, never rows in
+ * `tasks`: an older launcher would list one as a task to do and call it
+ * overdue. An occurrence of a repeating project the calendar does not draw
+ * task by task is left out, as the app's views leave it out. No reason: a
+ * home screen is read by others.
+ */
+function missedTaskRows(dates, missedRowsOf, { projects, enabled }) {
+  const modes = liveSeriesModes(projects, { enabled });
+  return dates.flatMap(date => missedRowsOf(date))
+    .filter(row => !isSeriesOffCalendar(row, modes))
+    .map(row => ({
+      id: String(row.id),
+      title: row.title || '',
+      date: row.date,
+      startTime: !row.isAllDay && row.startTime ? row.startTime : null,
+      duration: Number.isFinite(row.duration) ? row.duration : 0,
+      isAllDay: !!row.isAllDay,
+      colorHex: taskColorToHex(row.color),
+      projectId: row.projectId || null,
+    }));
+}
+
 const keep = (t, isVisibleForUser) => t && !t.archived && !t.isExample && isVisibleForUser(t);
 
 /**
@@ -218,6 +242,8 @@ const keep = (t, isVisibleForUser) => t && !t.archived && !t.isExample && isVisi
  *   Null on a device without a device calendar.
  * @param {?object} [input.skippedEvents]  the skipped-event marks (useSkippedEvents' map)
  * @param {?string} [input.skippedScopeId]  the member's sync id under multi-user, else null
+ * @param {Function} [input.missedRowsOf]  (dateStr) → what the day shows of the tasks missed on it
+ *   (jobo-core's missedRowsReader), already the user's; asked for over DEVICE_EVENT_WINDOW
  */
 export function buildLauncherSnapshot({
   now, todayStr,
@@ -235,6 +261,7 @@ export function buildLauncherSnapshot({
   deviceCalendar = null,
   skippedEvents = null,
   skippedScopeId = null,
+  missedRowsOf = () => [],
 }) {
   const skipped = skippedOccurrenceKeys(skippedEvents, skippedScopeId);
   const skippedKeys = new Set(skipped);
@@ -393,6 +420,7 @@ export function buildLauncherSnapshot({
     dayShape,
     weather: weatherRows,
     seriesGroups: seriesGroupRows(kept, { projects, goals, enabled: goalsProjectsEnabled }),
+    missed: missedTaskRows(eventDates, missedRowsOf, { projects, enabled: goalsProjectsEnabled }),
     ...(carryDeviceEvents ? { carryDeviceEvents: true } : {}),
     ...(deviceCalendar ? { deviceCalendar: launcherDeviceCalendar(deviceCalendar, skipped) } : {}),
     handledWrites: handledWrites.map(h => ({ clientId: h.clientId, taskId: h.taskId ?? null, action: h.action, at: h.at })),

@@ -53,6 +53,19 @@ export type Task = {
   skipped?: boolean;        // true for a calendar event marked as skipped; listed, but in neither day's total
 };
 
+/**
+ * A task planned for today that was logged as missed. For showing only: it is
+ * not a task any more, so it cannot be completed, and `id` is no task's.
+ */
+export type MissedTask = {
+  id: string;
+  title: string;
+  startTime: string | null;  // when it was planned
+  duration: number;
+  colorHex: string;
+  isAllDay: boolean;
+};
+
 export type FocusState = {
   available: boolean;
   active: boolean;
@@ -140,6 +153,9 @@ export type DayGlanceState = {
   currentTask: Task | null;
   nextTask: Task | null;
   scheduledTasks: Task[];
+  // Kept apart from scheduledTasks, so that a client that predates it shows
+  // nothing rather than a task to do. Absent from an older app.
+  missedTasks?: MissedTask[];
   today: { total: number; completed: number; date: string };
   tomorrow: { total: number; tasks: Task[] };
   focus: FocusState;

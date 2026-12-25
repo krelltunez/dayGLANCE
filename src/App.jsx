@@ -1605,27 +1605,6 @@ const DayPlanner = () => {
   // Seconds this session has run, kept while its modal is closed.
   const hgElapsedRef = React.useRef(0);
 
-  const {
-    trmnlConfig, setTrmnlConfig,
-    trmnlSyncStatus, setTrmnlSyncStatus,
-    trmnlLastSynced, setTrmnlLastSynced,
-    trmnlSyncTimerRef,
-    trmnlLastPushRef,
-    trmnlBackoffUntilRef,
-    trmnlBackoffCountRef,
-    trmnlLastFingerprintRef,
-    trmnlSyncInProgressRef,
-    performTrmnlSyncRef,
-    performTrmnlSync,
-  } = useTrmnlSync({
-    tasks, unscheduledTasks, recurringTasks, isVisibleForUser, isEventSkipped,
-    selectedDate, use24HourClock,
-    activeHabits, habits, habitLogs,
-    weather, weatherTempUnit, dailyNotes,
-    todayRoutines, routinesEnabled,
-    dataLoaded, t,
-  });
-
   // GTD Frames state. Before useUndo, whose snapshots include Frames.
   const {
     gtdFrames, setGtdFrames,
@@ -2146,6 +2125,29 @@ const DayPlanner = () => {
     () => missedRowsReader({ missedTasks, tasks, unscheduledTasks, recurringTasks, joboRecords, isVisibleForUser }),
     [missedTasks, tasks, unscheduledTasks, recurringTasks, joboRecords, isVisibleForUser],
   );
+
+  // After the reader above, whose rows it sends.
+  const {
+    trmnlConfig, setTrmnlConfig,
+    trmnlSyncStatus, setTrmnlSyncStatus,
+    trmnlLastSynced, setTrmnlLastSynced,
+    trmnlSyncTimerRef,
+    trmnlLastPushRef,
+    trmnlBackoffUntilRef,
+    trmnlBackoffCountRef,
+    trmnlLastFingerprintRef,
+    trmnlSyncInProgressRef,
+    performTrmnlSyncRef,
+    performTrmnlSync,
+  } = useTrmnlSync({
+    tasks, unscheduledTasks, recurringTasks, isVisibleForUser, isEventSkipped,
+    missedRowsOf,
+    selectedDate, use24HourClock,
+    activeHabits, habits, habitLogs,
+    weather, weatherTempUnit, dailyNotes,
+    todayRoutines, routinesEnabled,
+    dataLoaded, t,
+  });
 
   const {
     allTimeScheduledCount,
@@ -6435,6 +6437,7 @@ const DayPlanner = () => {
     expandedRecurringTasks,
     isVisibleForUser,
     isEventSkipped,
+    missedRowsOf,
     todayHGSessions,
     focusModeAvailable: focusModeAvailable || focusAway,
     showFocusMode,
@@ -6709,6 +6712,7 @@ const DayPlanner = () => {
       // so an event added elsewhere shows while this app is closed.
       deviceCalendar: hasNativeCalendar() ? { filter: calendarFilter, overrides: readNativeTimeOverrides() } : null,
       skippedEvents, skippedScopeId: multiUserEnabled ? meUserSyncId : null,
+      missedRowsOf,
     });
     const fingerprint = launcherSnapshotFingerprint(snapshot);
     if (fingerprint === lastLauncherSnapshotRef.current) {
@@ -6730,6 +6734,7 @@ const DayPlanner = () => {
     todayRoutines, routineCompletions, routinesEnabled, weather, weatherTempUnit,
     getFrameInstancesForDate, getDayWindow, use24HourClock, currentTime, widgetNative, calendarFilter,
     skippedEvents, multiUserEnabled, meUserSyncId,
+    missedRowsOf,
   ]);
 
   // ── Native Android widget snapshot sync ──────────────────────────────────

@@ -18,6 +18,7 @@ class LauncherSnapshotRowsTest {
          "frames":[{"id":"f1:2026-10-19","frameId":"f1","date":"2026-10-19"}],
          "weather":[{"id":"2026-10-19","date":"2026-10-19","unit":"fahrenheit","hours":[{"hour":9,"temp":55,"code":0,"uv":2.3}]}],
          "seriesGroups":[{"id":"herbs:2026-10-19","projectId":"herbs","date":"2026-10-19","title":"Herbs","colorHex":"#22c55e","mode":"summary","done":1,"total":2,"taskIds":["recurring-water-2026-10-19","recurring-prune-2026-10-19"]}],
+         "missed":[{"id":"missed-t9|2026-10-19","title":"Water plants","date":"2026-10-19","startTime":"09:00","duration":30,"isAllDay":false,"colorHex":"#3b82f6","projectId":null}],
          "dayShape":{"dayStartMin":420,"dayStopMin":1350,"sunriseMin":432,"sunsetMin":1104,"use24HourClock":false},
          "handledWrites":[{"clientId":"w-1","taskId":"t1","action":"create"}]}
     """.trimIndent()
@@ -43,6 +44,16 @@ class LauncherSnapshotRowsTest {
         assertEquals("recurring-prune-2026-10-19", json.getJSONArray("taskIds").getString(1))
         val older = JSONObject(snapshot).apply { remove("seriesGroups") }.toString()
         assertEquals(0, LauncherSnapshotRows.rows(older, "seriesGroups")!!.size)
+    }
+
+    @Test
+    fun `a missed task is a row of its own collection, never one of the tasks`() {
+        val row = LauncherSnapshotRows.rows(snapshot, "missed")!!.single()
+        assertEquals("missed-t9|2026-10-19", row.id)
+        assertEquals("Water plants", JSONObject(row.json).getString("title"))
+        assertTrue(LauncherSnapshotRows.rows(snapshot, "tasks")!!.none { it.id == row.id })
+        val older = JSONObject(snapshot).apply { remove("missed") }.toString()
+        assertEquals(0, LauncherSnapshotRows.rows(older, "missed")!!.size)
     }
 
     @Test

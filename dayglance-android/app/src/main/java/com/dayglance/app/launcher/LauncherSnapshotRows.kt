@@ -10,9 +10,9 @@ import org.json.JSONObject
  * collection's JSON object and its id. Pure over the JSON text so the mapping
  * is unit-tested on the JVM; the provider only adds the Android plumbing.
  *
- * Collections: `tasks`, `goals`, `projects`, `routines`, `frames`, `weather`, `seriesGroups` (arrays of
- * objects with an `id`; a weather row per forecast date, a series group per repeating project and
- * day), `dayShape` (one row, id "today"), `meta` (one row: version, updatedAt, timezone, today,
+ * Collections: `tasks`, `goals`, `projects`, `routines`, `frames`, `weather`, `seriesGroups`,
+ * `missed` (arrays of objects with an `id`; a weather row per forecast date, a series group per
+ * repeating project and day, a missed row per task missed on its day), `dayShape` (one row, id "today"), `meta` (one row: version, updatedAt, timezone, today,
  * handledWrites). A collection the pushed snapshot lacks (one from an older web layer) is empty.
  */
 object LauncherSnapshotRows {
@@ -20,7 +20,7 @@ object LauncherSnapshotRows {
     /** `com.dayglance.app.launcher` in release; a debug build's own, so it installs beside the store app (#2272). */
     const val AUTHORITY = BuildConfig.APPLICATION_ID + ".launcher"
 
-    val COLLECTIONS: Set<String> = setOf("tasks", "goals", "projects", "routines", "frames", "weather", "seriesGroups", "dayShape", "meta")
+    val COLLECTIONS: Set<String> = setOf("tasks", "goals", "projects", "routines", "frames", "weather", "seriesGroups", "missed", "dayShape", "meta")
 
     /** The cursor's columns: a row number, the row's id, and the row as JSON. */
     val COLUMNS = arrayOf("_id", "id", "json")

@@ -35,6 +35,21 @@ declare module '@glance-apps/dayglance-vault/src/skippedEvents.js' {
   export function isSkippedKey(map: unknown, key: string | null): boolean;
 }
 
+// What a day still shows of the tasks missed on it (src/missedTasks.ts): the
+// app's own reader, imported as the one module it is.
+declare module '@glance-apps/jobo-core/src/missedRows.js' {
+  export function missedRowsReader(state: {
+    missedTasks?: unknown;
+    tasks?: unknown[];
+    unscheduledTasks?: unknown[];
+    recurringTasks?: unknown[];
+    isVisibleForUser?: (row: { id: string; [k: string]: unknown }) => boolean;
+  }): (dateStr: string) => Array<{
+    id: string; title: string; date: string; startTime?: string | null; duration?: number | null;
+    isAllDay?: boolean; color?: string | null;
+  }>;
+}
+
 // The per-entity crypto half (companion spec 4.2, the sidebar view): the
 // plugin derives the account root key from the sync passphrase exactly like
 // any dayGLANCE client and uses it to READ the data plane. It never

@@ -46,6 +46,7 @@ import useSaveOnChange from '../hooks/useSaveOnChange.js';
 import useDayWindows from '../hooks/useDayWindows.js';
 import useSkippedEvents from '../hooks/useSkippedEvents.js';
 import useWishes from '../hooks/useWishes.js';
+import { missedRowsReader } from '@glance-apps/jobo-core/src/missedRows.js';
 import useMissedTasks from '../hooks/useMissedTasks.js';
 import useJoboLedger from '../hooks/useJoboLedger.js';
 import useJoboDetector from '../hooks/useJoboDetector.js';
@@ -122,7 +123,7 @@ export default function HeadlessRefresh({
   // Aspire's notebook, read and merged only, for the same reason.
   const { wishesRef, applyRemoteWishes } = useWishes();
   // And the tasks logged as missed: the app removes a row its task overtook.
-  const { missedTasksRef, applyRemoteMissedTasks } = useMissedTasks();
+  const { missedTasks, missedTasksRef, applyRemoteMissedTasks } = useMissedTasks();
   const { joboRecords, joboLoaded, joboError, joboWritable, recordJobo, readJoboWorkingSet, applyRemoteJobo } = useJoboLedger({ store: joboStore });
   const joboRecordsRef = useRef(joboRecords);
   joboRecordsRef.current = joboRecords;
@@ -404,6 +405,7 @@ export default function HeadlessRefresh({
           carryDeviceEvents: true,
           deviceCalendar: { filter: readCalendarFilter(), overrides: readNativeTimeOverrides() },
           skippedEvents, skippedScopeId: multiUserEnabled ? meUserSyncId : null,
+          missedRowsOf: missedRowsReader({ missedTasks, tasks, unscheduledTasks, recurringTasks, joboRecords, isVisibleForUser }),
         });
         if (shouldAbort()) return finish(HEADLESS_OUTCOMES.ABORTED, { reason: 'app opened' });
         bridge()?.updateLauncherSnapshot?.(JSON.stringify(snapshot));

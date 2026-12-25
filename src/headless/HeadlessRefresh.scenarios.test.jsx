@@ -395,6 +395,30 @@ describe('HeadlessRefresh', () => {
     root.unmount();
   });
 
+  it('sends the launcher what the pull brought in as missed, apart from the tasks (#2261)', async () => {
+    seedStorage(ls);
+    const date = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const at = new Date(Date.now() - 3600000).toISOString();
+    const remote = { [`c|${date}`]: { taskId: 'c', date, at, updatedAt: at, title: 'Water plants', color: null, projectId: null, plan: { startTime: '09:00', duration: 30, isAllDay: false }, reason: 'no time' } };
+    const { bridge, calls } = fakeBridge();
+    globalThis.window.DayGlanceNative = bridge;
+    const factory = vi.fn((callbacks) => ({
+      sync: async () => {
+        const payload = await callbacks.buildPayload();
+        const { data } = mergeSyncData(payload.data, { ...payload.data, missedTasks: remote }, 0);
+        await callbacks.applyPayload(data, { allowEmpty: true });
+      },
+      getLastSynced: () => at,
+    }));
+    const root = await mount({ bridge: () => bridge, createFileEngine: factory, createVaultEngine: () => null, now: () => new Date() });
+    await until(() => calls.headlessDone.length > 0);
+
+    const snapshot = calls.updateLauncherSnapshot.at(-1);
+    expect(snapshot.missed.map((m) => [m.title, m.date, m.startTime])).toEqual([['Water plants', date, '09:00']]);
+    expect(snapshot.tasks.some((task) => task.title === 'Water plants')).toBe(false);
+    root.unmount();
+  });
+
   it('leaves unreadable frame sets out of the payload rather than pushing []', async () => {
     seedStorage(ls);
     ls.setItem('day-planner-frame-sets', '{not json');

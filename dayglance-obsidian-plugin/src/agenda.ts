@@ -60,6 +60,7 @@ import { buildTaskCreatePayload, type TaskCreateInput } from './addTask';
 import { deviceLocalStore } from './localState';
 import { AppCapabilities, APP_CAPABILITIES_KEY, pairingKeyOf, type AppSupport, type CapabilityCache } from './appCapabilities';
 import { markSkippedInProjection, markSkippedRows } from './skippedEvents';
+import { missedByDate, type MissedItem } from './missedTasks';
 import { SentCreates, SENT_CREATES_KEY, type SentCreate, type SentCreatesState } from './sentCreates';
 
 // The dayGLANCE sync engine's app id on the vault (its data plane).
@@ -72,12 +73,13 @@ const CRYPTO_DB_NAME = 'dayglance-bridge';
 // scheme), so the kind is readable before decryption. Routines are the
 // day's placed chips (todayRoutines) plus two singletons: the day they were
 // placed for and the day's completions. The skipped calendar events are a
-// singleton too (skippedEvents.ts).
+// singleton too (skippedEvents.ts), and so are the missed tasks
+// (missedTasks.ts).
 // Projects and goals ride the mirror too (companion §4.3): the link picker
 // lists them, and the maintained frontmatter block is rendered from them.
 const AGENDA_KINDS = new Set(['tasks', 'recurringTasks', 'todayRoutines', 'users', 'projects', 'goals']);
 const SINGLETON_KIND = 'singleton';
-const AGENDA_SINGLETONS = new Set(['routinesDate', 'routineCompletions', 'skippedEvents']);
+const AGENDA_SINGLETONS = new Set(['routinesDate', 'routineCompletions', 'skippedEvents', 'missedTasks']);
 // Optimistic completion marks time out: dayGLANCE applies an action within
 // one poll (5 min) once it runs, and a mark older than this with no mirror
 // change behind it means nothing is consuming — show the box unchecked
@@ -420,6 +422,16 @@ export class AgendaStore {
       },
       { from, to },
     );
+  }
+
+  /** The tasks missed on each date of the window (missedTasks.ts), apart from the agenda: they are not tasks to do. */
+  missed(from: string, to: string): Record<string, MissedItem[]> {
+    return missedByDate({
+      missedTasks: this.singletons.get('missedTasks'),
+      tasks: [...this.tasks.values()],
+      recurringTasks: [...this.recurring.values()],
+      isVisible: (row) => this.visibleTask(row),
+    }, { from, to });
   }
 
   // ── account key ───────────────────────────────────────────────────────────

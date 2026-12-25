@@ -8,6 +8,7 @@
  */
 
 import { attendedRows } from './utils/attendedRows.js';
+import { countedMisses } from './utils/pastWeekStats.js';
 import { getOccurrencesInRange } from './utils/recurrenceEngine.js';
 import { notBucketed } from './utils/bucketList.js';
 import { stripWikilinks } from './utils/taskUtils.js';
@@ -53,8 +54,9 @@ export const TRMNL_PAYLOAD_BUDGET_BYTES = 4600;
 export const payloadBytes = (payload) => new TextEncoder().encode(JSON.stringify(payload)).length;
 
 /**
- * Drop schedule rows until the payload fits, least useful first: completed or
- * skipped, then past, then the furthest ahead. What survives keeps its order.
+ * Drop schedule rows until the payload fits, least useful first: missed, then
+ * completed or skipped, then past, then the furthest ahead. What survives keeps
+ * its order.
  *
  * `total`, `completed` and `overdue` are counted from the whole day and are
  * deliberately left alone, so the device still reports the day honestly even
@@ -67,9 +69,10 @@ export function fitTrmnlPayload(payload, budget = TRMNL_PAYLOAD_BUDGET_BYTES) {
   // Indices in the order they may be sacrificed. Completed and past rows are
   // spent oldest-first; what is left goes from the end, so the next thing due
   // is the last to be dropped.
-  const over = (r) => r.done || r.skipped;
+  const over = (r) => r.done || r.skipped || r.missed;
   const order = [
-    ...rows.map((r, i) => (over(r) ? i : -1)).filter((i) => i >= 0),
+    ...rows.map((r, i) => (r.missed ? i : -1)).filter((i) => i >= 0),
+    ...rows.map((r, i) => (over(r) && !r.missed ? i : -1)).filter((i) => i >= 0),
     ...rows.map((r, i) => (!over(r) && r.past ? i : -1)).filter((i) => i >= 0),
     ...rows.map((r, i) => (!over(r) && !r.past ? i : -1)).filter((i) => i >= 0).reverse(),
   ];
@@ -111,6 +114,7 @@ const toMinutes = (t) => {
  * @param {Array}  opts.todayRoutines  - Today's routine chips
  * @param {boolean} opts.routinesEnabled - Whether routines feature is on
  * @param {Function} [opts.isEventSkipped] - hooks/useSkippedEvents.js
+ * @param {Array} [opts.missed]        - What the day still shows of the tasks missed on it (jobo-core's missedRowsReader)
  * @param {Function} opts.t            - i18next translator for the labels
  * @param {string} [opts.language]     - Locale for the weekday and date
  * @returns {Object} merge_variables payload, trimmed to TRMNL_PAYLOAD_BUDGET_BYTES
@@ -128,6 +132,7 @@ export function gatherTrmnlData({
   todayRoutines = [],
   routinesEnabled = false,
   isEventSkipped,
+  missed = [],
   // Named `translate` here: this module already uses `t` for tasks.
   t: translate,
   language = activeLocale(),
@@ -164,7 +169,12 @@ export function gatherTrmnlData({
 
   // Build compact task list (keep payload small)
   // Add `past` flag for calendar events whose time has passed
-  const schedule = todayTasks.map((t) => {
+  // A missed task (#2261) is a row among them, for reading only: it is in no
+  // list the figures' done, the overdue count or the next task come from.
+  const listed = missed.length
+    ? [...todayTasks, ...missed].sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''))
+    : todayTasks;
+  const schedule = listed.map((t) => {
     const isEvent = !!(t.imported && !t.isTaskCalendar);
     const startMins = toMinutes(t.startTime);
     const endMins = startMins >= 0 ? startMins + (t.duration || 0) : -1;
@@ -173,6 +183,16 @@ export function gatherTrmnlData({
     // not know `skipped`, which is there for one that does.
     const skipped = !!isEventSkipped?.(t);
     const title = stripWikilinks(t.title).slice(0, 40);
+    // So does a missed task, for the same reason. The reason it was missed is
+    // not sent: a display on the wall is read by others.
+    if (t.missed) {
+      return {
+        time: t.isAllDay ? '' : fmtTime(t.startTime, use24HourClock, translate),
+        dur: formatDuration(t.duration, translate),
+        title: `${translate('missedLog.label')}: ${title}`,
+        missed: true, done: false, pri: '', allDay: !!t.isAllDay, past: false,
+      };
+    }
     return {
       time: fmtTime(t.startTime, use24HourClock, translate),
       dur: formatDuration(t.duration, translate),
@@ -191,12 +211,15 @@ export function gatherTrmnlData({
 
   // Stats — only count app tasks and task calendar items (not calendar events)
   const countable = todayTasks.filter((t) => !(t.imported && !t.isTaskCalendar));
-  const total = countable.length;
+  // What was missed was planned and not done (#2261): left out, logging a miss
+  // would raise the day's rate.
+  const counted = countedMisses(missed);
+  const total = countable.length + counted.length;
   const completed = countable.filter((t) => t.completed).length;
   const overdue = countable.filter(
     (t) => !t.completed && t.startTime && t.startTime < currentTime && !t.isAllDay
   ).length;
-  const totalMinutes = countable.reduce((s, t) => s + (t.duration || 0), 0);
+  const totalMinutes = [...countable, ...counted].reduce((s, t) => s + (t.duration || 0), 0);
 
   // Upcoming (next 3 uncompleted tasks from now, no skipped event, #2554)
   const upcoming = attendedRows(todayTasks, isEventSkipped)

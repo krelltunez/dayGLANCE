@@ -60,6 +60,13 @@ describe('push effect wiring', () => {
     expect(api.pushState).toHaveBeenCalledWith({ fake: true });
   });
 
+  it('hands on what was missed, and pushes when that changes (#2261)', () => {
+    const missedRowsOf = () => [];
+    useBridge({ tasks: [], currentTime: new Date(), missedRowsOf });
+    expect(buildSpy.mock.calls[0][0].missedRowsOf).toBe(missedRowsOf);
+    expect(captured.some(({ deps }) => deps?.includes(missedRowsOf))).toBe(true);
+  });
+
   it('tray mode: the guard sits above the build, so no payload work happens at all', () => {
     // PR #1300: the tray used to build the entire payload on its 15 s clock
     // tick only to discard it. The behavioral contract is that tray mode

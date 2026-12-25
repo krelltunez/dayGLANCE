@@ -510,6 +510,15 @@ are load-bearing, each covered by a test:
   Restore while the bin holds the task, Add again (the new-task form filled
   in, a new task, the record staying) once it does not, and Remove from the
   timeline with one undo step. An occurrence is only ever restored.
+- **The clients released on their own get it apart from the tasks**
+  (`src/missedCompanions.test.js`; the guard's `SENDS`): `missed` in the
+  launcher's snapshot (App and headless), `missedTasks` in the Stream Deck's
+  state. Never a flag on a task row: an older copy would offer it as a task to
+  do. TRMNL lists rows only, so there the title says "Missed: …", and those
+  rows go first on a full day. The reason is never sent. The Stream Deck's and
+  TRMNL's totals count it (`countedMisses`). The Obsidian sidebar reads the
+  synced slice through `missedRowsReader` itself
+  (`dayglance-obsidian-plugin/src/missedTasks.ts`).
 - **The app's own copy of a note is not written before the session's first
   sync** (`syncSettledFor`): it syncs whole, newest wins. The vault routes do
   not wait.

@@ -14,6 +14,7 @@ import { calculateGoalProgress } from './goalProgress.js';
 import { calculateProjectProgress } from './projectProgress.js';
 import { PROTOCOL_VERSION, MSG_DAY_STATE } from '../../electron/protocol';
 import { agendaNowAndNext, blockAsTodayRow } from './todayAgenda.js';
+import { countedMisses } from './pastWeekStats.js';
 import { attendedRows } from './attendedRows.js';
 
 export const timeToMinutes = (time) => {
@@ -85,7 +86,7 @@ export function buildTrayCurrentTask({ currentTime, todayAgenda, todayHGSessions
  */
 export function buildStreamDeckState({
   currentTime, todayAgenda, todayHGSessions, tasks, unscheduledTasks,
-  expandedRecurringTasks, isVisibleForUser = () => true, isEventSkipped,
+  expandedRecurringTasks, isVisibleForUser = () => true, isEventSkipped, missedRowsOf,
   focusModeAvailable, showFocusMode, focusShowSettings, focusShowStats,
   focusPhase, focusTimerSeconds, focusTimerRunning, focusWorkMinutes,
   focusBreakMinutes, focusLongBreakMinutes, focusCycleCount,
@@ -230,6 +231,12 @@ export function buildStreamDeckState({
 
   const countedToday = attendedRows(todayTasks, isEventSkipped);
 
+  // What was planned today and missed (#2261, docs/missed-tasks-log.md). A list
+  // of its own, never among scheduledTasks: a plugin that predates it would
+  // offer such a row as a task to complete. The reason stays in the app. It is
+  // in the day's total, planned and not done, as in the app's own.
+  const missedToday = missedRowsOf?.(todayStr) ?? [];
+
   const payload = {
     v: PROTOCOL_VERSION,
     type: MSG_DAY_STATE,
@@ -241,8 +248,16 @@ export function buildStreamDeckState({
         .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime))
         .map(mapTask),
     ],
+    missedTasks: missedToday.map((row) => ({
+      id: row.id,
+      title: stripWikilinks(row.title),
+      startTime: row.startTime ?? null,
+      duration: row.duration || 0,
+      colorHex: taskColorToHex(row.color),
+      isAllDay: !!row.isAllDay,
+    })),
     today: {
-      total: countedToday.length + allDayTasks.length,
+      total: countedToday.length + allDayTasks.length + countedMisses(missedToday).length,
       completed: countedToday.filter(t => t.completed || isPastCalendarEvent(t)).length + allDayTasks.filter(t => t.completed).length,
       date: todayStr,
     },

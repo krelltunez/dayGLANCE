@@ -9,8 +9,9 @@ import {
   WillAppearEvent,
   WillDisappearEvent,
 } from "@elgato/streamdeck";
-import { DayGlanceState, onState, send, MSG_DAY_TASK_COMPLETE } from "../client";
-import { renderKey, renderStrip, skippedOpts, stripTags, truncate } from "../render";
+import { DayGlanceState, Task, onState, send, MSG_DAY_TASK_COMPLETE } from "../client";
+import { agendaRows } from "../agendaRows";
+import { missedOpts, renderKey, renderStrip, skippedOpts, stripTags, truncate } from "../render";
 import { setImage, setStrip, setTitle } from "../deck";
 
 @action({ UUID: "com.dayglance.streamdeck.agenda" })
@@ -34,7 +35,7 @@ export class AgendaAction extends SingletonAction {
       this.viewIndex = 0;
       this.unsubscribe = onState((s) => {
         this.lastState = s;
-        const count = s.scheduledTasks?.length ?? 0;
+        const count = agendaRows(s).length;
         if (this.viewIndex > count) this.viewIndex = 0;
         this.renderAll(s).catch(e => console.error("[dayGLANCE] agenda render:", e));
       });
@@ -53,7 +54,7 @@ export class AgendaAction extends SingletonAction {
 
   override async onDialRotate(ev: DialRotateEvent): Promise<void> {
     if (!this.lastState) return;
-    const count = this.lastState.scheduledTasks?.length ?? 0;
+    const count = agendaRows(this.lastState).length;
     if (count === 0) return;
     const total = count + 1;
     this.viewIndex = ((this.viewIndex + ev.payload.ticks) % total + total) % total;
@@ -91,7 +92,7 @@ export class AgendaAction extends SingletonAction {
 
   private async cycleView(delta: number): Promise<void> {
     if (!this.lastState) return;
-    const count = this.lastState.scheduledTasks?.length ?? 0;
+    const count = agendaRows(this.lastState).length;
     if (count === 0) return;
     const total = count + 1;
     this.viewIndex = ((this.viewIndex + delta) % total + total) % total;
@@ -100,9 +101,11 @@ export class AgendaAction extends SingletonAction {
 
   private async completeCurrentTask(): Promise<void> {
     if (!this.lastState || this.viewIndex === 0) return;
-    const task = this.lastState.scheduledTasks?.[this.viewIndex - 1];
+    const row = agendaRows(this.lastState)[this.viewIndex - 1];
+    if (!row || row.kind === "missed") return; // nothing left to complete
+    const task = row.task;
     // Read-only calendar events (imported, not the user's task calendar) can't be completed
-    if (task && !task.isHGSession && !(task.imported && !task.isTaskCalendar)) {
+    if (!task.isHGSession && !(task.imported && !task.isTaskCalendar)) {
       send({ type: MSG_DAY_TASK_COMPLETE, id: task.id });
     }
   }
@@ -115,17 +118,20 @@ export class AgendaAction extends SingletonAction {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private async renderOne(act: any, state: DayGlanceState): Promise<void> {
-    const tasks = state.scheduledTasks ?? [];
+    const rows = agendaRows(state);
     const isEncoder = this.encoderRefs.has(act);
 
     let renderOpts: Parameters<typeof renderKey>[0];
 
-    if (this.viewIndex === 0 || tasks.length === 0) {
+    if (this.viewIndex === 0 || rows.length === 0) {
       const { completed, total } = state.today;
       const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
       renderOpts = { value: `${completed}/${total}`, sub: `${pct}% done` };
+    } else if (rows[this.viewIndex - 1].kind === "missed") {
+      const { task } = rows[this.viewIndex - 1];
+      renderOpts = missedOpts(truncate(stripTags(task.title), 12), task.colorHex);
     } else {
-      const task = tasks[this.viewIndex - 1];
+      const task = rows[this.viewIndex - 1].task as Task;
       const title = truncate(stripTags(task.title), 12);
       const use24Hour = state.use24Hour ?? false;
       const calDone = !task.completed && isCalendarEventDone(task);

@@ -25,6 +25,8 @@ on:
     paths:
       - 'dayglance-obsidian-plugin/**'
       - 'packages/agenda-core/**'
+      - 'packages/dayglance-vault/**'
+      - 'packages/jobo-core/**'
       - 'packages/obsidian-format/**'
       - 'scripts/bridge-mirror/**'
       - '.github/workflows/bridge-mirror.yml'
@@ -33,6 +35,8 @@ on:
     paths:
       - 'dayglance-obsidian-plugin/**'
       - 'packages/agenda-core/**'
+      - 'packages/dayglance-vault/**'
+      - 'packages/jobo-core/**'
       - 'packages/obsidian-format/**'
       - 'scripts/bridge-mirror/**'
       - '.github/workflows/bridge-mirror.yml'

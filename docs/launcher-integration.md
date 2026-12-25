@@ -38,6 +38,7 @@ same trigger (every data change while the app runs), and pushes through
                hours: [{ hour, temp, code, uv }] }],      // one row per forecast date, as the dial's ring reads it
   seriesGroups: [{ id: "<projectId>:<date>", projectId, date, title, colorHex,
                mode: "summary"|"hidden", done, total, taskIds }],   // a repeating project's day, as one item (below)
+  missed:   [{ id, title, date, startTime, duration, isAllDay, colorHex, projectId }],   // tasks missed on their day (below)
   handledWrites: [{ clientId, taskId, action, at }],
   deviceCalendar: { filter, overrides, skipped, daysBefore, daysAfter },   // how the provider reads the calendar itself (below)
   carryDeviceEvents: true }                       // headless only: this snapshot could not read the calendar
@@ -150,6 +151,22 @@ out. A launcher that reads no `seriesGroups` (or a shell that predates the
 collection, whose provider answers it with no cursor) draws the rows as
 before.
 
+**`missed`** are the tasks missed on each day (#2261, `docs/missed-tasks-log.md`,
+"Staying on the timeline"): a one-off logged as missed, and an occurrence
+skipped from Log as missed or from JOBO's Check. Each is a record of what was
+planned, not a task, over the days the device-calendar window covers
+(`DEVICE_EVENT_WINDOW`: the month grid's every cell). It is a collection of its
+own, never rows in `tasks` with a flag: a launcher that does not know it shows
+nothing, where a row in `tasks` would be listed as a task to do and called
+overdue. The launcher draws each at its planned time as it draws a skipped
+event (hatched or dimmed, struck through), labelled "Missed", and does nothing
+else with it: no tick, no move, no count of tasks to do, not overdue, never now
+or next, its time free (a frame's `slots` are the same with it and without).
+`id` is no task's id, so nothing can be written to it. The reason it was missed
+is left out, since a home screen is seen by others. An occurrence of a
+repeating project the calendar does not draw task by task is left out, as the
+app's views leave it out. A headless refresh sends the same list.
+
 **`inboxCount`** is the number the app's own Inbox badge and dial complication
 show: the Inbox through the user's filters (priority, project, tag, completed,
 standalone) and the multi-user lens, without Bucket List, archived or example
@@ -161,7 +178,7 @@ reads them from the same storage, so both paths send the same number.
 
 `LauncherProvider` (`dayglance-android/.../launcher/`) serves it read-only at
 `content://com.dayglance.app.launcher/<collection>` for `tasks`, `goals`,
-`projects`, `routines`, `frames`, `weather`, `seriesGroups`, `dayShape` (one row) and `meta` (one row:
+`projects`, `routines`, `frames`, `weather`, `seriesGroups`, `missed`, `dayShape` (one row) and `meta` (one row:
 version, updatedAt, timezone, today, inboxCount, handledWrites). Each cursor has `_id`,
 `id` and `json` columns, the row as JSON. Every push calls `notifyChange` on
 the authority, so a `ContentObserver` registered on any collection URI sees

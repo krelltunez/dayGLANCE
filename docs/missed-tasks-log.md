@@ -12,8 +12,8 @@ sync](#when-the-notes-are-not-ready), and the refusal of [a note missing
 from this copy of the vault](#where-the-line-is-written).
 
 A missed task also [stays on the timeline](#staying-on-the-timeline), drawn as
-missed. Steps 1 to 3 of [building it](#building-it) are built; steps 4 to 6
-are to come.
+missed. Steps 1 to 3 and 5 of [building it](#building-it) are built (the
+launcher's own drawing is in its repository); steps 4 and 6 are to come.
 
 ## The problem
 
@@ -438,9 +438,9 @@ take the missed rows**, or a new reader of a day does not decide.
 | **GLANCE, sidebar and phone** | Faded, struck through, labelled. The free-time marker runs through it. |
 | **Home-screen widgets, Android and iOS** | As for a skipped event: the dial's wedge, the day and month lists, the month bar. The payload says `missed: true` (a month row or bar its own short key), and the label reads "Missed". |
 | **Launcher** | Drawn as SCHED draws it, from a list of its own in the snapshot. |
-| **Stream Deck** | The Agenda key and the touch strip: faded, struck through, "Missed". |
-| **TRMNL** | The row's title says "Missed: ...", and such rows are the first dropped on a full day. |
-| **Obsidian sidebar** | Faded, struck through, labelled, read from the synced slice. |
+| **Stream Deck** | The Agenda key and the touch strip: faded, struck through, "Missed", at its planned time; pressing it does nothing. Built. |
+| **TRMNL** | The row's title says "Missed: ...", and such rows are the first dropped on a full day. Built. |
+| **Obsidian sidebar** | Faded, struck through, labelled, with no checkbox, read from the synced slice. The day's heading says how many. Built. |
 | **Weekly Review, AI briefings, MCP** | [Below](#reviews-and-ai). |
 | **Overdue, reminders, "now" and "next", Up Next, the tray, focus, frames' free time, scheduling, GLANCEahead** | Never there. |
 
@@ -448,7 +448,13 @@ take the missed rows**, or a new reader of a day does not decide.
   a task to do**, since those are released apart from the app. So a miss is
   sent in a list of its own, never among the tasks with a flag that an older
   copy would ignore. Until it is updated, such a copy shows what it shows
-  today: nothing.
+  today: nothing. TRMNL is the exception, since its layout lists only the rows
+  it knows: the miss is among them, and its title says what it is.
+- **The reason is not sent** to the launcher, the Stream Deck or TRMNL: others
+  can see those screens.
+- **Their day totals count a miss as planned and not done**, as the app's own
+  do ([below](#reviews-and-ai)): the Stream Deck's "x/y done" and TRMNL's
+  totals. An Inbox task missed on its deadline day is listed and not counted.
 - **It is read-only:** no checkbox, no drag, no resizing. Clicking it opens a
   small panel with the planned time, the reason, and its actions
   ([below](#taking-it-back)). Its right-click menu offers the same.
