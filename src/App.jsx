@@ -6549,6 +6549,9 @@ const DayPlanner = () => {
     (date) => widgetDayTasks(dateToString(date), getTasksForDate(date), widgetNative),
     [getTasksForDate, widgetNative],
   );
+  // The widgets' missed tasks of a day (#2261), as the day holds them: no
+  // calendar filter, like the rest of the snapshot.
+  const widgetMissedForDate = useCallback((date) => getMissedForDate(date, false), [getMissedForDate]);
   // The day widget's "Repeating projects" for a day's rows: GLANCE's list
   // (GlanceRepeatingProjects), shaped for the snapshot. As the day holds
   // them, like the rest of the snapshot: no calendar filter.
@@ -6614,6 +6617,8 @@ const DayPlanner = () => {
         repeatingProjects: widgetRepeatingProjectsFor(widgetTasksForDate(date)),
         projectsToday: widgetProjectsDayFor(dateStr, widgetTasksForDate(date)),
         dialSeries: widgetDialSeriesFor(widgetTasksForDate(date)),
+        missed: widgetMissedForDate(date),
+        prevMissed: widgetMissedForDate(prev),
       });
     });
     // `t` stands in for the locale, which formats dateLabel. `weather` stands
@@ -6624,6 +6629,7 @@ const DayPlanner = () => {
   }, [
     dataLoaded, widgetTodayKey, widgetTasksForDate, getFrameInstancesForDate, computeAvailableSlots, dialFramesForDate, getDayWindow,
     tasks, unscheduledTasks, goals, projects, goalsProjectsEnabled, isVisibleForUser, t, weather,
+    widgetMissedForDate,
     seriesOffCalendar, isEventSkipped, widgetRepeatingProjectsFor, widgetProjectsDayFor, widgetDialSeriesFor,
   ]);
 
@@ -6660,6 +6666,7 @@ const DayPlanner = () => {
       // summaries, as the day holds them).
       seriesOff: seriesOffCalendar,
       isEventSkipped,
+      missedForDate: widgetMissedForDate,
       seriesForDay: (dayTasks) => {
         const summaries = seriesSummariesOf(dayTasks, { include: SERIES_OFF_AGENDA });
         return dialSeriesChips(summaries, goals).map((chip, i) => ({ ...chip, mode: summaries[i].mode }));
@@ -6669,7 +6676,7 @@ const DayPlanner = () => {
     dataLoaded, widgetTodayKey, weekStartDay, widgetTasksForDate, unscheduledTasks, isVisibleForUser,
     routinesEnabled, routinesDate, todayRoutines, routineCompletions, pastDayIndex,
     seriesOffCalendar, seriesSummariesOf, goals,
-    isEventSkipped,
+    isEventSkipped, widgetMissedForDate,
   ]);
 
   // ── GLANCElauncher snapshot ──────────────────────────────────────────────
@@ -6772,7 +6779,7 @@ const DayPlanner = () => {
       updatedAt: Date.now(),
       listEndOfDayTime,
       getFrameInstancesForDate, computeAvailableSlots, getTasksForDate, getDayWindow,
-      dialFramesForDate, formatTime, t,
+      dialFramesForDate, formatTime, t, getMissedForDate: widgetMissedForDate,
     });
 
     // Only push when the snapshot's CONTENT changed. This effect re-runs on the
@@ -6845,6 +6852,7 @@ const DayPlanner = () => {
     widgetDialSeriesFor,
     recurringTasks,
     isEventSkipped,
+    widgetMissedForDate,
     t,
   ]);
 

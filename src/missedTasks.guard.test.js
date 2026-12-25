@@ -51,7 +51,7 @@ const COUNTS = {
 };
 const COUNTED_BY = ['utils/monthStats.js', 'utils/pastWeekStats.js', 'utils/productivityReport.js']; // the pure halves
 // Where the read is made and handed on.
-const PLUMBING = ['App.jsx', 'hooks/useDayReads.js', 'hooks/useMissedRows.js'];
+const PLUMBING = ['App.jsx', 'hooks/useDayReads.js', 'hooks/useMissedRows.js', 'utils/widgetSnapshot.js'];
 
 describe('missed tasks reach every view, and only the views', () => {
   it.each(Object.entries(DRAWS))('%s takes them', (file, name) => {
@@ -74,7 +74,7 @@ describe('missed tasks reach every view, and only the views', () => {
 
   it('App hands them to the views, never into the day as it holds', () => {
     const app = code('App.jsx');
-    const lines = app.split('\n').filter((line) => /\b(getMissedForDate|getMissedContinuationsForDate|missedRowsOf)\b/.test(line)).map((line) => line.trim());
+    const lines = app.split('\n').filter((line) => /\b(getMissedForDate|getMissedContinuationsForDate|missedRowsOf)\b/.test(line) && !/\bwidgetMissedForDate\b/.test(line)).map((line) => line.trim());
     expect(lines).toEqual([
       'const missedRowsOf = useMemo(',
       'isVisibleForUser, isEventSkipped, getOverdueTasks, missedRowsOf,',
@@ -82,6 +82,17 @@ describe('missed tasks reach every view, and only the views', () => {
       'isEventSkipped, missedRowsOf,',
       'getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions, missedOneOffs,',
     ]);
+  });
+
+  // The widgets are drawn natively, from a payload built in three places.
+  it('App hands them to all three of the widgets\' payloads, and nowhere else', () => {
+    const app = code('App.jsx');
+    expect(app).toContain('const widgetMissedForDate = useCallback((date) => getMissedForDate(date, false), [getMissedForDate]);');
+    // Its own line, the four uses below, and three dependency lists.
+    expect(app.match(/\bwidgetMissedForDate\b/g)).toHaveLength(8);
+    expect(app).toMatch(/buildProjectedDay\(\{[^]*?missed: widgetMissedForDate\(date\),\s*prevMissed: widgetMissedForDate\(prev\)/);
+    expect(app).toMatch(/buildWidgetMonthWindow\(\{[^]*?missedForDate: widgetMissedForDate/);
+    expect(app).toMatch(/buildWidgetSnapshot\(\{[^]*?getMissedForDate: widgetMissedForDate/);
   });
 
   // The tray is a second window over the same storage: its GLANCE draws a miss

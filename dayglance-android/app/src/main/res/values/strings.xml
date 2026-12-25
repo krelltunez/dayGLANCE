@@ -127,6 +127,7 @@ Open dayGLANCE to sync your data, then try adding the widget again.</string>
     <string name="pill_up_next">UP NEXT</string>
     <string name="badge_done">DONE</string>
     <string name="badge_skipped">SKIPPED</string>
+    <string name="badge_missed">MISSED</string>
     <string name="widget_no_goal">No goal selected</string>
     <string name="widget_no_project">No project selected</string>
     <string name="upnext_empty_title">Nothing up next</string>

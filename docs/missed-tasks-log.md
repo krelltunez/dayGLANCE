@@ -436,7 +436,7 @@ take the missed rows**, or a new reader of a day does not decide.
 | **MONTH** | Its bar at half strength; the day's sheet lists it struck through. |
 | **Day Dial** | A faded, striped wedge. The centre passes over it, and reads "Missed" when it is pointed at. |
 | **GLANCE, sidebar and phone** | Faded, struck through, labelled. The free-time marker runs through it. |
-| **Home-screen widgets, Android and iOS** | As for a skipped event: the dial's wedge, the day and month lists, the month bar. The payload says `missed: true` (a month row or bar its own short key), and the label reads "Missed". |
+| **Home-screen widgets, Android and iOS** | As for a skipped event: the dial's wedge and its All Day card, the day and month lists, the month bar. The payload marks it as a skipped event and as missed (`missed: true`, a month row `u: 1`), so the label reads "Missed". No reason is sent, since a home screen is seen by others, and pressing a row opens the day. Built. |
 | **Launcher** | Drawn as SCHED draws it, from a list of its own in the snapshot. |
 | **Stream Deck** | The Agenda key and the touch strip: faded, struck through, "Missed". |
 | **TRMNL** | The row's title says "Missed: ...", and such rows are the first dropped on a full day. |

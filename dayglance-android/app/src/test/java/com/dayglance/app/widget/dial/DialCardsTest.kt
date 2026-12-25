@@ -87,6 +87,15 @@ class DialCardsTest {
         assertFalse(ticked.key == before.key)
     }
 
+    @Test fun `a missed task is dimmed without being done, and redraws the card`() {
+        val open = cards(fields(allDay = """[{"id":"g","title":"Garden","completed":false}]"""))
+        val missed = cards(fields(allDay = """[{"id":"g","title":"Garden","completed":false,"missed":true}]"""))
+        assertFalse(open.allDay.single().missed); assertFalse(open.allDay.single().dimmed)
+        assertTrue(missed.allDay.single().missed); assertTrue(missed.allDay.single().dimmed)
+        assertFalse(missed.allDay.single().completed)
+        assertFalse(open.key == missed.key)
+    }
+
     @Test fun `the card key changes with what the cards draw`() {
         val a = cards(fields()).key
         assertEquals(a, cards(fields()).key)

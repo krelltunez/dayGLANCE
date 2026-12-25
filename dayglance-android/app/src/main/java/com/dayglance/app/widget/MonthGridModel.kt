@@ -70,7 +70,7 @@ data class MonthWindowBar(
     /** "r" a routine: a thin rule at its start, in no lane and never counted.
      *  "d" work recorded on a past day (JOBO): a bar in its lane, striped. */
     val k: String? = null,
-    /** 1 for a calendar event marked as skipped: drawn at half strength. */
+    /** 1 for a skipped calendar event or a missed task: drawn at half strength. */
     val o: Int? = null,
 ) {
     val isSkipped: Boolean get() = o == 1
@@ -118,9 +118,12 @@ data class MonthAgendaRow(
     /** A "p" row's occurrences done, of [m]. */
     val n: Int? = null,
     val m: Int? = null,
-    /** 1 for a calendar event marked as skipped. */
+    /** 1 for a skipped calendar event or a missed task. */
     val o: Int? = null,
+    /** 1 for a missed task, beside [o]: only the label differs. */
+    val u: Int? = null,
 ) {
+    val isMissed: Boolean get() = u == 1
     val isSkipped: Boolean get() = o == 1
     val isCompleted: Boolean get() = x == 1
     val isRepeatingProject: Boolean get() = k == "p"
@@ -207,6 +210,7 @@ object MonthWindowStore {
                 n = (row.opt("n") as? Number)?.toInt(),
                 m = (row.opt("m") as? Number)?.toInt(),
                 o = (row.opt("o") as? Number)?.toInt(),
+                u = (row.opt("u") as? Number)?.toInt(),
             )
         }
         return rows

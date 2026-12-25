@@ -8,7 +8,8 @@ import SwiftUI
 // extra, and Up Next's rows render exactly as before (WidgetAgendaRowTests
 // compares them pixel for pixel against the pre-refactor code). `skipped` is
 // a calendar event marked as skipped: struck through, dimmed and labelled,
-// the title giving way to the label.
+// the title giving way to the label. `missed` is a missed task, drawn the
+// same and labelled "Missed".
 
 struct WidgetAgendaRow: View {
     let colorHex: String?
@@ -16,6 +17,7 @@ struct WidgetAgendaRow: View {
     let time: String?
     var completed: Bool = false
     var skipped: Bool = false
+    var missed: Bool = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -33,7 +35,7 @@ struct WidgetAgendaRow: View {
                 .strikethrough(completed || skipped)
             Spacer()
             if skipped {
-                Text(String(localized: "Skipped"))
+                Text(missed ? String(localized: "Missed") : String(localized: "Skipped"))
                     .font(.caption2.weight(.bold))
                     .textCase(.uppercase)
                     .foregroundColor(.secondary)

@@ -1313,9 +1313,9 @@ export function computeSkySnapshot(date, coords) {
  */
 export function projectDialSnapshot({
   date, dayTasks, prevDayTasks = null, dayWindow = null, routines = null, routineCompletions = null,
-  frames = null, series = null, isEventSkipped,
+  frames = null, series = null, isEventSkipped, missed = [], prevMissed = [],
 }) {
-  const model = computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped });
+  const model = computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped, missed, prevMissed });
   const bars = computeDialRoutines(routines, routineCompletions);
   // Same cleaning the Up Next projection applies: wikilinks and #tags out of
   // the display title; the first tag kept separately for the hub's italic line.
@@ -1338,7 +1338,7 @@ export function projectDialSnapshot({
       // A read-only imported calendar event is the one thing on the ring
       // that is not the user's own block; computeDialModel already knows
       // it as "not completable".
-      type: b.completable ? 'task' : 'event',
+      type: b.completable || b.missed ? 'task' : 'event',
       id: idStr(b.id),
       title: cleanTitle(b.title),
       tag: extractTags(b.title)[0] ?? null,
@@ -1346,7 +1346,9 @@ export function projectDialSnapshot({
       durationMin: minute(b.endMin - b.startMin),
       kind: b.kind,
       completed: b.completed,
-      // Sent only when true: drawn faded and striped, and never the hub's.
+      // Sent only when true: drawn faded and striped, and never the hub's. A
+      // missed task (#2261) is drawn the same, and no widget names a block it
+      // passes over, so its block needs no mark of its own.
       ...(b.skipped ? { skipped: true } : {}),
       colorHex: b.colorHex,
       lane: b.lane,
@@ -1383,6 +1385,8 @@ export function projectDialSnapshot({
     colorHex: a.colorHex,
     // A repeating project's chip: its count, drawn apart from the title.
     ...(a.series ? { done: a.done, total: a.total } : {}),
+    // A missed task: dimmed as a done item is, and struck through.
+    ...(a.missed ? { missed: true } : {}),
   }));
   const wholeOrNull = (n) => (n == null ? null : minute(n));
   const totals = {

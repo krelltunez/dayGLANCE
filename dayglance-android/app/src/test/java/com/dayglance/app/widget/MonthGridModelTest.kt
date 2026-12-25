@@ -599,4 +599,14 @@ class MonthGridModelTest {
         assertEquals(listOf(true, false), day.bars.map { it.isSkipped })
         assertEquals(listOf(true, false), day.agenda.map { it.isSkipped })
     }
+
+    @Test
+    fun `a missed task is a skipped row with its own word`() {
+        val json = """{"monthWindow":{"weekStart":0,"days":[{"date":"2026-09-20","bars":[{"s":570,"d":45,"c":"#6b7280","o":1}],
+            "agenda":[{"t":"Run","s":570,"d":45,"o":1,"u":1},{"t":"Standup","s":600,"d":30,"o":1},{"t":"Review","s":700,"d":30}]}]}}"""
+        val day = MonthWindowStore.decode(json)!!.days[0]
+        assertTrue(day.bars.single().isSkipped)
+        assertEquals(listOf(true, true, false), day.agenda.map { it.isSkipped })
+        assertEquals(listOf(true, false, false), day.agenda.map { it.isMissed })
+    }
 }
