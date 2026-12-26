@@ -6,6 +6,7 @@ import { formatDuration } from '../../utils/formatDuration.js';
 import { DO_STRIPES } from './PastDoCard.jsx';
 import { PlanHistoryPanel } from '../TaskPlanHistory.jsx';
 import { planHistory } from '../../utils/originalPlan.js';
+import useViewportResize from '../../hooks/useViewportResize.js';
 
 // A SCHED card's Do badge: the timed Do recorded against this task on its
 // date (App's getDoSessionsForTask, from the past-day index in
@@ -109,6 +110,8 @@ export default function DoSessionsBadge({ task, pad = 'p-0.5', placement = 'meta
       window.removeEventListener('resize', close);
     };
   }, [open]);
+
+  useViewportResize(open, () => setOpen(false));
 
   if (!sessions.length) return null;
   if ((placement === 'title') !== !!isMobile) return null;

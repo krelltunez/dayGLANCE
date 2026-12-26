@@ -26,8 +26,8 @@ describe('glanceFabs persistence', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('defaults to expanded when nothing is stored', () => {
-    expect(readGlanceFabsCollapsed()).toBe(false);
+  it('has no choice to report when nothing is stored', () => {
+    expect(readGlanceFabsCollapsed()).toBe(null);
   });
 
   it('round-trips both states', () => {
@@ -53,7 +53,7 @@ describe('glanceFabs persistence', () => {
       getItem: () => { throw new Error('denied'); },
       setItem: () => { throw new Error('denied'); },
     });
-    expect(readGlanceFabsCollapsed()).toBe(false);
+    expect(readGlanceFabsCollapsed()).toBe(null);
     expect(() => writeGlanceFabsCollapsed(true)).not.toThrow();
   });
 });

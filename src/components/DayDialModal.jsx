@@ -16,6 +16,8 @@ import { dialAlarmMark } from '../utils/nextAlarm.js';
 import { projectOptionGroups } from '../utils/inboxProjectGroups.js';
 import DayDial from './DayDial.jsx';
 import Wordmark from './Wordmark.jsx';
+import useMediaQuery from '../hooks/useMediaQuery.js';
+import { SHORT_NARROW_QUERY } from '../utils/viewport.js';
 
 // Fullscreen ambient surface for the Day Dial ('O', the header button, or
 // booting with ?dial). Shows the viewed day; the now line and hub narration
@@ -95,6 +97,9 @@ const DayDialModal = () => {
     goalsProjectsEnabled, projects, goals, areas,
     focusLog, focusModeAvailable, enterFocusMode,
   } = useFeaturesCtx();
+
+  // Short and narrow: every pixel of height is dial diameter.
+  const tight = useMediaQuery(SHORT_NARROW_QUERY);
 
   // Always one day per keypress — changeDate() pages by visible columns,
   // which is right for the grid but jarring on a single-day dial.
@@ -700,6 +705,62 @@ const DayDialModal = () => {
   const chromeClass = `transition-opacity duration-500 ${
     chromeShown ? 'opacity-100' : 'opacity-0 pointer-events-none'}`;
 
+  // The dial's own buttons: a row at the top right, or on a short, narrow
+  // viewport one in each corner the round face leaves empty, where a row would
+  // lie over the ring.
+  const ambientButton = (
+    <button
+      onClick={enterAmbient}
+      className="p-2 text-white/30 hover:text-white/80 transition-colors"
+      title={t('dial.ambient', 'Ambient mode (A) — tap anywhere to exit')}
+      aria-label={t('dial.ambient', 'Ambient mode (A) — tap anywhere to exit')}
+    >
+      <Eclipse size={22} />
+    </button>
+  );
+  const layersButton = (
+    <button
+      onClick={() => setShowLayers((v) => !v)}
+      className="p-2 text-white/30 hover:text-white/80 transition-colors"
+      title={t('dial.layersKey', 'Layers (L)')}
+      aria-label={t('dial.layersKey', 'Layers (L)')}
+    >
+      <Layers size={22} />
+    </button>
+  );
+  const fullscreenButton = fullscreenSupported && (
+    <button
+      onClick={toggleFullscreen}
+      className="p-2 text-white/30 hover:text-white/80 transition-colors"
+      title={isFullscreen
+        ? t('dial.exitFullscreen', 'Exit full screen (F)')
+        : t('dial.enterFullscreen', 'Full screen (F)')}
+      aria-label={isFullscreen
+        ? t('dial.exitFullscreen', 'Exit full screen (F)')
+        : t('dial.enterFullscreen', 'Full screen (F)')}
+    >
+      {isFullscreen ? <Minimize size={22} /> : <Maximize size={22} />}
+    </button>
+  );
+  const closeButton = (
+    <button
+      onClick={() => setShowDayDial(false)}
+      className="p-2 text-white/30 hover:text-white/80 transition-colors"
+      title={t('dial.close', 'Close day dial (Esc)')}
+      aria-label={t('dial.close', 'Close day dial (Esc)')}
+    >
+      <X size={24} />
+    </button>
+  );
+  const corners = [
+    ['top-0 left-0', ambientButton],
+    ['top-0 right-0', closeButton],
+    ['bottom-0 left-0', layersButton],
+    ['bottom-0 right-0', fullscreenButton],
+  ].map(([place, button]) => (
+    <div key={place} data-dial-corner className={`absolute ${place} z-10 ${chromeClass}`}>{button}</div>
+  ));
+
   return (
     <div
       ref={containerRef}
@@ -715,6 +776,8 @@ const DayDialModal = () => {
         className="absolute inset-0 flex flex-col p-[3vmin]"
         style={{
           transform: `translate(${orbitX}px, ${orbitY}px)`,
+          // Tight, the dial starts at the top edge, so it clears the status bar.
+          ...(tight ? { paddingTop: 'calc(3vmin + var(--dg-safe-top, 0px))' } : {}),
           transition: 'transform 5s ease-in-out',
         }}
       >
@@ -727,53 +790,23 @@ const DayDialModal = () => {
           phones. The wide-viewport variant sits at top-12: on macOS
           Electron (titleBarStyle hiddenInset, traffic lights at y:8) the
           window controls own the top ~20px of this corner, and the mark
-          must clear them. All the top chrome adds env(safe-area-inset-top):
+          must clear them. All the top chrome adds var(--dg-safe-top, 0px):
           on the phones the dial underlaps the status bar / notch, and the
           inset collapses to 0 when fullscreen hides the bars (and on
           desktops, which never have one). */}
-      <div className="absolute top-[calc(1.25rem+env(safe-area-inset-top,0px))] left-4 sm:top-[calc(3rem+env(safe-area-inset-top,0px))] sm:left-6 z-10 opacity-70 pointer-events-none">
-        <Wordmark className="text-xl sm:text-2xl" darkMode dayClassName="text-white/60" />
-      </div>
-      <div className={`absolute top-[calc(1rem+env(safe-area-inset-top,0px))] right-4 z-10 flex items-center gap-1 ${chromeClass}`}>
-        <button
-          onClick={enterAmbient}
-          className="p-2 text-white/30 hover:text-white/80 transition-colors"
-          title={t('dial.ambient', 'Ambient mode (A) — tap anywhere to exit')}
-          aria-label={t('dial.ambient', 'Ambient mode (A) — tap anywhere to exit')}
-        >
-          <Eclipse size={22} />
-        </button>
-        <button
-          onClick={() => setShowLayers((v) => !v)}
-          className="p-2 text-white/30 hover:text-white/80 transition-colors"
-          title={t('dial.layersKey', 'Layers (L)')}
-          aria-label={t('dial.layersKey', 'Layers (L)')}
-        >
-          <Layers size={22} />
-        </button>
-        {fullscreenSupported && (
-          <button
-            onClick={toggleFullscreen}
-            className="p-2 text-white/30 hover:text-white/80 transition-colors"
-            title={isFullscreen
-              ? t('dial.exitFullscreen', 'Exit full screen (F)')
-              : t('dial.enterFullscreen', 'Full screen (F)')}
-            aria-label={isFullscreen
-              ? t('dial.exitFullscreen', 'Exit full screen (F)')
-              : t('dial.enterFullscreen', 'Full screen (F)')}
-          >
-            {isFullscreen ? <Minimize size={22} /> : <Maximize size={22} />}
-          </button>
-        )}
-        <button
-          onClick={() => setShowDayDial(false)}
-          className="p-2 text-white/30 hover:text-white/80 transition-colors"
-          title={t('dial.close', 'Close day dial (Esc)')}
-          aria-label={t('dial.close', 'Close day dial (Esc)')}
-        >
-          <X size={24} />
-        </button>
-      </div>
+      {!tight && (
+        <div className="absolute top-[calc(1.25rem+var(--dg-safe-top,0px))] left-4 sm:top-[calc(3rem+var(--dg-safe-top,0px))] sm:left-6 z-10 opacity-70 pointer-events-none">
+          <Wordmark className="text-xl sm:text-2xl" darkMode dayClassName="text-white/60" />
+        </div>
+      )}
+      {!tight && (
+        <div className={`absolute top-[calc(1rem+var(--dg-safe-top,0px))] right-4 z-10 flex items-center gap-1 ${chromeClass}`}>
+          {ambientButton}
+          {layersButton}
+          {fullscreenButton}
+          {closeButton}
+        </div>
+      )}
       <DayDial
         dayTasks={dayTasks}
         series={dialSeries}
@@ -809,6 +842,8 @@ const DayDialModal = () => {
         onStepDay={stepDay}
         onGoToday={() => setSelectedDate(new Date())}
         chromeVisible={chromeShown}
+        tight={tight}
+        corners={corners}
         alarm={alarmMark}
       />
 
@@ -820,7 +855,8 @@ const DayDialModal = () => {
           <div
             role="dialog"
             aria-label={t('dial.layers', 'Layers')}
-            className="absolute top-[calc(4rem+env(safe-area-inset-top,0px))] right-4 w-64 rounded-2xl border border-white/10 bg-[#12151c] p-1.5 shadow-2xl"
+            // Taller than a short screen with everything on: it scrolls there.
+            className="absolute top-[calc(4rem+var(--dg-safe-top,0px))] short:top-[calc(0.5rem+var(--dg-safe-top,0px))] right-4 w-64 rounded-2xl border border-white/10 bg-[#12151c] p-1.5 shadow-2xl overflow-y-auto overscroll-contain max-h-[calc(100dvh-5rem-var(--dg-safe-top,0px))] short:max-h-[calc(100dvh-1rem-var(--dg-safe-top,0px))]"
             onClick={(e) => e.stopPropagation()}
           >
             <ToggleRow

@@ -31,6 +31,7 @@ import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { useTranslation } from 'react-i18next';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { oneViewColumns } from '../utils/dayViewColumns.js';
+import useViewportResize from '../hooks/useViewportResize.js';
 
 const CalendarHeader = () => {
   const {
@@ -140,6 +141,7 @@ const CalendarHeader = () => {
       document.removeEventListener('keydown', onKey);
     };
   }, [weekAllDayPopover]);
+  useViewportResize(!!weekAllDayPopover, () => setWeekAllDayPopover(null));
 
   // Week view: deadline tasks popover state
   const weekDeadlineBtnRefs = useRef({});
@@ -164,6 +166,7 @@ const CalendarHeader = () => {
       document.removeEventListener('keydown', onKey);
     };
   }, [weekDeadlinePopover]);
+  useViewportResize(!!weekDeadlinePopover, () => setWeekDeadlinePopover(null));
 
   // Helpers for day-mode date-group header labels
   const formatBoundHour = (h, use24h) => {

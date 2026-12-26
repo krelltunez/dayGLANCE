@@ -32,6 +32,7 @@ import { getHGBarsForDate, isHGSessionReachable } from '../hooks/useHyperGlance.
 import { hexToRgba, frameColorBg, frameColorBorder } from '../utils/colorUtils.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import EventRail from './EventRail.jsx';
+import useViewportResize from '../hooks/useViewportResize.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -135,6 +136,7 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [overflowPopover]);
+  useViewportResize(!!overflowPopover, () => setOverflowPopover(null));
 
   // A past date shows what was done (slice 6): recorded Do replace the plan
   // chips they belong to, as striped read-only chips.

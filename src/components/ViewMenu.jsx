@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { shortcutLabel, VIEW_LABEL_KEYS, VIEW_SHORTCUT_KEYS } from '../constants/views.js';
+import useViewportResize from '../hooks/useViewportResize.js';
 
 const MENU_WIDTH = 176;
 const EDGE = 8;
@@ -63,6 +64,8 @@ export default function ViewMenu({
     const at = Math.max(0, states.indexOf(current));
     rows[at]?.focus?.();
   }, [states, current]);
+
+  useViewportResize(true, () => onClose({ restoreFocus: false }));
 
   const onKeyDown = (e) => {
     if (e.key === 'Escape' || e.key === 'Tab') {

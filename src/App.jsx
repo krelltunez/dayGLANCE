@@ -7,7 +7,7 @@ import { isNativeAndroid, isNativeApp, isNativeIOS, nativeShareFile, nativeShowT
 import { readDailyNoteFresh, readDailyNoteNative, simpleHash as obsidianSimpleHash, buildNewObsidianTaskMeta, dailyNoteFilename } from './obsidian.js';
 import { appendTaskDirect, writeDailyNoteDirect } from './utils/obsidianDirectWrites.js';
 import { emitBridgeIntent } from './utils/obsidianBridgeStream.js';
-import { installKeyboardInset } from './utils/keyboardInset.js';
+import { installKeyboardInset, revealFocused } from './utils/keyboardInset.js';
 import { isStreamPosture } from './utils/obsidianVaultPosture.js';
 import { loadAIConfig, saveAIConfig, aiComplete, aiCompleteDetailed, aiConfigUsesProvider, aiJSON, parseAiJSON, AiTruncatedError, testConnection, DEFAULT_CONFIG, PROVIDER_MODELS, PROVIDER_LABELS, aiFeatureOn } from './ai.js';
 import { taskSuggestSystemPrompt, taskSuggestUserPrompt, frameNudgeSystemPrompt, frameNudgeUserPrompt, rescheduleSystemPrompt, rescheduleUserPrompt, aiSubtasksSystemPrompt, aiSubtasksUserPrompt, weeklySummarySystemPrompt, weeklySummaryUserPrompt, smartScheduleSystemPrompt, smartScheduleUserPrompt } from './ai-prompts.js';
@@ -150,7 +150,7 @@ import { desktopViewState } from './utils/desktopColumns.js';
 import useSidePanelCollapse from './hooks/useSidePanelCollapse.js';
 import useDeviceType from './hooks/useDeviceType.js';
 import useTouchDragBridge, { touchDragBridgeEnabled } from './hooks/useTouchDragBridge.js';
-import useIsLandscape from './hooks/useIsLandscape.js';
+import useIsLandscape, { isSidewaysNow } from './hooks/useIsLandscape.js';
 import useMobileTabBack from './hooks/useMobileTabBack.js';
 import useAudio from './hooks/useAudio.js';
 import useUndo from './hooks/useUndo.js';
@@ -312,6 +312,7 @@ import { CARD_SUBTASKS_KEY, readShowCardSubtasks } from './utils/cardSubtasks.js
 import { occurrenceSubtasks } from './utils/recurringSubtasks.js';
 import { readDefaultTaskDuration } from './utils/defaultTaskDuration.js';
 import { markMilestone } from './utils/perfTrace.js';
+import useViewportResize from './hooks/useViewportResize.js';
 
 
 
@@ -385,6 +386,7 @@ const DayPlanner = () => {
   // A touch screen laid out as a desktop drags by long press (#2450 gave it DAY).
   useTouchDragBridge(touchDragBridgeEnabled({ touchPrimary, isMobile, isTablet }));
   const isLandscape = useIsLandscape();
+  const isOnItsSide = useIsLandscape(isSidewaysNow);
 
   // Ref for the mobile bottom tab bar. With windowSoftInputMode="adjustNothing" the
   // layout viewport never resizes, so we track keyboard height via window.visualViewport
@@ -1837,6 +1839,12 @@ const DayPlanner = () => {
   const [taskContextMenu, setTaskContextMenu] = useState(null);
   const [timelineContextMenu, setTimelineContextMenu] = useState(null); // { x, y, dateStr, timeMinutes }
   const [hgContextMenu, setHgContextMenu] = useState(null); // { x, y, projectId, date, isCompleted }
+  // A fold can leave the field being typed in outside its sheet's visible part.
+  useViewportResize(true, revealFocused);
+  // A menu stays where the press was, which a fold or a resize moves.
+  useViewportResize(!!(frameContextMenu || taskContextMenu || timelineContextMenu || hgContextMenu), () => {
+    setFrameContextMenu(null); setTaskContextMenu(null); setTimelineContextMenu(null); setHgContextMenu(null);
+  });
   const [hgAdjustModal, setHgAdjustModal] = useState(null); // { projectId, date, time, duration }
   const [hgAdjustTimeField, setHgAdjustTimeField] = useState(null); // 'start' | 'end' | null
   const [pendingEditProjectId, setPendingEditProjectId] = useState(null);
@@ -8057,7 +8065,7 @@ const DayPlanner = () => {
     <DayPlannerContext.Provider value={ctx}>
     <SyncContext.Provider value={syncCtx}>
     <FeaturesContext.Provider value={featuresCtx}>
-    <div className={`app-shell ${bgClass}`} style={{ paddingTop: 'env(safe-area-inset-top)' }}
+    <div className={`app-shell ${bgClass}`} style={{ paddingTop: 'var(--dg-safe-top, 0px)' }}
       onContextMenu={(e) => {
         // Allow native context menu on inputs/textareas/contenteditable
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable) return;
@@ -8068,9 +8076,9 @@ const DayPlanner = () => {
     >
       {/* Safe-area cover: fills the status bar inset with the header color so
            bg-gray-900 (which has a blue tint) doesn't peek through as a visible line */}
-      <div className={`fixed top-0 left-0 right-0 ${cardBg} z-[60]`} style={{ height: 'env(safe-area-inset-top, 0px)' }} />
+      <div className={`fixed top-0 left-0 right-0 ${cardBg} z-[60]`} style={{ height: 'var(--dg-safe-top, 0px)' }} />
       {/* Landscape blocker overlay for phones only (not tablets or narrow desktop windows) */}
-      {isPhone && isLandscape && (
+      {isPhone && isOnItsSide && (
         <div className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-4 ${bgClass}`}>
           <Smartphone className={`w-12 h-12 ${darkMode ? 'text-gray-500' : 'text-stone-400'} -rotate-90`} />
           <p className={`${darkMode ? 'text-gray-400' : 'text-stone-500'} text-center px-8`}>

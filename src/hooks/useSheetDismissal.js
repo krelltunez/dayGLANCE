@@ -34,6 +34,8 @@ export default function useSheetDismissal({ open, key, onClose, onPage, scrollRe
         history: window.history,
         addEventListener: (type, fn) => window.addEventListener(type, fn),
         removeEventListener: (type, fn) => window.removeEventListener(type, fn),
+        setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+        clearTimeout: (id) => window.clearTimeout(id),
         // A card's notes panel owns Escape while it is open (see SchedTaskCard),
         // and the task editors (the z-[80] modals) own the keyboard entirely.
         hasInnerOverlay: () => !!document.querySelector('.sched-notes-panel, [class*="z-[80]"]'),

@@ -11,15 +11,17 @@
 // buttons on a phone must not empty the corner of the user's desktop.
 export const GLANCE_FABS_KEY = 'day-planner-glance-fabs-collapsed';
 
-// Default EXPANDED. These buttons are the only route to the daily note, the
+// The stored choice, or null when none was made; useGlanceFabs then opens them
+// (collapses them on a short viewport). Default EXPANDED. These buttons are the only route to the daily note, the
 // weekly review and the recycle bin, so a first run must not hide them behind a
 // handle nobody has been taught to look for.
 export const readGlanceFabsCollapsed = () => {
   try {
-    return localStorage.getItem(GLANCE_FABS_KEY) === '1';
+    const stored = localStorage.getItem(GLANCE_FABS_KEY);
+    return stored === null ? null : stored === '1';
   } catch {
-    // Private mode / storage disabled: expanded is the safe direction.
-    return false;
+    // Private mode / storage disabled: no choice on record.
+    return null;
   }
 };
 

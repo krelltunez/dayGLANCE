@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useMemo } from 'react';
+import React, { useEffect, useRef, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
@@ -9,6 +9,7 @@ import { notBucketed } from '../utils/bucketList.js';
 import useRememberedOpen from '../hooks/useRememberedOpen.js';
 import { groupInboxProjects, projectIdsOf, selectionState, toggleProjectGroup } from '../utils/inboxProjectGroups.js';
 import { INBOX_SORT_PRIORITY, INBOX_SORT_DEADLINE } from '../utils/inboxFilter.js';
+import useViewportResize from '../hooks/useViewportResize.js';
 
 // Open or closed, remembered on this device per section and group, the way
 // the SCHED rail keeps its sections (#2232).
@@ -92,7 +93,10 @@ const InboxFilterPopover = ({ open, onClose, buttonRef }) => {
 
   const popoverRef = useRef(null);
 
-  // Position below the trigger button, spanning the inbox container width
+  // Position below the trigger button, spanning the inbox container width,
+  // and again when the viewport changes (a fold).
+  const [placeAt, placeAgain] = useState(0);
+  useViewportResize(open, () => placeAgain((n) => n + 1));
   useEffect(() => {
     if (!open || !buttonRef?.current || !popoverRef.current) return;
     const btnRect = buttonRef.current.getBoundingClientRect();
@@ -111,7 +115,9 @@ const InboxFilterPopover = ({ open, onClose, buttonRef }) => {
       pop.style.top = `${btnRect.bottom + 6}px`;
       pop.style.left = `${left}px`;
     }
-  }, [open, buttonRef]);
+    // The list scrolls in what is left under the button.
+    pop.style.maxHeight = `${Math.max(160, window.innerHeight - btnRect.bottom - 14)}px`;
+  }, [open, buttonRef, placeAt]);
 
   // Close on Escape
   useEffect(() => {
@@ -215,7 +221,7 @@ const InboxFilterPopover = ({ open, onClose, buttonRef }) => {
       {/* Popover */}
       <div
         ref={popoverRef}
-        className={`fixed z-[80] rounded-xl shadow-2xl border ${cardBg} ${borderClass} overflow-hidden`}
+        className={`fixed z-[80] rounded-xl shadow-2xl border ${cardBg} ${borderClass} overflow-hidden flex flex-col`}
         style={{ top: 0, left: 0 }} // overwritten by effect
       >
         {/* Header */}
@@ -236,7 +242,7 @@ const InboxFilterPopover = ({ open, onClose, buttonRef }) => {
           </div>
         </div>
 
-        <div className="p-3 flex flex-col gap-3 max-h-[70vh] overflow-y-auto">
+        <div className="p-3 flex flex-col gap-3 min-h-0 max-h-[70vh] overflow-y-auto">
           {/* Sort (#2394): the order of the list, not a filter, so it neither
               lights the Filter button nor is reset by Clear all. */}
           <Section storageKey="sort" title={t('inbox.sort.title')} {...themed}>

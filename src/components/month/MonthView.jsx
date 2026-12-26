@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { routinesForDate } from '@glance-apps/agenda-core';
 import MonthGrid from './MonthGrid.jsx';
-import MonthDaySheet, { MONTH_DAY_SHEET_HISTORY_KEY } from './MonthDaySheet.jsx';
+import MonthDaySheet from './MonthDaySheet.jsx';
 import SchedView from '../sched/SchedView.jsx';
 import DayHeaderCell from '../DayHeader.jsx';
 import { tagKind } from '../../utils/monthCellLayout.js';
@@ -152,13 +152,10 @@ export default function MonthView({ width, height } = {}) {
     return () => setMonthViewRange(null);
   }, [year, month, weekStartDay, setMonthViewRange]);
 
-  // Crossing the breakpoint with the sheet open: the panel takes over, and
-  // the sheet's history entry goes with it so a later Back does not swallow
-  // a press on a sheet that is no longer there.
+  // Crossing the breakpoint with the sheet open: the panel takes over. The
+  // sheet lets its own history entry go (utils/sheetDismissal.js).
   useEffect(() => {
-    if (!docked || !sheetDate) return;
-    setSheetDate(null);
-    if (typeof window !== 'undefined' && window.history?.state?.[MONTH_DAY_SHEET_HISTORY_KEY]) window.history.back();
+    if (docked && sheetDate) setSheetDate(null);
   }, [docked, sheetDate]);
 
   const showDay = (dateStr) => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   createSheetController, shouldDismissPull, shouldDismissEdgeSwipe, dragAxis, pageDirection,
   SHEET_PULL_DISMISS_PX, SHEET_EDGE_DISMISS_PX, SHEET_EDGE_START_PX, SHEET_AXIS_LOCK_PX, SHEET_PAGE_SWIPE_PX,
@@ -15,6 +15,8 @@ function fakeWindow({ hasInnerOverlay = false } = {}) {
     },
     addEventListener: vi.fn((type, fn) => { (listeners[type] ||= []).push(fn); }),
     removeEventListener: vi.fn((type, fn) => { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); }),
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (id) => clearTimeout(id),
     hasInnerOverlay: () => hasInnerOverlay,
     fire: (type, event) => (listeners[type] || []).forEach((fn) => fn(event)),
     listenerCount: (type) => (listeners[type] || []).length,
@@ -63,6 +65,42 @@ describe('sheet dismissal controller', () => {
     win.fire('keydown', { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(win.history.state).toBeNull(); // the stack is back where it started
+  });
+
+  describe('when the layout it was drawn in goes (a fold)', () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('lets its entry go, so Back is not swallowed', () => {
+      const { win, onClose, ctl } = setup();
+      ctl.dispose();
+      vi.runAllTimers();
+      expect(win.history.state).toBeNull();
+      expect(win.history.back).toHaveBeenCalledTimes(1);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(win.listenerCount('popstate')).toBe(0);
+    });
+
+    it('waits for an editor open over it, and never pops the editor', () => {
+      const { win, ctl } = setup();
+      win.history.pushState({ ...win.history.state, dgTaskEditor: true }, '');
+      ctl.dispose();
+      vi.runAllTimers();
+      expect(win.history.state).toEqual({ monthDaySheet: true, dgTaskEditor: true });
+      win.history.back(); // the editor closes
+      expect(win.history.state).toBeNull();
+      expect(win.listenerCount('popstate')).toBe(0);
+    });
+
+    it('keeps the entry for a sheet that is back at once', () => {
+      const { win, ctl } = setup();
+      ctl.dispose();
+      const again = createSheetController({ key: 'monthDaySheet', onClose: vi.fn(), win });
+      again.open();
+      vi.runAllTimers();
+      expect(win.history.state).toEqual({ monthDaySheet: true });
+      expect(win.history.pushState).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('closes on Escape by unwinding its own history entry, closing exactly once', () => {

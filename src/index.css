@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* What the status bar covers of the top of the page. env() says it on iOS and
+   on Android WebView 144 and later; an older one reports nothing here (136 to
+   143 only for a WebView that fills the window, and ours ends above the
+   navigation bar), so MainActivity hands the figure over in --dg-status-bar.
+   The larger of the two, so where both speak nothing is counted twice. Read
+   this, never env(safe-area-inset-top). */
+:root {
+  --dg-safe-top: max(env(safe-area-inset-top, 0px), var(--dg-status-bar, 0px));
+}
+
 /* dayGLANCE wordmark — self-hosted Lora (SIL OFL), latin subset only.
    500 normal for "day", 700 italic for "GLANCE". */
 @font-face {
@@ -160,12 +170,35 @@ body.using-pointer a:focus-visible {
   bottom: 0;
 }
 
+/* A bottom sheet that scrolls as one (it holds fields, so it shrinks with the
+   keyboard): its title row and Close stay in view, and a field scrolled to is
+   put below them, not under. On a short screen the keyboard leaves so little
+   that focusing the first field used to scroll Close away. */
+.sheet-scroll { scroll-padding-top: 4rem; }
+.sheet-head { position: sticky; top: 0; z-index: 20; }
+
+/* Dialogs on a short viewport (src/utils/viewport.js, SHORT_MAX_HEIGHT: keep
+   the two figures equal). A centred card with no height of its own runs off
+   both ends of a 430px screen with its buttons, and one capped at a share of
+   the screen (70vh) wastes what little there is. One rule rather than a class
+   on each: a new dialog is covered by being built like the others. */
+@media (max-height: 500px) {
+  .fixed.inset-0.items-center.justify-center > :not(.absolute):not(svg) {
+    max-height: calc(100dvh - var(--dg-safe-top, 0px) - 1rem);
+    overflow-y: auto;
+  }
+  .fixed.inset-0.justify-end > .rounded-t-2xl {
+    max-height: calc(100dvh - var(--dg-safe-top, 0px) - 0.75rem);
+  }
+  .sheet-scroll { scroll-padding-top: 3.25rem; } /* its title row is slimmer here */
+}
+
 /* Mobile timeline flex layout — prevents body scroll & gap above tab bar */
 .mobile-timeline-layout {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 3.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  height: calc(100dvh - 3.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  height: calc(100vh - 3.5rem - var(--dg-safe-top, 0px) - env(safe-area-inset-bottom, 0px));
+  height: calc(100dvh - 3.5rem - var(--dg-safe-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow: hidden;
 }
 

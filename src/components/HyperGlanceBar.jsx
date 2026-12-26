@@ -9,6 +9,7 @@ import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { isHGSessionReachable } from '../hooks/useHyperGlance.js';
 import { dateToString } from '../utils/taskUtils.js';
 import { hexToRgba } from '../utils/colorUtils.js';
+import useViewportResize from '../hooks/useViewportResize.js';
 
 /**
  * Renders a single hyperGLANCE project bar inside the left half of a
@@ -26,6 +27,7 @@ const HyperGlanceBar = ({ project, date, isCompleted, isOverdue, overrideTop, ov
   }).format(new Date(2024, 0, 1, hour, minute));
 
   const [showStats, setShowStats] = useState(false);
+  useViewportResize(showStats, () => setShowStats(false));
   const [statsPos, setStatsPos] = useState(null);
 
   const hg = project.hyperglance;

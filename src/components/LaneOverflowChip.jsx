@@ -7,6 +7,7 @@ import { laneCapacity } from '../utils/conflictPosition.js';
 import TaskCardPopover from './TaskCardPopover.jsx';
 import { findLiveTask } from '../utils/liveTask.js';
 import { pastDoColor } from './jobo/PastDoCard.jsx';
+import useViewportResize from '../hooks/useViewportResize.js';
 
 // The "+N" a timeline column draws where it has no lane for more cards
 // (#2598; laneOverflows in utils/conflictPosition.js): a dashed block in the
@@ -95,6 +96,9 @@ export default function LaneOverflowChip({ overflow, top, height, taskFor = (row
       document.removeEventListener('keydown', onKey);
     };
   }, [anchor, open]);
+  // Pinned to where the chip was: a fold or a resize closes the list. An
+  // open card stays, since it may hold notes being typed, and places itself.
+  useViewportResize(!!anchor && !open, () => setAnchor(null));
 
   const toggle = (e) => {
     e.stopPropagation();

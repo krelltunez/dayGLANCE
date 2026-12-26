@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { isSideways } from '../utils/viewport.js';
 
 // Landscape means the viewport is wider than tall AND the device itself is not
 // held upright (#2258). The viewport alone is not enough: where the on-screen
@@ -18,12 +19,19 @@ export function isLandscapeNow(win = typeof window !== 'undefined' ? window : un
   return true;
 }
 
+// Whether a phone is on its side, which is what the "rotate your device" cover
+// asks about: landscape by the rule above, and clearly wider than tall. A
+// near-square screen (a flip phone's cover) is wider than tall the right way
+// up, and the cover used to lock its owner out.
+export const isSidewaysNow = (win = typeof window !== 'undefined' ? window : undefined) =>
+  isLandscapeNow(win) && isSideways(win.innerWidth, win.innerHeight);
+
 // Hook to detect landscape orientation
-const useIsLandscape = () => {
-  const [isLandscape, setIsLandscape] = useState(() => isLandscapeNow());
+const useIsLandscape = (read = isLandscapeNow) => {
+  const [isLandscape, setIsLandscape] = useState(() => read());
 
   useEffect(() => {
-    const handleChange = () => setIsLandscape(isLandscapeNow());
+    const handleChange = () => setIsLandscape(read());
     const orientation = window.screen?.orientation;
     window.addEventListener('resize', handleChange);
     window.addEventListener('orientationchange', handleChange);
@@ -33,7 +41,7 @@ const useIsLandscape = () => {
       window.removeEventListener('orientationchange', handleChange);
       orientation?.removeEventListener?.('change', handleChange);
     };
-  }, []);
+  }, [read]);
 
   return isLandscape;
 };

@@ -11,6 +11,13 @@ const SEED = readFileSync(new URL('../../scripts/seed-demo-data.js', import.meta
 export const VIEWPORTS = {
   phone375: { width: 375, height: 812, isMobile: true, layout: 'phone' },
   phone440: { width: 440, height: 849, isMobile: true, layout: 'phone' },
+  // The short ones (src/utils/viewport.js): a Clicks Communicator, and a
+  // flip phone's cover, wider than tall held upright.
+  communicator360: { width: 360, height: 427, isMobile: true, layout: 'phone' },
+  flipCover412: { width: 412, height: 365, isMobile: true, layout: 'phone' },
+  // One foldable, closed and open: a fold is a resize from one to the other.
+  foldClosed393: { width: 393, height: 873, isMobile: true, layout: 'phone' },
+  foldOpen1092: { width: 1092, height: 984, isMobile: true, layout: 'panel' },
   tablet1024: { width: 1024, height: 768, isMobile: true, layout: 'panel' },
   tabletPortrait1024: { width: 1024, height: 1366, isMobile: true, layout: 'panel' },
   desktop1600: { width: 1600, height: 1000, isMobile: false, layout: 'panel' },
@@ -41,6 +48,9 @@ export async function openApp(browser, { viewport, locale = 'en', now, storage =
     isMobile: viewport.isMobile,
     hasTouch: viewport.isMobile,
     deviceScaleFactor: 1,
+    // Against a built app (LAYOUT_PORT at a `vite preview`), its worker reloads
+    // the page as it takes over, in the middle of a test.
+    serviceWorkers: 'block',
   });
   // Not paused: the app's timers have to run for it to render.
   await context.clock.install({ time: now });
