@@ -246,6 +246,28 @@ for (const screen of SHORT) {
   });
 }
 
+// An iPhone Duo unfolded upright has 82px of status bar; a tall dialog centred
+// on the whole screen stood under it.
+test('a centred dialog stays clear of the status bar', async ({ browser }) => {
+  const { context, page } = await openApp(browser, { viewport: { width: 669, height: 951 }, now: NOW });
+  await settle(page);
+  for (const [height, bar] of [[951, 82], [427, 24]]) {
+    await page.setViewportSize({ width: 669, height });
+    const top = await page.evaluate((px) => {
+      document.documentElement.style.setProperty('--dg-status-bar', `${px}px`);
+      const dialog = document.createElement('div');
+      dialog.className = 'fixed inset-0 flex items-center justify-center p-4';
+      dialog.innerHTML = '<div class="max-h-[90vh] overflow-y-auto"><div style="height: 2000px">x</div></div>';
+      document.body.append(dialog);
+      const { top: y } = dialog.firstChild.getBoundingClientRect();
+      dialog.remove();
+      return y;
+    }, bar);
+    expect(top, `${height}px tall`).toBeGreaterThanOrEqual(bar);
+  }
+  await context.close();
+});
+
 // The iPhone Duo folded, beside its camera strip (466 - 84) and above its
 // keyboard: the iOS shell shrinks the page to this (ContentView.swift).
 test('the task form can be finished above an iPhone Duo keyboard', async ({ browser }) => {
