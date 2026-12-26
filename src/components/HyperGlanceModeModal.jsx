@@ -432,7 +432,7 @@ const HyperGlanceModeModal = () => {
 
   // ── Main session view ──────────────────────────────────────────────────────
   return (
-    <div className="fixed inset-0 z-[200] bg-gray-950 flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[200] bg-gray-950 flex flex-col overflow-hidden" style={{ paddingTop: 'var(--dg-safe-top, 0px)' }}>
       {/* Top bar */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 flex-shrink-0">
         <div className="flex items-center gap-2">

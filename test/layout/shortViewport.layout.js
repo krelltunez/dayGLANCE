@@ -230,6 +230,17 @@ for (const screen of ['communicator360', 'foldClosed393']) {
     await clear(page.locator('[data-task-form]'), 'task form');
     await context.close();
   });
+
+  test(`the search field is clear of the status bar · ${screen}`, async ({ browser }) => {
+    const { context, page } = await open(browser, screen);
+    const BAR = 62; // an iPhone's, the tallest
+    await page.evaluate((px) => document.documentElement.style.setProperty('--dg-status-bar', `${px}px`), BAR);
+    await page.getByRole('button', { name: 'Search' }).first().click();
+    const field = page.getByPlaceholder('Search');
+    await expect(field).toBeVisible();
+    expect((await box(field)).top).toBeGreaterThanOrEqual(BAR);
+    await context.close();
+  });
 }
 
 // Focusing the title scrolled the sheet, and Close went off its top with it.

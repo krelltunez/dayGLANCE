@@ -177,6 +177,23 @@ body.using-pointer a:focus-visible {
 .sheet-scroll { scroll-padding-top: 4rem; }
 .sheet-head { position: sticky; top: 0; z-index: 20; }
 
+/* iOS gives a date or time field its own least width and sizes it by its
+   content, whatever the page asked for (WebKit, RenderThemeIOS.mm,
+   adjustInputElementButtonStyle), so in Edit Goal the second of two ran off
+   the form. Without the native look it does neither, and a tap still opens the
+   picker. For the fields the form gives a width; one left to size itself keeps
+   the native look. The line height keeps an empty one as tall as a filled one. */
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="time"]):is(.w-full, .flex-1) {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input:is([type="date"], [type="time"])::-webkit-date-and-time-value {
+    min-height: 1.5em;
+    text-align: inherit;
+  }
+}
+
 /* A centred dialog is centred between the status bar and the home indicator,
    not on the whole screen: a tall one had its title row under the bar. A
    transparent border, since the backdrop is painted under it and the dialog's

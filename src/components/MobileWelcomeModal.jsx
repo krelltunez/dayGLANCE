@@ -28,7 +28,7 @@ const MobileWelcomeModal = () => {
   const obsidianAvailable = isFileSystemAccessSupported() || isNativeApp();
 
   return (
-    <div className={`fixed inset-0 z-50 flex flex-col ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
+    <div className={`fixed inset-0 z-50 flex flex-col ${darkMode ? 'bg-gray-800' : 'bg-white'}`} style={{ paddingTop: 'var(--dg-safe-top, 0px)' }}>
       {/* Progress dots */}
       <div className="flex justify-center gap-2 pt-6 pb-4">
         {[0, 1, 2, 3, 4, 5, 6].map(i => (
