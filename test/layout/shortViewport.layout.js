@@ -188,6 +188,22 @@ test('a half-typed goal survives a fold, and the layout follows once it closes',
   await context.close();
 });
 
+// On iOS an empty date field is blank, and src/index.css draws an icon in it by
+// the value attribute. Chromium has no such field; this holds the attribute.
+test('a date field says in its markup whether it is empty', async ({ browser }) => {
+  const { context, page } = await open(browser, 'foldClosed393');
+  await tab(page, 'goals');
+  await page.locator('[data-goals-plus]').click();
+  await page.getByRole('menuitem').first().click();
+  const target = page.locator('input[type="date"]').last();
+  await expect(target).toHaveAttribute('value', '');
+  await target.fill('2026-12-26');
+  await expect(target).toHaveAttribute('value', '2026-12-26');
+  await target.fill('');
+  await expect(target).toHaveAttribute('value', '');
+  await context.close();
+});
+
 test('the goal on screen is still the goal on screen after a fold', async ({ browser }) => {
   const { context, page } = await open(browser, 'foldClosed393');
   await tab(page, 'goals');
