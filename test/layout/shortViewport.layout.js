@@ -134,6 +134,24 @@ for (const screen of SHORT) {
   });
 }
 
+// An unfolded iPhone Duo in landscape: the keyboard takes half the page, and
+// what is left is as wide as a phone on its side.
+test('the keyboard does not bring up the cover that asks to turn the phone', async ({ browser }) => {
+  const { context, page } = await openApp(browser, {
+    viewport: { width: 867, height: 669, isMobile: true }, now: NOW,
+  });
+  await page.evaluate(() => {
+    for (const [key, value] of [['width', 466], ['height', 678]]) {
+      Object.defineProperty(window.screen, key, { configurable: true, get: () => value });
+    }
+  });
+  await page.setViewportSize({ width: 866, height: 337 });
+  await page.setViewportSize({ width: 867, height: 337 });
+  await expect(page.locator('.mobile-timeline-layout').first()).toBeVisible();
+  await expect(page.getByText('Please rotate your device')).toHaveCount(0);
+  await context.close();
+});
+
 test('a phone on its side is still asked to turn', async ({ browser }) => {
   const { context, page } = await openApp(browser, { viewport: { width: 812, height: 375, isMobile: true }, now: NOW });
   await expect(page.getByText('Please rotate your device')).toBeVisible();

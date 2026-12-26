@@ -103,11 +103,9 @@ export default function DoSessionsBadge({ task, pad = 'p-0.5', placement = 'meta
     const onKeyDown = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
-    window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('resize', close);
     };
   }, [open]);
 

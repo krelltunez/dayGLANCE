@@ -57,6 +57,23 @@ describe('a phone on its side', () => {
   it('is not a phone held upright with the keyboard up (#2258)', () => {
     expect(isSidewaysNow(win(400, 200, 'portrait-primary'))).toBe(false);
   });
+
+  // The iPhone Duo, unfolded in landscape: the device says landscape and the
+  // page above the keyboard is wide, but the screen itself is nearly square.
+  it('is not an unfolded Duo with the keyboard up, whichever screen it reports', () => {
+    const duo = (width, height) => ({
+      innerWidth: 867, innerHeight: 337, screen: { width, height, orientation: { type: 'landscape-primary' } },
+    });
+    expect(isSidewaysNow(duo(951, 669))).toBe(false);
+    expect(isSidewaysNow(duo(669, 951))).toBe(false);
+    expect(isSidewaysNow(duo(466, 678))).toBe(false);
+  });
+
+  it('is an ordinary phone turned, though its screen reports upright figures', () => {
+    expect(isSidewaysNow({
+      innerWidth: 844, innerHeight: 390, screen: { width: 390, height: 844, orientation: { type: 'landscape-primary' } },
+    })).toBe(true);
+  });
 });
 
 describe('the Android shell', () => {

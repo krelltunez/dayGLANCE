@@ -103,6 +103,8 @@ the rules; its screens are in `test/layout/app.js`.
   keyboard** (`ContentView.swift`): an iPhone Duo has its camera and clock at
   the left or right. No CSS reads the side insets. The keyboard is then a change
   of height alone, which `useViewportResize` passes on only with `keyboard`.
+  A question about the device's shape is never put to the page's height alone:
+  `useIsLandscape.js` asks the screen as well.
 
 # Bridge plugin mirror
 
