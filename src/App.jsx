@@ -1839,8 +1839,9 @@ const DayPlanner = () => {
   const [taskContextMenu, setTaskContextMenu] = useState(null);
   const [timelineContextMenu, setTimelineContextMenu] = useState(null); // { x, y, dateStr, timeMinutes }
   const [hgContextMenu, setHgContextMenu] = useState(null); // { x, y, projectId, date, isCompleted }
-  // A fold can leave the field being typed in outside its sheet's visible part.
-  useViewportResize(true, revealFocused);
+  // A fold, or the keyboard, can leave the field being typed in outside its
+  // sheet's visible part.
+  useViewportResize(true, revealFocused, { keyboard: true });
   // A menu stays where the press was, which a fold or a resize moves.
   useViewportResize(!!(frameContextMenu || taskContextMenu || timelineContextMenu || hgContextMenu), () => {
     setFrameContextMenu(null); setTaskContextMenu(null); setTimelineContextMenu(null); setHgContextMenu(null);

@@ -50,6 +50,20 @@ struct WebView: UIViewRepresentable {
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
 
+        // ContentView shrinks the web view above the keyboard. WKWebView would
+        // answer the same keyboard itself, by insetting and panning the page,
+        // and the two would add up; so it is not told. The same four that
+        // Capacitor's keyboard plugin takes away for its "native" resize, which
+        // the sibling app thingGLANCE uses.
+        for name in [
+            UIResponder.keyboardWillShowNotification,
+            UIResponder.keyboardWillHideNotification,
+            UIResponder.keyboardWillChangeFrameNotification,
+            UIResponder.keyboardDidChangeFrameNotification,
+        ] {
+            NotificationCenter.default.removeObserver(webView, name: name, object: nil)
+        }
+
         // Route external links (window.open / target="_blank" / same-frame external
         // navigations) to the system browser instead of hijacking the app shell.
         webView.navigationDelegate = context.coordinator

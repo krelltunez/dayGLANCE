@@ -96,7 +96,7 @@ const InboxFilterPopover = ({ open, onClose, buttonRef }) => {
   // Position below the trigger button, spanning the inbox container width,
   // and again when the viewport changes (a fold).
   const [placeAt, placeAgain] = useState(0);
-  useViewportResize(open, () => placeAgain((n) => n + 1));
+  useViewportResize(open, () => placeAgain((n) => n + 1), { keyboard: true });
   useEffect(() => {
     if (!open || !buttonRef?.current || !popoverRef.current) return;
     const btnRect = buttonRef.current.getBoundingClientRect();

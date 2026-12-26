@@ -87,6 +87,22 @@ for (const screen of ['phone375', 'tablet1024', 'desktop1600']) {
   }
 }
 
+test('Close and the way out are clear of the status bar', async ({ browser }) => {
+  const { context, page } = await openApp(browser, { viewport: VIEWPORTS.phone375, now, storage: { 'day-planner-default-view': '"day"' }, after: seed });
+  const BAR = 62; // an iPhone's
+  await page.evaluate((px) => document.documentElement.style.setProperty('--dg-status-bar', `${px}px`), BAR);
+  await settle(page);
+  await page.locator('button:has(.lucide-target.animate-pulse)').first().click();
+  await page.locator('button.bg-blue-600.w-full').click();
+  const leave = await page.locator('[data-leave-focus]').boundingBox();
+  const close = await page.locator('button:has(.lucide-x)').last().boundingBox();
+  const phase = await page.locator('[data-focus-phase]').boundingBox();
+  expect(leave.y).toBeGreaterThanOrEqual(BAR);
+  expect(close.y).toBeGreaterThanOrEqual(BAR);
+  expect(leave.y + leave.height).toBeLessThanOrEqual(phase.y);
+  await context.close();
+});
+
 test('a completed task can be taken up again', async ({ browser }) => {
   const { context, page } = await openApp(browser, { viewport: VIEWPORTS.desktop1600, now, storage: { 'day-planner-default-view': '"day"' }, after: seed });
   await settle(page);

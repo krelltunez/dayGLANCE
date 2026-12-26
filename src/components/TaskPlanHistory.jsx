@@ -7,6 +7,7 @@ import { formatShortDate } from '../utils/taskUtils.js';
 import { formatDuration } from '../utils/formatDuration.js';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { taskMoments, formatStamp } from '../utils/taskMetadata.js';
+import useViewportResize from '../hooks/useViewportResize.js';
 
 // Reveals what a task was ORIGINALLY planned for, next to where it sits now.
 //
@@ -180,17 +181,17 @@ export default function TaskPlanHistory({ task, size = 12, pad = 'p-0.5' }) {
     const onKeyDown = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
-    // A fixed panel does not follow its anchor, so a resize retires it rather
-    // than leaving it over an unrelated part of the timeline. Deliberately NOT
-    // listening for scroll in the capture phase: the click that opens the panel
-    // can itself scroll the card into view, and that closed the panel instantly.
-    window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('resize', close);
     };
   }, [open]);
+
+  // A fixed panel does not follow its anchor, so a resize retires it rather
+  // than leaving it over an unrelated part of the timeline. Deliberately NOT
+  // listening for scroll in the capture phase: the click that opens the panel
+  // can itself scroll the card into view, and that closed the panel instantly.
+  useViewportResize(open, () => setOpen(false));
 
   const history = planHistory(task);
   // A task that slipped before the baseline shipped has a count but no plan to

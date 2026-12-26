@@ -134,6 +134,24 @@ for (const screen of SHORT) {
   });
 }
 
+// An unfolded iPhone Duo in landscape: the keyboard takes half the page, and
+// what is left is as wide as a phone on its side.
+test('the keyboard does not bring up the cover that asks to turn the phone', async ({ browser }) => {
+  const { context, page } = await openApp(browser, {
+    viewport: { width: 867, height: 669, isMobile: true }, now: NOW,
+  });
+  await page.evaluate(() => {
+    for (const [key, value] of [['width', 466], ['height', 678]]) {
+      Object.defineProperty(window.screen, key, { configurable: true, get: () => value });
+    }
+  });
+  await page.setViewportSize({ width: 866, height: 337 });
+  await page.setViewportSize({ width: 867, height: 337 });
+  await expect(page.locator('.mobile-timeline-layout').first()).toBeVisible();
+  await expect(page.getByText('Please rotate your device')).toHaveCount(0);
+  await context.close();
+});
+
 test('a phone on its side is still asked to turn', async ({ browser }) => {
   const { context, page } = await openApp(browser, { viewport: { width: 812, height: 375, isMobile: true }, now: NOW });
   await expect(page.getByText('Please rotate your device')).toBeVisible();
@@ -167,6 +185,22 @@ test('a half-typed goal survives a fold, and the layout follows once it closes',
   await expect(title).toHaveCount(0);
   // The panel layout has no tab bar.
   await expect(page.locator('[data-mobile-tab]')).toHaveCount(0);
+  await context.close();
+});
+
+// On iOS an empty date field is blank, and src/index.css draws an icon in it by
+// the value attribute. Chromium has no such field; this holds the attribute.
+test('a date field says in its markup whether it is empty', async ({ browser }) => {
+  const { context, page } = await open(browser, 'foldClosed393');
+  await tab(page, 'goals');
+  await page.locator('[data-goals-plus]').click();
+  await page.getByRole('menuitem').first().click();
+  const target = page.locator('input[type="date"]').last();
+  await expect(target).toHaveAttribute('value', '');
+  await target.fill('2026-12-26');
+  await expect(target).toHaveAttribute('value', '2026-12-26');
+  await target.fill('');
+  await expect(target).toHaveAttribute('value', '');
   await context.close();
 });
 
@@ -212,6 +246,17 @@ for (const screen of ['communicator360', 'foldClosed393']) {
     await clear(page.locator('[data-task-form]'), 'task form');
     await context.close();
   });
+
+  test(`the search field is clear of the status bar · ${screen}`, async ({ browser }) => {
+    const { context, page } = await open(browser, screen);
+    const BAR = 62; // an iPhone's, the tallest
+    await page.evaluate((px) => document.documentElement.style.setProperty('--dg-status-bar', `${px}px`), BAR);
+    await page.getByRole('button', { name: 'Search' }).first().click();
+    const field = page.getByPlaceholder('Search');
+    await expect(field).toBeVisible();
+    expect((await box(field)).top).toBeGreaterThanOrEqual(BAR);
+    await context.close();
+  });
 }
 
 // Focusing the title scrolled the sheet, and Close went off its top with it.
@@ -245,6 +290,53 @@ for (const screen of SHORT) {
     await context.close();
   });
 }
+
+// An iPhone Duo unfolded upright has 82px of status bar; a tall dialog centred
+// on the whole screen stood under it.
+test('a centred dialog stays clear of the status bar', async ({ browser }) => {
+  const { context, page } = await openApp(browser, { viewport: { width: 669, height: 951 }, now: NOW });
+  await settle(page);
+  for (const [height, bar] of [[951, 82], [427, 24]]) {
+    await page.setViewportSize({ width: 669, height });
+    const top = await page.evaluate((px) => {
+      document.documentElement.style.setProperty('--dg-status-bar', `${px}px`);
+      const dialog = document.createElement('div');
+      dialog.className = 'fixed inset-0 flex items-center justify-center p-4';
+      dialog.innerHTML = '<div class="max-h-[90vh] overflow-y-auto"><div style="height: 2000px">x</div></div>';
+      document.body.append(dialog);
+      const { top: y } = dialog.firstChild.getBoundingClientRect();
+      dialog.remove();
+      return y;
+    }, bar);
+    expect(top, `${height}px tall`).toBeGreaterThanOrEqual(bar);
+  }
+  await context.close();
+});
+
+// The iPhone Duo folded, beside its camera strip (466 - 84) and above its
+// keyboard: the iOS shell shrinks the page to this (ContentView.swift).
+test('the task form can be finished above an iPhone Duo keyboard', async ({ browser }) => {
+  const { context, page } = await openApp(browser, { viewport: { width: 382, height: 678 }, now: NOW });
+  await settle(page);
+  await openTaskForm(page);
+  const title = page.getByPlaceholder(/title/i).first();
+  await title.fill('Half a thought');
+  await page.setViewportSize({ width: 382, height: 357 });
+  await settle(page);
+  const sheet = page.locator('.sheet-scroll');
+  const seen = async (locator, what) => {
+    const b = await box(locator);
+    expect(b.top, what).toBeGreaterThanOrEqual(0);
+    expect(b.bottom, what).toBeLessThanOrEqual(357);
+  };
+  await seen(title, 'title');
+  await seen(sheet.locator('.sheet-head button'), 'Close');
+  await sheet.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await seen(sheet.locator('button[type="submit"]'), 'Add to Schedule');
+  await seen(sheet.locator('.sheet-head button'), 'Close, at the end');
+  await expect(title).toHaveValue('Half a thought');
+  await context.close();
+});
 
 test('the month day sheet leaves no dead Back press behind when a fold closes it', async ({ browser }) => {
   const { context, page } = await open(browser, 'foldClosed393', { storage: { 'day-planner-mobile-default-view': '"month"' } });

@@ -177,6 +177,45 @@ body.using-pointer a:focus-visible {
 .sheet-scroll { scroll-padding-top: 4rem; }
 .sheet-head { position: sticky; top: 0; z-index: 20; }
 
+/* iOS gives a date or time field its own least width and sizes it by its
+   content, whatever the page asked for (WebKit, RenderThemeIOS.mm,
+   adjustInputElementButtonStyle), so in Edit Goal the second of two ran off
+   the form. Without the native look it does neither, and a tap still opens the
+   picker. For the fields the form gives a width; one left to size itself keeps
+   the native look. The line height keeps an empty one as tall as a filled one. */
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="time"]):is(.w-full, .flex-1) {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  /* An empty one is blank on iOS: the icon says it takes a date. Not on a
+     filled one, whose date needs the width. Mid-grey, to read on the light and
+     the dark form. React keeps the attribute equal to the value. */
+  input[type="date"][value=""]:is(.w-full, .flex-1) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-size: 1rem;
+    background-repeat: no-repeat;
+  }
+  input:is([type="date"], [type="time"])::-webkit-date-and-time-value {
+    min-height: 1.5em;
+    text-align: inherit;
+  }
+}
+
+/* A centred dialog is centred between the status bar and the home indicator,
+   not on the whole screen: a tall one had its title row under the bar. A
+   transparent border, since the backdrop is painted under it and the dialog's
+   own padding is left alone. */
+.fixed.inset-0.items-center.justify-center {
+  border: 0 solid transparent;
+  border-top-width: var(--dg-safe-top, 0px);
+  border-bottom-width: env(safe-area-inset-bottom, 0px);
+}
+.fixed.inset-0.items-center.justify-center > .max-h-\[90vh\] {
+  max-height: min(90vh, calc(100dvh - var(--dg-safe-top, 0px) - env(safe-area-inset-bottom, 0px) - 1rem));
+}
+
 /* Dialogs on a short viewport (src/utils/viewport.js, SHORT_MAX_HEIGHT: keep
    the two figures equal). A centred card with no height of its own runs off
    both ends of a 430px screen with its buttons, and one capped at a share of
@@ -184,7 +223,7 @@ body.using-pointer a:focus-visible {
    on each: a new dialog is covered by being built like the others. */
 @media (max-height: 500px) {
   .fixed.inset-0.items-center.justify-center > :not(.absolute):not(svg) {
-    max-height: calc(100dvh - var(--dg-safe-top, 0px) - 1rem);
+    max-height: calc(100dvh - var(--dg-safe-top, 0px) - env(safe-area-inset-bottom, 0px) - 1rem);
     overflow-y: auto;
   }
   .fixed.inset-0.justify-end > .rounded-t-2xl {

@@ -37,7 +37,9 @@ const FocusModeModal = () => {
   const sessionMinutes = focusSessionStart ? Math.max(0, Math.floor((currentTime - focusSessionStart - focusAwayMs) / 60000)) : 0;
 
   return (
-    <div className="fixed inset-0 bg-gray-950 z-[70] flex flex-col items-center overflow-y-auto">
+    // The status bar's height as a border: padding would not move Close and the
+    // way out, which are placed from the padding box.
+    <div className="fixed inset-0 bg-gray-950 z-[70] flex flex-col items-center overflow-y-auto" style={{ borderTop: 'var(--dg-safe-top, 0px) solid transparent' }}>
       {/* Exit button */}
       <button
         onClick={() => exitFocusMode(true)}

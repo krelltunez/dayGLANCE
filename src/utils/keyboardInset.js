@@ -7,8 +7,8 @@
 // reports the overlap (window.__dayglanceKeyboardInset); in a mobile browser
 // it is read from visualViewport. Either way it lands on :root as
 // --dg-keyboard-inset, and the layouts that hold fields lift or shrink by it
-// (KEYBOARD_INSET, keyboardSheet below). The iOS shell's WKWebView scrolls a
-// focused field into view itself, so it reports nothing.
+// (KEYBOARD_INSET, keyboardSheet below). The iOS shell shrinks its web view
+// above the keyboard instead (ContentView.swift), so it reports nothing.
 
 import { isNativeAndroid, isNativeApp } from '../native.js';
 

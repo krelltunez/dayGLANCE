@@ -133,7 +133,7 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
   const { t, i18n } = useTranslation();
   // The filter's popover is placed from its button as it renders: again on a resize.
   const [, placeFilterAgain] = useState(0);
-  useViewportResize(!!showMobileTagFilter, () => placeFilterAgain((n) => n + 1));
+  useViewportResize(!!showMobileTagFilter, () => placeFilterAgain((n) => n + 1), { keyboard: true });
   const calendarFilter = useCalendarFilterSummary();
 
   const isHealthSyncPaused = (habit) => {

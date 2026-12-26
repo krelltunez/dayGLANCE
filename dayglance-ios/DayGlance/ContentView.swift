@@ -14,14 +14,22 @@ struct ContentView: View {
 
     var body: some View {
         WebView()
-            .ignoresSafeArea()
+            // Behind the status bar and the home indicator, which the page
+            // clears itself, but not under a strip at the side: on an iPhone
+            // Duo the camera, clock and Wi-Fi sit there, on either side, and a
+            // tap under them never reaches the page. Held here rather than in
+            // CSS because every overlay in the page is fixed to its window.
+            // Only the container's edges: the keyboard's stays respected, so
+            // the page shrinks above it and what it covered can be scrolled to.
+            .ignoresSafeArea(.container, edges: .vertical)
             // The web view is transparent (WebView.swift), so until the page
             // paints its first frame whatever is behind it shows. That was the
             // window's systemBackground: white in light mode, a white flash
             // between the launch screen and the app. LaunchBackground is the
             // launch screen's own colour (project.yml, UILaunchScreen), light
             // and dark, so the launch screen simply continues until the page
-            // appears.
+            // appears. It is also what shows beside the page, in the strip
+            // above; it follows the app's own theme (StatusBarBridge).
             .background(Color("LaunchBackground").ignoresSafeArea())
             .statusBarHidden(immersiveBridge.immersive)
             .persistentSystemOverlays(immersiveBridge.immersive ? .hidden : .automatic)

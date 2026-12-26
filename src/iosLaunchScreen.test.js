@@ -69,7 +69,7 @@ function launchBackground() {
 describe('cold open: launch screen → behind the web view → app shell', () => {
   it('draws the launch colour behind the transparent web view', () => {
     const swift = read('dayglance-ios/DayGlance/ContentView.swift').replace(/\/\/.*$/gm, '');
-    expect(swift).toMatch(/WebView\(\)\s*\.ignoresSafeArea\(\)\s*\.background\(Color\("LaunchBackground"\)\.ignoresSafeArea\(\)\)/);
+    expect(swift).toMatch(/WebView\(\)\s*\.ignoresSafeArea\(\.container, edges: \.vertical\)\s*\.background\(Color\("LaunchBackground"\)\.ignoresSafeArea\(\)\)/);
     // It only shows because the web view is transparent until the page paints.
     const webView = read('dayglance-ios/DayGlance/WebView/WebView.swift');
     expect(webView).toContain('webView.isOpaque = false');
