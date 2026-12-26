@@ -246,6 +246,31 @@ for (const screen of SHORT) {
   });
 }
 
+// The iPhone Duo folded, beside its camera strip (466 - 84) and above its
+// keyboard: the iOS shell shrinks the page to this (ContentView.swift).
+test('the task form can be finished above an iPhone Duo keyboard', async ({ browser }) => {
+  const { context, page } = await openApp(browser, { viewport: { width: 382, height: 678 }, now: NOW });
+  await settle(page);
+  await openTaskForm(page);
+  const title = page.getByPlaceholder(/title/i).first();
+  await title.fill('Half a thought');
+  await page.setViewportSize({ width: 382, height: 357 });
+  await settle(page);
+  const sheet = page.locator('.sheet-scroll');
+  const seen = async (locator, what) => {
+    const b = await box(locator);
+    expect(b.top, what).toBeGreaterThanOrEqual(0);
+    expect(b.bottom, what).toBeLessThanOrEqual(357);
+  };
+  await seen(title, 'title');
+  await seen(sheet.locator('.sheet-head button'), 'Close');
+  await sheet.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await seen(sheet.locator('button[type="submit"]'), 'Add to Schedule');
+  await seen(sheet.locator('.sheet-head button'), 'Close, at the end');
+  await expect(title).toHaveValue('Half a thought');
+  await context.close();
+});
+
 test('the month day sheet leaves no dead Back press behind when a fold closes it', async ({ browser }) => {
   const { context, page } = await open(browser, 'foldClosed393', { storage: { 'day-planner-mobile-default-view': '"month"' } });
   await tab(page, 'timeline');

@@ -76,6 +76,26 @@ describe('the Android shell', () => {
   });
 });
 
+describe('the iOS shell', () => {
+  it('keeps the page beside the camera strip and above the keyboard', () => {
+    const swift = read('dayglance-ios/DayGlance/ContentView.swift');
+    expect(swift).toMatch(/WebView\(\)\s*(\/\/.*\s*)*\.ignoresSafeArea\(\.container, edges: \.vertical\)/);
+  });
+
+  it('takes the keyboard for no fold, unless asked', () => {
+    window.DayGlanceIOS = true;
+    const [closes, reveals] = [vi.fn(), vi.fn()];
+    const Probe = () => { useViewportResize(true, closes); useViewportResize(true, reveals, { keyboard: true }); return null; };
+    act(() => { create(<Probe />); });
+    resizeTo(393, 516);
+    expect(closes).not.toHaveBeenCalled();
+    expect(reveals).toHaveBeenCalledTimes(1);
+    resizeTo(867, 516);
+    expect(closes).toHaveBeenCalledTimes(1);
+    expect(reveals).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('a fold', () => {
   // The size is handled in place, so the page is not reloaded and what was
   // open or half typed stays.

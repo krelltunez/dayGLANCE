@@ -33,7 +33,7 @@ const TaskCardPopover = ({ task, anchor, onClose }) => {
   // A fold or a resize places the card again rather than closing it: its notes
   // may be half typed.
   const [, placeAgain] = useState(0);
-  useViewportResize(true, () => placeAgain((n) => n + 1));
+  useViewportResize(true, () => placeAgain((n) => n + 1), { keyboard: true });
 
   let left = anchor.right + 8;
   if (left + POPOVER_W > window.innerWidth - 8) left = anchor.left - POPOVER_W - 8;

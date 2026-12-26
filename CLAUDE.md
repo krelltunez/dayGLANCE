@@ -99,6 +99,10 @@ the rules; its screens are in `test/layout/app.js`.
 - **Android holds portrait only from 1.6:1** (`ScreenShape.kt`, the web's
   `SIDEWAYS_RATIO`): a flip cover can be wider than tall held upright. It is
   asked again on every configuration change, since a fold swaps the screen.
+- **The iOS shell keeps the page out of a strip at the side, and above the
+  keyboard** (`ContentView.swift`): an iPhone Duo has its camera and clock at
+  the left or right. No CSS reads the side insets. The keyboard is then a change
+  of height alone, which `useViewportResize` passes on only with `keyboard`.
 
 # Bridge plugin mirror
 
