@@ -847,6 +847,8 @@
     "tasks": "Tasks",
     "taskCalendarCredentialsHint": "Username + password fetches protected task calendars. Adding a CalDAV Base URL also syncs completion status back to your server.",
     "taskCalendarHint": "For to-dos, not your schedule: each item becomes a striped 15-minute task you can check off, and stays checked across syncs.",
+    "showUndatedTasks": "Show tasks without a date in the Inbox",
+    "showUndatedTasksHint": "They are listed below your own tasks, to read and tick off. Give one a date in your calendar app and it moves to the timeline.",
     "taskCalendarHintEvents": "To see a calendar's events at their real times, use Add calendar above.",
     "taskCalendarHintEventsDevice": "To see a calendar's events at their real times, add the calendar to this device, then show it under Device Calendars below.",
     "taskCalendarEventFeed": "This is a {{provider}} address, so its events will show as 15-minute tasks with no end time.",
@@ -2293,6 +2295,7 @@
     "tasksDescription": "Checkable tasks (striped pattern)"
   },
   "inbox": {
+    "undatedCount": "From your task calendar ({{count}})",
     "addTasksForLater": "Add tasks here to schedule later",
     "aiSmartSchedule": "AI Smart Schedule",
     "allOverdue": "All overdue",

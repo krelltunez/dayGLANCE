@@ -205,6 +205,7 @@ import { keepImportedTask } from './sync/payloadExclusions.js';
 import { canEnableMultiUser } from './utils/multiUserGate.js';
 import { encryptData, hasEncryptionReady } from './utils/crypto.js';
 import useCalendarSync, { useCalendarSyncActions } from './hooks/useCalendarSync.js';
+import useUndatedTasks from './hooks/useUndatedTasks.js';
 import useCalendarFileImport from './hooks/useCalendarFileImport.js';
 import useBackup from './hooks/useBackup.js';
 import useGTDFrames from './hooks/useGTDFrames.js';
@@ -873,6 +874,10 @@ const DayPlanner = () => {
     showImportModal, setShowImportModal,
     importColor, setImportColor,
   } = useCalendarSync();
+  const {
+    undatedEnabled, setUndatedEnabled, undatedExpanded, setUndatedExpanded, undatedTasks,
+    undatedPendingRef, receiveUndatedTasks, markUndatedTask, clearUndatedTasks,
+  } = useUndatedTasks({ taskCalendarUrl });
   // Android device calendars — populated on first load when running in the native WebView
   const [availableCalendars, setAvailableCalendars] = useState([]);
   // IDs of calendars to include; empty array = show all, [CALENDAR_FILTER_NONE] = show none
@@ -5328,9 +5333,10 @@ const DayPlanner = () => {
 
   // Event feeds, the task calendar and the CalDAV completion writeback
   // (hooks/useCalendarSync.js; the VTODO rewrite is utils/caldavTaskCompletion.js).
-  const { syncWithCalendar, syncTaskCalendar, syncTaskCompletionToCalDAV, removeTaskCalendarItems } = useCalendarSyncActions({
+  const { syncWithCalendar, syncTaskCalendar, syncTaskCompletionToCalDAV, removeTaskCalendarItems, toggleUndatedTask } = useCalendarSyncActions({
     tasks, setTasks, syncUrl, setSyncUrl, primaryCalendarMeta, calendarUrlAuth, icsCalendars, setIcsCalendars,
     syncRetentionDays, multiUserEnabled, taskCalendarUrl, setTaskCalendarUrl, taskCalendarAuth, setSyncNotification, t,
+    setCompletedTaskUids, undatedPendingRef, receiveUndatedTasks, markUndatedTask, clearUndatedTasks,
   });
 
   // Combined sync function that shows a single notification
@@ -7726,6 +7732,7 @@ const DayPlanner = () => {
 
     // ── Functions – calendar sync ─────────────────────────────────────────────
     syncWithCalendar, syncTaskCalendar, syncTaskCompletionToCalDAV, removeTaskCalendarItems,
+    undatedEnabled, setUndatedEnabled, undatedExpanded, setUndatedExpanded, undatedTasks, toggleUndatedTask,
     nativeEventToTask, clearNativeEventOverride,
     parseDatetime, parseICS, filterByDateWindow,
 

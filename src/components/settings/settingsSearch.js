@@ -29,7 +29,7 @@ export const SECTION_SEARCH = {
   notifications: ['settings.notifications', 'reminders.title', 'weeklyReview.title', 'reminders.hyperGlanceSessions', 'reminders.scheduledTasks', 'reminders.calendarEvents', 'reminders.morningReminderAt'],
   ai: ['settings.aiFeatures', 'settings.aiProvider', 'settings.aiApiKey', 'settings.aiModel'],
   cloudSync: ['settings.cloudSync', 'sync.form.encryptionTitle', 'sync.form.webdavTitle', 'sync.form.vaultTitle', 'icloudSync.title'],
-  calendarSync: ['settings.calendarSync', 'settings.taskCalendarUrl', 'settings.addCalendar', 'settings.keepPastEvents'],
+  calendarSync: ['settings.calendarSync', 'settings.taskCalendarUrl', 'settings.showUndatedTasks', 'settings.addCalendar', 'settings.keepPastEvents'],
   obsidian: ['settings.obsidianIntegration', 'settings.obsidianDailyNotesFolder'],
   todoist: ['todoist.title'],
   trmnl: ['settings.trmnlDashboard', 'settings.trmnlWebhookUrl'],

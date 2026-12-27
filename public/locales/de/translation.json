@@ -847,6 +847,8 @@
     "tasks": "Aufgaben",
     "taskCalendarCredentialsHint": "Mit Benutzername und Passwort werden geschützte Aufgabenkalender abgerufen. Eine CalDAV-Basis-URL synchronisiert außerdem den Abschlussstatus zurück auf Ihren Server.",
     "taskCalendarHint": "Für Aufgaben, nicht für Ihren Terminplan: Jeder Eintrag wird zu einer gestreiften 15-Minuten-Aufgabe zum Abhaken, die auch nach Synchronisierungen abgehakt bleibt.",
+    "showUndatedTasks": "Aufgaben ohne Datum im Posteingang anzeigen",
+    "showUndatedTasksHint": "Sie stehen unter Ihren eigenen Aufgaben, zum Lesen und Abhaken. Geben Sie einer Aufgabe in Ihrer Kalender-App ein Datum, erscheint sie im Zeitplan.",
     "taskCalendarHintEvents": "Um die Termine eines Kalenders zu ihren echten Zeiten zu sehen, verwenden Sie oben „Kalender hinzufügen“.",
     "taskCalendarHintEventsDevice": "Um die Termine eines Kalenders zu ihren echten Zeiten zu sehen, fügen Sie den Kalender diesem Gerät hinzu und blenden Sie ihn dann unten unter „Gerätekalender“ ein.",
     "taskCalendarEventFeed": "Dies ist eine {{provider}}-Adresse, daher erscheinen ihre Termine als 15-Minuten-Aufgaben ohne Endzeit.",
@@ -2293,6 +2295,7 @@
     "tasksDescription": "Abhakbare Aufgaben (gestreiftes Muster)"
   },
   "inbox": {
+    "undatedCount": "Aus Ihrem Aufgabenkalender ({{count}})",
     "addTasksForLater": "Füge hier Aufgaben hinzu, um sie später zu planen",
     "aiSmartSchedule": "Intelligente KI-Planung",
     "allOverdue": "Alle überfällig",

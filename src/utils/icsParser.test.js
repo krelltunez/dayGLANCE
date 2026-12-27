@@ -355,6 +355,21 @@ describe('expandMultiDayEvent', () => {
     expect(expandMultiDayEvent(event)[0].completed).toBe(false);
   });
 
+  it('keeps the open to-dos with no date apart from the occurrences', () => {
+    const todo = (...props) => ['BEGIN:VTODO', ...props, 'END:VTODO'];
+    const events = parseICS(['BEGIN:VCALENDAR',
+      ...todo('UID:open', 'SUMMARY:Fix the shed\\, soon', 'DESCRIPTION:Hinges\\nPaint'),
+      ...todo('UID:done', 'SUMMARY:Done', 'STATUS:COMPLETED'),
+      ...todo('UID:off', 'SUMMARY:Called off', 'STATUS:CANCELLED'),
+      ...todo('UID:dated', 'SUMMARY:Dated', 'DUE:20260721'),
+      ...todo('SUMMARY:No uid'),
+      'END:VCALENDAR'].join('\r\n'));
+    expect(events.map((e) => e.uid)).toEqual(['dated']);
+    expect(events.undatedTodos).toEqual([{ uid: 'open', title: 'Fix the shed, soon', notes: 'Hinges\nPaint' }]);
+    // A task whose date was taken off is gone from the timeline's feed.
+    expect(events.masterUids.has('open')).toBe(false);
+  });
+
   it('stamps feedId and keeps legacy unprefixed ids for the primary feed', () => {
     const tasks = expandMultiDayEvent(
       { uid: 'ev-1', summary: 'Meeting', dtstart: '20260721T090000', dtend: '20260721T100000' },

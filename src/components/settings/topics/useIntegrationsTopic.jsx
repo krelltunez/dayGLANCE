@@ -62,7 +62,7 @@ export default function useIntegrationsTopic({ intentForm, setIntentForm }) {
     setObsidianCompletionDates, obsidianVaultHandleRef, unportableVaultFiles,
     setUnportableVaultFiles, performObsidianSync, trmnlConfig, setTrmnlConfig,
     trmnlSyncStatus, trmnlLastSynced, performTrmnlSync, setShowIntentActivityLog,
-    removeFileImportedEvents, removeTaskCalendarItems, todoist, nativeClearVault, setWikilinkCandidates,
+    removeFileImportedEvents, removeTaskCalendarItems, undatedEnabled, setUndatedEnabled, todoist, nativeClearVault, setWikilinkCandidates,
   } = useSyncCtx();
   const {
     multiUserEnabled, meUserSyncId,
@@ -245,6 +245,18 @@ export default function useIntegrationsTopic({ intentForm, setIntentForm }) {
                   <p className={`text-xs ${textSecondary}`}>
                     {t('settings.taskCalendarCredentialsHint', { defaultValue: 'Username + password fetches protected task calendars. Adding a CalDAV Base URL also syncs completion status back to your server.' })}
                   </p>
+                  <label data-undated-tasks-setting className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={!!undatedEnabled}
+                      onChange={(e) => setUndatedEnabled(e.target.checked)}
+                      className="mt-0.5 flex-shrink-0"
+                    />
+                    <span className={`text-xs ${textSecondary}`}>
+                      {t('settings.showUndatedTasks')}
+                      <span className="block mt-0.5">{t('settings.showUndatedTasksHint')}</span>
+                    </span>
+                  </label>
                 </div>
               )}
               {multiUserEnabled && meUserSyncId && (

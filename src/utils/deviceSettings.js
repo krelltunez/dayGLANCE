@@ -103,6 +103,8 @@ const EXCLUDED_KEYS = new Set([
   'day-planner-trmnl-last-synced',
   'day-planner-trmnl-push-state',
   'day-planner-steps-cache',
+  // The task calendar's undated tasks (useUndatedTasks.js), read again at the next sync.
+  'day-planner-undated-tasks',
   // The last good forecast (utils/weatherCache.js): rewritten hourly, which
   // would defeat backup dedupe, and stale within hours of a restore anyway.
   'day-planner-weather-cache',

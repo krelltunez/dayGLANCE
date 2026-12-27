@@ -871,6 +871,8 @@
     "tasks": "Zadania",
     "taskCalendarCredentialsHint": "Nazwa użytkownika i hasło pozwalają pobierać chronione kalendarze zadań. Dodanie bazowego adresu URL CalDAV synchronizuje też stan ukończenia z Twoim serwerem.",
     "taskCalendarHint": "Na zadania, nie na Twój grafik: każdy element staje się 15-minutowym zadaniem w paski do odhaczenia, które pozostaje odhaczone między synchronizacjami.",
+    "showUndatedTasks": "Pokazuj zadania bez daty w skrzynce",
+    "showUndatedTasksHint": "Są wymienione pod Twoimi zadaniami, do czytania i odhaczania. Gdy nadasz zadaniu datę w aplikacji kalendarza, trafi na oś czasu.",
     "taskCalendarHintEvents": "Aby zobaczyć wydarzenia kalendarza w ich prawdziwych godzinach, użyj opcji „Dodaj kalendarz” powyżej.",
     "taskCalendarHintEventsDevice": "Aby zobaczyć wydarzenia kalendarza w ich prawdziwych godzinach, dodaj kalendarz do tego urządzenia, a potem pokaż go w sekcji „Kalendarze urządzenia” poniżej.",
     "taskCalendarEventFeed": "To jest adres {{provider}}, więc jego wydarzenia pojawią się jako 15-minutowe zadania bez godziny zakończenia.",
@@ -2421,6 +2423,7 @@
     "tasksDescription": "Zadania do odhaczania (wzór w paski)"
   },
   "inbox": {
+    "undatedCount": "Z Twojego kalendarza zadań ({{count}})",
     "addTasksForLater": "Dodaj tutaj zadania do zaplanowania później",
     "aiSmartSchedule": "Inteligentne planowanie AI",
     "allOverdue": "Wszystkie zaległe",

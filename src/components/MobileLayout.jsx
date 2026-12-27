@@ -52,6 +52,7 @@ import { useSyncCtx } from '../context/SyncContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import InboxFilterPopover from './InboxFilterPopover.jsx';
 import InboxArchivedBar from './InboxArchivedBar.jsx';
+import InboxUndatedBar from './InboxUndatedBar.jsx';
 import InboxFilterButtons from './InboxFilterButtons.jsx';
 import { useTranslation } from 'react-i18next';
 import { notBucketed } from '../utils/bucketList.js';
@@ -957,7 +958,7 @@ const MobileLayout = () => {
               </div>
             )}
 
-            {mobileActiveTab === 'inbox' && <InboxArchivedBar />}
+            {mobileActiveTab === 'inbox' && <><InboxUndatedBar /><InboxArchivedBar /></>}
 
 
             {/* GoalDashboard stays mounted to avoid expensive remount on every tab switch.

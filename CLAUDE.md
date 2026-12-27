@@ -203,6 +203,13 @@ completion is the only thing written back. The rules:
   phone's LIST has a long press of its own and asks too. A task from an
   imported .ics file is never replaced and still moves.
   `test/layout/taskCalendarHeld.layout.js` holds each view.
+- **Tasks with no date are a list of their own, never rows of
+  `unscheduledTasks`** (`src/hooks/useUndatedTasks.js`,
+  `InboxUndatedBar.jsx`): open ones only, at the foot of the Inbox, to read
+  and tick, off until asked for. What never holds them cannot schedule, edit,
+  count or sync them. Each device reads its own, and the list carries the URL
+  it came from. A tick goes to the server where it can be written, and only
+  there; otherwise it is held as `uid::undated`, which no prune drops.
 
 # Todoist integration
 

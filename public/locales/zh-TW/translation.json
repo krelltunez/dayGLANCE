@@ -847,6 +847,8 @@
     "tasks": "待辦事項",
     "taskCalendarCredentialsHint": "供受保護的待辦事項行事曆使用的使用者名稱與密碼。加上 CalDAV 基底網址後，也會把完成狀態同步回您的伺服器。",
     "taskCalendarHint": "用於待辦事項，而非行程：每一項都會成為可勾選的條紋 15 分鐘待辦事項，勾選狀態在各次同步之間保留。",
+    "showUndatedTasks": "在收件匣中顯示沒有日期的待辦事項",
+    "showUndatedTasksHint": "它們列在您自己的待辦事項下方，可檢視和勾選。在行事曆應用程式中為其設定日期後，就會移到時間軸上。",
     "taskCalendarHintEvents": "若要依實際時間查看行事曆中的活動，請使用上方的「新增行事曆」。",
     "taskCalendarHintEventsDevice": "若要依實際時間查看行事曆中的活動，請先將該行事曆加入此裝置，然後在下方的「裝置行事曆」中顯示它。",
     "taskCalendarEventFeed": "這是 {{provider}} 的網址，其中的活動會顯示為沒有結束時間的 15 分鐘待辦事項。",
@@ -2287,6 +2289,7 @@
     "tasksDescription": "可勾選的待辦事項（條紋樣式）"
   },
   "inbox": {
+    "undatedCount": "來自您的待辦事項行事曆（{{count}}）",
     "addTasksForLater": "在此新增待辦事項，稍後再排程",
     "aiSmartSchedule": "AI 智慧排程",
     "allOverdue": "全部逾期",

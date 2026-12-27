@@ -847,6 +847,8 @@
     "tasks": "Attività",
     "taskCalendarCredentialsHint": "Nome utente e password consentono di recuperare i calendari di attività protetti. Aggiungendo un URL di base CalDAV, anche lo stato di completamento viene sincronizzato con il server.",
     "taskCalendarHint": "Per le attività, non per i tuoi impegni: ogni elemento diventa un'attività a righe di 15 minuti da spuntare, che resta spuntata tra le sincronizzazioni.",
+    "showUndatedTasks": "Mostra le attività senza data nella posta in arrivo",
+    "showUndatedTasksHint": "Compaiono sotto le tue attività, da leggere e spuntare. Se dai una data a una di esse nell'app del calendario, passa nell'agenda.",
     "taskCalendarHintEvents": "Per vedere gli eventi di un calendario ai loro orari reali, usa «Aggiungi calendario» qui sopra.",
     "taskCalendarHintEventsDevice": "Per vedere gli eventi di un calendario ai loro orari reali, aggiungi il calendario a questo dispositivo, poi mostralo in «Calendari del dispositivo» qui sotto.",
     "taskCalendarEventFeed": "Questo è un indirizzo di {{provider}}, quindi i suoi eventi appariranno come attività di 15 minuti senza ora di fine.",
@@ -2295,6 +2297,7 @@
     "tasksDescription": "Attività selezionabili (motivo a righe)"
   },
   "inbox": {
+    "undatedCount": "Dal tuo calendario delle attività ({{count}})",
     "addTasksForLater": "Aggiungi qui attività da programmare in seguito",
     "aiSmartSchedule": "Pianificazione intelligente IA",
     "allOverdue": "Tutte scadute",

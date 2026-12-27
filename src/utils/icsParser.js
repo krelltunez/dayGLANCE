@@ -179,6 +179,7 @@ export const parseICS = (icsContent) => {
     }
   }
   const events = [];
+  const undatedTodos = []; // open VTODOs with neither DTSTART nor DUE
   const overrides = []; // VEVENT RECURRENCE-ID single-instance exceptions (moved/cancelled)
   let currentEvent = null;
   let currentType = null; // 'event' or 'todo'
@@ -211,6 +212,12 @@ export const parseICS = (icsContent) => {
         overrides.push(currentEvent);
       } else if (currentEvent.summary && currentEvent.dtstart && !currentEvent.isRecurrenceOverride && !isCancelled) {
         events.push(currentEvent);
+      } else if (currentType === 'todo' && !currentEvent.dtstart && currentEvent.uid && currentEvent.summary
+        && !currentEvent.isRecurrenceOverride && currentEvent.status !== 'CANCELLED' && !isDoneOnServer(currentEvent)) {
+        undatedTodos.push({
+          uid: currentEvent.uid, title: currentEvent.summary,
+          ...(currentEvent.description ? { notes: currentEvent.description } : {}),
+        });
       }
       currentEvent = null;
       currentType = null;
@@ -496,6 +503,9 @@ export const parseICS = (icsContent) => {
     value: new Set(events.map(e => e.uid).filter(Boolean).map(String)),
     enumerable: false,
   });
+  // The open to-dos with no date have no place among the occurrences: apart,
+  // for the Inbox's own list of them (hooks/useUndatedTasks.js).
+  Object.defineProperty(expandedEvents, 'undatedTodos', { value: undatedTodos, enumerable: false });
   return expandedEvents;
 };
 

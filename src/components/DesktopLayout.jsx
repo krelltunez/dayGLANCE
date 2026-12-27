@@ -32,6 +32,7 @@ import JoboView from './JoboView.jsx';
 import MobileJoboView from './jobo/MobileJoboView.jsx';
 import { HOUR_GUTTER_W } from '../constants/timeline.js';
 import InboxArchivedBar from './InboxArchivedBar.jsx';
+import InboxUndatedBar from './InboxUndatedBar.jsx';
 import GlanceSidebar from './GlanceSidebar.jsx';
 import InboxSidebar from './InboxSidebar.jsx';
 import SidePanelFrame from './SidePanelFrame.jsx';
@@ -797,7 +798,7 @@ const DesktopLayout = () => {
                   </div>
                 )}
               </div>
-              {tabletActiveTab === 'inbox' && <InboxArchivedBar />}
+              {tabletActiveTab === 'inbox' && <><InboxUndatedBar /><InboxArchivedBar /></>}
               {/* Action pills + the handle that collapses them, bottom-left. */}
               {tabletActiveTab === 'glance' && <GlanceFabs collapsed={glanceFabs.collapsed} onToggle={glanceFabs.toggle} columns={glanceFabColumnsNow} />}
             </div>
@@ -852,7 +853,7 @@ const DesktopLayout = () => {
               </div>
               )}
             </div>
-            {tabletActiveTab === 'inbox' && <InboxArchivedBar />}
+            {tabletActiveTab === 'inbox' && <><InboxUndatedBar /><InboxArchivedBar /></>}
             {/* Action pills + the handle that collapses them, bottom-left. */}
             {tabletActiveTab === 'glance' && <GlanceFabs collapsed={glanceFabs.collapsed} onToggle={glanceFabs.toggle} columns={glanceFabColumnsNow} />}
           </div>

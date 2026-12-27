@@ -574,7 +574,7 @@ Sync through a folder that another app already keeps in step across your devices
 
 Import events from any iCal-compatible source: Google Calendar, Nextcloud Calendar, Apple Calendar, Fastmail, Proton Calendar, etc. Events appear color-coded on your timeline and refresh every 15 minutes.
 
-A **Task Calendar URL** shows your calendar app's to-dos beside them, done or open as they are on the server. Tick one in dayGLANCE and, with a CalDAV Base URL and credentials set, it is completed on the server too. Everything else about these tasks (title, date, time) is changed in your calendar app.
+A **Task Calendar URL** shows your calendar app's to-dos beside them, done or open as they are on the server. Tick one in dayGLANCE and, with a CalDAV Base URL and credentials set, it is completed on the server too. Everything else about these tasks (title, date, time) is changed in your calendar app. To-dos without a date can be listed at the foot of the Inbox: turn on **Show tasks without a date in the Inbox** under the Task Calendar URL.
 
 **Setup:** Settings → Calendar Sync → paste your calendar URL.
 
