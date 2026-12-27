@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 // #2233: an edit made while a WebDAV/folder cycle is in flight (between the
 // engine's read of local state and its apply) came back undone: a checked task
@@ -141,6 +141,10 @@ describe('#2233: an edit made while a WebDAV/folder cycle is in flight', () => {
   // to a list as it is), so the re-merge meets one id in both lists at an
   // equal stamp, which the merge's cross-list rule settles on the scheduled one.
   it('a task scheduled out of the Inbox during the upload stays scheduled, once', async () => {
+    // The day the rows are from: on the real clock they aged past the 60-day
+    // horizon rescueUnsyncedTasks keeps, and this failed from 2026-12-27.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(T2) });
+    onTestFinished(() => { vi.useRealTimers(); });
     const inboxB = { ...task('b'), date: undefined, startTime: undefined };
     const local = { tasks: [task('a')], unscheduledTasks: [inboxB] };
     const d = device({ local, remote: envelope({ tasks: [task('a', { title: 'a renamed', lastModified: T1 })], unscheduledTasks: [inboxB] }) });
