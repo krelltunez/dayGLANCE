@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { renderTitleWithoutTags } from '../utils/textFormatting.jsx';
 import { dateToString, stripWikilinks } from '../utils/taskUtils.js';
+import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { opensEditorOnDoubleClick } from '../utils/cardDoubleClick.js';
 import EventRail from './EventRail.jsx';
@@ -67,7 +68,7 @@ const ContinuationCard = ({
   const isImported = !!task.imported;
   const isCalendarEvent = isImported && !task.isTaskCalendar;
   const eventSkipped = isCalendarEvent && !!isEventSkipped?.(task);
-  const movable = (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !eventSkipped;
+  const movable = (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isHeldByTaskCalendar(task) && !eventSkipped;
   const resizable = !isImported || !!task.nativeEventId;
   const completable = !isImported || task.isTaskCalendar;
   const isRecurring = typeof task.id === 'string' && task.id.startsWith('recurring-');

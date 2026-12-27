@@ -847,6 +847,8 @@
     "tasks": "Tâches",
     "taskCalendarCredentialsHint": "Le nom d'utilisateur et le mot de passe permettent d'accéder aux calendriers de tâches protégés. L'ajout d'une URL de base CalDAV resynchronise également l'état d'achèvement avec votre serveur.",
     "taskCalendarHint": "Pour des tâches, pas pour votre emploi du temps : chaque élément devient une tâche rayée de 15 minutes à cocher, qui reste cochée d'une synchronisation à l'autre.",
+    "showUndatedTasks": "Afficher les tâches sans date dans la boîte de réception",
+    "showUndatedTasksHint": "Elles figurent sous vos propres tâches, à lire et à cocher. Donnez une date à l'une d'elles dans votre application de calendrier et elle passe dans l'agenda.",
     "taskCalendarHintEvents": "Pour voir les événements d'un calendrier à leurs vraies heures, utilisez « Ajouter un calendrier » ci-dessus.",
     "taskCalendarHintEventsDevice": "Pour voir les événements d'un calendrier à leurs vraies heures, ajoutez le calendrier à cet appareil, puis affichez-le sous « Calendriers de l'appareil » ci-dessous.",
     "taskCalendarEventFeed": "Il s'agit d'une adresse {{provider}} : ses événements apparaîtront comme des tâches de 15 minutes sans heure de fin.",
@@ -2293,6 +2295,7 @@
     "tasksDescription": "Tâches à cocher (motif rayé)"
   },
   "inbox": {
+    "undatedCount": "De votre calendrier de tâches ({{count}})",
     "addTasksForLater": "Ajoutez ici des tâches à planifier plus tard",
     "aiSmartSchedule": "Planification intelligente par IA",
     "allOverdue": "Toutes en retard",

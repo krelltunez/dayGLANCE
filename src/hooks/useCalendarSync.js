@@ -70,6 +70,10 @@ const useCalendarSync = () => {
 // btoa() throws InvalidCharacterError for codepoints > 255 (CJK, emoji, etc.).
 const toBase64 = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str)));
 
+// How a tick on a task with no date is held here when it cannot be written to
+// the server. No date in it, so neither prune of the list (by date) drops it.
+const undatedTickKey = (uid) => `${uid}::undated`;
+
 /**
  * The calendar sync actions, moved verbatim out of App.jsx behind a deps
  * object (the useTaskActions pattern): fetching every event feed, fetching the
@@ -81,6 +85,7 @@ const toBase64 = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(s
 export function useCalendarSyncActions({
   tasks, setTasks, syncUrl, setSyncUrl, primaryCalendarMeta, calendarUrlAuth, icsCalendars, setIcsCalendars,
   syncRetentionDays, multiUserEnabled, taskCalendarUrl, setTaskCalendarUrl, taskCalendarAuth, setSyncNotification,
+  setCompletedTaskUids, undatedPendingRef, receiveUndatedTasks, markUndatedTask, clearUndatedTasks,
   t = (key) => key,
 }) {
   // Fetches an ICS/CalDAV URL, routing through the Vercel proxy on web or via
@@ -281,6 +286,11 @@ export function useCalendarSyncActions({
         JSON.parse(localStorage.getItem('day-planner-task-completed-uids') || '[]')
       );
 
+      // A page that is not a calendar (a login form) says nothing about them.
+      if (icsContent.includes('BEGIN:VCALENDAR')) {
+        receiveUndatedTasks?.(effectiveTaskUrl, events.undatedTodos.filter((todo) => !freshCompletedUids.has(undatedTickKey(todo.uid))));
+      }
+
       const allTaskItems = events.flatMap(event =>
         expandMultiDayEvent(event, { asTaskCalendar: true, freshCompletedUids })
       );
@@ -330,11 +340,12 @@ export function useCalendarSyncActions({
   // to-do. Nextcloud doesn't support RECURRENCE-ID overrides for VTODOs
   // (https://github.com/nextcloud/tasks/issues/2276), so per-instance completion
   // can't be represented — advancing the due date is the best compatible approach.
+  // Returns whether the server took it.
   const syncTaskCompletionToCalDAV = async (icalUid, completed, { isRecurring = false, date, startTime, isAllDay } = {}) => {
     const { username, appPassword, caldavBaseUrl } = taskCalendarAuth;
     if (!caldavBaseUrl || !username || !appPassword) {
       console.warn('CalDAV task sync skipped: caldavBaseUrl, username, or appPassword is not set in task calendar settings.');
-      return;
+      return false;
     }
 
     const baseUrl = caldavBaseUrl.replace(/\/+$/, '');
@@ -351,7 +362,7 @@ export function useCalendarSyncActions({
       if (!getRes.ok) {
         console.error('CalDAV GET failed:', getRes.status, redactUrl(resourceUrl));
         setSyncNotification({ type: 'error', title: 'CalDAV Sync', message: `Failed to fetch task from server (HTTP ${getRes.status}). Check CalDAV Base URL.` });
-        return;
+        return false;
       }
 
       // Normalize before If-Match: Apache mod_deflate rewrites ETags on
@@ -370,9 +381,39 @@ export function useCalendarSyncActions({
         console.error('CalDAV PUT failed:', putRes.status, redactUrl(resourceUrl));
         setSyncNotification({ type: 'error', title: 'CalDAV Sync', message: `Failed to update task on server (HTTP ${putRes.status})` });
       }
+      return putRes.ok;
     } catch (err) {
       console.error('CalDAV completion sync error:', err);
       setSyncNotification({ type: 'error', title: 'CalDAV Sync', message: `Sync error: ${err.message}` });
+      return false;
+    }
+  };
+
+  // Ticks a task that has no date, or opens it again (#2661). Where the tick
+  // can be written to the server, the server alone holds it: a failed write
+  // is taken back, and a task reopened in another app is open here. Otherwise
+  // it is held here, as a dated task's is.
+  const toggleUndatedTask = async ({ uid, completed: was }) => {
+    const pending = undatedPendingRef.current;
+    if (pending.has(uid)) return;
+    const completed = !was;
+    const { username, appPassword, caldavBaseUrl } = taskCalendarAuth;
+    const writesBack = !!(caldavBaseUrl && username && appPassword);
+    markUndatedTask(uid, completed);
+    if (!completed || !writesBack) {
+      setCompletedTaskUids(prev => {
+        const next = new Set(prev);
+        if (completed) next.add(undatedTickKey(uid));
+        else next.delete(undatedTickKey(uid));
+        return next;
+      });
+    }
+    if (!writesBack) return;
+    pending.add(uid);
+    try {
+      if (!await syncTaskCompletionToCalDAV(uid, completed)) markUndatedTask(uid, !completed);
+    } finally {
+      pending.delete(uid);
     }
   };
 
@@ -380,6 +421,7 @@ export function useCalendarSyncActions({
   // with no URL leaves them in place. Tombstoned like the feed's own deletions
   // (utils/taskCalendarItems.js says why). Returns how many were removed.
   const removeTaskCalendarItems = () => {
+    clearUndatedTasks?.();
     let removedIds = [];
     try {
       const stored = JSON.parse(localStorage.getItem('day-planner-deleted-task-ids') || '{}');
@@ -401,7 +443,7 @@ export function useCalendarSyncActions({
     return removedIds.length;
   };
 
-  return { syncWithCalendar, syncTaskCalendar, syncTaskCompletionToCalDAV, removeTaskCalendarItems };
+  return { syncWithCalendar, syncTaskCalendar, syncTaskCompletionToCalDAV, removeTaskCalendarItems, toggleUndatedTask };
 }
 
 export default useCalendarSync;

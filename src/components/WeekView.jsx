@@ -7,6 +7,7 @@ import { HOUR_GUTTER_W } from '../constants/timeline.js';
 import * as Icons from 'lucide-react';
 import { Zap } from 'lucide-react';
 import { dateToString } from '../utils/taskUtils.js';
+import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import { cardTitleTooltip } from '../utils/cardTitle.js';
 import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
 import { consumeSwallowedClick, useTimelineSelection, useTimelineSweep } from '../hooks/useTimelineSelection.js';
@@ -321,7 +322,7 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
           const isActive = activePopoverTaskId === task.id;
           const isRecurring = typeof task.id === 'string' && task.id.startsWith('recurring-');
           const [chipText, chipTag] = splitChipTitleTag(task.title);
-          const chipDraggable = !task.joboDo && !task.missed && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isTablet;
+          const chipDraggable = !task.joboDo && !task.missed && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isHeldByTaskCalendar(task) && !isTablet;
 
           return (
             <div
@@ -398,7 +399,7 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
           if (conflictPos.hidden) return null;
           const isImported = task.imported;
           const isCalendarEvent = isImported && !task.isTaskCalendar;
-          const chipDraggable = !task.missed && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isTablet;
+          const chipDraggable = !task.missed && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isHeldByTaskCalendar(task) && !isTablet;
           const [chipText, chipTag] = splitChipTitleTag(task.title);
           return (
             <div

@@ -340,6 +340,36 @@ describe('expandMultiDayEvent', () => {
     expect(tasks[0]).toMatchObject({ completed: true, isTaskCalendar: true, color: 'task-calendar', duration: 15 });
   });
 
+  // #2661: a task ticked in another app stayed open here.
+  it.each([
+    ['STATUS:COMPLETED', ['STATUS:COMPLETED', 'COMPLETED:20260720T101500Z', 'PERCENT-COMPLETE:100'], true],
+    ['a COMPLETED date and no STATUS', ['COMPLETED:20260720T101500Z'], true],
+    ['reopened, an old COMPLETED date left behind', ['COMPLETED:20260720T101500Z', 'STATUS:NEEDS-ACTION'], false],
+    ['STATUS:IN-PROCESS', ['STATUS:IN-PROCESS'], false],
+    ['neither', [], false],
+  ])('a to-do with %s', (_, props, completed) => {
+    const ics = ['BEGIN:VCALENDAR', 'BEGIN:VTODO', 'UID:todo-1', 'SUMMARY:Chore', 'DUE:20260721T090000', ...props, 'END:VTODO', 'END:VCALENDAR'].join('\r\n');
+    const [event] = parseICS(ics);
+    expect(expandMultiDayEvent(event, { asTaskCalendar: true })[0].completed).toBe(completed);
+    expect(expandMultiDayEvent(event, { asTaskCalendar: true, freshCompletedUids: new Set(['todo-1::2026-07-21']) })[0].completed).toBe(true);
+    expect(expandMultiDayEvent(event)[0].completed).toBe(false);
+  });
+
+  it('keeps the open to-dos with no date apart from the occurrences', () => {
+    const todo = (...props) => ['BEGIN:VTODO', ...props, 'END:VTODO'];
+    const events = parseICS(['BEGIN:VCALENDAR',
+      ...todo('UID:open', 'SUMMARY:Fix the shed\\, soon', 'DESCRIPTION:Hinges\\nPaint'),
+      ...todo('UID:done', 'SUMMARY:Done', 'STATUS:COMPLETED'),
+      ...todo('UID:off', 'SUMMARY:Called off', 'STATUS:CANCELLED'),
+      ...todo('UID:dated', 'SUMMARY:Dated', 'DUE:20260721'),
+      ...todo('SUMMARY:No uid'),
+      'END:VCALENDAR'].join('\r\n'));
+    expect(events.map((e) => e.uid)).toEqual(['dated']);
+    expect(events.undatedTodos).toEqual([{ uid: 'open', title: 'Fix the shed, soon', notes: 'Hinges\nPaint' }]);
+    // A task whose date was taken off is gone from the timeline's feed.
+    expect(events.masterUids.has('open')).toBe(false);
+  });
+
   it('stamps feedId and keeps legacy unprefixed ids for the primary feed', () => {
     const tasks = expandMultiDayEvent(
       { uid: 'ev-1', summary: 'Meeting', dtstart: '20260721T090000', dtend: '20260721T100000' },

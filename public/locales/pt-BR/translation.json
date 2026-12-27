@@ -847,6 +847,8 @@
     "tasks": "Tarefas",
     "taskCalendarCredentialsHint": "O nome de usuário e a senha acessam calendários de tarefas protegidos. Adicionar uma URL base CalDAV também sincroniza o status de conclusão de volta ao servidor.",
     "taskCalendarHint": "Para tarefas, não para sua agenda: cada item vira uma tarefa listrada de 15 minutos que você pode marcar, e continua marcada entre sincronizações.",
+    "showUndatedTasks": "Mostrar tarefas sem data na caixa de entrada",
+    "showUndatedTasksHint": "Elas aparecem abaixo das suas próprias tarefas, para ler e marcar. Defina uma data no seu app de calendário e a tarefa passa para a agenda.",
     "taskCalendarHintEvents": "Para ver os eventos de um calendário nos horários reais, use \"Adicionar calendário\" acima.",
     "taskCalendarHintEventsDevice": "Para ver os eventos de um calendário nos horários reais, adicione o calendário a este dispositivo e depois mostre-o em \"Calendários do dispositivo\" abaixo.",
     "taskCalendarEventFeed": "Este é um endereço do {{provider}}, então os eventos aparecerão como tarefas de 15 minutos sem horário de término.",
@@ -2293,6 +2295,7 @@
     "tasksDescription": "Tarefas marcáveis (padrão listrado)"
   },
   "inbox": {
+    "undatedCount": "Do seu calendário de tarefas ({{count}})",
     "addTasksForLater": "Adicione tarefas aqui para agendar depois",
     "aiSmartSchedule": "Agendamento inteligente com IA",
     "allOverdue": "Todas atrasadas",

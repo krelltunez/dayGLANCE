@@ -847,6 +847,8 @@
     "tasks": "タスク",
     "taskCalendarCredentialsHint": "ユーザー名とパスワードで、保護されたタスクカレンダーを取得します。CalDAVのベースURLを追加すると、完了状態もサーバーに書き戻されます。",
     "taskCalendarHint": "予定ではなくタスク用です。各項目はチェックできる斜線の15分のタスクになり、同期後もチェックは保持されます。",
+    "showUndatedTasks": "日付のないタスクをインボックスに表示",
+    "showUndatedTasksHint": "自分のタスクの下に表示され、閲覧とチェックができます。カレンダーアプリで日付を付けると、タイムラインに移動します。",
     "taskCalendarHintEvents": "カレンダーの予定を実際の時間で表示するには、上の「カレンダーを追加」を使ってください。",
     "taskCalendarHintEventsDevice": "カレンダーの予定を実際の時間で表示するには、そのカレンダーをこのデバイスに追加してから、下の「デバイスのカレンダー」で表示してください。",
     "taskCalendarEventFeed": "これは{{provider}}のアドレスのため、予定は終了時刻のない15分のタスクとして表示されます。",
@@ -2293,6 +2295,7 @@
     "tasksDescription": "チェックできるタスク（斜線パターン）"
   },
   "inbox": {
+    "undatedCount": "タスクカレンダーから（{{count}}）",
     "addTasksForLater": "ここにタスクを追加して、あとで予定に入れます",
     "aiSmartSchedule": "AIスマートスケジュール",
     "allOverdue": "すべて期限切れ",

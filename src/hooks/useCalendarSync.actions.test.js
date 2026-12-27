@@ -153,10 +153,86 @@ describe('syncTaskCalendar', () => {
     expect(Object.keys(JSON.parse(store['day-planner-deleted-task-ids']))).toEqual(['gone']);
   });
 
+  it('shows a task completed in another app as done, and open again once it is reopened there (#2661)', async () => {
+    const todo = (status) => calendar(['BEGIN:VTODO', 'UID:t1', 'SUMMARY:Buy milk', 'DUE:20261026T090000', `STATUS:${status}`, 'END:VTODO']);
+    let status = 'NEEDS-ACTION';
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => todo(status), headers: { get: () => null } })));
+    const { syncTaskCalendar } = useActions({ taskCalendarUrl: url });
+    for (const [next, completed] of [['NEEDS-ACTION', false], ['COMPLETED', true], ['NEEDS-ACTION', false]]) {
+      status = next;
+      await syncTaskCalendar();
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0]).toMatchObject({ id: 't1-2026-10-26', completed });
+    }
+  });
+
   it('reports a failed fetch without touching the tasks', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, text: async () => '', headers: { get: () => null } })));
     expect(await useActions({ taskCalendarUrl: url }).syncTaskCalendar()).toEqual({ success: false, error: 'task-calendar' });
     expect(deps.setTasks).not.toHaveBeenCalled();
+  });
+});
+
+describe('tasks with no date (#2661)', () => {
+  const url = 'https://dav.example/tasks.ics';
+  const todo = (uid) => ['BEGIN:VTODO', `UID:${uid}`, `SUMMARY:${uid}`, 'END:VTODO'];
+  let uids, marks;
+  const undated = (over = {}) => ({
+    undatedPendingRef: { current: new Set() }, receiveUndatedTasks: vi.fn(), clearUndatedTasks: vi.fn(),
+    markUndatedTask: vi.fn((uid, completed) => marks.push([uid, completed])),
+    setCompletedTaskUids: vi.fn((update) => { uids = update(uids); }), ...over,
+  });
+  const readOnly = { username: '', appPassword: '', caldavBaseUrl: '' };
+  beforeEach(() => { uids = new Set(); marks = []; });
+
+  it('a sync hands them over with the URL, and puts none of them on the calendar', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => calendar(todo('a'), todo('b'), event('e', 'Dated')), headers: { get: () => null } })));
+    store['day-planner-task-completed-uids'] = JSON.stringify(['b::undated']);
+    await useActions({ taskCalendarUrl: url, ...undated() }).syncTaskCalendar();
+    expect(deps.receiveUndatedTasks).toHaveBeenCalledWith(url, [{ uid: 'a', title: 'a' }]);
+    expect(tasks.map((t) => t.title)).toEqual(['Dated']);
+  });
+
+  it('a page that is not a calendar leaves the list alone', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => '<html>Sign in</html>', headers: { get: () => null } })));
+    await useActions({ taskCalendarUrl: `${url}?export`, ...undated() }).syncTaskCalendar();
+    expect(deps.receiveUndatedTasks).not.toHaveBeenCalled();
+  });
+
+  it('a tick is written to the server, and held nowhere else', async () => {
+    vi.mocked(webdavFetch).mockResolvedValueOnce(response(200, VTODO)).mockResolvedValueOnce(response(204));
+    await useActions(undated()).toggleUndatedTask({ uid: 'a@b' });
+    expect(vi.mocked(webdavFetch).mock.calls[1][3]).toMatch(/STATUS:COMPLETED/);
+    expect(marks).toEqual([['a@b', true]]);
+    expect([...uids]).toEqual([]);
+    expect(deps.undatedPendingRef.current.size).toBe(0);
+  });
+
+  it('a tick the server refused is taken back; a second press meanwhile does nothing', async () => {
+    let answer;
+    vi.mocked(webdavFetch).mockReturnValueOnce(new Promise((r) => { answer = r; }));
+    const { toggleUndatedTask } = useActions(undated());
+    const first = toggleUndatedTask({ uid: 'a@b' });
+    await toggleUndatedTask({ uid: 'a@b', completed: true });
+    expect(marks).toEqual([['a@b', true]]);
+    answer(response(404));
+    await first;
+    expect(marks).toEqual([['a@b', true], ['a@b', false]]);
+    expect(deps.setSyncNotification).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
+  });
+
+  it('with no way to write it, a tick is held here until it is taken back', async () => {
+    const { toggleUndatedTask } = useActions({ taskCalendarAuth: readOnly, ...undated() });
+    await toggleUndatedTask({ uid: 'a' });
+    expect([...uids]).toEqual(['a::undated']);
+    await toggleUndatedTask({ uid: 'a', completed: true });
+    expect([...uids]).toEqual([]);
+    expect(webdavFetch).not.toHaveBeenCalled();
+  });
+
+  it('clearing the URL clears them', () => {
+    useActions({ tasks: [], ...undated() }).removeTaskCalendarItems();
+    expect(deps.clearUndatedTasks).toHaveBeenCalled();
   });
 });
 

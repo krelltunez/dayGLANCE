@@ -86,6 +86,11 @@ export function planCompletionLog(prev, next, { tasks, unscheduledTasks, recurri
     // First sight is never a transition — a task that ARRIVES completed
     // (import, restore) was not completed now.
     if (was === undefined || was === true || !t.completed) continue;
+    // Completed in another app and read from the task calendar (#2661): the
+    // copy carries no completedAt, so there is no day to log it under. A tick
+    // made here has one. Without this, the first sync that reads the server's
+    // status would log every such task as done today.
+    if (t.isTaskCalendar && !t.completedAt) continue;
     candidates.push({
       title: t.title, completedAt: t.completedAt ?? null,
       projectId: t.projectId ?? null, priority: t.priority,

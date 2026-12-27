@@ -179,6 +179,7 @@ export const parseICS = (icsContent) => {
     }
   }
   const events = [];
+  const undatedTodos = []; // open VTODOs with neither DTSTART nor DUE
   const overrides = []; // VEVENT RECURRENCE-ID single-instance exceptions (moved/cancelled)
   let currentEvent = null;
   let currentType = null; // 'event' or 'todo'
@@ -201,7 +202,7 @@ export const parseICS = (icsContent) => {
       }
       // RECURRENCE-ID overrides modify (move/cancel) a single occurrence of a
       // recurring series. For VTODOs we keep the long-standing behaviour of
-      // dropping them — completion is tracked locally via completedTaskUids.
+      // dropping them — an occurrence ticked here is held in completedTaskUids.
       // For VEVENTs we must NOT drop them blindly: moving or cancelling one
       // instance does not add an EXDATE to the master, so ignoring the override
       // leaves a phantom occurrence at the original slot. Collect VEVENT overrides
@@ -211,6 +212,12 @@ export const parseICS = (icsContent) => {
         overrides.push(currentEvent);
       } else if (currentEvent.summary && currentEvent.dtstart && !currentEvent.isRecurrenceOverride && !isCancelled) {
         events.push(currentEvent);
+      } else if (currentType === 'todo' && !currentEvent.dtstart && currentEvent.uid && currentEvent.summary
+        && !currentEvent.isRecurrenceOverride && currentEvent.status !== 'CANCELLED' && !isDoneOnServer(currentEvent)) {
+        undatedTodos.push({
+          uid: currentEvent.uid, title: currentEvent.summary,
+          ...(currentEvent.description ? { notes: currentEvent.description } : {}),
+        });
       }
       currentEvent = null;
       currentType = null;
@@ -278,6 +285,8 @@ export const parseICS = (icsContent) => {
       } else if (line.startsWith('STATUS')) {
         const colonIdx = line.indexOf(':');
         if (colonIdx !== -1) currentEvent.status = line.substring(colonIdx + 1).trim().toUpperCase();
+      } else if (/^COMPLETED[:;]/.test(line)) {
+        currentEvent.hasCompletedDate = true;
       } else if (line.startsWith('RRULE:')) {
         currentEvent.rrule = line.substring(6);
       } else if (line.startsWith('EXDATE')) {
@@ -494,6 +503,9 @@ export const parseICS = (icsContent) => {
     value: new Set(events.map(e => e.uid).filter(Boolean).map(String)),
     enumerable: false,
   });
+  // The open to-dos with no date have no place among the occurrences: apart,
+  // for the Inbox's own list of them (hooks/useUndatedTasks.js).
+  Object.defineProperty(expandedEvents, 'undatedTodos', { value: undatedTodos, enumerable: false });
   return expandedEvents;
 };
 
@@ -566,6 +578,11 @@ export const filterByDateWindow = (importedTasks, retentionDays) => {
   return importedTasks.filter(t => t.date >= cutoffStr);
 };
 
+// Whether the server says a to-do is done (#2661): completed in another app.
+// STATUS decides; a to-do without one is done if it carries a COMPLETED date,
+// since a client may write either alone.
+const isDoneOnServer = (event) => event.status === 'COMPLETED' || (!event.status && !!event.hasCompletedDate);
+
 // Helper to expand multi-day events into separate tasks for each day
 export const expandMultiDayEvent = (event, options = {}) => {
   const { asTaskCalendar = false, freshCompletedUids = new Set(), color: customColor, importSource = 'sync', feedId } = options;
@@ -610,7 +627,9 @@ export const expandMultiDayEvent = (event, options = {}) => {
       duration: isAllDay ? 60 : (asTaskCalendar ? 15 : (duration > 0 ? duration : 60)),
       date: dateToString(taskDate),
       color: asTaskCalendar ? 'task-calendar' : (customColor || 'bg-gray-600'),
-      completed: asTaskCalendar ? freshCompletedUids.has(event.uid + '::' + dateToString(taskDate)) : false,
+      // Done on the server, or ticked here: without a CalDAV Base URL a tick
+      // never reaches the server, so it cannot be the only source.
+      completed: asTaskCalendar ? isDoneOnServer(event) || freshCompletedUids.has(event.uid + '::' + dateToString(taskDate)) : false,
       imported: true,
       isTaskCalendar: asTaskCalendar,
       isAllDay: isAllDay,

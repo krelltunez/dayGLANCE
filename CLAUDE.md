@@ -187,6 +187,30 @@ rules that are load-bearing:
   the step that runs as root, and it finds `pkexec` and `apt-get` in fixed
   system directories, never on `PATH`. Keep all three.
 
+# Task calendar
+
+The Task Calendar URL shows the user's calendar app's tasks, as the calendar
+feeds show its events (#2661). dayGLANCE is not a client for managing them:
+completion is the only thing written back. The rules:
+
+- **Done is what the server says, or a tick made here** (`isDoneOnServer` in
+  `src/utils/icsParser.js`, with `completedTaskUids`). A task completed in
+  another app carries no `completedAt`: it makes no JOBO record and no line in
+  the completion log, which would date it by the sync.
+- **The server holds where a task sits** (`isHeldByTaskCalendar` in
+  `src/utils/taskCalendarItems.js`). Every sync replaces these tasks with the
+  server's copy, so no view offers a drag and `useDragDrop` refuses one; the
+  phone's LIST has a long press of its own and asks too. A task from an
+  imported .ics file is never replaced and still moves.
+  `test/layout/taskCalendarHeld.layout.js` holds each view.
+- **Tasks with no date are a list of their own, never rows of
+  `unscheduledTasks`** (`src/hooks/useUndatedTasks.js`,
+  `InboxUndatedBar.jsx`): open ones only, at the foot of the Inbox, to read
+  and tick, off until asked for. What never holds them cannot schedule, edit,
+  count or sync them. Each device reads its own, and the list carries the URL
+  it came from. A tick goes to the server where it can be written, and only
+  there; otherwise it is held as `uid::undated`, which no prune drops.
+
 # Todoist integration
 
 `src/todoist/` is a read-source integration: Todoist supplies tasks, dayGLANCE

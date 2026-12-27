@@ -847,6 +847,8 @@
     "tasks": "任务",
     "taskCalendarCredentialsHint": "用户名和密码可读取受保护的任务日历；再添加 CalDAV 基础 URL，还可将完成状态同步回服务器。",
     "taskCalendarHint": "用于待办事项，而不是日程：每一项都会成为可勾选的条纹 15 分钟任务，勾选状态在同步之间保留。",
+    "showUndatedTasks": "在收件箱中显示没有日期的任务",
+    "showUndatedTasksHint": "它们列在您自己的任务下方，可查看和勾选。在日历应用中为任务设置日期后，它会移到时间线上。",
     "taskCalendarHintEvents": "要按实际时间查看日历中的活动，请使用上方的“添加日历”。",
     "taskCalendarHintEventsDevice": "要按实际时间查看日历中的活动，请先将该日历添加到此设备，然后在下方的“设备日历”中显示它。",
     "taskCalendarEventFeed": "这是一个 {{provider}} 地址，其中的活动会显示为没有结束时间的 15 分钟任务。",
@@ -2287,6 +2289,7 @@
     "tasksDescription": "可勾选的任务（条纹样式）"
   },
   "inbox": {
+    "undatedCount": "来自您的任务日历（{{count}}）",
     "addTasksForLater": "在此添加任务，稍后再安排",
     "aiSmartSchedule": "AI 智能安排",
     "allOverdue": "全部逾期",

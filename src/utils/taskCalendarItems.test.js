@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearsTaskCalendarUrl, isSyncedTaskCalendarItem, taskCalendarRemoval } from './taskCalendarItems.js';
+import { clearsTaskCalendarUrl, isHeldByTaskCalendar, isSyncedTaskCalendarItem, taskCalendarRemoval } from './taskCalendarItems.js';
 import { mergeTaskArrays } from '../mergeSync.js';
 import { stampTimestamps } from './stampTimestamps.js';
 
@@ -16,6 +16,16 @@ describe('isSyncedTaskCalendarItem', () => {
     expect(isSyncedTaskCalendarItem(event)).toBe(false);
     expect(isSyncedTaskCalendarItem(mine)).toBe(false);
     expect(isSyncedTaskCalendarItem(undefined)).toBe(false);
+  });
+});
+
+describe('isHeldByTaskCalendar (#2661)', () => {
+  it("is the feed's own task: not a file's, nor a device calendar's row", () => {
+    expect(isHeldByTaskCalendar(feedTask('a'))).toBe(true);
+    expect(isHeldByTaskCalendar(fileTask)).toBe(false);
+    expect(isHeldByTaskCalendar(feedTask('n', { importSource: undefined, nativeEventId: 'task-7' }))).toBe(false);
+    expect(isHeldByTaskCalendar(event)).toBe(false);
+    expect(isHeldByTaskCalendar(mine)).toBe(false);
   });
 });
 
