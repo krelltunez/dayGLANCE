@@ -14,6 +14,7 @@ import TimeRange from './TimeRange.jsx';
 import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import { renderTitle, isLinkOnlyTask, hasNotesOrSubtasks, isObsidianNoteOnlyTask, openNoteAction, noteIconFor } from '../utils/textFormatting.jsx';
 import { dateToString, stripWikilinksAndTags } from '../utils/taskUtils.js';
+import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import { taskColorToHex } from '../utils/colorUtils.js';
 import { formatDuration } from '../utils/formatDuration.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
@@ -1201,6 +1202,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
   // ── List-item drag handlers ────────────────────────────────────────────────
   const handleListItemTouchStart = useCallback((e, item) => {
     if (item._kind === 'calendar-event' || item._kind === 'frame' || item._kind === 'missed') return;
+    if (isHeldByTaskCalendar(item)) return; // the server holds its time (#2661)
     const t = e.touches[0];
     const ref = listDragRef.current;
     ref.item = item;

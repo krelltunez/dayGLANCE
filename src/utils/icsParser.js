@@ -201,7 +201,7 @@ export const parseICS = (icsContent) => {
       }
       // RECURRENCE-ID overrides modify (move/cancel) a single occurrence of a
       // recurring series. For VTODOs we keep the long-standing behaviour of
-      // dropping them — completion is tracked locally via completedTaskUids.
+      // dropping them — an occurrence ticked here is held in completedTaskUids.
       // For VEVENTs we must NOT drop them blindly: moving or cancelling one
       // instance does not add an EXDATE to the master, so ignoring the override
       // leaves a phantom occurrence at the original slot. Collect VEVENT overrides
@@ -278,6 +278,8 @@ export const parseICS = (icsContent) => {
       } else if (line.startsWith('STATUS')) {
         const colonIdx = line.indexOf(':');
         if (colonIdx !== -1) currentEvent.status = line.substring(colonIdx + 1).trim().toUpperCase();
+      } else if (/^COMPLETED[:;]/.test(line)) {
+        currentEvent.hasCompletedDate = true;
       } else if (line.startsWith('RRULE:')) {
         currentEvent.rrule = line.substring(6);
       } else if (line.startsWith('EXDATE')) {
@@ -566,6 +568,11 @@ export const filterByDateWindow = (importedTasks, retentionDays) => {
   return importedTasks.filter(t => t.date >= cutoffStr);
 };
 
+// Whether the server says a to-do is done (#2661): completed in another app.
+// STATUS decides; a to-do without one is done if it carries a COMPLETED date,
+// since a client may write either alone.
+const isDoneOnServer = (event) => event.status === 'COMPLETED' || (!event.status && !!event.hasCompletedDate);
+
 // Helper to expand multi-day events into separate tasks for each day
 export const expandMultiDayEvent = (event, options = {}) => {
   const { asTaskCalendar = false, freshCompletedUids = new Set(), color: customColor, importSource = 'sync', feedId } = options;
@@ -610,7 +617,9 @@ export const expandMultiDayEvent = (event, options = {}) => {
       duration: isAllDay ? 60 : (asTaskCalendar ? 15 : (duration > 0 ? duration : 60)),
       date: dateToString(taskDate),
       color: asTaskCalendar ? 'task-calendar' : (customColor || 'bg-gray-600'),
-      completed: asTaskCalendar ? freshCompletedUids.has(event.uid + '::' + dateToString(taskDate)) : false,
+      // Done on the server, or ticked here: without a CalDAV Base URL a tick
+      // never reaches the server, so it cannot be the only source.
+      completed: asTaskCalendar ? isDoneOnServer(event) || freshCompletedUids.has(event.uid + '::' + dateToString(taskDate)) : false,
       imported: true,
       isTaskCalendar: asTaskCalendar,
       isAllDay: isAllDay,

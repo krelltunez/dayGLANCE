@@ -5,6 +5,7 @@ import { nativeUpdateEvent, triggerHaptic } from '../native.js';
 import { taskPlacement, occurrencePlacement } from '../utils/slidPlacement.js';
 import { holdDragImage, isTimelineBlock, dragTopPoint, dropClampMinutes } from '../utils/dragUtils.js';
 import { nativeEventEndString } from '../utils/nativeCalendar.js';
+import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import { pixelsToSnappedMinutes, resizeBlockByPixels } from '../utils/taskResize.js';
 import { timelinePosition } from '../utils/timelinePosition.js';
 import { dragAutoScrollStep } from '../utils/dragAutoScroll.js';
@@ -273,7 +274,9 @@ export default function useDragDrop({
   const holdsStart = (task) => !!isEventSkipped?.(task);
 
   const handleDragStart = (task, source, e) => {
-    if (holdsStart(task)) {
+    // A task the task calendar holds is not moved from the calendar (#2661).
+    // Out of the bin or the Inbox it is a copy no sync replaces, and moves.
+    if (holdsStart(task) || (source === 'calendar' && isHeldByTaskCalendar(task))) {
       e.preventDefault?.();
       return;
     }
@@ -1258,7 +1261,8 @@ export default function useDragDrop({
       swipedTaskId.current = null;
     }
     const isRoutine = task.isRoutineDrag;
-    if ((taskType === 'timeline' || taskType === 'allday' || taskType === 'deadline') && (!task.imported || task.nativeEventId || task.isTaskCalendar) && (isFromDragHandle || isRoutine) && !holdsStart(task)) {
+    if ((taskType === 'timeline' || taskType === 'allday' || taskType === 'deadline') && (!task.imported || task.nativeEventId || task.isTaskCalendar) && (isFromDragHandle || isRoutine) && !holdsStart(task)
+      && !(taskType !== 'deadline' && isHeldByTaskCalendar(task))) {
       mobileDragTouchStartPos.current = { x: touch.clientX, y: touch.clientY };
       mobileDragTaskId.current = task.id;
       mobileDragOriginalTask.current = task;

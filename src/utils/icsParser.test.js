@@ -340,6 +340,21 @@ describe('expandMultiDayEvent', () => {
     expect(tasks[0]).toMatchObject({ completed: true, isTaskCalendar: true, color: 'task-calendar', duration: 15 });
   });
 
+  // #2661: a task ticked in another app stayed open here.
+  it.each([
+    ['STATUS:COMPLETED', ['STATUS:COMPLETED', 'COMPLETED:20260720T101500Z', 'PERCENT-COMPLETE:100'], true],
+    ['a COMPLETED date and no STATUS', ['COMPLETED:20260720T101500Z'], true],
+    ['reopened, an old COMPLETED date left behind', ['COMPLETED:20260720T101500Z', 'STATUS:NEEDS-ACTION'], false],
+    ['STATUS:IN-PROCESS', ['STATUS:IN-PROCESS'], false],
+    ['neither', [], false],
+  ])('a to-do with %s', (_, props, completed) => {
+    const ics = ['BEGIN:VCALENDAR', 'BEGIN:VTODO', 'UID:todo-1', 'SUMMARY:Chore', 'DUE:20260721T090000', ...props, 'END:VTODO', 'END:VCALENDAR'].join('\r\n');
+    const [event] = parseICS(ics);
+    expect(expandMultiDayEvent(event, { asTaskCalendar: true })[0].completed).toBe(completed);
+    expect(expandMultiDayEvent(event, { asTaskCalendar: true, freshCompletedUids: new Set(['todo-1::2026-07-21']) })[0].completed).toBe(true);
+    expect(expandMultiDayEvent(event)[0].completed).toBe(false);
+  });
+
   it('stamps feedId and keeps legacy unprefixed ids for the primary feed', () => {
     const tasks = expandMultiDayEvent(
       { uid: 'ev-1', summary: 'Meeting', dtstart: '20260721T090000', dtend: '20260721T100000' },

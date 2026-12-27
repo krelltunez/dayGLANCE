@@ -79,6 +79,16 @@ describe('planCompletionLog (pure)', () => {
     expect(candidates[0]).toMatchObject({ title: 'A', completedAt: '2026-09-02T10:00:00-05:00', recurring: false });
   });
 
+  it('a task calendar task completed in another app is not logged; one ticked here is (#2661)', () => {
+    const prev = snap([{ id: 'phone', completed: false }, { id: 'here', completed: false }]);
+    const tasks = [
+      { id: 'phone', completed: true, title: 'On the phone', isTaskCalendar: true },
+      { id: 'here', completed: true, title: 'Here', isTaskCalendar: true, completedAt: '2026-09-02T10:00:00-05:00' },
+    ];
+    const { candidates } = planCompletionLog(prev, snap(tasks), { tasks });
+    expect(candidates.map((c) => c.title)).toEqual(['Here']);
+  });
+
   it('THE APPLY HOLD (2026-09-01 field fix): a remote apply DEFERS the diff — the edge logs on the next quiet render, never silently dies', () => {
     // The first shape consumed the snapshot on isRemoteApply, and a
     // cross-list delete/resupply war (applies firing continuously) swallowed

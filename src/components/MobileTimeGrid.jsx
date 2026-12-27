@@ -7,6 +7,7 @@ import {
 import { isNativeAndroid } from '../native.js';
 import { renderTitle, hasNotesOrSubtasks, isLinkOnlyTask, openNoteAction, NoteIcon, isTaskLinkOnlyTask } from '../utils/textFormatting.jsx';
 import { dateToString, extractWikilinks } from '../utils/taskUtils.js';
+import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import { formatTaskDuration } from '../utils/formatDuration.js';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import DayWindowMarkers from './DayWindowMarkers.jsx';
@@ -526,10 +527,10 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                   </>
                 )}
                 <div data-swipe-container className="flex h-full items-start">
-                {/* Protruding drag tab — shown for own tasks, task-calendar items, and native calendar events
+                {/* Protruding drag tab — shown for own tasks, file-imported tasks, and native calendar events
                     (not on an event drawn as a rail, #2554: the strip is narrower than the tab; nor on
                     a skipped event: a drag would move its start, which its skip is keyed on) */}
-                {(!isImported || task.isTaskCalendar || !!task.nativeEventId) && !conflictPos.rail && !eventSkipped && (
+                {(!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isHeldByTaskCalendar(task) && !conflictPos.rail && !eventSkipped && (
                   <div
                     data-drag-handle
                     className={`${task.isTaskCalendar ? '' : task.color || ''} rounded-l-lg flex items-center pl-px cursor-grab active:opacity-70 text-white/70 flex-shrink-0 relative`}

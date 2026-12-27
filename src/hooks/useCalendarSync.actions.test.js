@@ -153,6 +153,19 @@ describe('syncTaskCalendar', () => {
     expect(Object.keys(JSON.parse(store['day-planner-deleted-task-ids']))).toEqual(['gone']);
   });
 
+  it('shows a task completed in another app as done, and open again once it is reopened there (#2661)', async () => {
+    const todo = (status) => calendar(['BEGIN:VTODO', 'UID:t1', 'SUMMARY:Buy milk', 'DUE:20261026T090000', `STATUS:${status}`, 'END:VTODO']);
+    let status = 'NEEDS-ACTION';
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => todo(status), headers: { get: () => null } })));
+    const { syncTaskCalendar } = useActions({ taskCalendarUrl: url });
+    for (const [next, completed] of [['NEEDS-ACTION', false], ['COMPLETED', true], ['NEEDS-ACTION', false]]) {
+      status = next;
+      await syncTaskCalendar();
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0]).toMatchObject({ id: 't1-2026-10-26', completed });
+    }
+  });
+
   it('reports a failed fetch without touching the tasks', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, text: async () => '', headers: { get: () => null } })));
     expect(await useActions({ taskCalendarUrl: url }).syncTaskCalendar()).toEqual({ success: false, error: 'task-calendar' });

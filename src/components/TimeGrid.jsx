@@ -8,6 +8,7 @@ import { isNativeAndroid, nativeUpdateEvent } from '../native.js';
 import { hasNotesOrSubtasks, isLinkOnlyTask, openNoteAction, NoteIcon, noteActionTarget, isTaskLinkOnlyTask } from '../utils/textFormatting.jsx';
 import { formatHourLabel } from '../utils/timeFormatting.jsx';
 import { dateToString, extractTags, extractWikilinks, stripWikilinks } from '../utils/taskUtils.js';
+import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import SuggestionAutocomplete from './SuggestionAutocomplete.jsx';
 import NotesSubtasksPanel from './NotesSubtasksPanel.jsx';
 import TimelineTaskCardContent from './TimelineTaskCardContent.jsx';
@@ -568,12 +569,12 @@ const TimeGrid = () => {
                 }}
                 // A double-click opens the editor (utils/cardDoubleClick.js).
                 onDoubleClick={cardDoubleClickHandler({ task, isImported, isTablet, open: (target) => openMobileEditTask(target, false) })}
-                draggable={(!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isTablet}
-                onDragStart={(e) => (!isImported || task.isTaskCalendar || !!task.nativeEventId) && handleDragStart(task, 'calendar', e)}
+                draggable={(!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isHeldByTaskCalendar(task) && !isTablet}
+                onDragStart={(e) => (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isHeldByTaskCalendar(task) && handleDragStart(task, 'calendar', e)}
                 onDragEnd={handleDragEnd}
                 onDragOver={(e) => handleDragOver(e, date)}
                 onDrop={(e) => handleDropOnCalendar(e, date)}
-                className={`absolute notes-panel-container ${task.isTaskCalendar || isTablet ? '' : task.color} ${isTablet ? '' : 'rounded-lg shadow-md'} pointer-events-auto ${isImported && !task.isTaskCalendar || isTablet ? 'cursor-default' : 'cursor-move'} ${(task.completed && (!isImported || task.isTaskCalendar)) || isPastEvent ? 'opacity-50' : ''} ${isTablet ? '' : expandedNotesTaskId === task.id ? 'overflow-visible z-30' : ''} ${task.isExample ? 'border-2 border-dashed border-white/50' : ''} ${isCurrentTask ? 'current-task-pulse' : ''}`}
+                className={`absolute notes-panel-container ${task.isTaskCalendar || isTablet ? '' : task.color} ${isTablet ? '' : 'rounded-lg shadow-md'} pointer-events-auto ${isImported && (!task.isTaskCalendar || isHeldByTaskCalendar(task)) || isTablet ? 'cursor-default' : 'cursor-move'} ${(task.completed && (!isImported || task.isTaskCalendar)) || isPastEvent ? 'opacity-50' : ''} ${isTablet ? '' : expandedNotesTaskId === task.id ? 'overflow-visible z-30' : ''} ${task.isExample ? 'border-2 border-dashed border-white/50' : ''} ${isCurrentTask ? 'current-task-pulse' : ''}`}
                 style={{
                   top: `${top}px`,
                   height: `${height}px`,
@@ -610,7 +611,7 @@ const TimeGrid = () => {
                 <div className={`${isTablet ? 'flex h-full items-start' : 'h-full'}`} {...(isTablet ? { 'data-swipe-container': true } : {})}>
                 {/* Protruding drag tab (tablet only). Not on a skipped event (#2554):
                     a drag would move its start, which its skip is keyed on. */}
-                {isTablet && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !conflictPos.rail && !eventSkipped && (
+                {isTablet && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isHeldByTaskCalendar(task) && !conflictPos.rail && !eventSkipped && (
                   <div
                     data-drag-handle
                     className={`${task.isTaskCalendar || task.nativeCalendarColor ? '' : task.color} rounded-l-lg flex items-center pl-px cursor-grab active:opacity-70 text-white/70 flex-shrink-0 relative`}

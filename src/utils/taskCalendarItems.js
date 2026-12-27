@@ -14,6 +14,16 @@
 export const isSyncedTaskCalendarItem = (task) => !!task?.isTaskCalendar && task.importSource !== 'file';
 
 /**
+ * Whether the server holds where a task sits (#2661): a task from the task
+ * calendar feed, which every sync replaces with the server's copy. dayGLANCE
+ * writes back completion only, so a move made here would last until the next
+ * sync, and one to the Inbox would leave a copy there; every drag refuses it.
+ * One from an imported .ics file is never replaced and moves freely, as does
+ * a row of the device's own calendar, whose move is written to it.
+ */
+export const isHeldByTaskCalendar = (task) => isSyncedTaskCalendarItem(task) && !task.nativeEventId;
+
+/**
  * @param {Array<object>} tasks        the day-planner tasks
  * @param {object} tombstones          id → ISO time, the current `deletedTaskIds`
  * @param {string} nowIso              the deletion time to record

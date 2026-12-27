@@ -3,6 +3,7 @@ import NowLineMarker from './NowLineMarker.jsx';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { formatHourLabel } from '../utils/timeFormatting.jsx';
 import { dateToString } from '../utils/taskUtils.js';
+import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import { columnTimeFromEvent, dragBlockRange, dropClampMinutes } from '../utils/dragUtils.js';
 import DragBlockPreview from './DragBlockPreview.jsx';
 import { NextDayMark } from './TimeRange.jsx';
@@ -474,7 +475,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
             const radiusTop = clippedTop ? '' : 'rounded-t-lg';
             const radiusBot = clippedBottom ? '' : 'rounded-b-lg';
 
-            const taskDraggable = (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isTablet;
+            const taskDraggable = (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isHeldByTaskCalendar(task) && !isTablet;
             // Resize handle shows on the pill slice that contains the
             // task's real end (not clipped by the column's right edge).
             // When a task spans multiple columns the handle appears only
