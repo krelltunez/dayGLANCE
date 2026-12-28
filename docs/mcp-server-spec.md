@@ -205,7 +205,7 @@ Resolved: yes. Token plus Origin validation, modeled on the existing Stream Deck
 1. **Read-only mode as the default consent tier.** Enabling writes is a second, separate toggle.
 2. **No destructive tools in v1.** No delete. `set_task_completion` is reversible by the agent itself.
 3. **Write journal.** Every MCP-originated mutation tagged with its origin and logged to a session view, with a bulk undo for the current session. The tray is the natural surface for this — see §6.4.
-4. **Rate limit.** Cap writes (suggested: 30/minute, configurable) to bound damage from a runaway loop. Exceeding it returns a tool error and, if it recurs, auto-disables writes with a notification. This also bounds tray reload volume per §3.6.
+4. **Rate limit.** Cap writes (suggested: 30/minute, configurable) to bound damage from a runaway loop. Exceeding it returns a tool error and, if it recurs, auto-disables writes with a notification. Recurring means over the limit in window after window, not call after call: a batch sent whole is refused many times and counts once (#2664). The error says how long to wait, and the user turns writes back on from the bolt panel (§6.5) without a restart, which would drop the journal and its undo. This also bounds tray reload volume per §3.6.
 
 Revisit if a delete tool is ever proposed. Delete would require in-app confirmation.
 

@@ -59,8 +59,8 @@ directly (`claude mcp add --transport http`).
 | `routine_readonly` | Target is a routine block. Routines are read-only over MCP by design. |
 | `routine_conflict` | The requested time overlaps a routine block. dayGLANCE will not shift the task for you; pick a non-overlapping time. |
 | `read_only_mode` | Writes are not enabled in Settings → Local Integrations. |
-| `rate_limited` | Write gate: 30 writes/minute sliding window reached. |
-| `writes_disabled` | Repeated rate-limit violations auto-disabled writes; re-enable requires user action. |
+| `rate_limited` | Write gate: 30 writes/minute sliding window reached. The write was not made. `retry_after_seconds` on the error says when the full allowance is back: wait, then resend the refused writes. |
+| `writes_disabled` | Going over the rate limit in three separate minutes within five auto-disabled writes (one batch over the limit counts once, however many of its calls are refused). The user turns them back on from the bolt button in the app. |
 | `renderer_unavailable` | The dayGLANCE window is not available to answer (never an empty result). |
 | `internal` | Unexpected failure; message carries what is known. |
 

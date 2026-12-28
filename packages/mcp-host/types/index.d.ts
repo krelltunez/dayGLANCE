@@ -72,6 +72,8 @@ export interface WriteRateLimiter {
   /** Admit one write for `key` (the bearer token); refusals are not recorded. */
   tryAcquire(key: string): boolean;
   countInWindow(key: string): number;
+  /** Milliseconds until the full allowance is back; 0 when nothing counts. */
+  retryAfterMs(key: string): number;
   reset(): void;
 }
 
@@ -86,13 +88,20 @@ export type WriteAdmission =
   | { allowed: true }
   | {
       allowed: false;
-      reason: 'rate_limited' | 'writes_disabled';
+      reason: 'rate_limited';
+      disabledNow: false;
+      /** Milliseconds until the full allowance is back. */
+      retryAfterMs: number;
+    }
+  | {
+      allowed: false;
+      reason: 'writes_disabled';
       /** True exactly once: on the violation that flipped writes off. */
       disabledNow: boolean;
     };
 
 export interface WriteGateOptions extends WriteRateLimiterOptions {
-  /** Violations within violationWindowMs that trigger auto-disable. */
+  /** Violations (at most one per windowMs) within violationWindowMs that trigger auto-disable. */
   violationLimit?: number;
   violationWindowMs?: number;
 }

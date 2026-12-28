@@ -179,6 +179,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     get: (): Promise<unknown> => ipcRenderer.invoke('local-integrations:get'),
     transition: (action: unknown): Promise<unknown> =>
       ipcRenderer.invoke('local-integrations:transition', action),
+    // Lifts the MCP write auto-disable (§4.3) for this session.
+    reenableMcpWrites: (): Promise<unknown> => ipcRenderer.invoke('local-integrations:reenable-mcp-writes'),
     // Main pushes a fresh snapshot when listener state changes underneath the
     // UI (e.g. a port collision discovered after the toggle returned).
     onStatus: (callback: (snapshot: unknown) => void) => {

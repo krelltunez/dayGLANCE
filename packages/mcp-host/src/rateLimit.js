@@ -66,6 +66,17 @@ export function createWriteRateLimiter(opts = {}) {
       return (buckets.get(key) ?? []).filter((ts) => ts > t - windowMs).length;
     },
 
+    /**
+     * How long until every admission counted against `key` has aged out, so
+     * the FULL allowance is back. Not the first free slot: a client retries
+     * the rest of its batch at once, and would be refused again after one.
+     */
+    retryAfterMs(key) {
+      const t = now();
+      const counted = (buckets.get(key) ?? []).filter((ts) => ts > t - windowMs);
+      return counted.length > 0 ? Math.max(...counted) + windowMs - t : 0;
+    },
+
     /** Drop all state — token rotation invalidates old keys wholesale. */
     reset() {
       buckets.clear();
