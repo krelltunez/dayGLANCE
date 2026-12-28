@@ -3257,7 +3257,8 @@
       "tagRenamed": "Renamed #{{from}} to #{{to}}",
       "tagMerged": "Merged #{{from}} into #{{to}}",
       "tagRemoved": "Removed #{{from}}",
-      "subtasksReordered": "Reordered the subtasks of \"{{title}}\""
+      "subtasksReordered": "Reordered the subtasks of \"{{title}}\"",
+      "split": "Split \"{{title}}\""
     }
   },
   "calendarFilter": {
@@ -3378,5 +3379,19 @@
     "settingLabel": "Heading in the daily note",
     "settingHint": "Log as missed adds its lines under this heading. Saved on this device.",
     "skipTitle": "Skip this occurrence"
+  },
+  "split": {
+    "action": "Split…",
+    "title": "Split task",
+    "parts": "Number of parts",
+    "fewer": "Fewer parts",
+    "more": "More parts",
+    "part": "Part {{number}}",
+    "total": "Total: {{duration}}",
+    "subtasks": "Which part each subtask goes to",
+    "subtaskPart": "Part for \"{{title}}\"",
+    "hint": "Part 1 is this task, where it is now. The other parts go to the Inbox with the same tags, project, notes and deadline, linked to part 1.",
+    "confirm": "Split",
+    "noteLine": "Part of {{link}}"
   }
 }

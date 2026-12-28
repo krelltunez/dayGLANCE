@@ -3257,7 +3257,8 @@
       "tagRenamed": "#{{from}}を#{{to}}に名前変更",
       "tagMerged": "#{{from}}を#{{to}}に統合",
       "tagRemoved": "#{{from}}を削除",
-      "subtasksReordered": "「{{title}}」のサブタスクを並べ替え"
+      "subtasksReordered": "「{{title}}」のサブタスクを並べ替え",
+      "split": "「{{title}}」を分割"
     }
   },
   "calendarFilter": {
@@ -3378,5 +3379,19 @@
     "settingLabel": "デイリーノート内の見出し",
     "settingHint": "「未実行として記録」は、この見出しの下に行を追加します。このデバイスに保存されます。",
     "skipTitle": "この回をスキップ"
+  },
+  "split": {
+    "action": "分割…",
+    "title": "タスクを分割",
+    "parts": "分割数",
+    "fewer": "減らす",
+    "more": "増やす",
+    "part": "パート{{number}}",
+    "total": "合計: {{duration}}",
+    "subtasks": "各サブタスクの割り当て先",
+    "subtaskPart": "「{{title}}」のパート",
+    "hint": "パート1はこのタスクで、今の場所に残ります。ほかのパートは同じタグ、プロジェクト、メモ、期限でインボックスに入り、パート1にリンクされます。",
+    "confirm": "分割",
+    "noteLine": "{{link}}の一部"
   }
 }

@@ -9,6 +9,7 @@
 import { canFollowUp, doneDateOf, findTaskLinks, plainTitle, resolveTaskRef } from './followUp.js';
 import { parseRecurringId } from './recurringId.js';
 import { extractTags } from './taskUtils.js';
+import { partOf } from './splitTask.js';
 
 /** Whether `task` can be linked to: the follow-up's rule, a task we own. */
 export const canLinkTask = canFollowUp;
@@ -147,6 +148,8 @@ const THREAD_MAX = 30;
  * either direction. Nearest first up to `limit` (so a long thread drops the
  * farthest, not the oldest), then ordered by date: the day it was done, else
  * the day it is planned for; the Inbox and tasks that are gone come last.
+ * The parts of a split task (#2666) with the same date, or none, are in the
+ * order of their numbers.
  *
  * Links are followed both ways from the tasks we keep. A task in the Recycle
  * Bin, a recurring occurrence or one that is gone has no notes of its own in
@@ -188,7 +191,8 @@ export function taskThread(id, index, refs = {}, { limit = THREAD_MAX } = {}) {
       hop,
     };
   });
-  items.sort((a, b) => (!a.date - !b.date) || a.date.localeCompare(b.date) || a.hop - b.hop);
+  items.sort((a, b) => (!a.date - !b.date) || a.date.localeCompare(b.date)
+    || (partOf(a.title)?.number ?? 0) - (partOf(b.title)?.number ?? 0) || a.hop - b.hop);
   const open = items.filter(item => item.task && item.where !== 'deleted' && !item.task.completed).length;
   return { items: items.map(({ hop: _hop, ...item }) => item), open, more: order.length - items.length };
 }

@@ -3257,7 +3257,8 @@
       "tagRenamed": "#{{from}} in #{{to}} umbenannt",
       "tagMerged": "#{{from}} mit #{{to}} zusammengeführt",
       "tagRemoved": "#{{from}} entfernt",
-      "subtasksReordered": "Unteraufgaben von „{{title}}“ neu geordnet"
+      "subtasksReordered": "Unteraufgaben von „{{title}}“ neu geordnet",
+      "split": "„{{title}}“ aufgeteilt"
     }
   },
   "calendarFilter": {
@@ -3378,5 +3379,19 @@
     "settingLabel": "Überschrift in der Tagesnotiz",
     "settingHint": "„Als verpasst festhalten“ fügt seine Zeilen unter dieser Überschrift ein. Auf diesem Gerät gespeichert.",
     "skipTitle": "Dieses Vorkommen überspringen"
+  },
+  "split": {
+    "action": "Aufteilen…",
+    "title": "Aufgabe aufteilen",
+    "parts": "Anzahl der Teile",
+    "fewer": "Weniger Teile",
+    "more": "Mehr Teile",
+    "part": "Teil {{number}}",
+    "total": "Gesamt: {{duration}}",
+    "subtasks": "Zu welchem Teil jede Unteraufgabe gehört",
+    "subtaskPart": "Teil für „{{title}}“",
+    "hint": "Teil 1 ist diese Aufgabe und bleibt, wo sie ist. Die anderen Teile kommen mit denselben Tags, demselben Projekt, denselben Notizen und derselben Frist in den Posteingang und sind mit Teil 1 verknüpft.",
+    "confirm": "Aufteilen",
+    "noteLine": "Teil von {{link}}"
   }
 }

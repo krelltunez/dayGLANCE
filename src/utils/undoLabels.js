@@ -50,6 +50,7 @@ export const UNDO_LABELS = [
   'rescheduled',
   'voiceApplied',
   'dumpApplied',
+  'split',
   'tagRenamed',
   'tagMerged',
   'tagRemoved',

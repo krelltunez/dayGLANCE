@@ -16,6 +16,7 @@ import TaskDeadlineField from './TaskDeadlineField.jsx';
 import FollowUpDestination from './FollowUpDestination.jsx';
 import TaskModalNotes from './TaskModalNotes.jsx';
 import { DurationField, EndTimeField } from './TaskTimeFields.jsx';
+import { SplitFromEditorButton } from './SplitTaskDialog.jsx';
 import TaskMetadataLine from './TaskMetadataLine.jsx';
 import { extractTags, getRecurrenceLabel } from '../utils/taskUtils.js';
 import { formatTaskDuration } from '../utils/formatDuration.js';
@@ -562,6 +563,8 @@ const DesktopNewTaskModal = () => {
               <TaskModalNotes newTask={newTask} setNewTask={setNewTask} editingTask={mobileEditingTask} />
               {/* When it was created and completed (#2135); editing only. */}
               {mobileEditingTask && <TaskMetadataLine task={mobileEditingTask} />}
+              {/* On a line of its own: the row below is full in most languages. */}
+              <SplitFromEditorButton className={`w-full px-3 py-2 rounded-lg border ${borderClass} text-sm flex items-center gap-2 ${textSecondary} ${hoverBg}`} />
               <div className="flex gap-2 pt-2">
                 <button
                   type="submit"

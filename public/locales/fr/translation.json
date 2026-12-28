@@ -3257,7 +3257,8 @@
       "tagRenamed": "#{{from}} renommée en #{{to}}",
       "tagMerged": "#{{from}} fusionnée avec #{{to}}",
       "tagRemoved": "#{{from}} retirée",
-      "subtasksReordered": "Sous-tâches de « {{title}} » réordonnées"
+      "subtasksReordered": "Sous-tâches de « {{title}} » réordonnées",
+      "split": "« {{title}} » divisée"
     }
   },
   "calendarFilter": {
@@ -3378,5 +3379,19 @@
     "settingLabel": "Titre dans la note du jour",
     "settingHint": "« Noter comme manquée » ajoute ses lignes sous ce titre. Enregistré sur cet appareil.",
     "skipTitle": "Passer cette occurrence"
+  },
+  "split": {
+    "action": "Diviser…",
+    "title": "Diviser la tâche",
+    "parts": "Nombre de parties",
+    "fewer": "Moins de parties",
+    "more": "Plus de parties",
+    "part": "Partie {{number}}",
+    "total": "Total : {{duration}}",
+    "subtasks": "À quelle partie va chaque sous-tâche",
+    "subtaskPart": "Partie pour « {{title}} »",
+    "hint": "La partie 1 est cette tâche, là où elle se trouve. Les autres parties vont dans la boîte de réception avec les mêmes tags, projet, notes et échéance, liées à la partie 1.",
+    "confirm": "Diviser",
+    "noteLine": "Partie de {{link}}"
   }
 }
