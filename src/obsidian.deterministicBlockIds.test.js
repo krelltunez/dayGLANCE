@@ -75,6 +75,18 @@ describe('unanimity: independent devices derive the same token', () => {
     expect(results[0]).toContain(`^dg-${deriveBlockId(DATE, TITLE)}`);
   });
 
+  it('steps past the ids of binned tasks: a task made, missed and rescheduled on one day gets its own (#2667)', () => {
+    const first = buildNewObsidianTaskMeta(TITLE, DATE);
+    const bin = new Set([first.id]);
+    const second = buildNewObsidianTaskMeta(TITLE, DATE, (id) => bin.has(id));
+    bin.add(second.id);
+    const third = buildNewObsidianTaskMeta(TITLE, DATE, (id) => bin.has(id));
+    expect(new Set([first.id, second.id, third.id]).size).toBe(3);
+    expect(second.obsidianBlockId).toMatch(/^[a-z0-9]{8}$/);
+    expect(second.obsidianRawTitle).toBe(TITLE);
+    expect(second.id).toBe(`obsidian-dg-${second.obsidianBlockId}`);
+  });
+
   it('buildNewObsidianTaskMeta mints the same derived identity on every device', () => {
     __setBlockIdWritesForTests(true);
     const a = buildNewObsidianTaskMeta(TITLE, DATE);

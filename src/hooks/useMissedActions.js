@@ -1,8 +1,8 @@
-import { addAgainDraft, missedOffers, missedRemovalStep } from '../missedLog/missedActions.js';
+import { addAgainDraft, missedOffers, missedRemovalStep, rescheduleDraft } from '../missedLog/missedActions.js';
 import { createCarryForwardActions } from '../jobo/carryForwardActions.js';
 import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
-import { plainTitle } from '../utils/followUp.js';
-import { dateToString } from '../utils/taskUtils.js';
+import { plainTitle, taskLink } from '../utils/followUp.js';
+import { dateToString, formatShortDate } from '../utils/taskUtils.js';
 
 /**
  * The actions of a missed task on the timeline (docs/missed-tasks-log.md,
@@ -43,6 +43,19 @@ export default function useMissedActions({
     setShowAddTask(true);
   };
 
+  // "Log and reschedule" (#2667): the form on the same work, once the miss is
+  // logged. The miss stands whether or not the form is saved.
+  const reschedule = (task) => {
+    const planned = task.date || task.deadline;
+    if (swipeSchedulingInboxTaskId) swipeSchedulingInboxTaskId.current = null;
+    setMobileEditingTask(null);
+    setNewTask(rescheduleDraft(task, {
+      today: dateToString(new Date()), startTime: getNextQuarterHour(), projects, defaultDuration: readDefaultTaskDuration(),
+      note: t('missedLog.rescheduledNote', { link: taskLink(task), date: formatShortDate(new Date(`${planned}T12:00:00`)) }),
+    }));
+    setShowAddTask(true);
+  };
+
   const remove = (row) => {
     const held = missedTasksRef.current?.[row?.missedKey];
     if (!offers(row).remove || !held || held.deleted) return;
@@ -55,5 +68,5 @@ export default function useMissedActions({
     setUndoToast({ message: step.said, actionable: true });
   };
 
-  return { offers, restore, addAgain, remove };
+  return { offers, restore, addAgain, reschedule, remove };
 }

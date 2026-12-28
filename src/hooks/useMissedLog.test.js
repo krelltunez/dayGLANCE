@@ -545,3 +545,59 @@ describe('the heading setting', () => {
     expect(readMissedLogHeading()).toBeNull();
   });
 });
+
+describe('Log and reschedule (#2667)', () => {
+  const confirm = (h, task, options, open = {}) => { h.api().openLogMissed(task, open); h.api().confirmLogMissed('no time', options); };
+
+  it('opens the form on the task as it was logged, once it is logged, and the undo step is the miss alone', async () => {
+    const onLeave = vi.fn();
+    const onReschedule = vi.fn(() => h.state.bin.length === 1);
+    const h = mount({ tasks: [call], extra: { onReschedule } });
+    confirm(h, call, { reschedule: true }, { onLeave });
+    expect(onReschedule).not.toHaveBeenCalled();
+    await settle();
+    expect(onReschedule).toHaveBeenCalledTimes(1);
+    expect(onReschedule).toHaveBeenCalledWith({ task: call, onLeave });
+    expect(onReschedule).toHaveReturnedWith(true); // the task was binned by then
+    expect(h.state.toast).toEqual({ message: 'missedLog.logged:Call the bank', actionable: true });
+    expect(h.state.steps).toHaveLength(1);
+    await h.state.steps[0].undo();
+    await h.state.steps[0].redo();
+    expect(onReschedule).toHaveBeenCalledTimes(1);
+  });
+  it('a plain Log opens nothing', async () => {
+    const onReschedule = vi.fn();
+    const h = mount({ tasks: [call], extra: { onReschedule } });
+    confirm(h, call);
+    await settle();
+    expect(h.state.bin).toHaveLength(1);
+    expect(onReschedule).not.toHaveBeenCalled();
+  });
+  it('a form already up is left alone: the toast offers it', async () => {
+    const h = mount({ tasks: [call], extra: { onReschedule: () => false } });
+    confirm(h, call, { reschedule: true });
+    await settle();
+    expect(h.state.toast).toEqual({ message: 'missedLog.logged:Call the bank', actionable: true, reschedule: { task: call, onLeave: undefined } });
+  });
+  it('an action that was held opens no form later: the toast offers it', async () => {
+    const onReschedule = vi.fn(() => true);
+    const h = mount({ tasks: [call], dataLoaded: false, extra: { onReschedule } });
+    confirm(h, call, { reschedule: true });
+    await settle();
+    h.state.dataLoaded = true;
+    h.render();
+    await settle();
+    expect(h.state.bin).toHaveLength(1);
+    expect(onReschedule).not.toHaveBeenCalled();
+    expect(h.state.toast.reschedule).toEqual({ task: call, onLeave: undefined });
+  });
+  it('a miss that could not be logged reschedules nothing', async () => {
+    const onReschedule = vi.fn();
+    const h = mount({ tasks: [{ ...call, completed: true }], extra: { onReschedule } });
+    confirm(h, call, { reschedule: true });
+    await settle();
+    expect(h.state.bin).toEqual([]);
+    expect(onReschedule).not.toHaveBeenCalled();
+    expect(h.state.toast).toEqual({ message: 'missedLog.changed', kind: 'warning' });
+  });
+});

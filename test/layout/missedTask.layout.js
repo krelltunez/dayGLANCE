@@ -235,7 +235,7 @@ test('the Check lists them as Missed, and Restore puts one back', async ({ brows
 
 // The prompt says both where the task goes and that its day still shows it:
 // in the longest wording, on the smallest phone, it still fits with its button.
-for (const locale of ['de', 'ja', 'en']) {
+for (const locale of ['de', 'ja', 'uk', 'en']) {
   test(`the prompt says the day still shows the task, and fits a small phone · ${locale}`, async ({ browser }) => {
     const { context, page } = await openApp(browser, { viewport: VIEWPORTS.phone375, locale, now: new Date(Date.UTC(2026, 6, 2, 20, 30)), after: seed });
     await page.locator('[data-mobile-tab="dayglance"]').click();
@@ -244,6 +244,7 @@ for (const locale of ['de', 'ja', 'en']) {
     await expect(dialog).toBeVisible();
     const words = JSON.parse(readFileSync(new URL(`../../public/locales/${locale}/translation.json`, import.meta.url), 'utf8')).missedLog;
     await expect(dialog).toContainText(words.hintStays);
+    await expect(dialog.locator('[data-missed-log-reschedule]')).toHaveText(words.confirmReschedule);
     await shot(page, `prompt-${locale}`);
     const m = await dialog.evaluate((el) => {
       const button = el.querySelector('[data-missed-log-confirm]').getBoundingClientRect();
@@ -255,3 +256,54 @@ for (const locale of ['de', 'ja', 'en']) {
     await context.close();
   });
 }
+
+// Log and reschedule (#2667), through the real app: the miss is logged, the
+// form opens on the same work for tomorrow, and the task it saves is a new one,
+// so the day still shows the miss.
+const readJson = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+function withWork() {
+  const key = 'day-planner-tasks';
+  const [kept] = JSON.parse(localStorage.getItem(key));
+  localStorage.setItem(key, JSON.stringify([{ ...kept, notes: 'Outline is done', deadline: '2026-07-10', subtasks: [{ id: 's1', title: 'Figures', completed: false }] }]));
+}
+const LATE = new Date(Date.UTC(2026, 6, 2, 20, 30));
+for (const { screen, tab } of [{ screen: 'desktop1600' }, { screen: 'phone375', tab: 'dayglance' }]) {
+  test(`Log and reschedule logs the miss and plans the work again · ${screen}`, async ({ browser }) => {
+    const { context, page } = await openApp(browser, { viewport: VIEWPORTS[screen], now: LATE, storage: { 'day-planner-default-view': '"day"' }, after: `(${seed})(); (${withWork})();` });
+    if (tab) await page.locator(`[data-mobile-tab="${tab}"]`).click();
+    await page.locator('[data-log-missed="kept"]').filter({ visible: true }).first().click();
+    await page.locator('[data-missed-log-reason]').fill('Power cut');
+    await page.locator('[data-missed-log-reschedule]').click();
+    // The phone's form does not take the focus.
+    const title = page.locator('form input[type="text"], form textarea').filter({ visible: true }).first();
+    await expect(title).toHaveValue('Write the report');
+    await shot(page, `reschedule-${screen}`);
+    await title.press('Enter');
+    await expect.poll(async () => (await readJson(page, 'day-planner-tasks')).length).toBe(1);
+    const [task] = await readJson(page, 'day-planner-tasks');
+    expect(task).toMatchObject({ title: 'Write the report', date: '2026-07-03', startTime: '13:00', duration: 60, deadline: '2026-07-10', completed: false });
+    expect(task.id).not.toBe('kept');
+    expect(task.notes).toMatch(/^Outline is done\n\n.*dayglance:\/\/task\?id=kept/);
+    expect(task.subtasks).toHaveLength(1);
+    expect(task.subtasks[0]).toMatchObject({ title: 'Figures', completed: false });
+    expect(task.subtasks[0].id).not.toBe('s1');
+    expect((await readJson(page, 'day-planner-missed-tasks'))['kept|2026-07-02']).toMatchObject({ title: 'Write the report', reason: 'Power cut' });
+    if (!tab) await expect(missed(page, 'Write the report')).toBeVisible();
+    await context.close();
+  });
+}
+
+// From JOBO's Check, which lies over the form: it has to close first.
+test('Log and reschedule from the Check leaves the Check for its form · desktop1600', async ({ browser }) => {
+  const { context, page } = await openApp(browser, {
+    viewport: VIEWPORTS.desktop1600, now: LATE,
+    storage: { 'day-planner-default-view': '"jobo"', 'day-planner-jobo-enabled': 'true' }, after: seed,
+  });
+  await page.locator('[data-jobo-check-toggle]').first().click();
+  await page.locator('[data-check-log-missed]').filter({ visible: true }).first().click();
+  await page.locator('[data-missed-log-reschedule]').click();
+  const title = page.locator('input:focus, textarea:focus').first();
+  await expect(title).toHaveValue('Write the report');
+  await expect(page.locator('[data-check-log-missed], [data-check-not-started]')).toHaveCount(0);
+  await context.close();
+});

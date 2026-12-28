@@ -173,8 +173,8 @@ export function createCarryForwardActions({
   // the way (useMissedLog). For an occurrence this IS Skip, under JOBO's
   // name (decision 4): the same skip record, with the line beside it.
   // `onLogged` runs once the action has been applied, which may be after the
-  // daily notes load. Absent where the app does not offer it.
-  const logMissed = typeof missedLog?.openLogMissed === 'function' ? (task, fromDate, onLogged) => {
+  // daily notes load; `onLeave` as "Log and reschedule" opens its form. Absent where the app does not offer it.
+  const logMissed = typeof missedLog?.openLogMissed === 'function' ? (task, fromDate, onLogged, onLeave) => {
     if (task?.recurringTemplateId != null) {
       if (task.date !== fromDate) return { stale: true };
       missedLog.openLogMissed(task, { kind: 'skip', onLogged });
@@ -182,7 +182,7 @@ export function createCarryForwardActions({
     }
     const live = liveOn(task, fromDate);
     if (!live || live.imported || !missedLog.canLogMissed(live)) return { stale: true };
-    missedLog.openLogMissed(live, { onLogged });
+    missedLog.openLogMissed(live, { onLogged, onLeave });
     return { opened: true };
   } : null;
 

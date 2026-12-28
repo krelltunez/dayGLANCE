@@ -841,7 +841,14 @@ export async function writeTaskStateToFile(vaultHandle, dailyNotesPath, dateStr,
 // a token before the whole fleet can read one. The hash input is the same
 // rawTitle a rescan of the (token-less) appended line will hash, so the round
 // trip still converges — exactly as it did before Phase 2.
-export function buildNewObsidianTaskMeta(rawTitle, todayStr) {
+//
+// `isRetired(id)`: whether that id is a task in the Recycle Bin. The same title
+// made twice on one day derives one id, and a task logged as missed and
+// rescheduled on the day it was made (#2667) would take its binned self's: the
+// line would not be appended beside the cancelled one, and emptying the bin
+// would delete the new task. So a retired id is stepped past, as the placement
+// pass does (useObsidianSync), by salting the hash input.
+export function buildNewObsidianTaskMeta(rawTitle, todayStr, isRetired = () => false) {
   const base = {
     importSource: 'obsidian',
     obsidianRawTitle: rawTitle,
@@ -852,7 +859,8 @@ export function buildNewObsidianTaskMeta(rawTitle, todayStr) {
   }
   // Derived, not random — every device creating "the same" line derives the
   // same token (see deriveBlockId).
-  const blockId = deriveBlockId(todayStr, rawTitle);
+  let blockId = deriveBlockId(todayStr, rawTitle);
+  for (let n = 2; isRetired(appIdForBlockId(blockId)); n++) blockId = deriveBlockId(todayStr, `${rawTitle}\u0000${n}`);
   return { ...base, id: appIdForBlockId(blockId), obsidianBlockId: blockId };
 }
 

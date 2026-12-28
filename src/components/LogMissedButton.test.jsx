@@ -76,6 +76,10 @@ describe('the reason prompt', () => {
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
   });
+  it('offers Log and reschedule on a one-off task, not on an occurrence, whose next one comes anyway (#2667)', () => {
+    expect(renderToStaticMarkup(<MissedLogPrompt task={task} {...props} />)).toContain('missedLog.confirmReschedule');
+    expect(renderToStaticMarkup(<MissedLogPrompt task={occurrence} {...props} />)).not.toContain('missedLog.confirmReschedule');
+  });
   it('is Skip from the Check, and says the occurrence is skipped', () => {
     const html = renderToStaticMarkup(<MissedLogPrompt task={occurrence} kind="skip" {...props} />);
     expect(html).toContain('missedLog.skipTitle');
