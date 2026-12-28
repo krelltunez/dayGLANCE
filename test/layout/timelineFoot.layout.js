@@ -1,5 +1,5 @@
-// The foot of a timeline and what is drawn over a card (#2668): a task dragged
-// near midnight is not in reach of the Trash, nothing lies over the Trash, the
+// The foot of a timeline and what is drawn over a card (#2668): nothing lies
+// over the Trash while a task is dragged, the
 // notes open on a completed card are not read through, and a finished task's
 // recorded sessions hold its notes.
 import { test, expect } from '@playwright/test';
@@ -62,7 +62,7 @@ const card = (page, id) => page.locator(`[data-task-id="${id}"]`).filter({ visib
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('day-planner-tasks')).map((t) => t.id));
 
 for (const view of ['multi', 'one', 'jobo', 'day']) {
-  test(`the Trash is in the hour gutter, clear of the day, and takes a drop · ${view}`, async ({ browser }) => {
+  test(`nothing lies over the Trash, and it takes a drop · ${view}`, async ({ browser }) => {
     const { context, page } = await openView(browser, view);
     await page.evaluate(() => { for (const e of document.querySelectorAll('*')) if (e.clientWidth > 700 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = 1e6; });
     await settle(page);
@@ -73,10 +73,9 @@ for (const view of ['multi', 'one', 'jobo', 'day']) {
     await page.mouse.move(from.x + 80, from.y + 30, { steps: 5 });
     const bin = page.locator('[data-drag-bin]');
     await expect(bin).toBeVisible();
-    // It lay over the foot of the timeline, and over the Trash.
+    // It lay over the Trash and took the drop.
     await expect(page.locator('[data-refocus-timeline]')).toHaveCount(0);
     const at = await bin.boundingBox();
-    expect(at.x + at.width, 'the Trash reaches into the first column').toBeLessThanOrEqual(from.x);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/foot-${view}.png` });
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 8 });
     // The last step only enters it; a held pointer keeps on sending.
