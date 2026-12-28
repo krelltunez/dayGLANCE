@@ -5917,6 +5917,12 @@ const DayPlanner = () => {
   const getContinuationsForDate = useCallback((date, applyTagFilter = true, { asPlanned = false } = {}) => continuationsForDate(date, {
     readShown: getDayDisplayForDate, readPlanned: getCalendarTasksForDate, applyTagFilter, asPlanned,
   }), [getCalendarTasksForDate, getDayDisplayForDate]);
+  // The task a recorded Do item (pastDayItems) belongs to, as it is now, for
+  // the notes in its popup (jobo/PastDoCard.jsx). Null when it has none.
+  const getTaskOfDo = useCallback((item) => {
+    const slice = pastDayIndex?.slicesByDate.get(item?.date)?.find((s) => s.record.id === item.joboRecordId);
+    return (slice && pastDayIndex.resolveTask(slice.record)) || null;
+  }, [pastDayIndex]);
   // SCHED's Do badge: a task's timed Do on its own date, from the same index
   // (src/jobo/pastDay.js, doSessionsByTask). Cached per date for as long as
   // the index stands, so a day's cards share one pass over its slices. Empty
@@ -7633,7 +7639,7 @@ const DayPlanner = () => {
     getConflictingTasks, calculateConflictPosition, wouldExceedMaxColumns,
     filterByTags, filterForCalendar,
     seriesOffCalendar, seriesSummariesOf, getSeriesSummariesForDate,
-    getTasksForDate, getCalendarTasksForDate, getDayDisplayForDate, getDoSessionsForTask, getDateIndicators, hasTasksOnDate,
+    getTasksForDate, getCalendarTasksForDate, getDayDisplayForDate, getDoSessionsForTask, getTaskOfDo, getDateIndicators, hasTasksOnDate,
     getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions, missedOneOffs,
     getDayName, getMonthDays, getNextQuarterHour,
     getTodayStr, getOverdueTasks,

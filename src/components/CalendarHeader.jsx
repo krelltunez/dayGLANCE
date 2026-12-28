@@ -19,6 +19,7 @@ import { WEEK_GUTTER_W } from './WeekView.jsx';
 import { isNativeAndroid, nativeUpdateEvent } from '../native.js';
 import { renderTitle, hasNotesOrSubtasks, isLinkOnlyTask, openNoteAction, NoteIcon, noteActionTarget } from '../utils/textFormatting.jsx';
 import { dateToString, extractWikilinks, formatDeadlineDate, formatShortDate, stripWikilinks } from '../utils/taskUtils.js';
+import { notesOpenOn } from '../utils/notesOpenOn.js';
 import { findRunningTask } from '../utils/runningTask.js';
 import { HABIT_COLORS, HABIT_ICONS } from '../constants/habits.js';
 import { MiniHabitRing } from './HabitRing.jsx';
@@ -510,7 +511,7 @@ const CalendarHeader = () => {
     onMouseDown={(e) => e.stopPropagation()}
   >
     {weekDeadlinePopover.tasks.map(task => (
-      <div key={task.id} className={`notes-panel-container relative ${task.completed ? 'opacity-50' : 'opacity-90'}`}>
+      <div key={task.id} className={`notes-panel-container relative ${notesOpenOn(task, expandedNotesTaskId) ? '' : task.completed ? 'opacity-50' : 'opacity-90'}`}>
         <div className={`relative rounded-lg ${showDeadlinePicker === task.id ? '' : 'overflow-hidden'}`}>
           <div
             data-task-id={task.id}
@@ -690,7 +691,7 @@ const CalendarHeader = () => {
                   setDragPreviewTime(null);
                 }}
                 onDrop={(e) => handleDropOnDateHeader(e, date)}
-                className={`notes-panel-container relative mb-1 ${task.completed && (!isImported || task.isTaskCalendar) ? 'opacity-50' : ''}`}
+                className={`notes-panel-container relative mb-1 ${task.completed && (!isImported || task.isTaskCalendar) && !notesOpenOn(task, expandedNotesTaskId) ? 'opacity-50' : ''}`}
                 style={isTablet && !isImported ? { marginLeft: '12px' } : {}}
               >
                 {/* Tablet swipe strips — outside data-swipe-container so they stay behind as content slides */}
@@ -752,7 +753,7 @@ const CalendarHeader = () => {
                 </>
               )}
               {/* data-swipe-container wraps drag tab + card so they slide together on tablet */}
-              <div {...(isTablet ? { 'data-swipe-container': '', className: `flex items-start ${task.completed ? 'opacity-50' : 'opacity-90'}` } : { className: task.completed ? 'opacity-50' : 'opacity-90' })}>              {/* Protruding drag tab (tablet only, in-flow with negative margin) */}
+              <div {...(isTablet ? { 'data-swipe-container': '', className: `flex items-start ${notesOpenOn(task, expandedNotesTaskId) ? '' : task.completed ? 'opacity-50' : 'opacity-90'}` } : { className: notesOpenOn(task, expandedNotesTaskId) ? '' : task.completed ? 'opacity-50' : 'opacity-90' })}>              {/* Protruding drag tab (tablet only, in-flow with negative margin) */}
               {isTablet && (
                 <div
                   data-drag-handle

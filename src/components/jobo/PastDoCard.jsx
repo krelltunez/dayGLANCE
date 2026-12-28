@@ -1,21 +1,26 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Clock } from 'lucide-react';
+import { Clock, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
-import { renderTitleWithoutTags } from '../../utils/textFormatting.jsx';
+import { hasNotesOrSubtasks, renderTitleWithoutTags } from '../../utils/textFormatting.jsx';
+import { extractWikilinks } from '../../utils/taskUtils.js';
+import { DoTaskNotes } from './DoNotesPanel.jsx';
 import useViewportResize from '../../hooks/useViewportResize.js';
 
 // A recorded Do on a past day, in DAY, MULTI and WEEK (slice 6,
 // docs/jobo-past-days.md). The item comes from pastDayItems: task-shaped so
 // each view's own layout places it, marked `joboDo`.
 //
-// Read-only everywhere: no drag, resize, checkbox or context menu. Clicking
+// The record is read-only everywhere: no drag, resize, checkbox or context
+// menu. Clicking
 // it shows what was recorded and "Open in JOBO", in DAY and MULTI as in
 // WEEK; JOBO opens on that date at the Do's time, where the record can be
 // edited. The
 // striped fill in the task's colour is the Do look in every view, JOBO's own
-// recorded Do included, so a Do never passes for a plan block.
+// recorded Do included, so a Do never passes for a plan block. The popup also
+// holds the notes and subtasks of the task: a finished task's Do stand in its
+// place, so they are the only card its notes can be read from (#2668).
 
 /** The Do stripes, laid over the card's own colour class. */
 export const DO_STRIPES = 'repeating-linear-gradient(135deg, rgba(255,255,255,0.24) 0 6px, transparent 6px 12px)';
@@ -53,7 +58,7 @@ function PastDoPopover({ item, anchorRef, onClose }) {
   const ref = useRef(null);
   const [pos, setPos] = useState(null);
   // Placed before paint, so it never flashes at the corner.
-  useLayoutEffect(() => {
+  const place = React.useCallback(() => {
     const rect = anchorRef.current?.getBoundingClientRect();
     if (!rect) return;
     const height = ref.current?.offsetHeight || 160;
@@ -63,7 +68,16 @@ function PastDoPopover({ item, anchorRef, onClose }) {
     if (top + height > window.innerHeight - 8) top = window.innerHeight - height - 8;
     setPos({ left: Math.max(8, left), top: Math.max(8, top) });
   }, [anchorRef]);
-  useViewportResize(true, onClose);
+  // Placed again as its notes grow, and on a resize, which must not close it:
+  // the notes may be half typed.
+  useLayoutEffect(() => {
+    place();
+    if (typeof ResizeObserver === 'undefined' || !ref.current) return undefined;
+    const observer = new ResizeObserver(place);
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [place]);
+  useViewportResize(true, place, { keyboard: true });
   useEffect(() => {
     const outside = (event) => {
       if (ref.current?.contains(event.target) || anchorRef.current?.contains(event.target)) return;
@@ -85,8 +99,8 @@ function PastDoPopover({ item, anchorRef, onClose }) {
     <div
       ref={ref}
       data-jobo-past-do-popover={item.joboRecordId}
-      className={`fixed z-50 shadow-2xl rounded-xl border overflow-hidden text-white ${pastDoColor(item)}`}
-      style={{ ...(pos || { left: -9999, top: 0 }), width: POPOVER_W, minHeight: 160, ...pastDoChipStyle }}
+      className={`fixed z-50 shadow-2xl rounded-xl border overflow-x-hidden overflow-y-auto text-white ${pastDoColor(item)}`}
+      style={{ ...(pos || { left: -9999, top: 0 }), width: POPOVER_W, minHeight: 160, maxHeight: 'calc(100vh - 16px)', ...pastDoChipStyle }}
       onClick={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
     >
@@ -140,6 +154,10 @@ export default function PastDoCard({ item, style, showTime = true, zoom = 1 }) {
 /** WEEK's click popup, for a Do chip: what was recorded, and the way to JOBO. */
 export function PastDoDetails({ item, onClose }) {
   const { t, range, progress, openInJobo } = useDoText(item);
+  const { getTaskOfDo } = useDayPlannerCtx() || {};
+  // The task as it is now; none for unlinked work or a task since deleted.
+  const task = getTaskOfDo?.(item) || null;
+  const [notesOpen, setNotesOpen] = useState(() => !!task && (hasNotesOrSubtasks(task) || extractWikilinks(task.title).length > 0));
   return (
     <div data-jobo-past-do-details={item.joboRecordId} className="p-4 h-full flex flex-col gap-2 text-white">
       <div className="font-semibold leading-tight">{renderTitleWithoutTags(item.title)}</div>
@@ -147,6 +165,14 @@ export function PastDoDetails({ item, onClose }) {
         <Clock size={14} aria-hidden="true" />{t('jobo.past.recorded', { range })}
       </div>
       <div className="text-sm opacity-90">{progress}</div>
+      {task && (notesOpen ? (
+        <div data-jobo-past-do-notes className={`-mx-2 rounded-lg ${pastDoColor(item)}`}><DoTaskNotes task={task} noAutoFocus /></div>
+      ) : (
+        <button type="button" data-jobo-past-do-add-notes className="self-start flex items-center gap-1.5 text-sm opacity-90 hover:opacity-100"
+          onClick={(event) => { event.stopPropagation(); setNotesOpen(true); }}>
+          <FileText size={14} aria-hidden="true" />{t('sched.notesSubtasks')}
+        </button>
+      ))}
       <button type="button" className="mt-auto self-start px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-sm font-medium"
         onClick={(event) => { event.stopPropagation(); onClose?.(); openInJobo(); }}>
         {t('jobo.past.open')}

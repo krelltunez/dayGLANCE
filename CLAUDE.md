@@ -433,6 +433,18 @@ last in the view lists: the first view still on is where a device with no
 default lands, and that must not become ONE for someone who turned MULTI
 off. `test/layout/oneView.layout.js` measures it and drives the keys.
 
+# Over the timelines
+
+What floats over a timeline, and what is drawn on a card (#2668,
+`test/layout/timelineFoot.layout.js`):
+
+- **While a task is dragged "Refocus timeline" is away**
+  (`RefocusTimelineToast.jsx`): it lay over the Trash and took its drag.
+- **A card whose notes are open is not faded** (`src/utils/notesOpenOn.js`).
+  Opacity takes in the notes panel, which was read through.
+- **A recorded Do's popup holds its task's notes** (`getTaskOfDo`,
+  `DoTaskNotes`): a finished task's Do stand in its place.
+
 # Focus Mode and hyperGLANCE
 
 Two session modes with one set of expectations: a change to one is made to the

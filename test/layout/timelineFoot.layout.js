@@ -1,0 +1,135 @@
+// The foot of a timeline and what is drawn over a card (#2668): nothing lies
+// over the Trash while a task is dragged, the
+// notes open on a completed card are not read through, and a finished task's
+// recorded sessions hold its notes.
+import { test, expect } from '@playwright/test';
+import { VIEWPORTS, openApp, settle } from './app.js';
+import { createDoRecord } from '../../src/jobo/core.js';
+
+const LATE = new Date(Date.UTC(2026, 6, 2, 20, 30));
+const SHOTS = process.env.FOOT_SHOTS;
+
+function seed() {
+  const task = (id, startTime, extra) => ({ id, title: id, date: '2026-07-02', startTime, duration: 60, isAllDay: false, color: 'bg-blue-500', completed: false, notes: '', subtasks: [], ...extra });
+  localStorage.setItem('day-planner-tasks', JSON.stringify([
+    task('late', '22:45'),
+    task('done', '13:00', { completed: true, completedAt: '2026-07-02T14:00:00', notes: 'Read me tomorrow' }),
+    task('next', '14:10', { color: 'bg-red-500' }),
+    task('worked', '08:00', { completed: true, completedAt: '2026-07-02T09:00:00', notes: 'Copy this over' }),
+    task('bare', '10:00', { completed: true, completedAt: '2026-07-02T11:00:00' }),
+  ]));
+}
+const AT = '2026-07-02T14:00:00.000Z';
+const record = (id, taskId, startTime, endTime, progress) => createDoRecord({
+  id, taskId, title: taskId, source: 'manual', progress, timing: 'timed', date: '2026-07-02', startTime, endDate: '2026-07-02', endTime,
+  planSnapshot: { date: '2026-07-02', startTime: '08:00', duration: 60 }, createdAt: AT, updatedAt: AT, observedAt: AT,
+});
+const RECORDS = [
+  record('manual:a', 'worked', '08:00', '08:25', 'partial'), record('manual:b', 'worked', '08:30', '08:55', 'completed'),
+  record('manual:c', 'bare', '10:00', '10:50', 'completed'),
+];
+// The ledger is in IndexedDB.
+async function seedLedger() {
+  const records = JSON.parse(localStorage.getItem('foot-ledger') || 'null');
+  localStorage.removeItem('foot-ledger');
+  if (!records) return;
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('dayglance-jobo', 1);
+    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('kv')) request.result.createObjectStore('kv'); };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(db.objectStoreNames[0], 'readwrite');
+    tx.objectStore(db.objectStoreNames[0]).put(records, 'records');
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+async function openView(browser, view, ledger = [], screen = 'desktop1600') {
+  const opened = await openApp(browser, {
+    viewport: VIEWPORTS[screen], now: LATE, after: `(${seed})(); (${seedLedger})()`,
+    storage: { 'day-planner-default-view': JSON.stringify(view), 'day-planner-jobo-enabled': 'true', 'foot-ledger': JSON.stringify(ledger) },
+  });
+  if (screen !== 'desktop1600') await opened.page.locator('[data-mobile-tab="timeline"]').click();
+  await card(opened.page, 'next').waitFor();
+  await settle(opened.page);
+  return opened;
+}
+const card = (page, id) => page.locator(`[data-task-id="${id}"]`).filter({ visible: true }).first();
+const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('day-planner-tasks')).map((t) => t.id));
+
+for (const view of ['multi', 'one', 'jobo', 'day']) {
+  test(`nothing lies over the Trash, and it takes a drop · ${view}`, async ({ browser }) => {
+    const { context, page } = await openView(browser, view);
+    await page.evaluate(() => { for (const e of document.querySelectorAll('*')) if (e.clientWidth > 700 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = 1e6; });
+    await settle(page);
+    const from = await card(page, 'late').boundingBox();
+    if (view !== 'day') await expect(page.locator('[data-refocus-timeline]')).toBeVisible();
+    await page.mouse.move(from.x + 60, from.y + 14);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 80, from.y + 30, { steps: 5 });
+    const bin = page.locator('[data-drag-bin]');
+    await expect(bin).toBeVisible();
+    // It lay over the Trash and took the drop.
+    await expect(page.locator('[data-refocus-timeline]')).toHaveCount(0);
+    const at = await bin.boundingBox();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/foot-${view}.png` });
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 8 });
+    // The last step only enters it; a held pointer keeps on sending.
+    await page.mouse.move(at.x + at.width / 2 + 2, at.y + at.height / 2);
+    await expect(bin).toHaveClass(/bg-red-600/);
+    await page.mouse.up();
+    await expect.poll(() => saved(page)).not.toContain('late');
+    await expect(bin).toHaveCount(0);
+    await context.close();
+  });
+}
+
+for (const view of ['multi', 'jobo', 'day']) {
+  test(`the notes open on a completed card are not faded · ${view}`, async ({ browser }) => {
+    const { context, page } = await openView(browser, view);
+    const done = card(page, 'done');
+    expect(await done.evaluate((el) => getComputedStyle(el).opacity)).toBe('0.5');
+    await done.locator('button[title="Notes & subtasks"]').first().click();
+    const notes = done.getByText('Read me tomorrow');
+    await expect(notes).toBeVisible();
+    await expect.poll(() => notes.evaluate((el) => { let o = 1; for (let n = el; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; })).toBe(1);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/notes-${view}.png` });
+    await context.close();
+  });
+}
+
+for (const [view, screen] of [['multi', 'desktop1600'], ['day', 'desktop1600'], ['week', 'desktop1600'], ['grid', 'phone375']]) {
+  test(`a finished task's recorded session holds its notes · ${view} · ${screen}`, async ({ browser }) => {
+    const { context, page } = await openView(browser, view, RECORDS, screen);
+    const session = page.locator('[data-jobo-past-do="manual:b"]').filter({ visible: true }).first();
+    await session.waitFor();
+    // A scroll of the timeline closes the popup, so it is in view first.
+    await session.scrollIntoViewIfNeeded();
+    await settle(page);
+    await session.click();
+    const details = page.locator('[data-jobo-past-do-details]');
+    await expect(details).toContainText('Copy this over');
+    // Its popup stays on the screen, notes and all.
+    const box = await details.boundingBox();
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(VIEWPORTS[screen].height);
+    expect(box.x + box.width).toBeLessThanOrEqual(VIEWPORTS[screen].width);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/session-${view}.png` });
+    // Written there, it is the task's note.
+    await details.getByText('Copy this over').click();
+    await details.locator('textarea').first().fill('Copied');
+    await page.keyboard.press('Escape');
+    await expect(details).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('day-planner-tasks')).find((t) => t.id === 'worked').notes)).toBe('Copied');
+    // A task with none offers them, closed.
+    await page.locator('[data-jobo-past-do="manual:c"]').filter({ visible: true }).first().click();
+    await expect(details.locator('textarea')).toHaveCount(0);
+    await details.locator('[data-jobo-past-do-add-notes]').click();
+    await expect(details.locator('[data-jobo-past-do-notes]')).toBeVisible();
+    await context.close();
+  });
+}
