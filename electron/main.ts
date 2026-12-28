@@ -1807,7 +1807,7 @@ function startMcpListener(): void {
         if (Notification.isSupported()) {
           new Notification({
             title: 'dayGLANCE MCP writes disabled',
-            body: 'An MCP client repeatedly exceeded the write rate limit. Writes stay off until dayGLANCE restarts.',
+            body: 'An MCP client repeatedly exceeded the write rate limit. Writes stay off until you turn them back on from the lightning-bolt button in dayGLANCE.',
           }).show();
         }
         // The bolt buttons' red dot state: push so it appears live, not on
@@ -1934,6 +1934,14 @@ function registerLocalIntegrationsHandlers(): void {
     const result = runIntegrationsTransition(action as TransitionAction);
     if (!result.ok) return result;
     return { ok: true, snapshot: integrationsSnapshot() };
+  });
+  // The user's way back from the §4.3 auto-disable without a restart, which
+  // would drop the session journal and with it the undo (#2664). Not a config
+  // transition: the state is the gate's, for this process only.
+  ipcMain.handle('local-integrations:reenable-mcp-writes', () => {
+    mcpWriteGate?.reset();
+    pushIntegrationsStatus();
+    return { ok: true };
   });
 }
 

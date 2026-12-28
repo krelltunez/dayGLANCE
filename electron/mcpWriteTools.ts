@@ -104,9 +104,9 @@ const ok = (data: Record<string, unknown>): ToolResult => ({
   content: [{ type: 'text', text: JSON.stringify(data) }],
   structuredContent: data,
 });
-const toolError = (code: string, message: string): ToolResult => ({
+const toolError = (code: string, message: string, extra: Record<string, unknown> = {}): ToolResult => ({
   isError: true,
-  content: [{ type: 'text', text: JSON.stringify({ error: { code, message } }) }],
+  content: [{ type: 'text', text: JSON.stringify({ error: { code, message, ...extra } }) }],
 });
 
 const CANNOT_MODIFY_NATIVE =
@@ -185,15 +185,18 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
     const admission = deps.gate.tryWrite(deps.token());
     if (!admission.allowed) {
       if (admission.disabledNow) deps.onWritesDisabled();
-      return admission.reason === 'writes_disabled'
-        ? toolError(
-            'writes_disabled',
-            'MCP writes have been automatically disabled after repeated rate-limit violations. The user must re-enable them by restarting dayGLANCE.',
-          )
-        : toolError(
-            'rate_limited',
-            'MCP write rate limit reached (30 writes/minute). Wait for the window to slide before retrying; repeated violations disable writes entirely.',
-          );
+      if (admission.reason === 'writes_disabled') {
+        return toolError(
+          'writes_disabled',
+          'MCP writes have been automatically disabled after repeated rate-limit violations. The user can turn them back on in dayGLANCE, from the lightning-bolt button. Stop sending writes until they have.',
+        );
+      }
+      const retryAfterSeconds = Math.ceil(admission.retryAfterMs / 1000);
+      return toolError(
+        'rate_limited',
+        `MCP write rate limit reached (30 writes/minute). This write was not made. Wait ${retryAfterSeconds} seconds, then resend the refused writes, at most 30 per minute; going over the limit minute after minute disables writes entirely.`,
+        { retry_after_seconds: retryAfterSeconds },
+      );
     }
 
     const transitionId = typeof idempotencyKey === 'string' ? idempotencyKey : randomUUID();

@@ -109,6 +109,20 @@ describe('createWriteRateLimiter', () => {
     expect(limiter.countInWindow('tok')).toBe(0);
   });
 
+  it('retryAfterMs is the wait until the full allowance is back, not the first slot', () => {
+    const clock = fakeClock();
+    const limiter = createWriteRateLimiter({ limit: 2, windowMs: 1000, now: clock.now });
+    expect(limiter.retryAfterMs('tok')).toBe(0);
+    limiter.tryAcquire('tok');
+    clock.advance(600);
+    limiter.tryAcquire('tok');
+    clock.advance(100);
+    expect(limiter.retryAfterMs('tok')).toBe(900);
+    clock.advance(900);
+    expect(limiter.tryAcquire('tok')).toBe(true);
+    expect(limiter.tryAcquire('tok')).toBe(true);
+  });
+
   it('reset() drops all buckets (token rotation invalidates old keys wholesale)', () => {
     const clock = fakeClock();
     const limiter = createWriteRateLimiter({ limit: 1, windowMs: 1000, now: clock.now });

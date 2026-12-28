@@ -473,8 +473,37 @@ describe('the guards in front of a write, on the real request path', () => {
       }
       const third = await client.callTool({ name: 'dayglance_create_task', arguments: { title: 'three' } });
       expect(third.isError).toBe(true);
-      expect(body(third)).toMatchObject({ error: { code: 'rate_limited' } });
+      expect(body(third)).toMatchObject({ error: { code: 'rate_limited', retry_after_seconds: 60 } });
       expect(bridge.calls).toHaveLength(2);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('a batch far over the limit never disables writes, and its rest goes through after the stated wait (#2664)', async () => {
+    const bridge = fakeBridge(okScript);
+    let t = NOW;
+    let disabled = 0;
+    const gate = createWriteGate({ now: () => t });
+    const h = await start({ writeDeps: writeDeps(bridge.bridge, { gate, onWritesDisabled: () => { disabled++; } }) });
+    try {
+      const client = await h.connect();
+      const send = (n: number) => client.callTool({ name: 'dayglance_create_task', arguments: { title: `Task ${n}` } });
+      const refused: number[] = [];
+      let wait = 0;
+      for (let n = 1; n <= 40; n++) {
+        const r = await send(n);
+        if (!r.isError) continue;
+        const err = body(r).error as { code: string; retry_after_seconds: number };
+        expect(err.code).toBe('rate_limited');
+        wait = err.retry_after_seconds;
+        refused.push(n);
+      }
+      expect(refused).toHaveLength(10);
+      t += wait * 1000;
+      for (const n of refused) expect((await send(n)).isError, `Task ${n}`).toBeFalsy();
+      expect(bridge.calls).toHaveLength(40);
+      expect(disabled).toBe(0);
     } finally {
       await h.close();
     }

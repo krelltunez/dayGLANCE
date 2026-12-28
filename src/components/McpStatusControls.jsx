@@ -218,6 +218,13 @@ function McpPanelBody({ mcp, darkMode, textScale = 'text-[11px]' }) {
       {mcp.writesAutoDisabled && (
         <div className={`${textScale} text-red-500`}>
           {t('settings.mcpStatusWritesAutoDisabled')}
+          <button
+            onClick={() => mcp.api.localIntegrations.reenableMcpWrites()}
+            className={`mt-1 flex items-center gap-1 px-2 py-1 rounded-lg ${textScale} font-medium ${darkMode ? 'bg-gray-700 text-gray-200 hover:bg-gray-600' : 'bg-stone-200 text-stone-700 hover:bg-stone-300'} transition-colors`}
+          >
+            <Zap size={12} />
+            {t('settings.mcpStatusWritesReenable')}
+          </button>
         </div>
       )}
     </>) : (
