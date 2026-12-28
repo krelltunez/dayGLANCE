@@ -3259,7 +3259,8 @@
       "tagRenamed": "#{{from}} rinominato in #{{to}}",
       "tagMerged": "#{{from}} unito a #{{to}}",
       "tagRemoved": "#{{from}} rimosso",
-      "subtasksReordered": "Sottoattività di «{{title}}» riordinate"
+      "subtasksReordered": "Sottoattività di «{{title}}» riordinate",
+      "split": "Divisa «{{title}}»"
     }
   },
   "calendarFilter": {
@@ -3380,5 +3381,19 @@
     "settingLabel": "Intestazione nella nota del giorno",
     "settingHint": "«Segna come mancata» aggiunge le sue righe sotto questa intestazione. Salvato su questo dispositivo.",
     "skipTitle": "Salta questa occorrenza"
+  },
+  "split": {
+    "action": "Dividi…",
+    "title": "Dividi attività",
+    "parts": "Numero di parti",
+    "fewer": "Meno parti",
+    "more": "Più parti",
+    "part": "Parte {{number}}",
+    "total": "Totale: {{duration}}",
+    "subtasks": "A quale parte va ogni sottoattività",
+    "subtaskPart": "Parte per «{{title}}»",
+    "hint": "La parte 1 è questa attività, dove si trova ora. Le altre parti vanno in Posta in arrivo con gli stessi tag, progetto, note e scadenza, collegate alla parte 1.",
+    "confirm": "Dividi",
+    "noteLine": "Parte di {{link}}"
   }
 }

@@ -3413,7 +3413,8 @@
       "tagRenamed": "Zmieniono #{{from}} na #{{to}}",
       "tagMerged": "Scalono #{{from}} z #{{to}}",
       "tagRemoved": "Usunięto #{{from}}",
-      "subtasksReordered": "Zmieniono kolejność podzadań w „{{title}}”"
+      "subtasksReordered": "Zmieniono kolejność podzadań w „{{title}}”",
+      "split": "Podzielono „{{title}}”"
     }
   },
   "calendarFilter": {
@@ -3538,5 +3539,19 @@
     "settingLabel": "Nagłówek w notatce dnia",
     "settingHint": "„Zapisz jako niewykonane” dodaje wiersze pod tym nagłówkiem. Zapisywane na tym urządzeniu.",
     "skipTitle": "Pomiń to wystąpienie"
+  },
+  "split": {
+    "action": "Podziel…",
+    "title": "Podziel zadanie",
+    "parts": "Liczba części",
+    "fewer": "Mniej części",
+    "more": "Więcej części",
+    "part": "Część {{number}}",
+    "total": "Razem: {{duration}}",
+    "subtasks": "Do której części trafi każde podzadanie",
+    "subtaskPart": "Część dla „{{title}}”",
+    "hint": "Część 1 to to zadanie, tam gdzie jest teraz. Pozostałe części trafią do skrzynki z tymi samymi tagami, projektem, notatkami i terminem, połączone z częścią 1.",
+    "confirm": "Podziel",
+    "noteLine": "Część {{link}}"
   }
 }

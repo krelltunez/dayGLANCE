@@ -3251,7 +3251,8 @@
       "tagRenamed": "已将 #{{from}} 重命名为 #{{to}}",
       "tagMerged": "已将 #{{from}} 合并到 #{{to}}",
       "tagRemoved": "已移除 #{{from}}",
-      "subtasksReordered": "已调整“{{title}}”的子任务顺序"
+      "subtasksReordered": "已调整“{{title}}”的子任务顺序",
+      "split": "已拆分“{{title}}”"
     }
   },
   "calendarFilter": {
@@ -3370,5 +3371,19 @@
     "settingLabel": "每日笔记中的标题",
     "settingHint": "“记为错过”会把记录添加在此标题下。仅保存在此设备上。",
     "skipTitle": "跳过这一次"
+  },
+  "split": {
+    "action": "拆分…",
+    "title": "拆分任务",
+    "parts": "份数",
+    "fewer": "减少",
+    "more": "增加",
+    "part": "第 {{number}} 部分",
+    "total": "总计：{{duration}}",
+    "subtasks": "每个子任务归入哪一部分",
+    "subtaskPart": "“{{title}}”所属部分",
+    "hint": "第 1 部分就是此任务，位置不变。其他部分会放入收件箱，带有相同的标签、项目、备注和截止日期，并链接到第 1 部分。",
+    "confirm": "拆分",
+    "noteLine": "{{link}} 的一部分"
   }
 }

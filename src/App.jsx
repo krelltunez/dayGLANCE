@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import i18n from 'i18next';
-import { Plus, Clock, X, XCircle, GripVertical, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Moon, Sun, Upload, Inbox, AlertCircle, Calendar, Check, RefreshCw, Palette, Trash2, BarChart3, SkipForward, Hash, MoreHorizontal, Save, Menu, BrainCircuit, AlertTriangle, FileText, ExternalLink, CheckSquare, HelpCircle, Sparkles, Link, GripHorizontal, Play, Pause, Trophy, Cloud, Settings, Search, Bell, Target, TrendingUp, Zap, CalendarDays, Ban, Volume2, VolumeX, Pencil, TextCursorInput, Eye, Filter, Smartphone, CheckCircle, Pin, PinOff, NotebookPen, MapPin, BookOpen, Flag, FolderOpen, Droplets, Footprints, Dumbbell, Apple, Cigarette, Coffee, Flame, Heart, ListChecks, Minus, Wine, Candy, Pill, Activity, CupSoda, Mic, MicOff, Loader, Key, Server, Wifi, WifiOff, LayoutGrid, RotateCcw } from 'lucide-react';
+import { Plus, Clock, X, XCircle, GripVertical, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Moon, Sun, Upload, Inbox, AlertCircle, Calendar, Check, RefreshCw, Palette, Trash2, BarChart3, SkipForward, Split, Hash, MoreHorizontal, Save, Menu, BrainCircuit, AlertTriangle, FileText, ExternalLink, CheckSquare, HelpCircle, Sparkles, Link, GripHorizontal, Play, Pause, Trophy, Cloud, Settings, Search, Bell, Target, TrendingUp, Zap, CalendarDays, Ban, Volume2, VolumeX, Pencil, TextCursorInput, Eye, Filter, Smartphone, CheckCircle, Pin, PinOff, NotebookPen, MapPin, BookOpen, Flag, FolderOpen, Droplets, Footprints, Dumbbell, Apple, Cigarette, Coffee, Flame, Heart, ListChecks, Minus, Wine, Candy, Pill, Activity, CupSoda, Mic, MicOff, Loader, Key, Server, Wifi, WifiOff, LayoutGrid, RotateCcw } from 'lucide-react';
 import { mergeTaskArrays, mergeSyncData } from './mergeSync.js';
 import { hasNativeCalendar, electronGetCalendars, electronGetEventsByDate, electronRequestCalendarAccess, nativeEventToTask, nativeResultsToTasks, extendCalendarFilter, nativeEventEndString } from './utils/nativeCalendar.js';
 import { isNativeAndroid, isNativeApp, isNativeIOS, nativeShareFile, nativeShowTaskNotification, nativeGetPendingAction, nativeSyncReminders, nativeGetEvents, nativeUpdateEvent, nativeGetCalendars, nativeWriteDailyNote, nativeClearVault, nativeEnterFocusMode, nativeExitFocusMode, nativeIsDndPermissionGranted, nativeRequestDndPermission, nativeGetWidgetPendingAction, triggerHaptic, nativeTouchLauncherHeartbeat } from './native.js';
@@ -134,6 +134,8 @@ import IntentActivityLogModal from './components/IntentActivityLogModal.jsx';
 import EmptyBinConfirmModal from './components/EmptyBinConfirmModal.jsx';
 import RecurringDeleteModal from './components/RecurringDeleteModal.jsx';
 import MissedLogDialog from './components/MissedLogDialog.jsx';
+import SplitTaskDialog from './components/SplitTaskDialog.jsx';
+import useSplitTask from './hooks/useSplitTask.js';
 import RecurringEditModal from './components/RecurringEditModal.jsx';
 import EditRecurrenceModal from './components/EditRecurrenceModal.jsx';
 import ReminderToasts from './components/ReminderToasts.jsx';
@@ -4507,6 +4509,16 @@ const DayPlanner = () => {
     setMobileEditIsInbox(false);
   };
 
+  // "Split…" (#2666): one task into several, from its menu or its editor.
+  const splitTask = useSplitTask({
+    tasks, unscheduledTasks, recycleBin, setTasks, setUnscheduledTasks, setRecycleBin,
+    pushUndoAction, setUndoToast, playUISound, t,
+    editor: {
+      task: mobileEditingTask, draft: newTask, isInbox: mobileEditIsInbox, save: () => saveMobileEditTask(),
+      close: () => { setShowAddTask(false); setMobileEditingTask(null); setMobileEditIsInbox(false); },
+    },
+  });
+
   // --- Routines handlers ---
   const getDayName = (date) => {
     return ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][date.getDay()];
@@ -7617,7 +7629,7 @@ const DayPlanner = () => {
     archiveInboxTask, restoreArchivedInboxTask, unlinkMissingProject, knownProjectIds,
     deleteRecurringInstance, updateRecurrencePattern,
     updateRecurrenceEndCondition, updateRecurringTemplate,
-    missedLog,
+    missedLog, splitTask,
     moveToRecycleBin, moveToInbox, undeleteTask,
     setDeadline, clearDeadline, postponeTask, postponeDeadlineTask,
     cyclePriority, changeTaskColor, setTaskEnergy,
@@ -8315,6 +8327,7 @@ const DayPlanner = () => {
 
       <RecurringDeleteModal />
       <MissedLogDialog />
+      <SplitTaskDialog />
       <RecurringEditModal />
 
       <EditRecurrenceModal />
@@ -9127,11 +9140,12 @@ const DayPlanner = () => {
         const menuItemHeight = 36;
         const hasFollowUp = isCompleted && canFollowUp(ctxTask);
         const hasCopyLink = !!ctxTask && canLinkTask(ctxTask);
+        const hasSplit = !isRecurring && !!ctxTask && splitTask.canSplit(ctxTask);
         // Log as missed (docs/missed-tasks-log.md): a task not completed whose
         // planned end has passed, on any day; never an imported event.
         const hasLogMissed = !isImported && !!ctxTask && missedLog.canLogMissed(ctxTask);
         const missedHeld = hasLogMissed && missedLog.isMissedHeld(ctxTask);
-        const menuItems = [hasFocus, hasEdit, hasRename, hasNotes, hasEnergy, hasMoveTomorrow, hasMoveInbox, hasComplete, hasSkip, hasFollowUp, hasCopyLink, hasLogMissed, hasDelete].filter(Boolean).length;
+        const menuItems = [hasFocus, hasEdit, hasRename, hasNotes, hasEnergy, hasMoveTomorrow, hasMoveInbox, hasComplete, hasSkip, hasFollowUp, hasSplit, hasCopyLink, hasLogMissed, hasDelete].filter(Boolean).length;
         const menuHeight = menuItems * menuItemHeight + 8;
         const clampedX = Math.min(x, window.innerWidth - menuWidth - 8);
         const clampedY = Math.min(y, window.innerHeight - menuHeight - 8);
@@ -9304,6 +9318,19 @@ const DayPlanner = () => {
                 >
                   <SkipForward size={14} />
                   {t('followUp.action')}
+                </button>
+              )}
+              {hasSplit && (
+                <button
+                  data-menu-split
+                  className={`w-full text-left px-3 py-2 text-sm ${textPrimary} ${hoverBg} transition-colors flex items-center gap-2`}
+                  onClick={() => {
+                    splitTask.open(ctxTask);
+                    setTaskContextMenu(null);
+                  }}
+                >
+                  <Split size={14} />
+                  {t('split.action')}
                 </button>
               )}
               {/* A link to this task (#2145), to paste into another task's

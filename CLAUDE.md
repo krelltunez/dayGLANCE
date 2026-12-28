@@ -886,6 +886,22 @@ shape, its `startDate` the project's anchor). The rules are one pure module,
   day's or a projected one's, since they start again each day
   (`ProjectWidgetRules.kt`, `ProjectData.showsMainBar` in Swift).
 
+# Splitting a task
+
+"Split…" (#2666, `docs/split-task.md`): `src/utils/splitTask.js` holds the
+rules, `useSplitTask` writes, `SplitTaskDialog.jsx` only asks.
+
+- **The parts are ordinary tasks and gain no field.** The title says "(2/6)"
+  and the notes link to part 1; the thread of linked tasks is built from that.
+- **Part 1 is the original row**; a new part takes what describes the work,
+  field by field, never a spread of the original (its plan history and
+  deferrals would come along).
+- **Undo bins the parts, never drops them from the lists**: a part that had
+  synced would come back beside the whole task.
+- **Not offered where another app also holds the task** (`canSplitTask`).
+- On a phone the dialog takes the editor's own back entry (`dgTaskEditor`):
+  with another key the editor's was popped a tick later and closed it.
+
 # Deadlines on scheduled tasks
 
 A deadline belongs to the work, not to where the task sits (#2553):

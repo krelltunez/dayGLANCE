@@ -3257,7 +3257,8 @@
       "tagRenamed": "#{{from}} renombrada a #{{to}}",
       "tagMerged": "#{{from}} combinada con #{{to}}",
       "tagRemoved": "#{{from}} quitada",
-      "subtasksReordered": "Subtareas de «{{title}}» reordenadas"
+      "subtasksReordered": "Subtareas de «{{title}}» reordenadas",
+      "split": "Se dividió «{{title}}»"
     }
   },
   "calendarFilter": {
@@ -3378,5 +3379,19 @@
     "settingLabel": "Encabezado en la nota diaria",
     "settingHint": "«Registrar como no realizada» añade sus líneas bajo este encabezado. Se guarda en este dispositivo.",
     "skipTitle": "Omitir esta repetición"
+  },
+  "split": {
+    "action": "Dividir…",
+    "title": "Dividir tarea",
+    "parts": "Número de partes",
+    "fewer": "Menos partes",
+    "more": "Más partes",
+    "part": "Parte {{number}}",
+    "total": "Total: {{duration}}",
+    "subtasks": "A qué parte va cada subtarea",
+    "subtaskPart": "Parte para «{{title}}»",
+    "hint": "La parte 1 es esta tarea, donde está ahora. Las demás partes van a la bandeja de entrada con las mismas etiquetas, proyecto, notas y fecha límite, enlazadas a la parte 1.",
+    "confirm": "Dividir",
+    "noteLine": "Parte de {{link}}"
   }
 }

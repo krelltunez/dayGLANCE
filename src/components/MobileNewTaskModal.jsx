@@ -20,6 +20,7 @@ import { extractTags, getRecurrenceLabel } from '../utils/taskUtils.js';
 import { formatTaskDuration } from '../utils/formatDuration.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import useBackClose, { ABOVE_EDITORS } from '../hooks/useBackClose.js';
+import { SplitFromEditorButton } from './SplitTaskDialog.jsx';
 import { aiFeatureOn } from '../ai.js';
 import { keyboardSheet } from '../utils/keyboardInset.js';
 
@@ -490,6 +491,8 @@ const MobileNewTaskModal = () => {
                   {mobileEditingTask ? t('task.saveChanges') : newTask.openInInbox ? (newTask.projectId ? t('task.addToProject') : t('task.addToInbox')) : newTask.projectId && newTask.keepUnscheduled ? t('task.addToProject') : newTask.projectId ? t('task.addToProjectAndSchedule') : t('task.addToSchedule')}
                 </button>
               </div>
+
+              <SplitFromEditorButton className={`w-full px-4 py-3 rounded-lg font-medium flex items-center justify-center gap-2 ${darkMode ? 'bg-gray-700 hover:bg-gray-600' : 'bg-stone-200 hover:bg-stone-300'} ${textPrimary}`} />
 
               {/* Send-to-Bucket for inbox tasks in edit mode */}
               {mobileEditingTask && mobileEditIsInbox && !mobileEditingTask.bucketId && (
