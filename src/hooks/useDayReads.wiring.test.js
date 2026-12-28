@@ -91,7 +91,7 @@ describe('App reads the calendar filter nowhere else', () => {
     /^\s*selectedTags, setSelectedTags,$/,
     /^\s*filteredUnscheduledTasks, filteredTodayTasks,$/,
     /^\s*filterByTags, filterForCalendar,$/,
-    /^\s*getTasksForDate, getCalendarTasksForDate, getDayDisplayForDate, getDoSessionsForTask, getDateIndicators, hasTasksOnDate,$/,
+    /^\s*getTasksForDate, getCalendarTasksForDate, getDayDisplayForDate, getDoSessionsForTask, getTaskOfDo, getDateIndicators, hasTasksOnDate,$/,
     /^\s*getContinuationsForDate, getMissedForDate, getMissedContinuationsForDate, missedActions, missedOneOffs,$/,
   ];
 

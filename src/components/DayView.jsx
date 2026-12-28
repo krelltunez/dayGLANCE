@@ -3,6 +3,7 @@ import NowLineMarker from './NowLineMarker.jsx';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { formatHourLabel } from '../utils/timeFormatting.jsx';
 import { dateToString } from '../utils/taskUtils.js';
+import { notesOpenOn } from '../utils/notesOpenOn.js';
 import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import { columnTimeFromEvent, dragBlockRange, dropClampMinutes } from '../utils/dragUtils.js';
 import DragBlockPreview from './DragBlockPreview.jsx';
@@ -515,7 +516,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
                 className={`group/card absolute pointer-events-auto shadow-md notes-panel-container text-white
                   ${task.isTaskCalendar ? '' : task.color}
                   ${radiusTop} ${radiusBot}
-                  ${isCompleted && !isCalendarEvent ? 'opacity-50' : ''}
+                  ${isCompleted && !isCalendarEvent && !notesOpenOn(task, expandedNotesTaskId) ? 'opacity-50' : ''}
                   ${isCalendarEvent ? 'cursor-default' : (taskDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer')}
                   ${expandedNotesTaskId === task.id ? 'overflow-visible z-30' : 'overflow-hidden'}
                   ${isCurrentTask ? 'current-task-pulse' : ''}

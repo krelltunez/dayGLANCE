@@ -24,6 +24,14 @@ const TaskCardPopover = ({ task, anchor, onClose }) => {
     const h = popoverRef.current?.offsetHeight;
     if (h && h !== measuredH) setMeasuredH(h);
   }, [task, measuredH]);
+  // A recorded Do's notes open and grow inside it.
+  useEffect(() => {
+    const el = popoverRef.current;
+    if (typeof ResizeObserver === 'undefined' || !el) return undefined;
+    const observer = new ResizeObserver(() => setMeasuredH(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const popoverH = Math.max(POPOVER_H, measuredH);
 
   const isImported = task.imported;
@@ -59,7 +67,7 @@ const TaskCardPopover = ({ task, anchor, onClose }) => {
     <div
       ref={popoverRef}
       className={`group/card fixed z-50 shadow-2xl rounded-xl border notes-panel-container ${task.missed ? `${cardBg} ${borderClass}` : 'text-white'}
-        ${expandedNotesTaskId === task.id ? 'overflow-visible' : 'overflow-hidden'}
+        ${task.joboDo ? 'overflow-x-hidden overflow-y-auto' : expandedNotesTaskId === task.id ? 'overflow-visible' : 'overflow-hidden'}
         ${task.joboDo ? pastDoColor(task) : task.missed || task.isTaskCalendar ? '' : task.color}
         ${isCalendarEvent ? '' : ''}
       `}
@@ -69,7 +77,7 @@ const TaskCardPopover = ({ task, anchor, onClose }) => {
         width: POPOVER_W,
         minHeight: task.missed ? undefined : POPOVER_H,
         ...(isCalendarEvent || task.isTaskCalendar ? taskCalStyle : {}),
-        ...(task.joboDo ? pastDoChipStyle : {}),
+        ...(task.joboDo ? { ...pastDoChipStyle, maxHeight: 'calc(100vh - 16px)' } : {}),
       }}
       onClick={(e) => e.stopPropagation()}
     >

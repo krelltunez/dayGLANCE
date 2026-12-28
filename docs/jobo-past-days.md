@@ -89,6 +89,11 @@ are. Clicking it shows what was recorded, with "Open in JOBO", which opens
 the JOBO view on that date at the Do's time, where the record can be
 edited.
 
+The same popup holds the notes and subtasks of the task the Do belongs to, as
+the task has them now (#2668): once a task is done its Do stand in its place,
+so they are the only cards left to read its notes from. They are the task's
+own notes and can be written there; the record is still read-only.
+
 **It is drawn with a striped fill in the task's colour**, so it never
 passes for a plan block, with a tooltip giving the recorded interval
 ("Recorded 09:30 to 10:15"). The same striped fill carries into JOBO's own

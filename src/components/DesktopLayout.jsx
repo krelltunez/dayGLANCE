@@ -508,6 +508,8 @@ const DesktopLayout = () => {
   // and the accessibility tree (React 18 wants the attribute as a string).
   // The phone layout has its own tab.
   const goalsSpace = desktopSpace === 'goals';
+  // The views with an hour gutter for the Trash to sit in while dragging.
+  const binInGutter = !goalsSpace && !tabletListView && ['multi', 'day', 'one', 'week', 'jobo'].includes(effectiveViewMode);
   // The space stays mounted once visited (hidden with display:none, like the
   // phone's Goals tab), so the selected goal, the sidebar tab and the
   // Open/Completed choice survive a `g` round trip. A reload starts fresh.
@@ -862,6 +864,23 @@ const DesktopLayout = () => {
 
           {/* Calendar area — shared between desktop and tablet */}
           <div className="flex-1 min-w-0 relative">
+            {/* The Trash while a task is dragged over a timeline: at the foot
+                of the hour gutter, where no task can be, so a task put down
+                near midnight is not put in it (#2668). */}
+            {draggedTask && dragSource !== 'routine' && binInGutter && (
+              <div
+                data-drag-bin
+                onDragOver={handleDragOverRecycleBin}
+                onDragLeave={() => setDragOverRecycleBin(false)}
+                onDrop={handleDropOnRecycleBin}
+                className={`absolute bottom-6 z-50 rounded-full shadow-xl flex items-center justify-center transition-colors duration-150 ${dragOverRecycleBin ? 'bg-red-600 ring-4 ring-red-400/60' : 'bg-red-500'}`}
+                style={{ left: 4, width: HOUR_GUTTER_W - 8, height: HOUR_GUTTER_W - 8 }}
+              >
+                {/* Not a target of its own: entering it left the button, and the
+                    red went out with the drag still over it. */}
+                <Trash2 size={24} className="text-white pointer-events-none" />
+              </div>
+            )}
             <div
               ref={calendarRef}
               className={`${cardBg} border-x border-b ${borderClass} ${effectiveViewMode === 'month' || effectiveViewMode === 'jobo' || effectiveViewMode === 'one' || (tabletListView && mobileViewMode === 'month') ? 'overflow-hidden flex flex-col' : effectiveViewMode === 'multi' || effectiveViewMode === 'sched' ? `overflow-y-scroll overflow-x-hidden ${darkMode ? 'dark-scrollbar' : ''}` : 'overflow-hidden'} relative`}
@@ -992,15 +1011,16 @@ const DesktopLayout = () => {
         );
       })()}
 
-      {/* Trash FAB — visible during desktop drag */}
-      {draggedTask && dragSource !== 'routine' && (
+      {/* Trash FAB — visible during desktop drag. In a timeline it is
+          in the hour gutter instead (binInGutter, above). */}
+      {draggedTask && dragSource !== 'routine' && !binInGutter && (
         <div
           onDragOver={handleDragOverRecycleBin}
           onDragLeave={() => setDragOverRecycleBin(false)}
           onDrop={handleDropOnRecycleBin}
           className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-16 h-16 rounded-full shadow-xl flex items-center justify-center transition-all duration-150 pointer-events-auto ${dragOverRecycleBin ? 'bg-red-600 scale-110' : 'bg-red-500'}`}
         >
-          <Trash2 size={26} className="text-white" />
+          <Trash2 size={26} className="text-white pointer-events-none" />
         </div>
       )}
       {/* Trash FAB — visible during tablet touch drag */}

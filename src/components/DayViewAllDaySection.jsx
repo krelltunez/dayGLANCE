@@ -7,6 +7,7 @@ import AllDayTaskCard from './AllDayTaskCard.jsx';
 import DeadlinePickerPopover from './DeadlinePickerPopover.jsx';
 import NotesSubtasksPanel from './NotesSubtasksPanel.jsx';
 import { dateToString, extractWikilinks, formatDeadlineDate, stripWikilinks } from '../utils/taskUtils.js';
+import { notesOpenOn } from '../utils/notesOpenOn.js';
 import { renderTitle, hasNotesOrSubtasks, isLinkOnlyTask, openNoteAction, NoteIcon, noteActionTarget } from '../utils/textFormatting.jsx';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
@@ -220,7 +221,7 @@ export const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode,
           </div>
         </>
       )}
-      <div {...(isTablet ? { 'data-swipe-container': '', className: `flex items-start ${task.completed ? 'opacity-50' : 'opacity-90'}` } : { className: task.completed ? 'opacity-50' : 'opacity-90' })}>
+      <div {...(isTablet ? { 'data-swipe-container': '', className: `flex items-start ${notesOpenOn(task, expandedNotesTaskId) ? '' : task.completed ? 'opacity-50' : 'opacity-90'}` } : { className: notesOpenOn(task, expandedNotesTaskId) ? '' : task.completed ? 'opacity-50' : 'opacity-90' })}>
         {isTablet && (
           <div
             data-drag-handle
@@ -388,7 +389,7 @@ export const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode,
             data-ctx-menu
             onContextMenu={(e) => openAllDayMenu(e, item.data)}
             {...taskDragProps(item.data)}
-            className={`notes-panel-container relative grow shrink-0 basis-[200px] max-w-[400px] ${item.data.completed && (!item.data.imported || item.data.isTaskCalendar) ? 'opacity-50' : ''}`}
+            className={`notes-panel-container relative grow shrink-0 basis-[200px] max-w-[400px] ${item.data.completed && (!item.data.imported || item.data.isTaskCalendar) && !notesOpenOn(item.data, expandedNotesTaskId) ? 'opacity-50' : ''}`}
           >
             <AllDayTaskCard task={item.data} fillWidth={false} />
           </div>
@@ -431,7 +432,7 @@ export const GroupChips = ({ tasks, deadlineTasks = [], date, dateStr, darkMode,
           {popoverItems.map(item => (
             <div
               key={item.type === 'task' ? item.data.id : `deadline-${item.data.id}`}
-              className={`notes-panel-container relative ${item.type === 'task' && item.data.completed && (!item.data.imported || item.data.isTaskCalendar) ? 'opacity-50' : ''}`}
+              className={`notes-panel-container relative ${item.type === 'task' && item.data.completed && (!item.data.imported || item.data.isTaskCalendar) && !notesOpenOn(item.data, expandedNotesTaskId) ? 'opacity-50' : ''}`}
               onClick={() => setOverflowOpen(false)}
               data-ctx-menu={item.type === 'task' ? true : undefined}
               onContextMenu={item.type === 'task' ? (e) => openAllDayMenu(e, item.data) : undefined}
