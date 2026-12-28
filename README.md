@@ -266,7 +266,7 @@ When your day is winding down (either once today's agenda is clear or after 7pm)
 
 ### Missed tasks
 
-A planned task that didn't happen, and won't be redone, doesn't have to sit in
+A planned task that didn't happen doesn't have to sit in
 Overdue or be deleted without a trace. **Log as missed** (the ⊗ button on an
 Overdue row or on today's agenda once the task has ended, the Overdue cards in
 SCHED, or the task's right-click menu on any day) asks why, optionally, then:
@@ -276,6 +276,11 @@ SCHED, or the task's right-click menu on any day) asks why, optionally, then:
   `- ❌ 07:00–07:30 Morning run — overslept #fitness`;
 - moves a one-off task to the Recycle Bin, or skips a recurring occurrence for
   that day, leaving the series alone.
+
+Still going to do it? **Log and reschedule**, in the same prompt, logs the miss
+and then opens the new-task form filled in for tomorrow with the same notes,
+subtasks, project and deadline. It is a new task that links back to the missed
+one. (One-off tasks only: a recurring task has its next occurrence.)
 
 The task **stays on the timeline** where it was planned, drawn as missed:
 hatched, struck through and labelled, in every view of the day. It is a record,

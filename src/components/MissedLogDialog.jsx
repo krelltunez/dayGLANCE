@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
@@ -18,7 +19,9 @@ const MISSED_SHEET = keyboardSheet('100dvh');
 // changes nothing. A small sheet on a phone, a small dialog elsewhere. The
 // action itself is useMissedLog's: this only asks. For a task that is a line
 // in the Obsidian vault (`vaultLine`) the hint says the line is cancelled.
-// Whichever it is, the hint says the day still shows it.
+// Whichever it is, the hint says the day still shows it. A one-off task also
+// gets "Log and reschedule" (#2667): `onConfirm(reason, { reschedule: true })`.
+// Enter is always the plain Log.
 export function MissedLogPrompt({ task, kind = 'missed', vaultLine = false, onConfirm, onCancel, isMobile, darkMode, cardBg, borderClass, textPrimary, textSecondary, hoverBg }) {
   const { t, i18n } = useTranslation();
   const [reason, setReason] = useState('');
@@ -31,10 +34,10 @@ export function MissedLogPrompt({ task, kind = 'missed', vaultLine = false, onCo
   if (!target) return null;
   const day = new Date(`${target.date}T12:00:00`).toLocaleDateString(i18n.resolvedLanguage || i18n.language || undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const title = kind === 'skip' ? t('missedLog.skipTitle') : t('missedLog.title');
-  const confirm = () => {
+  const confirm = (reschedule = false) => {
     if (answered.current) return;
     answered.current = true;
-    onConfirm(reason);
+    onConfirm(reason, { reschedule });
   };
   return (
     // z-[110]: above everything it opens from: the planner, the task editor,
@@ -82,11 +85,16 @@ export function MissedLogPrompt({ task, kind = 'missed', vaultLine = false, onCo
           <p>{t(target.kind === 'occurrence' ? 'missedLog.hintOccurrence' : vaultLine ? 'missedLog.hintVaultTask' : 'missedLog.hintTask', { day })}</p>
           <p>{t('missedLog.hintStays')}</p>
         </div>
-        <div className="flex gap-2 justify-end">
+        <div className="flex flex-wrap gap-2 justify-end">
           <button type="button" onClick={onCancel} className={`px-3 py-2 text-sm rounded-lg ${hoverBg} ${textSecondary}`}>
             {t('common.cancel')}
           </button>
-          <button type="button" data-missed-log-confirm onClick={confirm} className="px-4 py-2 text-sm rounded-lg font-medium bg-blue-600 hover:bg-blue-700 text-white">
+          {target.kind === 'task' && (
+            <button type="button" data-missed-log-reschedule onClick={() => confirm(true)} className={`px-3 py-2 text-sm rounded-lg font-medium border ${borderClass} ${hoverBg} ${textPrimary}`}>
+              {t('missedLog.confirmReschedule')}
+            </button>
+          )}
+          <button type="button" data-missed-log-confirm onClick={() => confirm()} className="px-4 py-2 text-sm rounded-lg font-medium bg-blue-600 hover:bg-blue-700 text-white">
             {t('missedLog.confirm')}
           </button>
         </div>
@@ -99,12 +107,14 @@ export default function MissedLogDialog() {
   const ctx = useDayPlannerCtx();
   const prompt = ctx.missedLog?.prompt;
   if (!prompt) return null;
-  return (
+  // On the body, as the Check is: the app shell is a stacking context of its
+  // own, so inside it no z-index would put the prompt over the Check.
+  const dialog = (
     <MissedLogPrompt
       task={prompt.task}
       kind={prompt.kind}
       vaultLine={!!ctx.missedLog.hasVaultLine?.(prompt.task)}
-      onConfirm={(reason) => ctx.missedLog.confirmLogMissed(reason)}
+      onConfirm={(reason, options) => ctx.missedLog.confirmLogMissed(reason, options)}
       onCancel={() => ctx.missedLog.closeLogMissed()}
       isMobile={ctx.isMobile}
       darkMode={ctx.darkMode}
@@ -115,4 +125,5 @@ export default function MissedLogDialog() {
       hoverBg={ctx.hoverBg}
     />
   );
+  return typeof document === 'undefined' ? dialog : createPortal(dialog, document.body);
 }

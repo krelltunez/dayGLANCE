@@ -6,7 +6,8 @@ import { AlertTriangle } from 'lucide-react';
 // was done, undone or redone, offers the way back (Undo after an action or a
 // redo, Redo after an undo) and, after a completion, a follow-up task. After a
 // placement slid past a calendar event, "Keep at 08:30" puts it back where it
-// was put (hooks/useSlideNotice.js, #2554).
+// was put (hooks/useSlideNotice.js, #2554). After a miss logged with "Log and
+// reschedule" while it had to wait, Reschedule opens the form (#2667).
 //
 // `kind: 'warning'` is for something that went wrong or needs the user: it is
 // amber, carries an icon and is announced at once; everything else is
@@ -19,13 +20,13 @@ import { AlertTriangle } from 'lucide-react';
 // be seen and its button can be reached. Below HyperGlance's full-screen mode
 // (z-[200]) and the subscription wall. Also above the Refocus timeline pill,
 // which sits in the same place.
-export default function UndoToast({ toast, setToast, darkMode, isMobile, onUndo, onRedo, onFollowUp, onKeep }) {
+export default function UndoToast({ toast, setToast, darkMode, isMobile, onUndo, onRedo, onFollowUp, onKeep, onReschedule }) {
   const { t } = useTranslation();
   const error = toast.kind === 'error';
   const warning = toast.kind === 'warning' || error;
   // A toast with a button, or a warning someone may need to hold to read,
   // takes the pointer; a passive note lets clicks through.
-  const interactive = toast.actionable || toast.redoable || toast.followUp || toast.keep || warning;
+  const interactive = toast.actionable || toast.redoable || toast.followUp || toast.keep || toast.reschedule || warning;
   const tone = error
     ? (darkMode ? 'bg-red-900 text-red-100' : 'bg-red-700 text-white')
     : warning
@@ -77,6 +78,15 @@ export default function UndoToast({ toast, setToast, darkMode, isMobile, onUndo,
             className="font-semibold text-blue-400 hover:text-blue-300 ml-1 whitespace-nowrap"
           >
             {t('shortcuts.redoAction')}
+          </button>
+        )}
+        {toast.reschedule && onReschedule && (
+          <button
+            data-reschedule-action
+            onClick={() => { const offer = toast.reschedule; setToast(null); onReschedule(offer); }}
+            className="font-semibold text-blue-400 hover:text-blue-300 whitespace-nowrap"
+          >
+            {t('missedLog.reschedule')}
           </button>
         )}
         {toast.followUp && (

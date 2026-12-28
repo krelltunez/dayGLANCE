@@ -53,6 +53,13 @@ import { isLineRetired } from '../utils/obsidianBinRestore.js';
 // cancel a line) the action is refused and says why, rather than binning a
 // task the vault would return.
 
+//
+// LOG AND RESCHEDULE (#2667) is this action, then the new-task form on the same
+// work (missedActions.js rescheduleDraft). Only after the miss is logged: one
+// that failed left the task where it was, to be moved. The form opens by itself
+// only straight after the press and over no form already up; an action that had
+// been held offers it in the toast instead.
+
 export const MISSED_LOG_HEADING_KEY = 'dayglance-missed-log-heading';
 /** How long an action waits for a vault that is not reachable before it is let go. */
 export const VAULT_WAIT_MAX_MS = 60 * 1000;
@@ -105,6 +112,9 @@ export default function useMissedLog({
   syncSettled = () => true,
   // The day's record of a one-off miss (useMissedTasks.js).
   recordMiss = () => {}, removeMiss = () => {},
+  // Open the new-task form on a task just logged: false when a form is already
+  // up, and then the toast offers it.
+  onReschedule = () => false,
   // The vault's plugin can mark a line cancelled (missedLog/pluginSupport.js).
   pluginCanCancel = pluginCancelsLines,
   notesSyncable = dailyNotesSyncable,
@@ -115,9 +125,9 @@ export default function useMissedLog({
   const live = useRef({});
   live.current = { tasks, unscheduledTasks, recurringTasks, recycleBin, dailyNotes, projects, obsidianConfig, dailyNoteTemplate };
 
-  // The reason prompt: { task, kind, onLogged } or null.
+  // The reason prompt: { task, kind, onLogged, onLeave } or null.
   const [prompt, setPrompt] = useState(null);
-  // Held actions, in the order taken: { key, target, reason, title, onLogged }.
+  // Held actions, in the order taken: { key, target, reason, title, onLogged, reschedule }.
   const [held, setHeld] = useState([]);
   const heldRef = useRef(held);
   heldRef.current = held;
@@ -205,7 +215,8 @@ export default function useMissedLog({
   };
 
   /**
-   * Write the line by `via`, then change the task: { ok, write, resolved }
+   * Write the line by `via`, then change the task: { ok, write, resolved, task }
+   * (`task`: the one-off task as it was logged)
    * or { ok: false, message }. Shared by the first press, a held action
    * and Redo.
    */
@@ -252,9 +263,9 @@ export default function useMissedLog({
         await takeBack();
         return { ok: false, message: changedMessage() };
       }
-      return { ok: true, write, resolved: { ...resolveTask(target, still, { reason, lineRetired: true }), line } };
+      return { ok: true, write, resolved: { ...resolveTask(target, still, { reason, lineRetired: true }), line }, task: still.task };
     }
-    return { ok: true, write, resolved: resolveTask(target, after, { reason }) };
+    return { ok: true, write, resolved: resolveTask(target, after, { reason }), task: after.task };
   }
 
   // One undo step for both halves. Undo takes the task back first, only as
@@ -292,7 +303,7 @@ export default function useMissedLog({
     });
   }
 
-  async function run({ target, reason, title, onLogged }, via) {
+  async function run({ target, reason, title, onLogged, reschedule, heldAt }, via) {
     const result = await apply(target, reason, via);
     if (!result.ok) {
       setUndoToast?.({ message: result.message, kind: 'warning' });
@@ -300,7 +311,10 @@ export default function useMissedLog({
     }
     pushStep(target, reason, title, { via, write: result.write, resolved: result.resolved });
     playUISound?.('swoosh');
-    setUndoToast?.({ message: say('missedLog.logged', { title }), actionable: true });
+    // `reschedule` closes what the prompt was opened from, if anything.
+    const offer = reschedule && result.task ? { task: result.task, onLeave: reschedule.onLeave } : null;
+    const opened = !!offer && heldAt == null && onReschedule(offer) !== false;
+    setUndoToast?.({ message: say('missedLog.logged', { title }), actionable: true, ...(offer && !opened ? { reschedule: offer } : {}) });
     onLogged?.(target);
     return true;
   }
@@ -308,11 +322,12 @@ export default function useMissedLog({
   /**
    * Log `task` as missed with `reason`. Applied now when the route is ready,
    * held when it is not, refused when the notes could not be loaded.
+   * `reschedule` ({ onLeave } or null) then opens the form on the same work.
    */
-  function logMissed(task, reason = '', { onLogged } = {}) {
+  function logMissed(task, reason = '', { onLogged, reschedule = null } = {}) {
     const target = missedTarget(task);
     if (!target) return 'unavailable';
-    const action = { key: missedTargetKey(target), target, reason, title: titleOf(task), onLogged };
+    const action = { key: missedTargetKey(target), target, reason, title: titleOf(task), onLogged, reschedule };
     if (heldRef.current.some((item) => item.key === action.key)) return 'held';
     if (runningKeyRef.current === action.key) return 'logging';
     const via = route();
@@ -418,15 +433,19 @@ export default function useMissedLog({
     reopenVaultLine,
     /** Whether `task` has a line in the vault that the action will mark cancelled (the prompt's hint). */
     hasVaultLine: (task) => !!vaultLineOf(task, live.current.obsidianConfig),
-    /** Open the reason prompt. `kind: 'skip'` is JOBO's Skip, which is this action (decision 4). */
-    openLogMissed: (task, { kind = 'missed', onLogged } = {}) => { if (missedTarget(task)) setPrompt({ task, kind, onLogged }); },
+    /**
+     * Open the reason prompt. `kind: 'skip'` is JOBO's Skip, which is this
+     * action (decision 4). `onLeave` runs as the reschedule form opens, for a
+     * surface that would cover it (JOBO's Check).
+     */
+    openLogMissed: (task, { kind = 'missed', onLogged, onLeave } = {}) => { if (missedTarget(task)) setPrompt({ task, kind, onLogged, onLeave }); },
     closeLogMissed: () => setPrompt(null),
     prompt,
     /** The prompt's Log button: Enter, with or without a reason. */
-    confirmLogMissed: (reason) => {
+    confirmLogMissed: (reason, { reschedule = false } = {}) => {
       if (!prompt) return;
       setPrompt(null);
-      logMissed(prompt.task, reason, { onLogged: prompt.onLogged });
+      logMissed(prompt.task, reason, { onLogged: prompt.onLogged, reschedule: reschedule ? { onLeave: prompt.onLeave } : null });
     },
     logMissed,
     /** "Logging…" on a row while its action is held. */

@@ -2,6 +2,8 @@
 // "Taking it back"): Restore while there is something to restore, Add again
 // once the Recycle Bin has let go of the task, and Remove from the timeline.
 // Pure: hooks/useMissedActions.js gives these the app's state.
+import { followedDeadline, nextCivilDate } from '../jobo/carryForward.js';
+import { carryEnergy } from '../utils/energyAxis.js';
 
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
 
@@ -44,6 +46,45 @@ export function addAgainDraft(row, { date, startTime, projects = [], defaultDura
     ...(row.color ? { color: row.color } : {}),
     ...(project ? { projectId: project.id } : {}),
     ...(row.assignedUserSyncIds?.length ? { assignedUserSyncIds: [...row.assignedUserSyncIds] } : {}),
+  };
+}
+
+/**
+ * "Log and reschedule" (#2667): the new-task form for the same work, filled in
+ * from the one-off `task` as it stood when it was logged. A NEW task, never the
+ * missed one moved: a miss is not shown while its own task is live, and goes
+ * once that task is edited (missedRows.js, overtakenMissedTasks).
+ *
+ * Unlike a follow-up it takes the notes and the subtasks too, ticks included,
+ * under ids of their own; `note`, the line that links back, comes after the
+ * notes. A scheduled task opens on the day after `today`, as JOBO's Continue
+ * does, at the time it had, with its deadline kept as a follow-up keeps it. An
+ * Inbox task was planned for its deadline day, so that is what moves.
+ * `followUp` gives the form its switch between the Inbox and the timeline.
+ */
+export function rescheduleDraft(task, {
+  today, startTime, projects = [], defaultDuration = 30, note = '', newId = () => crypto.randomUUID(),
+}) {
+  const project = task.projectId != null ? openProject(projects, task.projectId) : null;
+  const tomorrow = nextCivilDate(today);
+  const fromInbox = !task.date;
+  return {
+    title: task.title ?? '',
+    date: tomorrow,
+    startTime: (!task.isAllDay && task.startTime) || startTime,
+    duration: Number(task.duration) || defaultDuration,
+    isAllDay: !fromInbox && task.isAllDay === true,
+    recurrence: null,
+    openInInbox: fromInbox,
+    followUp: true,
+    priority: fromInbox ? task.priority ?? 0 : 0,
+    ...(fromInbox ? { deadline: tomorrow } : { deadline: null, ...followedDeadline(task) }),
+    notes: [(task.notes || '').trimEnd(), note].filter(Boolean).join('\n\n'),
+    subtasks: (task.subtasks || []).map((subtask) => ({ ...subtask, id: newId() })),
+    ...carryEnergy(task),
+    ...(task.color ? { color: task.color } : {}),
+    ...(project ? { projectId: project.id } : {}),
+    ...(task.assignedUserSyncIds?.length ? { assignedUserSyncIds: [...task.assignedUserSyncIds] } : {}),
   };
 }
 

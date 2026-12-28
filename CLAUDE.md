@@ -587,6 +587,10 @@ are load-bearing, each covered by a test:
   TRMNL's totals count it (`countedMisses`). The Obsidian sidebar reads the
   synced slice through `missedRowsReader` itself
   (`dayglance-obsidian-plugin/src/missedTasks.ts`).
+- **Log and reschedule makes a new task, never moves the missed one** (#2667,
+  `rescheduleDraft`): a live task hides its own miss and then removes the row.
+  Its form opens only once the miss is logged, straight after the press and
+  over no other form; otherwise the toast offers it.
 - **The app's own copy of a note is not written before the session's first
   sync** (`syncSettledFor`): it syncs whole, newest wins. The vault routes do
   not wait.

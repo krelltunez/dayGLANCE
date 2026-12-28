@@ -187,6 +187,33 @@ Known limits, accepted:
 - A recurring series that lives in the vault has no line per occurrence:
   an occurrence is skipped as before.
 
+## Log and reschedule
+
+Added for #2667: record the miss and still do the work later. The prompt has a
+second button beside Log, for a one-off task (a missed occurrence's next one
+comes anyway). Enter stays the plain Log.
+
+**The rescheduled task is a new one.** The missed one goes to the Recycle Bin
+as above. Moving it instead would need an exception to two rules: a miss is not
+shown while its own task is live, and its row goes once that task is newer. A
+new id needs neither, on any surface or older build, and a second miss gets a
+mark of its own. The cost: JOBO's earlier sessions and the plan history stay
+with the missed task, which the new one's notes link back to.
+
+- **The miss first.** The app's new-task form opens only once the miss is
+  logged. Cancelled, the miss stands and nothing is planned.
+- **What it fills in** (`rescheduleDraft`, `src/missedLog/missedActions.js`):
+  title with tags, duration, colour, open project, assignees, energy, notes and
+  subtasks (ticks kept, new ids). A scheduled task opens on the day after today
+  at the time it had, its deadline kept; an Inbox task stays in the Inbox and
+  its deadline becomes tomorrow. The form switches between the two.
+- **Never a form out of nowhere.** An action that was held, or that finishes
+  while another form is open, offers **Reschedule** in the toast instead.
+- **Two undo steps**, the new task and then the miss.
+- **A task made with `#obsidian`** takes its id from its title and the day it is
+  made, so one made, missed and rescheduled in one day would take its binned
+  self's. An id in the Recycle Bin is stepped past (`buildNewObsidianTaskMeta`).
+
 ## The line
 
 - **Day.** The day the task was planned for: a past task's date, an Inbox

@@ -174,8 +174,9 @@ export default function JoboView() {
     // Skip this occurrence: no form, so the Check stays open.
     skipTask: carryActions.skipTask,
     // Log as missed, and Skip with its reason (docs/missed-tasks-log.md):
-    // a small prompt over the Check, which stays open.
-    logMissed: carryActions.logMissed,
+    // a small prompt over the Check, which stays open unless Log and
+    // reschedule opens its form.
+    logMissed: carryActions.logMissed && ((task, on, onLogged) => carryActions.logMissed(task, on, onLogged, () => setCheckOpen(false))),
     canLogMissed: carryActions.canLogMissed,
     restoreSkip: carryActions.restoreSkip,
     skippedOn: carryActions.skippedOn,

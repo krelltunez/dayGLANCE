@@ -3422,6 +3422,7 @@ const DayPlanner = () => {
   // Log as missed (docs/missed-tasks-log.md): a line in the planned day's
   // note, then the task out of the way, as one undo step. The reason prompt
   // is MissedLogDialog; every entry point opens it through the context.
+  const rescheduleMissedRef = useRef(() => false);
   const missedLog = useMissedLog({
     tasks, unscheduledTasks, recurringTasks, recycleBin,
     setTasks, setUnscheduledTasks, setRecurringTasks, setRecycleBin,
@@ -3429,6 +3430,7 @@ const DayPlanner = () => {
     obsidianConfig, dailyNoteTemplate, obsidianVaultHandleRef, bridgeHeartbeatRef,
     projects, pushUndoAction, setUndoToast, playUISound, t,
     recordMiss, removeMiss,
+    onReschedule: (offer) => rescheduleMissedRef.current(offer),
     // Without Obsidian the line joins the app's own copy of the note, which
     // syncs whole: not before this session has pulled (syncSettledFor).
     syncSettled: () => syncSettledFor({
@@ -4102,6 +4104,19 @@ const DayPlanner = () => {
     projects: goalsProjectsEnabled ? projects : [],
     setNewTask, setShowAddTask, setMobileEditingTask, swipeSchedulingInboxTaskId, getNextQuarterHour,
   });
+
+  // "Log and reschedule" (#2667): the form on a task just logged as missed. Not
+  // over a form already open, which may hold typing (useMissedLog's toast then
+  // offers it).
+  const openReschedule = ({ task, onLeave }) => {
+    onLeave?.();
+    missedActions.reschedule(task);
+  };
+  rescheduleMissedRef.current = (offer) => {
+    if (showAddTask) return false;
+    openReschedule(offer);
+    return true;
+  };
 
   // "Make a task" from an unlinked Do (the Do editor, the Check): the
   // new-task form in the Inbox, pre-filled from the Do, which the save then
@@ -6144,7 +6159,8 @@ const DayPlanner = () => {
           if (project?.obsidianNotePath && !project.obsidianNoteMissingAt) return null;
           return buildNewObsidianTaskMeta(
             withProjectMetadata(rawTitle, projectRefFor(project)),
-            new Date().toISOString().split('T')[0]);
+            new Date().toISOString().split('T')[0],
+            (id) => recycleBin.some((row) => row?.id === id));
         }
       : null,
     onWriteObsidianTask: obsidianConfig?.enabled && obsidianVaultHandleRef.current
@@ -8464,6 +8480,7 @@ const DayPlanner = () => {
           onRedo={performRedo}
           onFollowUp={openFollowUp}
           onKeep={keepSlid}
+          onReschedule={openReschedule}
         />
       )}
 
