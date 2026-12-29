@@ -1,3 +1,4 @@
+import { stampAfter } from '../utils/listMoves.js';
 import { useEffect, useCallback } from 'react';
 import i18n from 'i18next';
 import { aiTranscribe, aiJSON } from '../ai.js';
@@ -577,7 +578,7 @@ export default function useVoiceInput({
             if (isInbox && edit.date) {
               // Move from inbox to scheduled
               setUnscheduledTasks(prev => prev.filter(t => t.id !== id));
-              const movedTask = { ...edit.resolvedTask, date: edit.date, startTime: edit.time || '09:00' };
+              const movedTask = { ...edit.resolvedTask, lastModified: stampAfter(edit.resolvedTask), date: edit.date, startTime: edit.time || '09:00' };
               // Priority is inbox-only; the deadline stays, hidden while the
               // task is scheduled (#2553).
               delete movedTask.priority;

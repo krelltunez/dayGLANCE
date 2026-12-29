@@ -441,8 +441,9 @@ What floats over a timeline, and what is drawn on a card (#2668,
 - **While a task is dragged "Refocus timeline" is away**
   (`RefocusTimelineToast.jsx`): it lay over the Trash and took its drag.
 - **With the pointer on the Trash the dragged card is outlined in red**
-  (`DragTrash.jsx`). The browser draws that card and it cannot be changed
-  mid-drag: the outline is a box behind it, from `dragImageBox`.
+  (`DragTrash.jsx`). The card in hand is ours (`src/utils/dragGhost.js`), the
+  browser being given an empty picture: its own cannot be changed mid-drag, and
+  an outline drawn behind that one was seen beside it, off by a little.
 - **At the end of the last column a card stops short of the Add buttons**
   (`src/utils/timelineFabs.js`): one whose title would be under them, with
   the cards it overlaps, sharing the lanes that fit. By its place in the
@@ -952,6 +953,18 @@ the payload. The rules:
 - **Write through the store.** `writeDailyNotes` (per changed date) and
   `restoreDailyNotesFromBackup`; a restore awaits `flushDailyNotes()` before it
   reloads. Nothing else touches the database or the old key.
+
+# Moving a task between lists
+
+A task that goes from one list to another (scheduled, to the Inbox, into the
+Recycle Bin or out of it, by an undo too) is written with `stampAfter`
+(`src/utils/listMoves.js`): a stamp past the copy it leaves behind. The vault
+still holds that copy at the next sync, and the newer stamp is kept; the save
+pass does not add one to a row that already has one. Unstamped, Cmd+Z on a
+delete held for a few seconds and the task went back to the bin by itself
+(#2668). Undo stamps only the rows that change lists (`restampMovedRows`), and
+never touches a bin entry's `deletedAt`, by which a logged miss knows its
+entry. `src/sync/listMovesSurviveSync.test.js` walks it through both tiers.
 
 # Adding a field to a task
 

@@ -127,6 +127,45 @@ describe('a scheduled task dropped back on the Inbox', () => {
   });
 });
 
+// Unstamped, the copy left behind tied with it or won, and the next sync moved
+// the task back (utils/listMoves.js, sync/listMovesSurviveSync.test.js).
+describe('a drop that moves a task to another list', () => {
+  const OLD = '2026-11-01T08:00:00.000Z';
+  const BINNED = '2099-01-01T00:00:00.000Z';
+  const scheduled = () => ({ ...inboxTask(), date: WED, startTime: '10:00', lastModified: OLD });
+  const binned = () => ({ ...scheduled(), _deletedFrom: 'calendar', deletedAt: BINNED, lastModified: BINNED });
+  const drop = (task, source, how) => {
+    const { state, render } = setup({ [source === 'inbox' ? 'unscheduled' : 'tasks']: source === 'recycleBin' ? [] : [task] });
+    state.bin = source === 'recycleBin' ? [task] : [];
+    render().handleDragStart(task, source, dragEvent());
+    how(render());
+    return state;
+  };
+  const later = (a, b) => expect(Date.parse(a)).toBeGreaterThan(Date.parse(b));
+
+  it('onto the Trash: the bin entry has one new stamp', () => {
+    const [entry] = drop(scheduled(), 'calendar', (d) => d.handleDropOnRecycleBin(dragEvent())).bin;
+    later(entry.lastModified, OLD);
+    expect(entry.deletedAt).toBe(entry.lastModified);
+  });
+
+  it('to the Inbox, and out of it', () => {
+    later(drop(scheduled(), 'calendar', (d) => d.handleDropOnInbox(dragEvent())).unscheduled[0].lastModified, OLD);
+    const inbox = { ...inboxTask(), lastModified: OLD };
+    later(drop(inbox, 'inbox', (d) => d.handleDropOnCalendar(dragEvent(), onWed, '10:00')).tasks[0].lastModified, OLD);
+    later(drop(inbox, 'inbox', (d) => d.handleDropOnDateHeader(dragEvent(), onWed)).tasks[0].lastModified, OLD);
+  });
+
+  it('out of the bin: past the entry it leaves, and with no deletion on it', () => {
+    for (const how of [(d) => d.handleDropOnCalendar(dragEvent(), onWed, '10:00'), (d) => d.handleDropOnDateHeader(dragEvent(), onWed), (d) => d.handleDropOnInbox(dragEvent())]) {
+      const state = drop(binned(), 'recycleBin', how);
+      const [back] = [...state.tasks, ...state.unscheduled];
+      later(back.lastModified, BINNED);
+      expect(back).not.toHaveProperty('deletedAt');
+    }
+  });
+});
+
 describe('on the phone, a deadline chip long-press dragged onto the timeline', () => {
   const savedWindow = globalThis.window;
   const savedStyle = globalThis.getComputedStyle;

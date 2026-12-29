@@ -13,6 +13,7 @@ import { canFollowUp } from './followUp.js';
 import { parseRecurringId } from './recurringId.js';
 import { carryEnergy } from './energyAxis.js';
 import { FALLBACK_TASK_DURATION } from './defaultTaskDuration.js';
+import { stampAfter } from './listMoves.js';
 
 export const MIN_PARTS = 2;
 export const MAX_PARTS = 8;
@@ -117,8 +118,6 @@ export function applySplit({ tasks, unscheduledTasks }, id, { first, rest }) {
   if (at === -1) return { tasks: tasks.map((t) => (t.id === id ? first : t)), unscheduledTasks: [...unscheduledTasks, ...rest] };
   return { tasks, unscheduledTasks: [...unscheduledTasks.slice(0, at), first, ...rest, ...unscheduledTasks.slice(at + 1)] };
 }
-
-const stampAfter = (task, nowMs) => new Date(Math.max(nowMs, (Date.parse(task.lastModified) || 0) + 1000)).toISOString();
 
 /**
  * Undo: the first part is the whole task again, and the others go to the

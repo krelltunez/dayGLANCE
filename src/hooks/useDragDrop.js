@@ -3,7 +3,8 @@ import { dateToString } from '../utils/taskUtils.js';
 import { TASK_COLORS } from '../utils/colorUtils.js';
 import { nativeUpdateEvent, triggerHaptic } from '../native.js';
 import { taskPlacement, occurrencePlacement } from '../utils/slidPlacement.js';
-import { dragImageBox, isTimelineBlock, dragTopPoint, dropClampMinutes } from '../utils/dragUtils.js';
+import { stampAfter } from '../utils/listMoves.js';
+import { holdDragImage, isTimelineBlock, dragTopPoint, dropClampMinutes } from '../utils/dragUtils.js';
 import { nativeEventEndString } from '../utils/nativeCalendar.js';
 import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import { pixelsToSnappedMinutes, resizeBlockByPixels } from '../utils/taskResize.js';
@@ -91,8 +92,6 @@ export default function useDragDrop({
   // is set once at drag start and read by every dragover, none of which should
   // wait for a render.
   const dragGrabOffsetRef = useRef(0);
-  // The dragged card's image: its size and where it is held (DragTrash.jsx).
-  const dragImageBoxRef = useRef(null);
   const frameResizingRef = useRef(false); // Suppress click-to-add-task after frame resize drag
   const stickyHeaderRef = useRef(null); // For measuring sticky header height during drag
 
@@ -290,8 +289,7 @@ export default function useDragDrop({
     // A block on the grid stays under the pointer where it was grabbed, and
     // its top edge is read as the new start (#2419); anything else is held by
     // its top edge, so the pointer's time is the start (#2277).
-    dragImageBoxRef.current = dragImageBox(e, { atGrabPoint: isTimelineBlock(task, source) });
-    dragGrabOffsetRef.current = dragImageBoxRef.current?.y ?? 0;
+    dragGrabOffsetRef.current = holdDragImage(e, { atGrabPoint: isTimelineBlock(task, source) });
   };
 
   // Where a drag's time is read: the dragged card's top edge. Pass the result
@@ -512,6 +510,7 @@ export default function useDragDrop({
       const { priority, ...taskWithoutPriority } = draggedTask;
       setTasks(prev => [...prev, {
         ...taskWithoutPriority,
+        lastModified: stampAfter(draggedTask),
         // Its own length, as it was (a 0 stays 0: taskMutations.pinning.test.js);
         // one that never had any gets the default (#2367).
         duration: draggedTask.duration ?? readDefaultTaskDuration(),
@@ -587,12 +586,13 @@ export default function useDragDrop({
       }
     } else if (dragSource === 'recycleBin') {
       // Remove metadata and add to calendar
-      const { _deletedFrom, _lineRetiredAt, ...cleanTask } = draggedTask;
+      const { _deletedFrom, deletedAt: _deletedAt, _lineRetiredAt, ...cleanTask } = draggedTask;
       setRecycleBin(prev => prev.filter(t => t.id !== draggedTask.id));
       onRestoredFromBin?.(draggedTask);
       placement = taskPlacement(draggedTask.id, dropDateStr);
       setTasks(prev => [...prev, {
         ...cleanTask,
+        lastModified: stampAfter(draggedTask),
         startTime,
         date: dropDateStr,
         isAllDay: false
@@ -613,6 +613,7 @@ export default function useDragDrop({
         const { priority, _overdueType, ...taskWithoutMeta } = draggedTask;
         setTasks(prev => [...prev, {
           ...taskWithoutMeta,
+          lastModified: stampAfter(draggedTask),
           startTime,
           date: dropDateStr,
           isAllDay: false
@@ -673,6 +674,7 @@ export default function useDragDrop({
       const { priority, ...taskWithoutPriority } = draggedTask;
       setTasks(prev => [...prev, {
         ...taskWithoutPriority,
+        lastModified: stampAfter(draggedTask),
         startTime: '00:00',
         date: dropDateStr,
         isAllDay: true
@@ -707,11 +709,12 @@ export default function useDragDrop({
         ));
       }
     } else if (dragSource === 'recycleBin') {
-      const { _deletedFrom, _lineRetiredAt, ...cleanTask } = draggedTask;
+      const { _deletedFrom, deletedAt: _deletedAt, _lineRetiredAt, ...cleanTask } = draggedTask;
       setRecycleBin(prev => prev.filter(t => t.id !== draggedTask.id));
       onRestoredFromBin?.(draggedTask);
       setTasks(prev => [...prev, {
         ...cleanTask,
+        lastModified: stampAfter(draggedTask),
         startTime: '00:00',
         date: dropDateStr,
         isAllDay: true
@@ -731,6 +734,7 @@ export default function useDragDrop({
         const { priority, _overdueType, ...taskWithoutMeta } = draggedTask;
         setTasks(prev => [...prev, {
           ...taskWithoutMeta,
+          lastModified: stampAfter(draggedTask),
           startTime: '00:00',
           date: dropDateStr,
           isAllDay: true
@@ -770,18 +774,18 @@ export default function useDragDrop({
       } else {
         setTasks(prev => prev.filter(t => t.id !== draggedTask.id));
         const { startTime, date, ...taskWithoutSchedule } = draggedTask;
-        setUnscheduledTasks(prev => [...prev, { ...taskWithoutSchedule, priority: taskWithoutSchedule.priority || 0 }]);
+        setUnscheduledTasks(prev => [...prev, { ...taskWithoutSchedule, lastModified: stampAfter(draggedTask), priority: taskWithoutSchedule.priority || 0 }]);
       }
     } else if (dragSource === 'recycleBin') {
       setRecycleBin(prev => prev.filter(t => t.id !== draggedTask.id));
       onRestoredFromBin?.(draggedTask);
-      const { _deletedFrom, _lineRetiredAt, startTime, date, ...taskWithoutSchedule } = draggedTask;
-      setUnscheduledTasks(prev => [...prev, { ...taskWithoutSchedule, priority: taskWithoutSchedule.priority || 0 }]);
+      const { _deletedFrom, deletedAt: _deletedAt, _lineRetiredAt, startTime, date, ...taskWithoutSchedule } = draggedTask;
+      setUnscheduledTasks(prev => [...prev, { ...taskWithoutSchedule, lastModified: stampAfter(draggedTask), priority: taskWithoutSchedule.priority || 0 }]);
     } else if (dragSource === 'overdue' && draggedTask._overdueType === 'scheduled') {
       // Move overdue scheduled task back to inbox
       setTasks(prev => prev.filter(t => t.id !== draggedTask.id));
       const { startTime, date, _overdueType, ...taskWithoutSchedule } = draggedTask;
-      setUnscheduledTasks(prev => [...prev, { ...taskWithoutSchedule, priority: taskWithoutSchedule.priority || 0 }]);
+      setUnscheduledTasks(prev => [...prev, { ...taskWithoutSchedule, lastModified: stampAfter(draggedTask), priority: taskWithoutSchedule.priority || 0 }]);
     } else if (dragSource === 'overdue' && draggedTask._overdueType === 'deadline') {
       // Clear deadline from overdue inbox task to move it back to regular inbox view
       clearDeadlineRef.current(draggedTask.id);
@@ -830,11 +834,14 @@ export default function useDragDrop({
       cleanTask = rest;
     }
 
-    // Add to recycle bin with metadata about where it came from
+    // Add to recycle bin with metadata about where it came from, stamped as
+    // moveToRecycleBin stamps it, so the copy it leaves cannot win a sync.
+    const deletedStamp = stampAfter(draggedTask);
     const taskWithMeta = {
       ...cleanTask,
       _deletedFrom: deletedFrom,
-      deletedAt: new Date().toISOString()
+      deletedAt: deletedStamp,
+      lastModified: deletedStamp,
     };
     setRecycleBin(prev => [...prev, taskWithMeta]);
 
@@ -1459,6 +1466,7 @@ export default function useDragDrop({
         setUnscheduledTasks(prev => prev.filter(t => t.id !== task.id));
         setTasks(prev => [...prev, {
           ...row,
+          lastModified: stampAfter(task),
           startTime: droppingToAllDay ? '00:00' : finalTime,
           duration: task.duration || readDefaultTaskDuration(),
           date: dropDateStr,
@@ -1765,7 +1773,6 @@ export default function useDragDrop({
     handleDragStart,
     handleDragEnd,
     dragStartPoint,
-    dragImageBoxRef,
     updateDragAutoScroll,
     // desktop drag-over handlers
     handleDragOver,
