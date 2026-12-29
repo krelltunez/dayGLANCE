@@ -126,10 +126,14 @@ export const isTimelineBlock = (task, source) => (
 // Only when the card itself is what is being dragged: a link, image or nested
 // draggable inside it keeps the image the browser gives it, and the pointer's
 // time is the start (offset 0).
-export const holdDragImage = (e, { atGrabPoint = false } = {}) => {
+export const holdDragImage = (e, options) => dragImageBox(e, options)?.y ?? 0;
+
+// The same, with the whole of what is drawn: where in the card the pointer
+// holds it and the card's size (px), or null when the browser picks the image.
+export const dragImageBox = (e, { atGrabPoint = false } = {}) => {
   const el = e?.currentTarget;
   const dt = e?.dataTransfer;
-  if (!el || e.target !== el || typeof el.getBoundingClientRect !== 'function') return 0;
+  if (!el || e.target !== el || typeof el.getBoundingClientRect !== 'function') return null;
   const rect = el.getBoundingClientRect();
   const within = (v, max) => (Number.isFinite(v) && Number.isFinite(max) ? Math.max(0, Math.min(max, v)) : 0);
   const x = within(e.clientX - rect.left, rect.width);
@@ -137,7 +141,7 @@ export const holdDragImage = (e, { atGrabPoint = false } = {}) => {
   // Without setDragImage the browser's own image is the card held where it was
   // grabbed, so the offset is still the truth for a block.
   if (typeof dt?.setDragImage === 'function') dt.setDragImage(el, x, y);
-  return y;
+  return { x, y, width: rect.width, height: rect.height };
 };
 
 // The point a drag's time is read at: the dragged card's top edge, which is

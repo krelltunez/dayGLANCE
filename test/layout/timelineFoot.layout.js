@@ -81,6 +81,22 @@ for (const view of ['multi', 'one', 'jobo', 'day']) {
     // The last step only enters it; a held pointer keeps on sending.
     await page.mouse.move(at.x + at.width / 2 + 2, at.y + at.height / 2);
     await expect(bin).toHaveClass(/bg-red-600/);
+    // The card in hand is outlined where the browser draws it: held at the
+    // point it was grabbed.
+    const outline = page.locator('[data-drag-delete-outline]');
+    await expect(outline).toBeVisible();
+    const drawn = await outline.boundingBox();
+    const pointer = { x: at.x + at.width / 2 + 2, y: at.y + at.height / 2 };
+    for (const [got, want] of [[drawn.x + 4, pointer.x - 60], [drawn.y + 4, pointer.y - 14], [drawn.width - 8, from.width], [drawn.height - 8, from.height]]) {
+      expect(Math.abs(got - want)).toBeLessThanOrEqual(2);
+    }
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/outline-${view}.png` });
+    // Moved off, it is no longer to be deleted.
+    await page.mouse.move(at.x - 60, at.y - 40, { steps: 4 });
+    await expect(outline).toHaveCount(0);
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 4 });
+    await page.mouse.move(pointer.x, pointer.y);
+    await expect(outline).toBeVisible();
     await page.mouse.up();
     await expect.poll(() => saved(page)).not.toContain('late');
     await expect(bin).toHaveCount(0);
@@ -130,6 +146,57 @@ for (const [view, screen] of [['multi', 'desktop1600'], ['day', 'desktop1600'], 
     await expect(details.locator('textarea')).toHaveCount(0);
     await details.locator('[data-jobo-past-do-add-notes]').click();
     await expect(details.locator('[data-jobo-past-do-notes]')).toBeVisible();
+    await context.close();
+  });
+}
+
+const LAST_DO = [
+  createDoRecord({ id: 'manual:n', taskId: 'noon', title: 'noon', source: 'manual', progress: 'partial', timing: 'timed', date: '2026-07-02', startTime: '12:00', endDate: '2026-07-02', endTime: '13:00', planSnapshot: null, createdAt: AT, updatedAt: AT, observedAt: AT }),
+  ...['l', 'm'].map((id, i) => createDoRecord({ id: `manual:${id}`, taskId: 'late', title: 'late', source: 'manual', progress: 'partial', timing: 'timed', date: '2026-07-02', startTime: `23:${20 + 10 * i}`, endDate: '2026-07-02', endTime: '23:59', planSnapshot: null, createdAt: AT, updatedAt: AT, observedAt: AT })),
+];
+const scrollDown = (page) => page.evaluate(() => { for (const e of document.querySelectorAll('*')) if (e.clientWidth > 300 && e.clientHeight > 300 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = 1e6; });
+
+for (const [view, side] of [['multi', 0], ['one', 0], ['day', 0], ['multi', 1], ['day', 1], ['one', 1], ['jobo', 1]]) {
+  test(`the last cards of the last column are clear of the Add buttons · ${view} · ${side ? 'side by side' : 'alone'}`, async ({ browser }) => {
+    const { context, page } = await openApp(browser, {
+      // Six in the morning: DAY's last column runs to midnight.
+      viewport: VIEWPORTS.desktop1600, now: new Date(Date.UTC(2026, 6, 2, 12, 0)),
+      storage: { 'day-planner-default-view': JSON.stringify(view), 'day-planner-jobo-enabled': 'true', 'foot-ledger': JSON.stringify(view === 'jobo' ? LAST_DO : []) },
+      after: `(${(last, two) => {
+        const task = (id, startTime, duration) => ({ id, title: id, date: last, startTime, duration, isAllDay: false, color: 'bg-blue-500', completed: false, notes: '', subtasks: [] });
+        localStorage.setItem('day-planner-tasks', JSON.stringify([task('noon', '16:30', 30), task('late', '23:20', 40), ...(two ? [task('night', '23:30', 30)] : [])]));
+      }})('${view === 'multi' ? '2026-07-04' : '2026-07-02'}', ${side}); (${seedLedger})()`,
+    });
+    const at = (id) => (view === 'jobo' ? page.locator(`[data-jobo-record="manual:${id[0] === 'n' && id !== 'noon' ? 'm' : id[0]}"]`).first() : card(page, id));
+    await at('late').waitFor({ state: 'attached' });
+    await settle(page);
+    const wide = (await at('noon').boundingBox()).width;
+    await scrollDown(page);
+    await settle(page);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/fabs-${view}-${side}.png` });
+    const fabs = await page.locator('button.fixed.w-14.h-14').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+    expect(fabs).toHaveLength(2);
+    for (const id of side ? ['late', 'night'] : ['late']) {
+      const box = await at(id).boundingBox();
+      expect(box.width, id).toBeGreaterThan(100);
+      for (const f of fabs) expect(box.x + box.width, `${id} is under a button`).toBeLessThanOrEqual(f.left);
+    }
+    // A card higher up keeps the column's width.
+    if (!side) expect(wide).toBeGreaterThan((await at('late').boundingBox()).width + 75);
+    // The notes, which could not be reached (#2668).
+    const notes = at('late').locator(view === 'jobo' ? '[data-jobo-notes-toggle]' : 'button[title="Notes & subtasks"]').first();
+    if (!await notes.count()) await at('late').locator('.task-menu-container').first().click();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/fabs-${view}-${side}-menu.png` });
+    // Whole on the screen where it is, with nothing over it: Playwright's own
+    // click would scroll what a person cannot.
+    const spot = await notes.boundingBox();
+    expect(await notes.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+    if (await page.locator('[data-card-menu] > div').count()) {
+      const menu = await page.locator('[data-card-menu] > div').boundingBox();
+      expect(menu.y + menu.height).toBeLessThanOrEqual(1000);
+    }
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await expect(at('late').locator('textarea').first()).toBeVisible();
     await context.close();
   });
 }

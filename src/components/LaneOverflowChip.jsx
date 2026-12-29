@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { stripWikilinks } from '../utils/taskUtils.js';
 import { laneCapacity } from '../utils/conflictPosition.js';
+import { FABS_WIDTH_PX } from '../utils/timelineFabs.js';
 import TaskCardPopover from './TaskCardPopover.jsx';
 import { findLiveTask } from '../utils/liveTask.js';
 import { pastDoColor } from './jobo/PastDoCard.jsx';
@@ -24,7 +25,8 @@ const LIST_W = 280;
  * the cards are positioned in. With `parts`, that area holds that many equal
  * columns side by side (MULTI's days), and the capacity is one column's;
  * `minLanePx` is the view's narrowest lane (laneCapacity). No limit until it
- * is measured, or where ResizeObserver is missing.
+ * is measured, or where ResizeObserver is missing. The third value is what is
+ * left beside the Add buttons (utils/timelineFabs.js).
  */
 export function useLaneCapacity({ parts = 1, minLanePx } = {}) {
   const ref = useRef(null);
@@ -42,7 +44,8 @@ export function useLaneCapacity({ parts = 1, minLanePx } = {}) {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  return [ref, laneCapacity(width / Math.max(1, parts), minLanePx)];
+  const each = width / Math.max(1, parts);
+  return [ref, laneCapacity(each, minLanePx), each > 0 ? laneCapacity(Math.max(1, each - FABS_WIDTH_PX), minLanePx) : Infinity];
 }
 
 const minutesOf = (time) => {

@@ -3,7 +3,7 @@ import { dateToString } from '../utils/taskUtils.js';
 import { TASK_COLORS } from '../utils/colorUtils.js';
 import { nativeUpdateEvent, triggerHaptic } from '../native.js';
 import { taskPlacement, occurrencePlacement } from '../utils/slidPlacement.js';
-import { holdDragImage, isTimelineBlock, dragTopPoint, dropClampMinutes } from '../utils/dragUtils.js';
+import { dragImageBox, isTimelineBlock, dragTopPoint, dropClampMinutes } from '../utils/dragUtils.js';
 import { nativeEventEndString } from '../utils/nativeCalendar.js';
 import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import { pixelsToSnappedMinutes, resizeBlockByPixels } from '../utils/taskResize.js';
@@ -91,6 +91,8 @@ export default function useDragDrop({
   // is set once at drag start and read by every dragover, none of which should
   // wait for a render.
   const dragGrabOffsetRef = useRef(0);
+  // The dragged card's image: its size and where it is held (DragTrash.jsx).
+  const dragImageBoxRef = useRef(null);
   const frameResizingRef = useRef(false); // Suppress click-to-add-task after frame resize drag
   const stickyHeaderRef = useRef(null); // For measuring sticky header height during drag
 
@@ -288,7 +290,8 @@ export default function useDragDrop({
     // A block on the grid stays under the pointer where it was grabbed, and
     // its top edge is read as the new start (#2419); anything else is held by
     // its top edge, so the pointer's time is the start (#2277).
-    dragGrabOffsetRef.current = holdDragImage(e, { atGrabPoint: isTimelineBlock(task, source) });
+    dragImageBoxRef.current = dragImageBox(e, { atGrabPoint: isTimelineBlock(task, source) });
+    dragGrabOffsetRef.current = dragImageBoxRef.current?.y ?? 0;
   };
 
   // Where a drag's time is read: the dragged card's top edge. Pass the result
@@ -1762,6 +1765,7 @@ export default function useDragDrop({
     handleDragStart,
     handleDragEnd,
     dragStartPoint,
+    dragImageBoxRef,
     updateDragAutoScroll,
     // desktop drag-over handlers
     handleDragOver,

@@ -7,6 +7,7 @@ import { DO_STRIPES } from './PastDoCard.jsx';
 import { extractWikilinks, stripWikilinks } from '../../utils/taskUtils.js';
 import { timingRows } from './ExecutionAxes.jsx';
 import { completionMoment } from '../../jobo/completionMarker.js';
+import { FABS_WIDTH_PX, blocksBesideFabs, fabFoot } from '../../utils/timelineFabs.js';
 import { formatLocalizedDate } from '../../utils/localeFormatting.js';
 
 // The Do side of JOBO, drawn with the same grid as the Plan side (DAY's own
@@ -127,7 +128,7 @@ export function cardSignals(comparison, t) {
 // unlinked Do has nothing to tie a follow-up to.
 export const canContinue = (record) => !!record && record.taskId != null && record.progress !== 'completed';
 
-function DoCard({ item, hourHeight, zoom = 1, offsetMin = 0, limitMin = 1440, ctx, t, writable, gestures = true, compact = false, pending, highlighted, notesOpen, onEdit, onKeep, onContinue, onNotes, onHover, onDetails, onPointGesture, onResizeGesture }) {
+function DoCard({ item, besideFabs = false, hourHeight, zoom = 1, offsetMin = 0, limitMin = 1440, ctx, t, writable, gestures = true, compact = false, pending, highlighted, notesOpen, onEdit, onKeep, onContinue, onNotes, onHover, onDetails, onPointGesture, onResizeGesture }) {
   const { record } = item;
   // Drawn within the visible hours: a card that runs past a trimmed edge is
   // cut at it, as DAY cuts a task at its column's edge.
@@ -188,7 +189,10 @@ function DoCard({ item, hourHeight, zoom = 1, offsetMin = 0, limitMin = 1440, ct
         ${pending ? 'opacity-60' : ''}
         ${notesOpen ? 'overflow-visible z-30' : ''}`}
       style={{
-        top, height, left: `calc(${item.leftPct}% + 2px)`, width: `calc(${item.widthPct}% - 4px)`, touchAction: movable ? 'none' : undefined,
+        top, height, touchAction: movable ? 'none' : undefined,
+        ...(besideFabs
+          ? { left: `calc((100% - ${FABS_WIDTH_PX}px) * ${item.leftPct / 100} + 2px)`, width: `calc((100% - ${FABS_WIDTH_PX}px) * ${item.widthPct / 100} - 4px)` }
+          : { left: `calc(${item.leftPct}% + 2px)`, width: `calc(${item.widthPct}% - 4px)` }),
         // A recorded interval is striped, the Do look in every view (slice 6);
         // an estimate keeps its dashed outline and a completion its marker.
         ...(!item.point ? { backgroundImage: DO_STRIPES } : {}),
@@ -327,6 +331,8 @@ export default function DoColumn({
   // status line keep the room. The edit button goes, since a tap on the
   // card edits it there, and so does the timing row, which the editor shows.
   compact = false,
+  // The Add buttons are over this column's corner (utils/timelineFabs.js).
+  underFabs = false,
 }) {
   const [hoverMinute, setHoverMinute] = useState(null);
   // One notes panel at a time, JOBO's own: the global expanded-notes id
@@ -353,6 +359,10 @@ export default function DoColumn({
   const shown = items.filter((item) => (item.startMinute === item.endMinute
     ? item.startMinute >= offsetMin && item.startMinute <= limitMin
     : item.endMinute > offsetMin && item.startMinute < limitMin));
+  const besideFabs = blocksBesideFabs(
+    shown.map(({ id, startMinute: start, endMinute }) => ({ id, start, end: Math.max(endMinute, start + (MIN_CARD_PX * zoom / hourHeight) * 60) })),
+    underFabs ? fabFoot({ endMinute: limitMin, hourHeight, zoom }) : null,
+  );
   const now = currentTime instanceof Date ? currentTime : new Date();
   const isToday = date === `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const nowMinute = now.getHours() * 60 + now.getMinutes();
@@ -401,6 +411,7 @@ export default function DoColumn({
           <DoCard
             key={item.id}
             item={item}
+            besideFabs={besideFabs.has(item.id)}
             hourHeight={hourHeight}
             zoom={zoom}
             offsetMin={offsetMin}

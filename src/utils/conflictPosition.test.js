@@ -243,3 +243,28 @@ describe('lane overflow', () => {
     expect(laneOverflows(five, { maxLanes: 1 })).toEqual([]);
   });
 });
+
+describe('the end of the last column, under the Add buttons (#2668)', () => {
+  const foot = { from: 22 * 60 + 30, to: 23 * 60, rightPx: 84, maxLanes: 2 };
+  const row = (id, startTime, duration) => ({ id, startTime, duration });
+  const place = (id, rows, options = { maxLanes: 3, foot }) => calculateConflictPosition(rows.find((r) => r.id === id), rows, options);
+
+  it('a card with its title there ends before them', () => {
+    expect(place('a', [row('a', '23:00', 30)])).toEqual({ left: 'calc(0rem + 2px)', right: 84, width: null, totalColumns: 1 });
+  });
+  it('one that only reaches down there, or ends above them, keeps its width', () => {
+    for (const r of [row('a', '16:00', 480), row('a', '22:30', 30), row('a', '12:00', 60)]) {
+      expect(place('a', [r])).toEqual({ left: 2, right: 2, width: null, totalColumns: 1 });
+    }
+  });
+  it('overlapping cards share what is left, and "+N" takes the rest', () => {
+    const two = [row('a', '23:00', 30), row('b', '23:15', 30)];
+    expect(place('b', two).width).toBe('calc((100% - 0rem - 84px) / 2 - 0.25rem)');
+    const three = [...two, row('c', '23:20', 20)];
+    expect(place('c', three).hidden).toBe(true);
+    const [more] = laneOverflows(three, { maxLanes: 3, foot });
+    expect(more.rows.map((r) => r.id)).toEqual(['b', 'c']);
+    expect(more.position.width).toBe('calc((100% - 0rem - 84px) / 2 - 0.25rem)');
+    expect(laneOverflows(three, { maxLanes: 3 })).toEqual([]);
+  });
+});

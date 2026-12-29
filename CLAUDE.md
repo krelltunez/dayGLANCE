@@ -440,6 +440,15 @@ What floats over a timeline, and what is drawn on a card (#2668,
 
 - **While a task is dragged "Refocus timeline" is away**
   (`RefocusTimelineToast.jsx`): it lay over the Trash and took its drag.
+- **With the pointer on the Trash the dragged card is outlined in red**
+  (`DragTrash.jsx`). The browser draws that card and it cannot be changed
+  mid-drag: the outline is a box behind it, from `dragImageBox`.
+- **At the end of the last column a card stops short of the Add buttons**
+  (`src/utils/timelineFabs.js`): one whose title would be under them, with
+  the cards it overlaps, sharing the lanes that fit. By its place in the
+  column, never by the scroll, so no width changes while scrolling. DAY,
+  MULTI and ONE take it as `foot` in `calculateConflictPosition`; JOBO's Do
+  side through `blocksBesideFabs`, not with the notes sidebar open.
 - **A card whose notes are open is not faded** (`src/utils/notesOpenOn.js`).
   Opacity takes in the notes panel, which was read through.
 - **A recorded Do's popup holds its task's notes** (`getTaskOfDo`,

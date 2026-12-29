@@ -20,6 +20,7 @@ import useGlanceFabs from '../hooks/useGlanceFabs.js';
 import { glanceFabClearance, glanceFabColumns } from '../utils/glanceFabs.js';
 import CalendarHeader from './CalendarHeader.jsx';
 import TimeGrid from './TimeGrid.jsx';
+import DragTrash from './DragTrash.jsx';
 import SummaryStrip from './SummaryStrip.jsx';
 import TitlebarSummaryStrip from './TitlebarSummaryStrip.jsx';
 import DayView from './DayView.jsx';
@@ -165,7 +166,6 @@ const DesktopLayout = () => {
     dragPreviewDate, setDragPreviewDate,
     dragOverAllDay, setDragOverAllDay,
     dragOverInbox, setDragOverInbox,
-    dragOverRecycleBin, setDragOverRecycleBin,
     hoverPreviewTime, setHoverPreviewTime,
     hoverPreviewDate, setHoverPreviewDate,
     isResizing, setIsResizing,
@@ -237,9 +237,9 @@ const DesktopLayout = () => {
     setTaskRef,
     handleCalendarMouseMove, handleCalendarMouseLeave,
     handleDragStart, handleDragEnd, updateDragAutoScroll,
-    handleDragOver, handleDragOverInbox, handleDragOverRecycleBin,
+    handleDragOver, handleDragOverInbox,
     handleDropOnCalendar, handleDropOnDateHeader,
-    handleDropOnInbox, handleDropOnRecycleBin,
+    handleDropOnInbox,
     handleResizeStart, handleTouchResizeStart,
     handleRoutineResizeStart, handleTouchRoutineResizeStart,
     handleFrameResizeStart,
@@ -994,17 +994,7 @@ const DesktopLayout = () => {
 
       {/* Trash FAB — visible during desktop drag */}
       {draggedTask && dragSource !== 'routine' && (
-        <div
-          data-drag-bin
-          onDragOver={handleDragOverRecycleBin}
-          onDragLeave={() => setDragOverRecycleBin(false)}
-          onDrop={handleDropOnRecycleBin}
-          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-16 h-16 rounded-full shadow-xl flex items-center justify-center transition-all duration-150 pointer-events-auto ${dragOverRecycleBin ? 'bg-red-600 scale-110' : 'bg-red-500'}`}
-        >
-          {/* Not a target of its own: entering it left the button, and the
-              highlight went out with the drag still over it. */}
-          <Trash2 size={26} className="text-white pointer-events-none" />
-        </div>
+        <DragTrash />
       )}
       {/* Trash FAB — visible during tablet touch drag */}
       {isTablet && mobileDragTaskIdState !== null && (
