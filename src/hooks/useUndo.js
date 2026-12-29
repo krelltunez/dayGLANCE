@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { restoreFrames } from '../utils/undoFrames.js';
 import { restoreFrameSets, recordFrameSetTombstones } from '../utils/frameSetEdits.js';
+import { restampMovedRows } from '../utils/listMoves.js';
 import { describeUndoLabel } from '../utils/undoLabels.js';
 
 // How long a toast stays. Each kind has a floor: 2s for a passive note, 4s
@@ -69,7 +70,13 @@ const useUndo = ({ tasks, unscheduledTasks, recycleBin, recurringTasks, gtdFrame
     ...(Array.isArray(frameSetsRef.current) ? { frameSets: structuredClone(frameSetsRef.current) } : {}),
   });
 
-  const applySnapshot = (snapshot) => {
+  const applySnapshot = (saved) => {
+    // A task that comes back from another list outranks the copy it leaves
+    // there, or the next sync undoes the undo (utils/listMoves.js).
+    const snapshot = restampMovedRows(saved, {
+      tasks: tasksRef.current, unscheduledTasks: unscheduledTasksRef.current,
+      recycleBin: recycleBinRef.current, recurringTasks: recurringTasksRef.current,
+    });
     setTasks(prev => [...snapshot.tasks.filter(t => !t._native), ...prev.filter(t => t._native)]);
     setUnscheduledTasks(snapshot.unscheduledTasks);
     setRecycleBin(snapshot.recycleBin);

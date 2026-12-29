@@ -1,3 +1,4 @@
+import { stampAfter } from '../utils/listMoves.js';
 import { cleanTitle } from '../utils/suggestionParser.js';
 import { toInboxCopy } from '../utils/inboxMove.js';
 import { stripBucketId } from '../utils/bucketList.js';
@@ -874,7 +875,7 @@ export default function useTaskActions({
       pushUndo({ key: 'scheduled', taskId });
       const { priority, ...preserved } = stripBucketId(task);
       setUnscheduledTasks(prev => prev.filter(t => t.id !== taskId));
-      setTasks(prev => [...prev, { ...preserved, startTime: nextSlotTime, date: todayStr, isAllDay: false }]);
+      setTasks(prev => [...prev, { ...preserved, lastModified: stampAfter(task), startTime: nextSlotTime, date: todayStr, isAllDay: false }]);
     } else {
       setTasks(prev => prev.map(t => t.id === taskId ? { ...t, startTime: nextSlotTime, date: todayStr } : t));
     }
@@ -908,6 +909,7 @@ export default function useTaskActions({
     const { priority, ...preserved } = task;
     setTasks(prev => [...prev, {
       ...preserved,
+      lastModified: stampAfter(task),
       date: dateStr,
       startTime,
       duration: taskDuration,

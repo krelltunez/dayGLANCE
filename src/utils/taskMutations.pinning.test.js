@@ -387,7 +387,7 @@ describe('schedule pin: applyScheduleTask vs scheduleDeadlineTaskAt (canonical) 
     pinShapes('schedule(vs scheduleDeadlineTaskAt)', uiTask, res.task, {});
   });
 
-  it('matches the inbox-drop branch except the documented lastModified stamp', () => {
+  it('matches the inbox-drop branch', () => {
     const inboxTask = { ...inboxTaskFixture(), isAllDay: true };
     const cap = dragAndDrop({
       task: inboxTask, source: 'inbox',
@@ -401,11 +401,6 @@ describe('schedule pin: applyScheduleTask vs scheduleDeadlineTaskAt (canonical) 
     });
 
     pinShapes('schedule(vs inbox drop)', uiTask, res.task, {
-      lastModified: {
-        ui: ABSENT, mcp: NOW_ISO,
-        why: 'applyScheduleTask follows its canonical source scheduleDeadlineTaskAt, which stamps lastModified; ' +
-             'the drop branch leaves it to the save pass',
-      },
     });
   });
 

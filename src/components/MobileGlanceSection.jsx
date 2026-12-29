@@ -1,3 +1,4 @@
+import { stampAfter } from '../utils/listMoves.js';
 import React, { useRef, useState } from 'react';
 import TaskStarButton from './TaskStarButton.jsx';
 import LogMissedButton from './LogMissedButton.jsx';
@@ -763,7 +764,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
                           const said = pushUndo({ key: 'toInbox', taskId: task.id });
                           setTasks(prev => prev.filter(t => t.id !== task.id));
                           const { startTime, date, duration, _overdueType, ...rest } = task;
-                          setUnscheduledTasks(prev => [...prev, { ...rest, priority: rest.priority || 0 }]);
+                          setUnscheduledTasks(prev => [...prev, { ...rest, lastModified: stampAfter(task), priority: rest.priority || 0 }]);
                           playUISound('slide');
                           setUndoToast({ message: said ?? t('common.toInbox'), actionable: true });
                         } else {
@@ -1058,7 +1059,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
                     const said = pushUndo({ key: 'toInbox', taskId: task.id });
                     setTasks(prev => prev.filter(t => t.id !== task.id));
                     const { startTime, date, _agendaType, ...rest } = task;
-                    setUnscheduledTasks(prev => [...prev, { ...rest, priority: rest.priority || 0 }]);
+                    setUnscheduledTasks(prev => [...prev, { ...rest, lastModified: stampAfter(task), priority: rest.priority || 0 }]);
                     playUISound('slide');
                     setUndoToast({ message: said ?? t('common.toInbox'), actionable: true });
                   }}

@@ -81,8 +81,9 @@ for (const view of ['multi', 'one', 'jobo', 'day']) {
     // The last step only enters it; a held pointer keeps on sending.
     await page.mouse.move(at.x + at.width / 2 + 2, at.y + at.height / 2);
     await expect(bin).toHaveClass(/bg-red-600/);
-    // The card in hand is outlined where the browser draws it: held at the
-    // point it was grabbed.
+    // The card in hand is the page's own, held at the point it was grabbed,
+    // and the outline is on it, not beside it.
+    const inHand = await page.locator('[data-drag-ghost]').boundingBox();
     const outline = page.locator('[data-drag-delete-outline]');
     await expect(outline).toBeVisible();
     const drawn = await outline.boundingBox();
@@ -90,6 +91,10 @@ for (const view of ['multi', 'one', 'jobo', 'day']) {
     for (const [got, want] of [[drawn.x + 4, pointer.x - 60], [drawn.y + 4, pointer.y - 14], [drawn.width - 8, from.width], [drawn.height - 8, from.height]]) {
       expect(Math.abs(got - want)).toBeLessThanOrEqual(2);
     }
+    for (const [got, want] of [[drawn.x + 4, inHand.x], [drawn.y + 4, inHand.y], [drawn.width - 8, inHand.width], [drawn.height - 8, inHand.height]]) {
+      expect(Math.abs(got - want)).toBeLessThanOrEqual(0.5);
+    }
+    await expect(page.locator('[data-drag-ghost]')).toContainText('late');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/outline-${view}.png` });
     // Moved off, it is no longer to be deleted.
     await page.mouse.move(at.x - 60, at.y - 40, { steps: 4 });
@@ -100,6 +105,7 @@ for (const view of ['multi', 'one', 'jobo', 'day']) {
     await page.mouse.up();
     await expect.poll(() => saved(page)).not.toContain('late');
     await expect(bin).toHaveCount(0);
+    await expect(page.locator('[data-drag-ghost]')).toHaveCount(0);
     await context.close();
   });
 }
@@ -245,3 +251,27 @@ for (const [screen, height] of [['desktop1600', 1000], ['desktop1600', 640]]) {
     await context.close();
   });
 }
+
+// The card in hand is the page's own copy, whichever list it came from: it
+// follows the pointer, takes no drop itself, and goes with the drop.
+test('an Inbox card is carried to the timeline and dropped there', async ({ browser }) => {
+  const { context, page } = await openView(browser, 'multi');
+  await page.mouse.click(254, 102);
+  await settle(page);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/inbox-open.png` });
+  const row = await page.locator('[draggable="true"]').evaluateAll((els) => els.map((e) => ({ ...e.getBoundingClientRect().toJSON(), text: e.innerText })).find((r) => r.right < 345 && r.width > 200 && r.top > 120 && r.bottom < 900));
+  const before = (await saved(page)).length;
+  await page.mouse.move(row.x + 120, row.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(700, 400, { steps: 8 });
+  await page.mouse.move(702, 400);
+  const inHand = await page.locator('[data-drag-ghost]').boundingBox();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/inbox-drag.png` });
+  expect(Math.abs(inHand.x + 120 - 702)).toBeLessThanOrEqual(2);
+  // Held by its top edge, which is where the task starts.
+  expect(Math.abs(inHand.y - 400)).toBeLessThanOrEqual(2);
+  await page.mouse.up();
+  await expect(page.locator('[data-drag-ghost]')).toHaveCount(0);
+  await expect.poll(async () => (await saved(page)).length).toBe(before + 1);
+  await context.close();
+});

@@ -208,8 +208,31 @@ function ownedItem(list, index, l, r, onCopy) {
   };
 }
 
+// The upstream merge weighs a bin entry against a live copy by its `deletedAt`
+// alone. One put back in the bin by an undo keeps the `deletedAt` of the first
+// time (utils/listMoves.js) and carries the later moment in `lastModified`, so
+// it lost to the copy it had just replaced. It is weighed by the newer of the
+// two, as the vault weighs it, and goes on as it was.
+function weighBinByNewest(data, originals) {
+  if (!Array.isArray(data?.recycleBin)) return data;
+  const at = (v) => Date.parse(v ?? '') || 0;
+  let changed = false;
+  const recycleBin = data.recycleBin.map((t) => {
+    if (!t?.deletedAt || at(t.lastModified) <= at(t.deletedAt)) return t;
+    const weighed = { ...t, deletedAt: t.lastModified };
+    originals.set(weighed, t);
+    changed = true;
+    return weighed;
+  });
+  return changed ? { ...data, recycleBin } : data;
+}
+
 export const mergeSyncData = (local, remote, retentionDays) => {
-  const result = upstreamMergeSyncData(local, remote, retentionDays);
+  const originals = new Map();
+  const result = upstreamMergeSyncData(weighBinByNewest(local, originals), weighBinByNewest(remote, originals), retentionDays);
+  if (originals.size && Array.isArray(result.data?.recycleBin)) {
+    result.data.recycleBin = result.data.recycleBin.map((t) => originals.get(t) ?? t);
+  }
   // Unstamped local-only tasks are not zombies (restoreUnstampedLocalOnly):
   // keep them, and flag the write that uploads them. The union of both sides'
   // tombstones is what the upstream merge judged them against.

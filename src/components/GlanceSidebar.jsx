@@ -1,3 +1,4 @@
+import { stampAfter } from '../utils/listMoves.js';
 import React, { useRef, useState } from 'react';
 import {
   AlarmClock, AlertCircle, AlertTriangle, BookOpen, BrainCircuit, Calendar, CalendarClock, CalendarDays, Check, CheckCircle, CheckSquare, ChevronDown, ChevronUp, Clock, Filter, Flag, Hash, Inbox, LayoutGrid, Loader, Mic, Minus, Moon, Plus, RefreshCw, Repeat, Search, Settings, SkipForward, Sparkles, Sun, Target, Telescope, Trash2, X, Zap, FileText,
@@ -882,7 +883,7 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
                         const said = pushUndo({ key: 'toInbox', taskId: task.id });
                         setTasks(prev => prev.filter(t => t.id !== task.id));
                         const { startTime, date, duration, _overdueType, ...rest } = task;
-                        const inboxTask = { ...rest, priority: rest.priority || 0 };
+                        const inboxTask = { ...rest, lastModified: stampAfter(task), priority: rest.priority || 0 };
                         setUnscheduledTasks(prev => [...prev, inboxTask]);
                         if (isTray) window.electronAPI?.backgroundAction({ action: 'move-to-inbox', taskId: task.id, inboxTask });
                         playUISound('slide');
@@ -1193,7 +1194,7 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
                     const said = pushUndo({ key: 'toInbox', taskId: task.id });
                     setTasks(prev => prev.filter(t => t.id !== task.id));
                     const { startTime, date, _agendaType, ...rest } = task;
-                    const inboxTask = { ...rest, priority: rest.priority || 0 };
+                    const inboxTask = { ...rest, lastModified: stampAfter(task), priority: rest.priority || 0 };
                     setUnscheduledTasks(prev => [...prev, inboxTask]);
                     if (isTray) window.electronAPI?.backgroundAction({ action: 'move-to-inbox', taskId: task.id, inboxTask });
                     playUISound('slide');

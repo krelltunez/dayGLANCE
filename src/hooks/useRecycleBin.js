@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { writeItem } from '../utils/storageWrites.js';
+import { stampAfter } from '../utils/listMoves.js';
 import { expiredBinItems } from '../utils/recycleBinRetention.js';
 
 export default function useRecycleBin({
@@ -34,7 +35,7 @@ export default function useRecycleBin({
       // the deletion-time stamp). Without a fresher lastModified the cross-list
       // reconciliation would just send the task straight back to the bin.
       const { _deletedFrom, deletedAt, _lineRetiredAt, ...rest } = task;
-      const cleanTask = { ...rest, lastModified: new Date().toISOString() };
+      const cleanTask = { ...rest, lastModified: stampAfter(task) };
 
       if (_deletedFrom === 'inbox') {
         setUnscheduledTasks(prev => [...prev, cleanTask]);
