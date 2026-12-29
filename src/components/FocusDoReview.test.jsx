@@ -39,6 +39,15 @@ describe('Focus settlement presentation', () => {
     expect(html).toContain('Continue without waiting');
     expect(html).not.toContain('Don&#x27;t record');
   });
+  it('a task already checked off is offered only to save or not (#2678)', () => {
+    const html = render({ done: ['a'] });
+    expect(html).toContain('>Save</button>'); expect(html).toContain('Don&#x27;t record');
+    expect(html).not.toContain('Task completed'); expect(html).not.toContain('Still in progress');
+  });
+  it('another task in the block being checked off changes nothing for the selected one', () => {
+    const html = render({ done: ['b'], capture: { ...review.capture, candidates: [...review.capture.candidates, { actionId: 'b', title: 'Read' }] } });
+    expect(html).toContain('Task completed'); expect(html).toContain('Still in progress');
+  });
   it('all three decision buttons are disabled during a write', () => {
     expect((render({ busy: true }).match(/<button disabled=""/g) || []).length).toBe(3);
   });

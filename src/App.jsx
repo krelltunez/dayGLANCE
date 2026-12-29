@@ -6240,6 +6240,8 @@ const DayPlanner = () => {
       }
       return [found.task];
     }),
+    isCompleted: actionId => focusCompletedTasks.has(actionId)
+      || !!resolveTaskRef(actionId, { tasks, unscheduledTasks, recurringTasks, recycleBin })?.task.completed,
     complete: actionId => {
       const found = resolveTaskRef(actionId, { tasks, unscheduledTasks, recurringTasks, recycleBin });
       if (!found || found.where === 'deleted' || found.task.completed || focusCompletedTasks.has(found.task.id)) return null;

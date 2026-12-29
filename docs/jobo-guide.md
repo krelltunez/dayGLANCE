@@ -151,6 +151,9 @@ actually work as Do:
 - **Several tasks, or leaving Focus early:** a short review asks which task
   you worked on and offers **Task completed**, **Still in progress** or
   **Don't record**.
+- **A task you already checked off** is not asked about again. If it was the
+  only one, its time is saved without a review; in a block with several tasks
+  the review only asks which task the time belongs to.
 - **Times are rounded to the minute**, so the recorded total can differ
   slightly from the timer.
 
