@@ -22,13 +22,14 @@ import NotesSubtasksPanel from './NotesSubtasksPanel.jsx';
 import EventNotesPanel, { editsDeviceCalendar } from './EventNotesPanel.jsx';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useSyncCtx } from '../context/SyncContext.jsx';
+import CardNotesPopout from './CardNotesPopout.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { useTranslation } from 'react-i18next';
 
 // The week popover's row of actions under the time (`popover`): the buttons' 22px and a 4px gap.
 const POPOVER_ACTIONS_ROW_PX = 26;
 
-const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popover = false }) => {
+const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notesRoom, popover = false }) => {
   const { t } = useTranslation();
   const {
     isTablet,
@@ -90,7 +91,14 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popov
   // The notes panel opens just past the card. In the week popover the card
   // can be taller than `height` (a wrapped title), so it goes by the
   // popover's own edge there.
-  const panelOffset = popover ? '100%' : `${height}px`;
+  const popout = {
+    room: notesRoom,
+    cardHeight: height,
+    offset: popover ? '100%' : `${height}px`,
+    above: flipNotesPanel ?? (timeToMinutes(task.startTime || '0:00') + (task.duration || 0) >= 22 * 60),
+    color: task.color,
+    darkMode,
+  };
 
   const NotesButton = ({ inMenu = false }) => (
     <button
@@ -446,58 +454,38 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popov
           </>
         )}
       </div>
-      {/* Notes panel - floating below task (or above if task ends after 22:00).
+      {/* Notes panel - below the card, or above it (CardNotesPopout.jsx).
           A calendar event gets the same panel as a task (EventNotesPanel.jsx). */}
-      {expandedNotesTaskId === task.id && !editsDeviceCalendar(task) && (() => {
-        const startMin = timeToMinutes(task.startTime || '0:00');
-        const endMin = startMin + (task.duration || 0);
-        const showAbove = flipNotesPanel !== undefined ? flipNotesPanel : endMin >= 22 * 60;
-        return (
-          <div
-            className="notes-panel-container absolute left-0 right-0 z-40"
-            style={showAbove ? { bottom: panelOffset } : { top: panelOffset }}
-          >
-            <div className={`${task.color} rounded-lg shadow-lg ${showAbove ? 'mb-1' : 'mt-1'}`}>
-              <NotesSubtasksPanel
-                task={task}
-                isInbox={false}
-                darkMode={darkMode}
-                updateTaskNotes={updateTaskNotes}
-                addSubtask={addSubtask}
-                toggleSubtask={toggleSubtask}
-                deleteSubtask={deleteSubtask}
-                updateSubtaskTitle={updateSubtaskTitle}
-                compact={false}
-                aiConfig={aiConfig}
-                aiSubtasksLoadingForTask={aiSubtasksLoadingForTask}
-                onGenerateSubtasks={generateAISubtasks}
-                wikilinks={extractWikilinks(task.title).length > 0 ? extractWikilinks(task.title) : undefined}
-                onLoadWikiNote={extractWikilinks(task.title).length > 0 ? loadWikiNote : undefined}
-                onSaveWikiNote={extractWikilinks(task.title).length > 0 ? saveWikiNote : undefined}
-                onOpenInObsidian={extractWikilinks(task.title).length > 0 ? openInObsidian : undefined}
-              />
-            </div>
-          </div>
-        );
-      })()}
+      {expandedNotesTaskId === task.id && !editsDeviceCalendar(task) && (
+        <CardNotesPopout {...popout}>
+          <NotesSubtasksPanel
+            task={task}
+            isInbox={false}
+            darkMode={darkMode}
+            updateTaskNotes={updateTaskNotes}
+            addSubtask={addSubtask}
+            toggleSubtask={toggleSubtask}
+            deleteSubtask={deleteSubtask}
+            updateSubtaskTitle={updateSubtaskTitle}
+            compact={false}
+            aiConfig={aiConfig}
+            aiSubtasksLoadingForTask={aiSubtasksLoadingForTask}
+            onGenerateSubtasks={generateAISubtasks}
+            wikilinks={extractWikilinks(task.title).length > 0 ? extractWikilinks(task.title) : undefined}
+            onLoadWikiNote={extractWikilinks(task.title).length > 0 ? loadWikiNote : undefined}
+            onSaveWikiNote={extractWikilinks(task.title).length > 0 ? saveWikiNote : undefined}
+            onOpenInObsidian={extractWikilinks(task.title).length > 0 ? openInObsidian : undefined}
+          />
+        </CardNotesPopout>
+      )}
       {/* An event from the device's own calendar: its description, written back */}
-      {expandedNotesTaskId === task.id && editsDeviceCalendar(task) && (() => {
-        const startMin = timeToMinutes(task.startTime || '0:00');
-        const endMin = startMin + (task.duration || 0);
-        const showAbove = flipNotesPanel !== undefined ? flipNotesPanel : endMin >= 22 * 60;
-        return (
-          <div
-            className="notes-panel-container absolute left-0 right-0 z-40"
-            style={showAbove ? { bottom: panelOffset } : { top: panelOffset }}
-          >
-            <div className={`${task.color} rounded-lg shadow-lg ${showAbove ? 'mb-1' : 'mt-1'}`}>
-              <div className={`p-3 rounded-lg ${darkMode ? 'bg-black/30' : 'bg-white/30'} text-white`} onClick={(e) => e.stopPropagation()}>
-                <EventNotesPanel task={task} />
-              </div>
-            </div>
+      {expandedNotesTaskId === task.id && editsDeviceCalendar(task) && (
+        <CardNotesPopout {...popout}>
+          <div className={`p-3 rounded-lg ${darkMode ? 'bg-black/30' : 'bg-white/30'} text-white`} onClick={(e) => e.stopPropagation()}>
+            <EventNotesPanel task={task} />
           </div>
-        );
-      })()}
+        </CardNotesPopout>
+      )}
     </>
   );
 };
@@ -510,18 +498,19 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, popov
  * card keeps its tier (micro, short, full) at every level. The
  * card itself is placed by the column in real pixels and is not zoomed.
  * `rail` (utils/conflictPosition.js) draws an event a task overlaps as its
- * name down a narrow strip.
+ * name down a narrow strip. `notesRoom` is the column's space above and below
+ * the card, for the notes panel (CardNotesPopout.jsx).
  */
-const TimelineTaskCardContent = ({ zoom = 1, height, width, rail = false, ...props }) => (
+const TimelineTaskCardContent = ({ zoom = 1, height, width, rail = false, notesRoom, ...props }) => (
   <>
     {rail
       // An event a task overlaps is a rail: its name down the strip (#2554).
       ? <EventRail task={props.task} />
       : zoom === 1
-      ? <CardContent height={height} width={width} {...props} />
+      ? <CardContent height={height} width={width} notesRoom={notesRoom} {...props} />
       : (
         <div data-card-zoom={zoom} className="relative flex-1 min-w-0 h-full flex" style={{ zoom }}>
-          <CardContent height={height / zoom} width={width === undefined ? undefined : width / zoom} {...props} />
+          <CardContent height={height / zoom} width={width === undefined ? undefined : width / zoom} notesRoom={notesRoom && { above: notesRoom.above / zoom, below: notesRoom.below / zoom }} {...props} />
         </div>
       )}
     {/* A skipped event, as a card or a rail (#2554). */}

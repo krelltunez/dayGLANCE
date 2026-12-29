@@ -442,6 +442,10 @@ What floats over a timeline, and what is drawn on a card (#2668,
   (`RefocusTimelineToast.jsx`): it lay over the Trash and took its drag.
 - **A card whose notes are open is not faded** (`src/utils/notesOpenOn.js`).
   Opacity takes in the notes panel, which was read through.
+- **A card's notes panel is placed by its height, never by the hour**
+  (`placeNotesPanel`, `CardNotesPopout.jsx`), in DAY's columns: DAY does not
+  scroll, so what is past the edge cannot be reached. It scrolls inside
+  itself, and lies over a card that fills the column.
 - **A recorded Do's popup holds its task's notes** (`getTaskOfDo`,
   `DoTaskNotes`): a finished task's Do stand in its place.
 
