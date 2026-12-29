@@ -197,6 +197,7 @@ for (const [view, side] of [['multi', 0], ['one', 0], ['day', 0], ['multi', 1], 
     }
     await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
     await expect(at('late').locator('textarea').first()).toBeVisible();
+    await expect(page.locator('[data-card-menu] > div')).toHaveCount(0);
     await context.close();
   });
 }
@@ -220,6 +221,8 @@ for (const [screen, height] of [['desktop1600', 1000], ['desktop1600', 640]]) {
     const top = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.sticky.top-0')].filter((e) => e.clientWidth > 500).map((e) => e.getBoundingClientRect().bottom)));
     for (const id of ['early', 'noon', 'mid', 'evening', 'ten', 'last', 'long']) {
       const on = card(page, id);
+      // The last one is narrow, beside the Add buttons: its icons are in its menu.
+      if (await on.locator('[data-card-menu]').count()) await on.locator('[data-card-menu]').click();
       await on.locator('button[title="Notes & subtasks"]').first().click();
       const panel = page.locator('[data-card-notes]').filter({ visible: true }).first();
       await panel.waitFor();

@@ -125,6 +125,7 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
           }
           longPressTriggeredRef.current = false;
         } else {
+          if (inMenu) setExpandedTaskMenu(null);
           setExpandedNotesTaskId(prev => prev === task.id ? null : task.id);
         }
       }}
