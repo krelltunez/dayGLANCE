@@ -12,7 +12,7 @@ export function createFocusSession({ getState, publish, makeId = () => crypto.ra
     if (pending?.automatic && !error) return;
     if (pending) pending.automatic = false;
     publish(pending ? {
-      capture: pending.capture, choice: pending.choice, summary: summarizeFocusCapture(pending.capture), busy, error,
+      capture: pending.capture, done: pending.done, choice: pending.choice, summary: summarizeFocusCapture(pending.capture), busy, error,
     } : null);
   };
 
@@ -62,9 +62,16 @@ export function createFocusSession({ getState, publish, makeId = () => crypto.ra
       const sealed = sealFocusCapture(capture, now());
       capture = null;
       if ((!sealed.segments.length && !sealed.clockChanged) || !sealed.candidates.length) return false;
-      const automatic = autoRecordSingle && !exiting && sealed.candidates.length === 1
+      // Nothing is asked about a task that is already checked off (#2678). One
+      // the user came back to after finishing it (`refocused`) was not checked
+      // off here, so leaving early still asks whether to record it.
+      const done = sealed.candidates.map(item => item.actionId).filter(id => getState().isCompleted?.(id));
+      const [only] = sealed.candidates;
+      const finishedHere = done.length > 0
+        && !block.some(task => String(task.id) === String(only.actionId) && task.refocused);
+      const automatic = sealed.candidates.length === 1 && ((autoRecordSingle && !exiting) || finishedHere)
         && !summarizeFocusCapture(sealed).clockChanged;
-      pending = { capture: sealed, continuation, choice: null, automatic };
+      pending = { capture: sealed, done, continuation, choice: null, automatic };
       if (automatic) void session.save(sealed.candidates[0].actionId, false);
       else view();
       return true;

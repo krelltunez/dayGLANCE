@@ -221,3 +221,44 @@ describe('unattended single-task phases and declining a review', () => {
     expect(state.complete).not.toHaveBeenCalled(); expect(next).toHaveBeenCalledOnce();
   });
 });
+
+describe('a task already checked off in Focus (#2678)', () => {
+  const flushSave = async () => { await Promise.resolve(); };
+  let done;
+  beforeEach(() => { done = new Set(); state.isCompleted = id => done.has(id); });
+  const finishAndExit = () => {
+    move(paused, running); done.add('a'); move(running, paused, 120000);
+    expect(session.settle(next, { exiting: true })).toBe(true);
+  };
+  it('the only task: leaving saves its time with no review and no second completion', async () => {
+    finishAndExit(); expect(review).toBeNull(); await flushSave();
+    expect(state.recordJobo.mock.calls[0][0]).toMatchObject([{ taskId: 'a', startTime: '09:00', endTime: '09:02' }]);
+    expect(state.complete).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledOnce(); expect(review).toBeNull();
+  });
+  it('a failed save still opens the review, as for a task that is done', async () => {
+    state.recordJobo.mockResolvedValueOnce({ ok: false, held: true });
+    finishAndExit(); await flushSave();
+    expect(review).toMatchObject({ error: 'held', done: ['a'] });
+    expect(next).not.toHaveBeenCalled();
+  });
+  it('a clock change is still disclosed', () => {
+    move(paused, running); done.add('a'); move(running, paused, -1000);
+    session.settle(next, { exiting: true });
+    expect(review).toMatchObject({ done: ['a'], summary: { clockChanged: true } });
+  });
+  it('several tasks: still asks which one, and says which are done', async () => {
+    session.begin([task, { ...task, id: 'b' }]);
+    move(paused, running); done.add('a'); move(running, paused, 120000);
+    session.settle(next, { autoRecordSingle: true }); await flushSave();
+    expect(review.capture.candidates.map(item => item.actionId)).toEqual(['a', 'b']);
+    expect(review.done).toEqual(['a']);
+    expect(state.recordJobo).not.toHaveBeenCalled();
+  });
+  it('a finished task taken up again was not checked off here: leaving early still asks', async () => {
+    session.begin([{ ...task, refocused: true }]);
+    finishAndExit(); await flushSave();
+    expect(review.done).toEqual(['a']);
+    expect(state.recordJobo).not.toHaveBeenCalled();
+  });
+});
