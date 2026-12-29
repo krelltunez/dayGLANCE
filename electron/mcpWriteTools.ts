@@ -42,6 +42,7 @@ import { planCreateTask } from './mcpCreateArgs.js';
 import { planUpdateTask } from './mcpUpdateArgs.js';
 import { planUpdateRecurringTask } from './mcpRecurringArgs.js';
 import { planCreateHabit, planLogHabit, MAX_HABIT_TARGET, MAX_HABIT_COUNT } from './mcpHabitArgs.js';
+import { COLOR_NAMES } from '@glance-apps/agenda-core';
 import { HABIT_ICON_NAMES, HABIT_COLOR_NAMES, MAX_ACTIVE_HABITS } from '@glance-apps/dayglance-mcp';
 import {
   planCreateGoal, planUpdateGoal, planCreateProject, planUpdateProject, planAddSubtask, planUpdateSubtask,
@@ -610,6 +611,8 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
     'task_order sets how the project lists its unscheduled tasks in dayGLANCE, and in dayglance_list_project_tasks: ' +
     '"deadline" puts tasks with a deadline first, soonest first, so dated tasks need no arranging; "manual" is the ' +
     'order the user dragged them into, which "deadline" leaves intact underneath. ';
+  // A string, not an enum, as task_order: the planner names what is accepted.
+  const COLOR_ARG = `The project's colour: one of ${COLOR_NAMES.join(', ')}.`;
   const NO_ARCHIVE =
     ' Status may be "active" or "completed"; archiving is not available over MCP by design and returns a ' +
     'validation error, as deleting does not exist.';
@@ -701,7 +704,7 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
     {
       description:
         'Create a dayGLANCE project, standalone or under a goal (goal_id). A project under a goal takes the goal\'s ' +
-        'colour and assignees at creation, and the New task defaults the goal (else its area) holds for new projects. ' +
+        'colour (unless color names one) and assignees at creation, and the New task defaults the goal (else its area) holds for new projects. ' +
         TASK_ORDER_NOTE + 'Returns the project as dayglance_get_goal_progress reports it.' + NO_ARCHIVE,
       inputSchema: z.object({
         title: z.string().describe('Project title. Required, non-empty.'),
@@ -709,6 +712,7 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
         description: z.string().optional().describe('The notes box of the project.'),
         target_date: z.string().optional().describe('Local calendar date, strict YYYY-MM-DD — the project\'s own due date (a target date, like a goal\'s). Independent of its tasks\' deadlines.'),
         task_order: z.string().optional().describe(TASK_ORDER_ARG + ' Default "manual".'),
+        color: z.string().optional().describe(COLOR_ARG + " Default: the goal's colour, or blue for a standalone project."),
         ...assigneeIdsArg,
         idempotency_key: IDEMPOTENCY_ARG,
       }),
@@ -744,6 +748,7 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
         target_date: z.string().optional().describe('Local calendar date, strict YYYY-MM-DD — the project\'s own target date. Name "target_date" in clear_fields to remove it.'),
         status: z.string().optional().describe(PROJECT_STATUS_ARG),
         task_order: z.string().optional().describe(TASK_ORDER_ARG),
+        color: z.string().optional().describe(COLOR_ARG + ' Tasks already in the project keep the colour they have.'),
         ...assigneeIdsArg,
         clear_fields: z.array(z.string()).optional().describe(
           `Field names to REMOVE: ${PROJECT_CLEARABLE.filter((f) => multiUser || f !== 'assignees').map((f) => `"${f}"`).join(', ')}.`),

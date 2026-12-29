@@ -463,7 +463,7 @@ describe('handleMcpRequest — the dispatcher', () => {
   it('routes list_project_tasks, and an unknown project is not_found', () => {
     const withProject = { ...state, projects: [{ id: 'p1', title: 'Website', status: 'active' }] };
     expect(handleMcpRequest(withProject, { method: 'list_project_tasks', params: { project_id: 'p1' } }))
-      .toEqual({ ok: true, data: { project: { id: 'p1', title: 'Website', status: 'active', task_order: 'manual' }, items: [] } });
+      .toEqual({ ok: true, data: { project: { id: 'p1', title: 'Website', status: 'active', task_order: 'manual', color: 'blue' }, items: [] } });
     const nf = handleMcpRequest(withProject, { method: 'list_project_tasks', params: { project_id: 'nope' } });
     expect(nf).toEqual({ ok: false, error: { code: 'not_found', message: 'No project with id "nope"' } });
     expect(handleMcpRequest(withProject, { method: 'list_project_tasks' })).toMatchObject({ ok: false, error: { code: 'not_found' } });
@@ -675,7 +675,7 @@ describe('buildProjectTasks: the tasks a project\'s counters count', () => {
 
   it('lists scheduled tasks by date, all-day first, then by start; then the inbox; then the Bucket List', () => {
     const r = list({ project_id: 'p1' });
-    expect(r.project).toEqual({ id: 'p1', title: 'Degree', status: 'active', task_order: 'manual' });
+    expect(r.project).toEqual({ id: 'p1', title: 'Degree', status: 'active', task_order: 'manual', color: 'blue' });
     expect(r.items.map((i) => [i.id, i.placement])).toEqual([
       ['allday', 'scheduled'], ['early', 'scheduled'], ['noon', 'scheduled'], ['late', 'scheduled'],
       ['thesis', 'inbox'], ['forms', 'inbox'],
@@ -785,5 +785,26 @@ describe('a project\'s task order on the read surface', () => {
 
   it('the order never changes which tasks are listed', () => {
     expect([...ids(list(project()))].sort()).toEqual([...ids(list(project({ taskSort: 'deadline' })))].sort());
+  });
+});
+
+describe('a project\'s color (#2675)', () => {
+  const goals = [{ id: 'g1', title: 'Goal', status: 'active', color: 'bg-green-500' }];
+  const projects = [
+    { id: 'own', title: 'Own', status: 'active', goalId: 'g1', color: 'bg-teal-500' },
+    { id: 'goal', title: 'From its goal', status: 'active', goalId: 'g1' },
+    { id: 'none', title: 'Standalone, none stored', status: 'active' },
+    { id: 'other', title: 'Outside the palette', status: 'active', color: 'bg-rose-500' },
+  ];
+  const state = { goals, projects, tasks: [], unscheduledTasks: [] };
+
+  it('is the one the app shows: its own, else its goal\'s, else blue', () => {
+    const tree = buildGoalProgress(state);
+    expect(tree.goals[0].projects.map((p) => [p.id, p.color])).toEqual([['own', 'teal'], ['goal', 'green']]);
+    expect(tree.standalone_projects.map((p) => [p.id, p.color])).toEqual([['none', 'blue'], ['other', 'bg-rose-500']]);
+  });
+
+  it('is the same in the project\'s task list', () => {
+    expect(projects.map((p) => buildProjectTasks(state, { project_id: p.id }).project.color)).toEqual(['teal', 'green', 'blue', 'bg-rose-500']);
   });
 });

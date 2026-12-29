@@ -22,6 +22,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { journalPage, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, type JournalChange, type JournalDescription } from '@glance-apps/mcp-host';
 import { wireStamp, CURSOR_PREFIX } from '@glance-apps/dayglance-mcp';
+import { colorNameOf } from '@glance-apps/agenda-core';
 import type { JournalEntry, UndoOp } from './mcpJournal.js';
 
 export interface JournalReadDeps {
@@ -45,6 +46,10 @@ const priority: Render = (v) => (typeof v === 'number' ? v : 0);
 const bool: Render = (v) => !!v;
 // A project's stored taskSort as the read tools report it (projectTaskOrder): absent is the manual order.
 const taskOrder: Render = (v) => (v === 'deadline' ? 'deadline' : 'manual');
+
+// A project's stored colour by its palette name. With none stored the reads show
+// its goal's, which the op does not hold: null, not a guess.
+const color: Render = (v) => (typeof v === 'string' && v ? colorNameOf(v) : null);
 
 /** update_task's storage keys (applyUpdateTask's `touched`), as inboxItem and toBlock name them. */
 const TASK_FIELDS: FieldTable = [
@@ -81,6 +86,7 @@ const PROJECT_FIELDS: FieldTable = [
   ['targetDate', 'target_date', textOrNull],
   ['status', 'status', textOrNull],
   ['taskSort', 'task_order', taskOrder],
+  ['color', 'color', color],
   ['assignedUserSyncIds', 'assignee_ids', idList],
 ];
 

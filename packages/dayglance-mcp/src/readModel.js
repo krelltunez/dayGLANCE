@@ -32,6 +32,8 @@ import {
   sortProjectInbox,
   TASK_SORT_DEADLINE,
   blockEnergySource,
+  colorNameOf,
+  getProjectColor,
 } from '@glance-apps/agenda-core';
 import { buildFrames } from './frames.js';
 import { expandRecurringForDate, isEventSkipped, rowsForDate } from './dayRows.js';
@@ -439,13 +441,17 @@ const inProject = (projectId) => (t) => t.projectId === projectId && !t.archived
  */
 export const projectTaskOrder = (project) => (project?.taskSort === TASK_SORT_DEADLINE ? 'deadline' : 'manual');
 
+/** The colour the app shows a project in (#2675), by name: its own, else its goal's, else the default. */
+const projectColorName = (project, goals) =>
+  colorNameOf(getProjectColor(project, project.goalId ? (goals ?? []).find((g) => g.id === project.goalId) : null));
+
 /**
  * A project as the goal tree reports it (2026-10-04: the record's own fields
  * beside the progress). `description` is the record's notes box; for a
  * project linked to an Obsidian note the box lives in that note's opening
  * section and the record is empty, which `obsidian_note` tells the reader.
  */
-export function projectItem(p, progressTasks = []) {
+export function projectItem(p, progressTasks = [], goals = []) {
   const projectTasks = progressTasks.filter(inProject(p.id));
   const progress = calculateProjectProgress(p.id, progressTasks);
   const item = {
@@ -460,6 +466,7 @@ export function projectItem(p, progressTasks = []) {
     tasks_done: projectTasks.filter((t) => t.completed).length,
     tasks_total: projectTasks.length,
     task_order: projectTaskOrder(p),
+    color: projectColorName(p, goals),
   };
   if (p.goalId) item.goal_id = p.goalId;
   if (p.assignedUserSyncIds?.length) item.assignee_ids = [...p.assignedUserSyncIds];
@@ -547,7 +554,7 @@ export function buildGoalProgress(state, params) {
     return { notFound: true, invalid: null };
   }
 
-  const mapProject = (p) => projectItem(p, progressTasks);
+  const mapProject = (p) => projectItem(p, progressTasks, goals);
   const wishes = wishesOf(state);
 
   const result = selected.map((g) => ({
@@ -617,7 +624,7 @@ export function buildProjectTasks(state, params) {
 
   return {
     notFound: false,
-    project: { id: project.id, title: project.title, status: project.status, task_order: projectTaskOrder(project) },
+    project: { id: project.id, title: project.title, status: project.status, task_order: projectTaskOrder(project), color: projectColorName(project, state.goals) },
     items: [...scheduled, ...inbox, ...bucket],
   };
 }
