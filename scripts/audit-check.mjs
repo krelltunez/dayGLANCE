@@ -110,17 +110,9 @@ const ACK = {
   // installer step) is overridden to 14: rimraf 2 only globs a path that has
   // wildcards and does not exist, and temp names its own paths. Revisit when
   // electron-builder moves to asar 4.
-  // plist, published 2026-12-21: the binary property-list parser recurses
-  // without a limit, so a crafted file can exhaust the stack. Deferred, not
-  // forced with an override: the fix is 5.0.1, and plist 5 is ESM-only, while
-  // the Mac packager and signer load it with require() and read its default
-  // export (app-builder-lib, @electron/osx-sign, @electron/universal), which a
-  // Mac build is the only way to check. Moves when electron-builder takes it.
-  'GHSA-rwwr-mcmf-whxp': {
-    disposition: 'defer', pkg: 'plist (via electron-builder: app-builder-lib, @electron/osx-sign, @electron/universal)',
-    reason: "A crafted binary plist can exhaust the parser's stack. Build-only (`npm ls plist --omit=dev` finds none): the Mac packager parses only Electron's own Info.plist, the repo's entitlements files and our provisioning profile, all on the build machine; at worst a build crashes. Fixed only in plist 5, which is ESM-only and which these callers cannot load yet.",
-    review: '2027-01-31',
-  },
+  // GHSA-rwwr-mcmf-whxp (plist, published 2026-12-21) was deferred here. By
+  // 2026-12-29 the registry no longer reports it for the version installed
+  // (3.1.0), so it is dropped.
   'GHSA-25mm-r35j-6hgm': {
     disposition: 'accept', pkg: 'tar (via electron-builder: app-builder-lib, @electron/rebuild node-gyp)',
     reason: "A synchronous unpack that hits a failing entry never completes. Only the desktop packager unpacks, and only Electron's and node-gyp's own downloads on the build machine; at worst a build hangs. Affects 7.5.22 up to 8: fixed in 8.0, a major above the ^7 their parents ask for (7.5.21 predates the bug, but pinning the packager's tar back would undo its later fixes).",
@@ -133,7 +125,9 @@ const ACK = {
   // Promise instead of a stream, and node-gyp (via @electron/rebuild) pipes its
   // header download into exactly that stream, so the packager's native-module
   // rebuild would break. Revisit when electron-builder and node-gyp depend on
-  // tar 8 (both still ask for ^7.5.7 at their latest, 26.18.0 and 13.1.0).
+  // tar 8. By 2026-12-29 node-gyp 13.2.0 and the electron-builder 27 alphas do;
+  // electron-builder's stable line (26.18.1) still asks for ^7.5.7, and
+  // @electron/rebuild 4.2.1 for node-gyp 12.
   // Ten more joined them 2026-12-03 (PAX header parsing and injection, name
   // differentials, memory and CPU exhaustion, a crash on a zstd header), also
   // fixed only in tar 8; the same day's GHSA-ph3c-p786-j4rp is FIXED in-range
@@ -141,7 +135,11 @@ const ACK = {
   // bypasses maxDecompressionRatio), is fixed only in tar 8 too. So are
   // GHSA-5qxq-cgm8-6j7r and GHSA-343g-5v7x-x325, found 2026-12-07: a deep or
   // uncapped symlink linkpath drives quadratic work in the async extract's path
-  // reservation until the process runs out of memory.
+  // reservation until the process runs out of memory. Four more, found
+  // 2026-12-29, are fixed only later in the tar 8 line: quadratic work
+  // re-encoding a header, and three archives that tar reads differently from
+  // other programs (GNU sparse blocks, a PAX key with leading whitespace, an
+  // 8-digit checksum). An override to tar 8 has to be above 8.1.5.
   ...Object.fromEntries([
     'GHSA-mhqm-9wj8-w7r4', 'GHSA-jmj2-9c5q-vw73', 'GHSA-hqgx-p3r3-2cfg', 'GHSA-gvrf-jx37-rjv5',
     'GHSA-6wwr-g865-f46r', 'GHSA-4pf9-5fpx-xmr6', 'GHSA-3wwj-8j6r-q339', 'GHSA-98v3-7xjr-fg83',
@@ -149,6 +147,7 @@ const ACK = {
     'GHSA-mpg7-vg3p-wc3m', 'GHSA-ffhw-4r4q-5cwv', 'GHSA-7c32-79xj-j3jp', 'GHSA-72fp-85cc-g945',
     'GHSA-xm6h-2993-3ch9', 'GHSA-9hmx-4f52-v64x', 'GHSA-9239-v992-p74f',
     'GHSA-5qxq-cgm8-6j7r', 'GHSA-343g-5v7x-x325',
+    'GHSA-5vw7-xqq4-x9hg', 'GHSA-hjrx-998g-jwmr', 'GHSA-9pfw-68pj-348w', 'GHSA-2h56-6pjq-xv8m',
   ].map((id) => [id, {
     disposition: 'defer', pkg: 'tar (via electron-builder: app-builder-lib, @electron/rebuild node-gyp)',
     reason: "A crafted archive can place links outside the extraction directory, forge entry attributes, or hang or crash the extract. Build-only (`npm ls tar --omit=dev` finds none): the desktop packager extracts only Electron's own download and node-gyp the Node headers, both from their publishers over HTTPS and checked against SHA-256 sums. Fixed only in tar 8, which the packager's tools cannot take yet (see above).",
