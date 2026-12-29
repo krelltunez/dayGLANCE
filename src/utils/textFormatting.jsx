@@ -1,3 +1,4 @@
+import { isNoteAppUri } from '../../electron/noteAppUri.ts';
 import React from 'react';
 import { BookOpen, CheckSquare, ExternalLink, FileSymlink, FileText, Phone } from 'lucide-react';
 import { isOnlyPhoneNumber, phoneTelUrl, canDialHere } from './phoneNumber.js';
@@ -75,7 +76,7 @@ export const renderFormattedText = (text) => {
     if (!str) return null;
     const parts = [];
     let last = 0;
-    const re = /(`([^`]+)`)|\[([^\]\n]+)\]\(dayglance:\/\/task\?id=([^)\s]+)\)|\*\*(.+?)\*\*|\*(.+?)\*|__(.+?)__|~~(.+?)~~|(https?:\/\/[^\s<>"{}|\\^`[\]]+)/g;
+    const re = /(`([^`]+)`)|\[([^\]\n]+)\]\(dayglance:\/\/task\?id=([^)\s]+)\)|\*\*(.+?)\*\*|\*(.+?)\*|__(.+?)__|~~(.+?)~~|(https?:\/\/[^\s<>"{}|\\^`[\]]+)|\[([^\]\n]+)\]\(((?:trilium|obsidian):\/\/[^\s)]+)\)|\b((?:trilium|obsidian):\/\/[^\s<>"()[\]]+)/g;
     let m;
     while ((m = re.exec(str)) !== null) {
       if (m.index > last) parts.push(str.slice(last, m.index));
@@ -99,13 +100,16 @@ export const renderFormattedText = (text) => {
         parts.push(<span key={gk++} className="underline">{m[7]}</span>);
       } else if (m[8]) {
         parts.push(<s key={gk++}>{m[8]}</s>);
-      } else if (m[9]) {
-        parts.push(
-          <a key={gk++} href={m[9]} target="_blank" rel="noopener noreferrer"
+      } else {
+        const href = m[9] || m[11] || m[12]?.replace(/[.,;!?]+$/, '');
+        const valid = Boolean(m[9]) || isNoteAppUri(href);
+        parts.push(!valid ? m[0] : (
+          <a key={gk++} href={href} target="_blank" rel="noopener noreferrer"
             className="text-blue-400 hover:text-blue-300 underline break-all"
             onClick={(e) => e.stopPropagation()}
-          >{m[9]}</a>
-        );
+          >{m[10] || href}</a>
+        ));
+        if (valid && m[12] && m[12] !== href) parts.push(m[12].slice(href.length));
       }
       last = m.index + m[0].length;
     }

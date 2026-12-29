@@ -14,6 +14,7 @@ import { registerSpeechHandlers } from './speech.js';
 import { registerIntelligenceHandlers } from './intelligence.js';
 import { registerStorefrontHandlers } from './storefront.js';
 import { registerICloudHandlers } from './icloud.js';
+import { isNoteAppUri } from './noteAppUri.js';
 import { registerObsidianHandlers } from './obsidian.js';
 import { registerDirectAccessHandlers } from './directAccess.js';
 import { APP_SCHEME, APP_HOST, APP_BASE_URL, resolveAppRequest } from './appProtocol.js';
@@ -496,9 +497,10 @@ function createWindow(): BrowserWindow {
     mainWindow.loadURL(APP_BASE_URL);
   }
 
-  // Open external links in the system browser (https/http only).
+  // Only the main window also supports validated note links.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    openExternalSafe(url);
+    if (isNoteAppUri(url)) shell.openExternal(url);
+    else openExternalSafe(url);
     return { action: 'deny' };
   });
 
