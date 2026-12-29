@@ -421,6 +421,8 @@ export default function JoboView() {
             hourHeight={hourHeight}
             zoom={zoom}
             items={doItems}
+            // With the notes open beside it the buttons are over those.
+            underFabs={!sidebar}
             ctx={ctx}
             t={t}
             writable={joboWritable}

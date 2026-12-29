@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BookOpen, Check, Clock, Repeat, FileText, Inbox, MapPin, MoreHorizontal,
   Pencil, RefreshCw, SkipForward, Trash2,
@@ -28,9 +28,13 @@ import { useTranslation } from 'react-i18next';
 
 // The week popover's row of actions under the time (`popover`): the buttons' 22px and a 4px gap.
 const POPOVER_ACTIONS_ROW_PX = 26;
+// A narrow card's "..." menu, with the summary chips under it: with less than
+// this to the foot of the window it opens upwards.
+const MENU_ROOM_PX = 200;
 
 const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notesRoom, popover = false }) => {
   const { t } = useTranslation();
+  const [menuUp, setMenuUp] = useState(false);
   const {
     isTablet,
     darkMode,
@@ -121,6 +125,7 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
           }
           longPressTriggeredRef.current = false;
         } else {
+          if (inMenu) setExpandedTaskMenu(null);
           setExpandedNotesTaskId(prev => prev === task.id ? null : task.id);
         }
       }}
@@ -266,12 +271,16 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
           <>
             {!isImported && (
               <button
-                onClick={() => setExpandedTaskMenu(expandedTaskMenu === task.id ? null : task.id)}
+                data-card-menu
+                onClick={(e) => {
+                  setMenuUp(e.currentTarget.getBoundingClientRect().bottom + MENU_ROOM_PX > window.innerHeight);
+                  setExpandedTaskMenu(expandedTaskMenu === task.id ? null : task.id);
+                }}
                 className="task-menu-container absolute top-0.5 right-0.5 hover:bg-white/20 rounded p-0.5 transition-colors z-10"
               >
                 <MoreHorizontal size={14} />
                 {expandedTaskMenu === task.id && (
-                  <div className="task-menu-container absolute top-full right-0 mt-1 bg-white dark:bg-gray-800 rounded-lg p-1 z-30 shadow-xl border border-stone-300 dark:border-gray-700 min-w-[100px] text-gray-800 dark:text-white">
+                  <div className={`task-menu-container absolute ${menuUp ? 'bottom-full mb-1' : 'top-full mt-1'} right-0 bg-white dark:bg-gray-800 rounded-lg p-1 z-30 shadow-xl border border-stone-300 dark:border-gray-700 min-w-[100px] text-gray-800 dark:text-white`}>
                     <ActionButtons inMenu={true} />
                   </div>
                 )}

@@ -36,6 +36,7 @@ import ContinuationCard from './ContinuationCard.jsx';
 import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import { overnightSpillMinutes } from '@glance-apps/agenda-core';
 import { continuationLayoutRow, dragPreviewSpillFor, resizePreviewForDate } from '../utils/continuations.js';
+import { fabFoot } from '../utils/timelineFabs.js';
 import LaneOverflowChip, { useLaneCapacity } from './LaneOverflowChip.jsx';
 import { laneOverflows, overflowAsRow } from '../utils/conflictPosition.js';
 
@@ -129,7 +130,7 @@ const TimeGrid = () => {
   };
   const onSweepStart = (e, date) => sweepStart(e, { dateStr: dateToString(date), minuteAt, min: 0, max: 1440 });
   // The lanes one day's column holds (#2598): past them, a "+N".
-  const [laneAreaRef, maxLanes] = useLaneCapacity({ parts: visibleDates.length });
+  const [laneAreaRef, maxLanes, footLanes] = useLaneCapacity({ parts: visibleDates.length });
   const placedAtZoom = useRef(z);
   useLayoutEffect(() => {
     if (placedAtZoom.current === z) return;
@@ -199,6 +200,10 @@ const TimeGrid = () => {
   <div ref={laneAreaRef} className="absolute top-0 left-16 right-0 bottom-0 pointer-events-none flex">
     {visibleDates.map((date, dayIndex) => {
       const dateStr = dateToString(date);
+      const lanes = {
+        maxLanes,
+        foot: dayIndex === visibleDates.length - 1 ? fabFoot({ endMinute: 24 * 60, hourHeight: SCROLLING_HOUR_PX * z, zoom: z, maxLanes: footLanes }) : null,
+      };
       const isDateToday = dateStr === dateToString(new Date());
       // A past date shows what was done (slice 6), and today does up to the
       // NOW line: recorded Do drawn as read-only PastDoCards, in place of a
@@ -394,7 +399,7 @@ const TimeGrid = () => {
           {dayTasks.map((task) => {
             const { top, height } = calculateTaskPosition(task);
             const isConflicted = conflicts.some(c => c.includes(task.id));
-            const conflictPos = calculateConflictPosition(task, layoutTasks, { maxLanes });
+            const conflictPos = calculateConflictPosition(task, layoutTasks, lanes);
             // No lane for it: the "+N" lists it. A card beside a HyperGLANCE
             // bar takes the column's right half whatever its lane, as before.
             if (conflictPos.hidden && !taskOverlapsHG(task)) return null;
@@ -575,7 +580,7 @@ const TimeGrid = () => {
                 onDragEnd={handleDragEnd}
                 onDragOver={(e) => handleDragOver(e, date)}
                 onDrop={(e) => handleDropOnCalendar(e, date)}
-                className={`absolute notes-panel-container ${task.isTaskCalendar || isTablet ? '' : task.color} ${isTablet ? '' : 'rounded-lg shadow-md'} pointer-events-auto ${isImported && (!task.isTaskCalendar || isHeldByTaskCalendar(task)) || isTablet ? 'cursor-default' : 'cursor-move'} ${((task.completed && (!isImported || task.isTaskCalendar)) || isPastEvent) && !notesOpenOn(task, expandedNotesTaskId) ? 'opacity-50' : ''} ${isTablet ? '' : expandedNotesTaskId === task.id ? 'overflow-visible z-30' : ''} ${task.isExample ? 'border-2 border-dashed border-white/50' : ''} ${isCurrentTask ? 'current-task-pulse' : ''}`}
+                className={`absolute notes-panel-container ${task.isTaskCalendar || isTablet ? '' : task.color} ${isTablet ? '' : 'rounded-lg shadow-md'} pointer-events-auto ${isImported && (!task.isTaskCalendar || isHeldByTaskCalendar(task)) || isTablet ? 'cursor-default' : 'cursor-move'} ${((task.completed && (!isImported || task.isTaskCalendar)) || isPastEvent) && !notesOpenOn(task, expandedNotesTaskId) ? 'opacity-50' : ''} ${isTablet ? '' : expandedNotesTaskId === task.id || expandedTaskMenu === task.id ? 'overflow-visible z-30' : ''} ${task.isExample ? 'border-2 border-dashed border-white/50' : ''} ${isCurrentTask ? 'current-task-pulse' : ''}`}
                 style={{
                   top: `${top}px`,
                   height: `${height}px`,
@@ -627,7 +632,7 @@ const TimeGrid = () => {
                     <GripVertical size={14} />
                   </div>
                 )}
-                <div className={`${isTablet ? 'flex-1 min-w-0 rounded-lg shadow-md' : ''} h-full ${isTablet && expandedNotesTaskId === task.id ? 'overflow-visible z-30' : ''}`}>
+                <div className={`${isTablet ? 'flex-1 min-w-0 rounded-lg shadow-md' : ''} h-full ${isTablet && (expandedNotesTaskId === task.id || expandedTaskMenu === task.id) ? 'overflow-visible z-30' : ''}`}>
                 {task.isExample && isTablet && (
                   <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-[10px] font-bold px-1.5 py-0.5 rounded-full shadow-sm z-10">
                     Example
@@ -692,7 +697,7 @@ const TimeGrid = () => {
           {/* The previous night's tasks, from midnight (#2278) */}
           {continuations.map(c => {
             const { top, height } = calculateTaskPosition({ startTime: '00:00', duration: c.minutes });
-            const pos = calculateConflictPosition(continuationLayoutRow(c), layoutTasks, { maxLanes });
+            const pos = calculateConflictPosition(continuationLayoutRow(c), layoutTasks, lanes);
             if (pos.hidden) return null;
             if (c.task.missed) {
               return (
@@ -716,7 +721,7 @@ const TimeGrid = () => {
           })}
 
           {/* The cards this column has no lane for (#2598) */}
-          {laneOverflows(layoutTasks, { maxLanes }).map((o) => {
+          {laneOverflows(layoutTasks, lanes).map((o) => {
             const rows = hasBars ? o.rows.filter((r) => !taskOverlapsHG(r)) : o.rows;
             if (!rows.length) return null;
             const { top, height } = calculateTaskPosition(overflowAsRow(o));

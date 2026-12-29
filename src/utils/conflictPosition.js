@@ -38,8 +38,13 @@
 // the views draw as a "+N" (components/LaneOverflowChip.jsx). Before, the
 // lanes only grew narrower, to a title of one character. Rails are a fixed
 // width and never overflow.
+//
+// In the last column the Add buttons cover the corner (#2668). A cluster with
+// a card whose title would be under them (`foot`, utils/timelineFabs.js) ends
+// before them, whole, and holds only the lanes that then fit.
 
 import { packTaskColumns } from './maxColumns.js';
+import { isUnder } from './timelineFabs.js';
 
 const FULL_WIDTH = { left: 2, right: 2, width: null, totalColumns: 1 };
 
@@ -94,7 +99,7 @@ function packLayer(rows) {
 
 // The whole column at once: which event clusters are rails, and how many
 // rail lanes each task cluster starts after.
-function columnLayout(allTasks) {
+function columnLayout(allTasks, foot) {
   const events = packLayer(allTasks.filter(isCalendarEvent));
   const tasks = packLayer(allTasks.filter((t) => !isCalendarEvent(t)));
 
@@ -108,7 +113,8 @@ function columnLayout(allTasks) {
       offsetLanes.set(t.cluster, Math.max(offsetLanes.get(t.cluster) || 0, e.laneCount));
     }
   }
-  return { events, tasks, railedClusters, offsetLanes };
+  const underFoot = (layer) => new Set(foot ? layer.filter((p) => isUnder(foot, p.startMin, p.endMin)).map((p) => p.cluster) : []);
+  return { events, tasks, railedClusters, offsetLanes, footEvents: underFoot(events), footTasks: underFoot(tasks) };
 }
 
 const rem = (n) => `${n}rem`;
@@ -117,16 +123,16 @@ const rem = (n) => `${n}rem`;
  * @param {object} task The card to place.
  * @param {object[]} allTasks Every timed row in the column, the card itself
  *   included (continuations from the night before as layout rows).
- * @param {{maxLanes?: number}} [options] The lanes the column holds
- *   (`laneCapacity` of its width); no limit when left out.
+ * @param {{maxLanes?: number, foot?: {from: number, to: number, rightPx: number, maxLanes?: number}}} [options]
+ *   The lanes the column holds (`laneCapacity` of its width; no limit when
+ *   left out), and the part of it under the Add buttons (`fabFoot`).
  * @returns {{left, right, width, totalColumns, rail?, hidden?}} CSS positions;
  *   full width (`left: 2, right: 2, width: null`) when the card shares its
  *   time with nothing. `rail: true` on an event drawn as a rail; `hidden: true`
  *   on a card the column has no lane for, which `laneOverflows` lists.
  */
-export function calculateConflictPosition(task, allTasks, { maxLanes } = {}) {
-  const max = normalizeMax(maxLanes);
-  const { events, tasks, railedClusters, offsetLanes } = columnLayout(allTasks);
+export function calculateConflictPosition(task, allTasks, { maxLanes, foot } = {}) {
+  const { events, tasks, railedClusters, offsetLanes, footEvents, footTasks } = columnLayout(allTasks, foot);
 
   if (isCalendarEvent(task)) {
     const placed = events.find((p) => p.task.id === task.id);
@@ -140,17 +146,19 @@ export function calculateConflictPosition(task, allTasks, { maxLanes } = {}) {
         rail: true,
       };
     }
-    return placeInLanes(placed, max, 0);
+    return placeInLanes(placed, footEvents.has(placed.cluster) ? foot.maxLanes : maxLanes, 0, footEvents.has(placed.cluster) ? foot.rightPx : 0);
   }
 
   const placed = tasks.find((p) => p.task.id === task.id);
   if (!placed) return FULL_WIDTH;
-  return placeInLanes(placed, max, offsetLanes.get(placed.cluster) || 0);
+  const atFoot = footTasks.has(placed.cluster);
+  return placeInLanes(placed, atFoot ? foot.maxLanes : maxLanes, offsetLanes.get(placed.cluster) || 0, atFoot ? foot.rightPx : 0);
 }
 
-function placeInLanes(placed, maxLanes, railLanes) {
+function placeInLanes(placed, limit, railLanes, rightPx) {
+  const maxLanes = normalizeMax(limit);
   if (placed.lane >= shownLanes(placed.laneCount, maxLanes)) return { ...FULL_WIDTH, hidden: true };
-  return split(placed.lane, slotsFor(placed.laneCount, maxLanes), railLanes);
+  return split(placed.lane, slotsFor(placed.laneCount, maxLanes), railLanes, rightPx);
 }
 
 /**
@@ -159,25 +167,25 @@ function placeInLanes(placed, maxLanes, railLanes) {
  * overflow takes, from the run's first start to its last end.
  *
  * @param {object[]} allTasks As for calculateConflictPosition.
- * @param {{maxLanes?: number}} [options]
+ * @param {{maxLanes?: number, foot?: object}} [options]
  * @returns {Array<{key: string, startMin: number, endMin: number, rows: object[], position: object}>}
  *   `rows` are the hidden rows as given, earliest first; `position` is CSS
  *   as calculateConflictPosition gives it.
  */
-export function laneOverflows(allTasks, { maxLanes } = {}) {
-  const max = normalizeMax(maxLanes);
-  if (max === Infinity) return [];
-  const { events, tasks, railedClusters, offsetLanes } = columnLayout(allTasks);
+export function laneOverflows(allTasks, { maxLanes, foot } = {}) {
+  if (normalizeMax(maxLanes) === Infinity) return [];
+  const { events, tasks, railedClusters, offsetLanes, footEvents, footTasks } = columnLayout(allTasks, foot);
   const out = [];
-  const collect = (layer, name, railLanesOf) => {
+  const collect = (layer, name, railLanesOf, atFoot) => {
+    const maxOf = (cluster) => normalizeMax(atFoot.has(cluster) ? foot.maxLanes : maxLanes);
     const byCluster = new Map();
     for (const p of layer) {
-      if (p.lane < shownLanes(p.laneCount, max)) continue;
+      if (p.lane < shownLanes(p.laneCount, maxOf(p.cluster))) continue;
       if (!byCluster.has(p.cluster)) byCluster.set(p.cluster, []);
       byCluster.get(p.cluster).push(p);
     }
     for (const [cluster, hidden] of byCluster) {
-      const position = split(max - 1, max, railLanesOf(cluster));
+      const position = split(maxOf(cluster) - 1, maxOf(cluster), railLanesOf(cluster), atFoot.has(cluster) ? foot.rightPx : 0);
       let run = null;
       for (const p of [...hidden].sort(byStartThenId)) {
         if (run && p.startMin < run.endMin) {
@@ -190,15 +198,15 @@ export function laneOverflows(allTasks, { maxLanes } = {}) {
       }
     }
   };
-  collect(events.filter((e) => !railedClusters.has(e.cluster)), 'events', () => 0);
-  collect(tasks, 'tasks', (cluster) => offsetLanes.get(cluster) || 0);
+  collect(events.filter((e) => !railedClusters.has(e.cluster)), 'events', () => 0, footEvents);
+  collect(tasks, 'tasks', (cluster) => offsetLanes.get(cluster) || 0, footTasks);
   return out.sort((a, b) => a.startMin - b.startMin || a.key.localeCompare(b.key));
 }
 
 // One lane of `count`, across what the column has left after `railLanes`
-// rails.
-function split(lane, count, railLanes) {
-  if (railLanes === 0) {
+// rails and `rightPx` at its right.
+function split(lane, count, railLanes, rightPx = 0) {
+  if (railLanes === 0 && !rightPx) {
     if (count <= 1) return FULL_WIDTH;
     const widthPercent = 100 / count;
     return {
@@ -209,8 +217,8 @@ function split(lane, count, railLanes) {
     };
   }
   const rails = rem(railLanes * EVENT_RAIL_REM);
-  if (count <= 1) return { left: `calc(${rails} + 2px)`, right: 2, width: null, totalColumns: 1 };
-  const share = `(100% - ${rails}) / ${count}`;
+  if (count <= 1) return { left: `calc(${rails} + 2px)`, right: rightPx || 2, width: null, totalColumns: 1 };
+  const share = `(100% - ${rails}${rightPx ? ` - ${rightPx}px` : ''}) / ${count}`;
   return {
     left: `calc(${rails} + ${share} * ${lane} + 0.125rem)`,
     right: 'auto',

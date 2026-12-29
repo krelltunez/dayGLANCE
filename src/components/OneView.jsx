@@ -64,7 +64,7 @@ export default function OneView() {
     <div data-one-view className="flex-1 min-h-0 min-w-0 flex flex-col">
       <div ref={scrollRef} className={`flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden ${darkMode ? 'dark-scrollbar' : ''}`}>
         <div ref={gridRef} className="flex">
-          <DayViewColumn col={col} colIdx={0} hourHeight={hourHeight} zoom={zoom} />
+          <DayViewColumn underFabs col={col} colIdx={0} hourHeight={hourHeight} zoom={zoom} />
         </div>
       </div>
       {refocus.scrolledAway && <RefocusTimelineToast onRefocus={refocus.refocus} isMobile={!!ctx.isMobile} />}

@@ -3680,7 +3680,7 @@ const DayPlanner = () => {
     // desktop drag start/end + auto-scroll
     handleDragStart,
     handleDragEnd,
-    dragStartPoint,
+    dragStartPoint, dragImageBoxRef,
     updateDragAutoScroll,
     // desktop drag-over handlers
     handleDragOver,
@@ -7666,7 +7666,7 @@ const DayPlanner = () => {
 
     // ── Functions – drag / drop ───────────────────────────────────────────────
     handleCalendarMouseMove, handleCalendarMouseLeave,
-    handleDragStart, handleDragEnd, dragStartPoint, updateDragAutoScroll,
+    handleDragStart, handleDragEnd, dragStartPoint, dragImageBoxRef, updateDragAutoScroll,
     handleDragOver, handleDragOverInbox, handleDragOverRecycleBin,
     handleDropOnCalendar, handleDropOnDateHeader,
     handleDropOnInbox, handleDropOnRecycleBin,
