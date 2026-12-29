@@ -183,9 +183,22 @@ struct WebView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
-        /// Open a URL in the system (Safari, Mail, Phone, …). Only http/https/mailto/tel.
+        /// Open a URL in the system (Safari, Mail, Phone, …). Only http/https/mailto/tel/sms
+        /// and the note-app links below.
         private func openExternally(_ url: URL) {
             UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
+
+        /// A link in a task's notes to a note in another app (#2676):
+        /// obsidian://open?… and trilium://notes/…, opening a note and nothing
+        /// else those apps' links can do. The page checks the rest of the link
+        /// before it draws one. With no app for it installed, nothing opens.
+        private static func isNoteAppLink(_ url: URL) -> Bool {
+            switch url.scheme?.lowercased() {
+            case "obsidian": return url.host == "open"
+            case "trilium": return url.host == "notes"
+            default: return false
+            }
         }
 
         // iOS reclaims the WebContent process of backgrounded apps under memory
@@ -238,6 +251,15 @@ struct WebView: UIViewRepresentable {
 
             // mailto:/tel:/sms: are always handed to the system.
             if scheme == "mailto" || scheme == "tel" || scheme == "sms" {
+                decisionHandler(.cancel)
+                openExternally(url)
+                return
+            }
+
+            // Note-app links: only one the user tapped, never a navigation the
+            // page starts by itself. A target="_blank" link is asked about here
+            // first, so it never reaches createWebViewWith.
+            if navigationAction.navigationType == .linkActivated, Self.isNoteAppLink(url) {
                 decisionHandler(.cancel)
                 openExternally(url)
                 return
