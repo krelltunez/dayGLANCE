@@ -784,6 +784,45 @@ describe('goals, projects and subtasks over MCP (2026-10-04)', () => {
     expect(cleared.undo.op).toMatchObject({ before: { targetDate: '2026-12-01' } });
   });
   // #2394: the order a project lists its unscheduled tasks in.
+  it('create_project takes a colour over its goal\'s, and without one keeps the default (#2675)', () => {
+    const create = (params) => {
+      const setters = makeSetters();
+      const s = { ...state(), goals: [{ id: 'g1', title: 'Ship v5', status: 'active', color: 'bg-green-500' }] };
+      const r = handleMcpWrite(s, setters, { method: 'create_project', params: { projectId: 'p-c', title: 'Trip', ...params } });
+      return [r.data.project.color, setters.setProjects.mock.calls[0][0]([])[0].color];
+    };
+    expect(create({ goalId: 'g1', color: 'teal' })).toEqual(['teal', 'bg-teal-500']);
+    expect(create({ goalId: 'g1' })).toEqual(['green', 'bg-green-500']);
+    expect(create({})).toEqual(['blue', 'bg-blue-500']);
+    const setters = makeSetters();
+    expect(handleMcpWrite(state(), setters, { method: 'create_project', params: { projectId: 'p-c', title: 'Trip', color: 'mauve' } }))
+      .toMatchObject({ ok: false, error: { code: 'validation' } });
+    expect(setters.setProjects).not.toHaveBeenCalled();
+  });
+
+  it('update_project changes the project\'s colour alone, and undo puts the earlier one back (#2675)', () => {
+    const s = state();
+    s.projects[0].color = 'bg-red-500';
+    s.tasks[0].color = 'bg-red-500';
+    const setters = makeSetters();
+    const u = handleMcpWrite(s, setters, { method: 'update_project', params: { projectId: 'p1', set: { color: 'yellow' } } });
+    expect(u.data.project.color).toBe('yellow');
+    expect(u.undo).toEqual({
+      summary: 'Edited project “Backend” (color)',
+      op: { kind: 'restore_project_fields', projectId: 'p1', before: { color: 'bg-red-500' } },
+    });
+    const stored = setters.setProjects.mock.calls[0][0](s.projects);
+    expect(stored[0]).toMatchObject({ color: 'bg-yellow-500', title: 'Backend', goalId: 'g1' });
+    expect(setters.setTasks).not.toHaveBeenCalled();
+    const undoSetters = makeSetters();
+    handleMcpWrite({ ...s, projects: stored }, undoSetters, { method: 'undo_mcp_writes', params: { ops: [u.undo.op] } });
+    expect(undoSetters.setProjects.mock.calls[0][0]()[0].color).toBe('bg-red-500');
+    // Another field leaves the colour as it is.
+    const other = makeSetters();
+    handleMcpWrite(s, other, { method: 'update_project', params: { projectId: 'p1', set: { title: 'API' } } });
+    expect(other.setProjects.mock.calls[0][0](s.projects)[0].color).toBe('bg-red-500');
+  });
+
   it('create_project and update_project set the task order, answer with it, and undo puts the earlier one back', () => {
     const c = handleMcpWrite(state(), makeSetters(), { method: 'create_project', params: { projectId: 'p-d', title: 'Degree', taskOrder: 'deadline' } });
     expect(c.data.project).toMatchObject({ id: 'p-d', task_order: 'deadline' });

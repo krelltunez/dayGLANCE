@@ -115,4 +115,19 @@ describe('planAddSubtask / planUpdateSubtask', () => {
     expect(planUpdateSubtask({ task_id: 't1', subtask_id: 's1' })).toMatchObject({ ok: false });
     expect(planUpdateSubtask({ task_id: 't1', title: 'x' })).toMatchObject({ ok: false });
   });
+
+  // #2675: a project's colour, by the names the app's picker offers.
+  it('color: a palette name on create and update, and anything else is refused with the names', () => {
+    expect(planCreateProject({ title: 'Trip', color: 'teal' }, false)).toEqual({ ok: true, plan: { title: 'Trip', color: 'teal' } });
+    // Alone, it is a change: not "Nothing to change".
+    expect(planUpdateProject({ project_id: 'p1', color: 'pink' }, false))
+      .toEqual({ ok: true, plan: { projectId: 'p1', set: { color: 'pink' }, clear: [] } });
+    for (const bad of ['Teal', 'bg-teal-500', '#14b8a6', 'mauve', '', 7, null]) {
+      for (const r of [planCreateProject({ title: 'X', color: bad }, false), planUpdateProject({ project_id: 'p1', color: bad }, false)]) {
+        expect(r).toMatchObject({ ok: false, code: 'validation' });
+        expect((r as { message: string }).message).toContain('blue, purple, green, orange, pink, indigo, red, teal, yellow');
+      }
+    }
+    expect((planUpdateProject({ project_id: 'p1' }, false) as { message: string }).message).toContain('color');
+  });
 });

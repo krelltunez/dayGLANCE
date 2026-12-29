@@ -11,6 +11,7 @@
 // only ever the explicit list.
 
 import { isValidLocalDate } from '@glance-apps/mcp-host';
+import { COLOR_NAMES } from '@glance-apps/agenda-core';
 
 type Reject = { ok: false; code: 'validation'; message: string };
 const reject = (message: string): Reject => ({ ok: false, code: 'validation', message });
@@ -170,12 +171,20 @@ export function planUpdateGoal(args: Record<string, unknown>, multiUser: boolean
 
 // ── Projects ─────────────────────────────────────────────────────────────────
 
+/** A project's colour, by the name the app's own picker gives it. */
+function optionalColor(value: unknown): string | undefined | Reject {
+  if (value === undefined) return undefined;
+  if (typeof value === 'string' && COLOR_NAMES.includes(value)) return value;
+  return reject(`color must be one of ${COLOR_NAMES.join(', ')}, got ${JSON.stringify(value)}`);
+}
+
 export interface CreateProjectPlan {
   title: string;
   goalId?: string;
   description?: string;
   targetDate?: string;
   taskOrder?: 'manual' | 'deadline';
+  color?: string;
   assigneeSyncIds?: string[];
 }
 
@@ -186,6 +195,7 @@ export function planCreateProject(args: Record<string, unknown>, multiUser: bool
   if (args['goal_id'] !== undefined) { const g = nonEmpty(args['goal_id'], 'goal_id'); if (isReject(g)) return g; goalId = g; }
   const targetDate = optionalDate(args['target_date'], 'target_date'); if (isReject(targetDate)) return targetDate;
   const taskOrder = optionalTaskOrder(args['task_order']); if (isReject(taskOrder)) return taskOrder;
+  const color = optionalColor(args['color']); if (isReject(color)) return color;
   const assigneeSyncIds = optionalIds(args['assignee_ids'], 'assignee_ids', multiUser); if (isReject(assigneeSyncIds)) return assigneeSyncIds;
   return {
     ok: true,
@@ -195,6 +205,7 @@ export function planCreateProject(args: Record<string, unknown>, multiUser: bool
       ...(description !== undefined ? { description } : {}),
       ...(targetDate ? { targetDate } : {}),
       ...(taskOrder ? { taskOrder } : {}),
+      ...(color ? { color } : {}),
       ...(assigneeSyncIds ? { assigneeSyncIds } : {}),
     },
   };
@@ -204,7 +215,7 @@ export const PROJECT_CLEARABLE = ['description', 'goal', 'assignees', 'target_da
 
 export interface UpdateProjectPlan {
   projectId: string;
-  set: { title?: string; description?: string; descriptionBase?: string; goalId?: string; status?: 'active' | 'on-hold' | 'completed'; targetDate?: string; taskOrder?: 'manual' | 'deadline'; assigneeSyncIds?: string[] };
+  set: { title?: string; description?: string; descriptionBase?: string; goalId?: string; status?: 'active' | 'on-hold' | 'completed'; targetDate?: string; taskOrder?: 'manual' | 'deadline'; color?: string; assigneeSyncIds?: string[] };
   clear: string[];
 }
 
@@ -223,7 +234,9 @@ export function planUpdateProject(args: Record<string, unknown>, multiUser: bool
   const status = optionalProjectStatus(args['status']); if (isReject(status)) return status;
   if (status) set.status = status;
   const taskOrder = optionalTaskOrder(args['task_order']); if (isReject(taskOrder)) return taskOrder;
+  const color = optionalColor(args['color']); if (isReject(color)) return color;
   if (taskOrder) set.taskOrder = taskOrder;
+  if (color) set.color = color;
   const assigneeSyncIds = optionalIds(args['assignee_ids'], 'assignee_ids', multiUser); if (isReject(assigneeSyncIds)) return assigneeSyncIds;
   if (assigneeSyncIds) set.assigneeSyncIds = assigneeSyncIds;
 
@@ -233,7 +246,7 @@ export function planUpdateProject(args: Record<string, unknown>, multiUser: bool
   ].find(([name, isSet]) => isSet && clear.includes(name as string));
   if (both) return reject(`${both[0]} is both set and named in clear_fields. Set it or clear it, not both.`);
   if (Object.keys(set).length === 0 && clear.length === 0) {
-    return reject('Nothing to change: pass at least one field to set (title, description, goal_id, status, target_date, task_order, assignee_ids) or name one in clear_fields.');
+    return reject('Nothing to change: pass at least one field to set (title, description, goal_id, status, target_date, task_order, color, assignee_ids) or name one in clear_fields.');
   }
   return { ok: true, plan: { projectId, set, clear } };
 }

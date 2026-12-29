@@ -496,7 +496,8 @@ export function registerReadTools(server, deps) {
         'projects). tasks_done and tasks_total count the non-archived tasks attached to the project, scheduled ' +
         'or not; progress weighs their minutes, so it is not tasks_done / tasks_total. ' +
         'dayglance_list_project_tasks lists those tasks. Each project also carries task_order, how it lists its ' +
-        'unscheduled tasks: "manual" or "deadline" (set with dayglance_update_project).',
+        'unscheduled tasks: "manual" or "deadline", and color, the colour it is shown in: its own, else its ' +
+        "goal's, else blue (both set with dayglance_update_project).",
       inputSchema: z.object({
         goal_id: z.string().optional().describe('Narrow to one goal by id.'),
         window: z.enum(['active', 'all']).optional().describe("Status scope. Default 'active'."),

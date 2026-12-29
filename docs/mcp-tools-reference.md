@@ -329,7 +329,7 @@ Each goal: `id`, `title`, `status`, `description`, `start_date`, `target_date` (
 `dayglance_list_wishes`; only with Aspire on, and only a wish the connected user holds),
 `assignee_ids` (multi-user), and `obsidian_note` (`{ path, name, missing }`). Each project: `id`, `title`,
 `status`, `description`, `progress_percent` (null when nothing is measurable), `tasks_done`,
-`tasks_total`, `task_order`, plus when present `goal_id`, `target_date` (the project's own due date,
+`tasks_total`, `task_order`, `color`, plus when present `goal_id`, `target_date` (the project's own due date,
 `YYYY-MM-DD`), `assignee_ids`, `obsidian_note`. Standalone projects are listed under
 `standalone_projects`.
 
@@ -339,6 +339,11 @@ on one date in manual order; the rest after, in manual order). `"deadline"` is a
 order stays intact underneath and returns when the project is set back. It is set with
 `dayglance_create_project` and `dayglance_update_project`, or in dayGLANCE from the project's edit
 dialog or its Planner.
+
+**`color`** is the colour the project is shown in, always present: its own, else its goal's, else
+`"blue"`. One of `blue`, `purple`, `green`, `orange`, `pink`, `indigo`, `red`, `teal`, `yellow`; a
+colour stored from outside that palette is given as it is stored. It is set with
+`dayglance_create_project` and `dayglance_update_project`, which take those nine names.
 
 **What a project's counters count.** All three read the same set: every task attached to the
 project that is not archived.
@@ -382,7 +387,7 @@ Paginated. Use it instead of reading day after day to find a project's scheduled
 | `cursor` | string | no | Opaque cursor from a previous response's `next_cursor`. Bound to the project and filter it was issued under. |
 
 Returns `{ project, items, truncated, next_cursor, total, timezone }`, with `project` as
-`{ id, title, status, task_order }`.
+`{ id, title, status, task_order, color }`.
 
 **The list is the set the counters count**: every non-archived task attached to the project. With
 `include_completed` left on, `total` equals the project's `tasks_total`, and the completed items
@@ -861,6 +866,7 @@ area (#2336), copied once, as the project form copies them.
 | `description` | string | no | The project's notes box. |
 | `target_date` | string | no | Local `YYYY-MM-DD` — the project's own due date, matching a goal's target date. Independent of its tasks' deadlines. |
 | `task_order` | `'manual'` \| `'deadline'` | no | How the project lists its unscheduled tasks (see `dayglance_get_goal_progress`). Default `'manual'`. Anything else → `validation` naming the two. |
+| `color` | string | no | One of `blue`, `purple`, `green`, `orange`, `pink`, `indigo`, `red`, `teal`, `yellow`. Default: the goal's colour, `blue` for a standalone project. Anything else → `validation` naming them. |
 | `assignee_ids` | string[] | no | **Multi-user only.** Overrides the inheritance. |
 | `idempotency_key` | string | no | |
 
@@ -877,6 +883,7 @@ Field editor for projects, same contract.
 | `target_date` | string | no | Local `YYYY-MM-DD` — the project's own target date. `"target_date"` in `clear_fields` removes it. |
 | `status` | `'active'` \| `'on-hold'` \| `'completed'` | no | `'archived'` → `validation`. `'on-hold'` pauses the project: it stays listed and intact but is not flagged stalled, warned about its target date or given hyperGLANCE sessions; `'active'` resumes it. Completing requires every task in the project to be completed. |
 | `task_order` | `'manual'` \| `'deadline'` | no | How the project lists its unscheduled tasks. `'deadline'` puts tasks with a deadline first, soonest first; `'manual'` returns to the order the user dragged them into, which `'deadline'` never rewrites. Set, never cleared. Anything else → `validation` naming the two. |
+| `color` | string | no | One of the names `dayglance_create_project` takes. Absent leaves it as it is; set, never cleared. It changes the project alone: tasks already in it keep the colour they have, as when the project is edited in dayGLANCE, and tasks added afterwards take the new one. |
 | `assignee_ids` | string[] | no | **Multi-user only.** |
 | `clear_fields` | string[] | no | `"description"`, `"goal"`, `"assignees"` (multi-user), `"target_date"`. |
 | `idempotency_key` | string | no | |

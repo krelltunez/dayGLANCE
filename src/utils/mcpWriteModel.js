@@ -404,7 +404,7 @@ function dispatchWrite(state, setters, method, params) {
         summary: `Created project ${q(r.project.title)}`,
         op: { kind: 'remove_created_project', projectId: r.project.id },
       };
-      return { ok: true, data: { project: projectItem(r.project, progressTasksOf(state)), replayed: r.replayed }, ...(undo ? { undo } : {}) };
+      return { ok: true, data: { project: projectItem(r.project, progressTasksOf(state), state.goals), replayed: r.replayed }, ...(undo ? { undo } : {}) };
     }
     case 'update_project': {
       const beforeProject = (state.projects ?? []).find((p) => p && p.id === params.projectId);
@@ -415,7 +415,7 @@ function dispatchWrite(state, setters, method, params) {
         summary: `Edited project ${q(r.project.title)} (${entityFieldNames(r.touched).join(', ')})`,
         op: { kind: 'restore_project_fields', projectId: params.projectId, ...beforeFields(beforeProject, r.touched) },
       };
-      return { ok: true, data: { project: projectItem(r.project, progressTasksOf(state)), replayed: r.replayed }, ...(undo ? { undo } : {}) };
+      return { ok: true, data: { project: projectItem(r.project, progressTasksOf(state), state.goals), replayed: r.replayed }, ...(undo ? { undo } : {}) };
     }
     case 'undo_mcp_writes': {
       // The §4.3 bulk undo. Not itself journaled (the main process clears the

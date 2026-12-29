@@ -128,7 +128,7 @@ async function writeSplit(live, setters, notes, method, params, split) {
   const entityKey = split.kind === 'goal' ? 'goal' : 'project';
   let item = rest?.data?.[entityKey];
   if (!item) {
-    item = split.kind === 'goal' ? goalItem(split.entity, live, progressTasksOf(live)) : projectItem(split.entity, progressTasksOf(live));
+    item = split.kind === 'goal' ? goalItem(split.entity, live, progressTasksOf(live)) : projectItem(split.entity, progressTasksOf(live), live.goals);
   }
   const afterBase = noteTextHash(split.text);
   const data = {

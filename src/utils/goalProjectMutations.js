@@ -23,6 +23,7 @@
 // record field nothing displays: the error names the note.
 
 import { TASK_COLORS, PROJECT_FALLBACK_COLOR } from './colorUtils.js';
+import { COLOR_NAMES, colorClassOf } from '@glance-apps/agenda-core';
 import { noteLinkOf } from './obsidianProjectNotes.js';
 import { WRITE_ERROR_CODES } from './taskMutations.js';
 import { seedTaskDefaults } from './projectTaskDefaults.js';
@@ -182,14 +183,18 @@ export function applyUpdateGoal(state, { goalId, set = {}, clear = [], nowIso })
   return { ok: true, replayed: false, goal: next, touched };
 }
 
+const COLOR_MSG = (color) => `color must be one of ${COLOR_NAMES.join(', ')}, got ${JSON.stringify(color)}`;
+
 /**
  * CREATE PROJECT. Idempotent on `projectId`. A project under a goal copies
- * the goal's colour and assignees at creation (ProjectForm's inheritance),
+ * the goal's colour (unless `color` names one) and assignees at creation
+ * (ProjectForm's inheritance),
  * and never follows them afterwards.
  */
-export function applyCreateProject(state, { projectId, title, goalId, description, targetDate, taskOrder, assigneeSyncIds, nowIso }) {
+export function applyCreateProject(state, { projectId, title, goalId, description, targetDate, taskOrder, color, assigneeSyncIds, nowIso }) {
   const trimmed = typeof title === 'string' ? title.trim() : '';
   if (!trimmed) return err(WRITE_ERROR_CODES.VALIDATION, 'title must be a non-empty string');
+  if (color !== undefined && !colorClassOf(color)) return err(WRITE_ERROR_CODES.VALIDATION, COLOR_MSG(color));
   const existing = (state.projects ?? []).find((p) => p && p.id === projectId);
   if (existing) return { ok: true, replayed: true, project: existing };
 
@@ -212,7 +217,7 @@ export function applyCreateProject(state, { projectId, title, goalId, descriptio
     title: trimmed,
     description: typeof description === 'string' ? description.trim() : '',
     status: 'active',
-    color: goal?.color || PROJECT_FALLBACK_COLOR,
+    color: colorClassOf(color) || goal?.color || PROJECT_FALLBACK_COLOR,
     ...(goal ? { goalId: goal.id } : {}),
     // The project's own target date, validated in the main process (dates
     // strict YYYY-MM-DD) exactly like the goal tools' target_date.
@@ -232,6 +237,7 @@ export function applyCreateProject(state, { projectId, title, goalId, descriptio
 export function applyUpdateProject(state, { projectId, set = {}, clear = [], nowIso }) {
   const project = (state.projects ?? []).find((p) => p && p.id === projectId);
   if (!project) return err(WRITE_ERROR_CODES.NOT_FOUND, `No project with id ${JSON.stringify(projectId)}`);
+  if (set.color !== undefined && !colorClassOf(set.color)) return err(WRITE_ERROR_CODES.VALIDATION, COLOR_MSG(set.color));
 
   if (set.status !== undefined) {
     if (set.status === 'archived') return err(WRITE_ERROR_CODES.VALIDATION, ARCHIVE_MSG('project'));
@@ -271,6 +277,9 @@ export function applyUpdateProject(state, { projectId, set = {}, clear = [], now
   // 'manual' removes the field, as the form and the Planner's toggle do.
   if (set.taskOrder === 'deadline') { next.taskSort = TASK_SORT_DEADLINE; touch('taskSort'); }
   else if (set.taskOrder === 'manual') { delete next.taskSort; touch('taskSort'); }
+  // The project's alone: its tasks each keep the colour they were given, as
+  // when the project form changes it.
+  if (set.color !== undefined) { next.color = colorClassOf(set.color); touch('color'); }
   if (assignees.ids !== undefined) { next.assignedUserSyncIds = assignees.ids; touch('assignedUserSyncIds'); }
   for (const field of clear) {
     if (field === 'description') { next.description = ''; touch('description'); }

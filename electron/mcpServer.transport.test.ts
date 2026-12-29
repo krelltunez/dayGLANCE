@@ -16,6 +16,7 @@ import {
   type BridgeResult as RendererResult,
 } from '@glance-apps/mcp-host';
 import type { ReadToolDeps } from '@glance-apps/dayglance-mcp';
+import { COLOR_NAMES } from '@glance-apps/agenda-core';
 import { buildMcpReadState, handleMcpRequest } from '@glance-apps/dayglance-mcp/model';
 import type { WriteToolDeps } from './mcpWriteTools.js';
 import type { JournalReadDeps } from './mcpJournalRead.js';
@@ -624,6 +625,39 @@ describe('project writes carry the project-level target date (2026-10-21)', () =
       expect(error.message).toContain('"manual"');
       expect(error.message).toContain('"deadline"');
       expect(error.message).toContain('"priority"');
+      expect(bridge.calls).toHaveLength(2);
+    } finally {
+      await h.close();
+    }
+  });
+
+  // #2675: the colour goes through by name, and a wrong one is answered with
+  // the names there are, before the bridge.
+  it('create_project and update_project take color, the reads and the reference name it', async () => {
+    const bridge = fakeBridge(projectScript);
+    const h = await start({ writeDeps: writeDeps(bridge.bridge), readDeps: readDeps(bridge.bridge) });
+    try {
+      const client = await h.connect();
+      const { tools } = await client.listTools();
+      for (const name of ['dayglance_create_project', 'dayglance_update_project']) {
+        const tool = tools.find((x) => x.name === name)!;
+        const described = JSON.stringify((tool.inputSchema.properties as Record<string, unknown>).color);
+        for (const color of COLOR_NAMES) expect(described, name).toContain(color);
+      }
+      expect(tools.find((x) => x.name === 'dayglance_get_goal_progress')!.description).toContain('color');
+      for (const color of COLOR_NAMES) expect(reference).toContain(`\`${color}\``);
+
+      await client.callTool({ name: 'dayglance_create_project', arguments: { title: 'Trip', color: 'teal' } });
+      expect(bridge.calls[0]).toMatchObject({ method: 'create_project', params: { title: 'Trip', color: 'teal' } });
+      await client.callTool({ name: 'dayglance_update_project', arguments: { project_id: 'p1', color: 'pink' } });
+      expect(bridge.calls[1]).toMatchObject({ method: 'update_project', params: { projectId: 'p1', set: { color: 'pink' }, clear: [] } });
+
+      const bad = await client.callTool({ name: 'dayglance_update_project', arguments: { project_id: 'p1', color: 'mauve' } });
+      expect(bad.isError).toBe(true);
+      const error = (body(bad) as { error: { code: string; message: string } }).error;
+      expect(error.code).toBe('validation');
+      expect(error.message).toContain('teal');
+      expect(error.message).toContain('"mauve"');
       expect(bridge.calls).toHaveLength(2);
     } finally {
       await h.close();
