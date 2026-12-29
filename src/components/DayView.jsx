@@ -32,6 +32,9 @@ import { laneOverflows, overflowAsRow } from '../utils/conflictPosition.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+// The day's summary chips float over the foot of the column: a notes panel ends above them.
+const STRIP_FOOT_PX = 36;
+
 function getTaskSlice(task, col, hourHeight, timeToMinutes, zoom = 1) {
   const taskStart = timeToMinutes(task.startTime || '0:00');
   const taskEnd = taskStart + (task.duration || 0);
@@ -561,7 +564,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
                   isNarrowWidth={isNarrowWidth}
                   zoom={zoom}
                   rail={!!conflictPos.rail}
-                  flipNotesPanel={(hours.length * hourHeight) - (top + height) < 200}
+                  notesRoom={{ above: top, below: hours.length * hourHeight - (top + height) - STRIP_FOOT_PX }}
                 />
                 {clippedBottom && (
                   <div className="absolute bottom-0 left-0 right-0 flex justify-center pointer-events-none">

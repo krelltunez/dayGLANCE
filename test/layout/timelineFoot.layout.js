@@ -200,3 +200,45 @@ for (const [view, side] of [['multi', 0], ['one', 0], ['day', 0], ['multi', 1], 
     await context.close();
   });
 }
+
+// DAY shows 8 hours a column and does not scroll: a panel past its edge was
+// cut, its subtasks out of reach.
+for (const [screen, height] of [['desktop1600', 1000], ['desktop1600', 640]]) {
+  test(`a card's notes open whole inside the column · ${screen} · ${height}px high`, async ({ browser }) => {
+    const { context, page } = await openApp(browser, {
+      viewport: { ...VIEWPORTS[screen], height }, now: new Date(Date.UTC(2026, 6, 2, 12, 0)), storage: { 'day-planner-default-view': '"day"' },
+      after: () => {
+        const task = (id, startTime, duration, notes = '') => ({ id, title: id, date: '2026-07-02', startTime, duration, isAllDay: false, color: 'bg-blue-500', completed: false, notes, subtasks: [] });
+        localStorage.setItem('day-planner-tasks', JSON.stringify([
+          task('early', '08:15', 30), task('noon', '12:30', 30), task('mid', '18:00', 45), task('evening', '20:15', 30), task('ten', '22:00', 30),
+          task('last', '23:15', 45), task('long', '00:15', 450, 'line\n'.repeat(60)),
+        ]));
+      },
+    });
+    await card(page, 'ten').waitFor();
+    await settle(page);
+    const top = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.sticky.top-0')].filter((e) => e.clientWidth > 500).map((e) => e.getBoundingClientRect().bottom)));
+    for (const id of ['early', 'noon', 'mid', 'evening', 'ten', 'last', 'long']) {
+      const on = card(page, id);
+      await on.locator('button[title="Notes & subtasks"]').first().click();
+      const panel = page.locator('[data-card-notes]').filter({ visible: true }).first();
+      await panel.waitFor();
+      const box = await panel.boundingBox();
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/room-${screen}-${height}-${id}.png` });
+      expect(box.y, `${id}: under the header`).toBeGreaterThanOrEqual(top - 1);
+      expect(box.y + box.height, `${id}: past the foot`).toBeLessThanOrEqual(height - 30);
+      expect(box.height, id).toBeGreaterThan(200);
+      // The last field can be reached.
+      const field = panel.locator('input').last();
+      await field.scrollIntoViewIfNeeded();
+      const at = await field.boundingBox();
+      expect(at.y + at.height, `${id}: its last field`).toBeLessThanOrEqual(box.y + box.height + 1);
+      // A card that fills the column keeps its title in sight.
+      if (id === 'long' && height === 1000) expect(box.y).toBeGreaterThan((await on.boundingBox()).y + 60);
+      await page.keyboard.press('Escape');
+      await page.mouse.click(5, height / 2);
+      await expect(panel).toHaveCount(0);
+    }
+    await context.close();
+  });
+}
