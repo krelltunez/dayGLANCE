@@ -27,13 +27,13 @@ const projects = [
   { id: 'p2', title: 'Write 500 words a day', goalId: 'draft', status: 'active' },
 ];
 
-async function wrap(props = {}, features = {}) {
+async function wrap(props = {}, features = {}, planner = {}) {
   const bundle = await loaders.en();
   const i18n = i18next.createInstance();
   await i18n.init({ lng: 'en', fallbackLng: false, resources: { en: { translation: bundle } }, interpolation: { escapeValue: false } });
   return (
     <I18nextProvider i18n={i18n}>
-      <DayPlannerContext.Provider value={{ darkMode: false }}>
+      <DayPlannerContext.Provider value={{ darkMode: false, ...planner }}>
         <FeaturesContext.Provider value={{ wishes, ...features }}>
           <AspireFan goals={goals} projects={projects} todayStr={TODAY} {...props} />
         </FeaturesContext.Provider>
@@ -41,7 +41,7 @@ async function wrap(props = {}, features = {}) {
     </I18nextProvider>
   );
 }
-const html = async (props, features) => renderToStaticMarkup(await wrap(props, features));
+const html = async (props, features, planner) => renderToStaticMarkup(await wrap(props, features, planner));
 const attrs = (markup, name) => [...markup.matchAll(new RegExp(`${name}="([^"]*)"`, 'g'))].map((m) => m[1]);
 
 describe('AspireFan: the fan', () => {
@@ -89,6 +89,27 @@ describe('AspireFan: the fan', () => {
     expect(lit('data-fan-goal')).toEqual(['draft:1', 'book:1', 'sail:0']);
     expect(lit('data-fan-project')).toEqual(['p1:1', 'p2:1']);
   });
+});
+
+describe('AspireFan: what a project holds', () => {
+  const planner = {
+    tasks: [{ id: 'a', title: 'A', projectId: 'p2', completed: true }],
+    unscheduledTasks: [{ id: 'b', title: 'Send the draft', projectId: 'p2', completed: false, deadline: '2026-12-20' }],
+    recurringTasks: [{ id: 's', title: 'S', projectId: 'p2', completedDates: [], recurrence: { type: 'daily', startDate: '2026-12-01' } }],
+  };
+  for (const stacked of [false, true]) {
+    it(`says its task count, today's repeating tasks and its nearest deadline (${stacked ? 'outline' : 'fan'})`, async () => {
+      const out = await html({ stacked }, {}, planner);
+      const p2 = out.slice(out.indexOf('data-fan-project="p2"')).split('</button>')[0];
+      expect(p2).toContain('1/2 tasks');
+      expect(p2).toContain('Today 0/1');
+      expect(p2).toContain('3d overdue');
+      expect(p2).toContain('Deadline: Send the draft');
+      const p1 = out.slice(out.indexOf('data-fan-project="p1"')).split('</button>')[0];
+      expect(p1).toContain('0/0 tasks');
+      expect(p1).not.toContain('data-fan-due');
+    });
+  }
 });
 
 describe('AspireFan: presses', () => {

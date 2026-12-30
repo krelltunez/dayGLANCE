@@ -1,11 +1,14 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, BookOpen, CircleCheckBig, Compass } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Calendar, CircleCheckBig, Compass, Repeat } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
 import { TAILWIND_TO_HEX, getProjectColor } from '../../utils/colorUtils.js';
 import { buildFan, fanFocusSet, ribbonPath, NO_WISH } from '../../utils/aspireFan.js';
 import { DEFAULT_FAN_RANGE, FAN_RANGES, fanRangeDates, fanTime, threadWidth } from '../../utils/aspireTime.js';
+import { fanProjectFacts } from '../../utils/aspireProjectFacts.js';
+import { DEADLINE_URGENT_TEXT_CLASS } from '../../utils/projectDeadlineStrip.js';
+import { formatLocalizedDate } from '../../utils/localeFormatting.js';
 import { formatDuration } from '../../utils/formatDuration.js';
 import { writeItem } from '../../utils/storageWrites.js';
 
@@ -27,6 +30,9 @@ import { writeItem } from '../../utils/storageWrites.js';
  * layout, and measured again when the view's size changes. Never from an
  * assumed row height: a wish wraps, a goal holds five projects, and a
  * thread that misses its box says something false.
+ *
+ * A project's box says how many of its tasks are done, today's repeating
+ * ones, and the nearest date it has to meet (utils/aspireProjectFacts.js).
  *
  * With JOBO on, a thread is as wide as the time recorded on it in the chosen
  * range, and each wish, goal and project says its hours (utils/aspireTime.js).
@@ -128,7 +134,27 @@ function GoalNode({ goal, bandLabel = null, lit, focused, onFocus, onOpen, nodeR
   );
 }
 
-function ProjectNode({ project, goal, lit, onOpen, nodeRef, palette, minutes = null }) {
+// A project's date as the deadline strip words it: "3d overdue", "Today",
+// "Tomorrow", then the date, with its weekday inside the week.
+function DueLabel({ due, palette }) {
+  const { t, i18n } = useTranslation();
+  const day = (options) => formatLocalizedDate(new Date(`${due.date}T12:00:00`), options, i18n.resolvedLanguage || i18n.language);
+  const text = due.kind === 'overdue' ? t('goals.daysOverdue', { count: -due.days })
+    : due.kind === 'today' ? t('common.today')
+      : due.kind === 'tomorrow' ? t('common.tomorrow')
+        : day({ month: 'short', day: 'numeric', ...(due.kind === 'weekday' ? { weekday: 'short' } : {}) });
+  const what = due.task ? `${t('task.deadline')}: ${due.task.title}` : t('common.targetDate');
+  const tone = due.urgent ? DEADLINE_URGENT_TEXT_CLASS : due.soon ? palette.soon : '';
+  return (
+    <span data-fan-due={due.date} title={`${what} (${day({ month: 'short', day: 'numeric' })})`} className={`inline-flex items-center gap-1 whitespace-nowrap ${tone}`}>
+      <Calendar size={10} className="flex-shrink-0" aria-hidden="true" />
+      <span className="sr-only">{what}: </span>
+      {text}
+    </span>
+  );
+}
+
+function ProjectNode({ project, goal, facts, lit, onOpen, nodeRef, palette, minutes = null }) {
   const { t } = useTranslation();
   const done = project.status === 'completed';
   return (
@@ -141,18 +167,37 @@ function ProjectNode({ project, goal, lit, onOpen, nodeRef, palette, minutes = n
       className={`w-full min-w-0 text-left rounded-md border px-2 py-1.5 flex items-start gap-2 transition-opacity ${palette.cardBorder} ${palette.card} ${palette.hover} ${lit ? '' : 'opacity-35'}`}
     >
       <span className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5" style={{ background: TAILWIND_TO_HEX[getProjectColor(project, goal)] || NEUTRAL }} />
-      <span className={`flex-1 min-w-0 break-words text-xs leading-snug ${done ? `line-through ${palette.muted}` : palette.ink}`}>{project.title}</span>
+      <span className={`flex-1 min-w-0 break-words text-xs leading-snug ${done ? palette.muted : palette.ink}`}>
+        <span data-fan-project-title className={done ? 'line-through' : ''}>{project.title}</span>
+        {(facts.count || facts.today || facts.due) && (
+          <span data-fan-project-facts className={`mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[11px] tabular-nums ${palette.muted}`}>
+            {facts.count && <span data-fan-task-count={`${facts.count.done}/${facts.count.total}`} className="whitespace-nowrap">{t('common.taskProgress', facts.count)}</span>}
+            {facts.today && (
+              <span data-fan-today={`${facts.today.done}/${facts.today.total}`} className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Repeat size={10} className="flex-shrink-0" aria-hidden="true" />{t('goals.todayProgress', facts.today)}
+              </span>
+            )}
+            {facts.due && <DueLabel due={facts.due} palette={palette} />}
+          </span>
+        )}
+      </span>
       {minutes != null && <span className={`flex-shrink-0 whitespace-nowrap text-[11px] tabular-nums ${palette.muted}`} data-fan-time={minutes}>{formatDuration(minutes, t)}</span>}
     </button>
   );
 }
 
 export default function AspireFan({ goals, projects, todayStr, focus = null, onFocus, onOpenGoal, onOpenProject, onOpenNotebook, stacked: forceStacked = false }) {
-  const { darkMode } = useDayPlannerCtx();
+  const { darkMode, tasks, unscheduledTasks, recurringTasks } = useDayPlannerCtx();
   const { wishes = [], joboEnabled = false, joboPastDayIndex = null, isVisibleForUser } = useFeaturesCtx();
   const { t } = useTranslation();
 
   const fan = useMemo(() => buildFan({ wishes, goals, projects, todayStr }), [wishes, goals, projects, todayStr]);
+  // What each project holds, by id: the numbers its card and Planner show.
+  const facts = useMemo(
+    () => new Map(fan.bands.flatMap((b) => b.goals).flatMap((r) => r.projects)
+      .map((p) => [p.id, fanProjectFacts(p, { tasks, unscheduledTasks, recurringTasks, todayStr, isVisibleForUser })])),
+    [fan, tasks, unscheduledTasks, recurringTasks, todayStr, isVisibleForUser],
+  );
   const lit = useMemo(() => fanFocusSet(fan, focus), [fan, focus]);
   const isLit = (set, id) => !lit || lit[set].has(id);
   const toggle = (kind, id) => onFocus?.(focus && focus.kind === kind && focus.id === id ? null : { kind, id });
@@ -172,13 +217,13 @@ export default function AspireFan({ goals, projects, todayStr, focus = null, onF
         ink: 'text-stone-100', muted: 'text-stone-400', compass: 'text-amber-300',
         wishBg: 'bg-stone-800/60', wishBorder: 'border-stone-700', noneBorder: 'border-stone-600',
         card: 'bg-gray-800', cardBorder: 'border-gray-700', focused: 'bg-amber-900/30', hover: 'hover:bg-gray-700',
-        rule: 'border-gray-700', share: 'bg-amber-400/70', on: 'bg-stone-600 text-stone-50',
+        rule: 'border-gray-700', share: 'bg-amber-400/70', soon: 'text-amber-400', on: 'bg-stone-600 text-stone-50',
       }
     : {
         ink: 'text-stone-900', muted: 'text-stone-500', compass: 'text-amber-600',
         wishBg: 'bg-[#fdfbf5]', wishBorder: 'border-[#e9e3d2]', noneBorder: 'border-stone-300',
         card: 'bg-white', cardBorder: 'border-stone-200', focused: 'bg-amber-50', hover: 'hover:bg-stone-100',
-        rule: 'border-stone-200', share: 'bg-amber-500/70', on: 'bg-stone-700 text-white',
+        rule: 'border-stone-200', share: 'bg-amber-500/70', soon: 'text-amber-600', on: 'bg-stone-700 text-white',
       };
 
   // The view's own width decides its shape, and the measured boxes its threads.
@@ -272,7 +317,7 @@ export default function AspireFan({ goals, projects, todayStr, focus = null, onF
                   <GoalNode goal={r.goal} bandLabel={bandLabel(r.band)} minutes={minutesOf('goals', r.goal.id)} lit focused={false} onFocus={() => onOpenGoal?.(r.goal)} onOpen={() => onOpenGoal?.(r.goal)} palette={palette} />
                   {r.projects.length > 0 && (
                     <div className="ml-4 flex flex-col gap-1">
-                      {r.projects.map((p) => <ProjectNode key={p.id} project={p} goal={r.goal} minutes={minutesOf('projects', p.id)} lit onOpen={() => onOpenProject?.(p)} palette={palette} />)}
+                      {r.projects.map((p) => <ProjectNode key={p.id} project={p} goal={r.goal} facts={facts.get(p.id)} minutes={minutesOf('projects', p.id)} lit onOpen={() => onOpenProject?.(p)} palette={palette} />)}
                     </div>
                   )}
                 </div>
@@ -357,7 +402,7 @@ export default function AspireFan({ goals, projects, todayStr, focus = null, onF
                       />
                       <div className="flex flex-col gap-1.5 min-w-0" data-fan-goal-projects={r.goal.id}>
                         {r.projects.map((p) => (
-                          <ProjectNode key={p.id} project={p} goal={r.goal} minutes={minutesOf('projects', p.id)} lit={isLit('projects', p.id)} onOpen={() => onOpenProject?.(p)} nodeRef={setNode(`project:${p.id}`)} palette={palette} />
+                          <ProjectNode key={p.id} project={p} goal={r.goal} facts={facts.get(p.id)} minutes={minutesOf('projects', p.id)} lit={isLit('projects', p.id)} onOpen={() => onOpenProject?.(p)} nodeRef={setNode(`project:${p.id}`)} palette={palette} />
                         ))}
                       </div>
                     </div>

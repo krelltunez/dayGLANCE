@@ -798,6 +798,11 @@ behind the Experimental switch. The rules:
   JOBO's own index (`joboPastDayIndex`, `jobo/pastDay.js`), so only measured
   time counts, cut to the days it fell on; overlapping records of one task
   count once. Nothing is stored.
+- **A project's box says what it holds** (`src/utils/aspireProjectFacts.js`):
+  tasks done of all, today's repeating ones, and the nearest date to meet, its
+  own target date or an open Inbox task's deadline. It owns no rule: the counts
+  are the project card's and the dates the deadline strip's (28 days ahead,
+  none for a project completed or on hold).
 - **Time that cannot be placed is counted as outside, never shared out**: a
   record whose task is gone, has no project, or whose project hangs from no
   goal on the fan. The summary names it. Another member's task's time is

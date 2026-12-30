@@ -91,9 +91,9 @@ async function seedLedger() {
   db.close();
 }
 
-async function openFan(browser, screen, locale = 'en', { time = false } = {}) {
+async function openFan(browser, screen, locale = 'en', { time = false, storage = time ? TIME_STORAGE : STORAGE } = {}) {
   const viewport = VIEWPORTS[screen];
-  const { context, page } = await openApp(browser, { viewport, locale, now: NOW, storage: time ? TIME_STORAGE : STORAGE, after: time ? seedLedger : undefined });
+  const { context, page } = await openApp(browser, { viewport, locale, now: NOW, storage, after: time ? seedLedger : undefined });
   if (viewport.layout === 'phone') await page.locator('[data-mobile-tab="goals"]').click();
   else await page.locator('[data-space-switcher] button').nth(1).click();
   await page.locator('[data-aspire-fan]').waitFor();
@@ -347,6 +347,43 @@ test('on a phone every box says its hours beside its title, in every language', 
     await context.close();
   }
 });
+
+// A project's box says what it holds: its tasks, today's repeating ones and
+// its nearest deadline, inside the box, under the title and clear of the hours.
+const FACTS_STORAGE = {
+  ...TIME_STORAGE,
+  'day-planner-unscheduled': JSON.stringify([{ id: 'u1', title: 'Send the pages', projectId: 'p3', duration: 30, completed: false, deadline: '2026-12-13', lastModified: AT }]),
+  'day-planner-recurring-tasks': JSON.stringify([{ id: 's1', title: 'Read', projectId: 'p3', isAllDay: true, duration: 30, completedDates: [], recurrence: { type: 'daily', startDate: '2026-12-01' }, lastModified: AT }]),
+};
+for (const [screen, locales] of [['desktop1600', ['en']], ['phone375', LOCALES]]) {
+  test(`a project's box holds its counts and its deadline, ${screen}`, async ({ browser }) => {
+    for (const locale of locales) {
+      const { context, page } = await openFan(browser, screen, locale, { time: true, storage: FACTS_STORAGE });
+      const boxes = await page.locator('[data-fan-project]').evaluateAll((els) => els.map((el) => {
+        const box = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+        return {
+          id: el.dataset.fanProject, ...box(el), title: box(el.querySelector('[data-fan-project-title]')), time: box(el.querySelector('[data-fan-time]')),
+          count: el.querySelector('[data-fan-task-count]')?.dataset.fanTaskCount,
+          facts: [...el.querySelector('[data-fan-project-facts]').children].map(box),
+        };
+      }));
+      expect(boxes).toHaveLength(PROJECTS.length);
+      for (const b of boxes) {
+        for (const f of b.facts) {
+          expect(f.left, `${locale} ${b.id}`).toBeGreaterThanOrEqual(b.left);
+          expect(f.right, `${locale} ${b.id}: a fact runs into the hours`).toBeLessThanOrEqual(b.time.left + 1);
+          expect(f.top, `${locale} ${b.id}: a fact stands on the title`).toBeGreaterThanOrEqual(b.title.bottom - 2);
+          expect(f.bottom, `${locale} ${b.id}`).toBeLessThanOrEqual(b.bottom + 1);
+        }
+      }
+      expect(boxes.find((b) => b.id === 'p2').count).toBe('0/1');
+      expect(boxes.find((b) => b.id === 'p3').facts).toHaveLength(3);
+      if (screen === 'desktop1600') expectThreadsMeetTheirBoxes(await measure(page));
+      if (process.env.SHOT && locale === 'en') await page.screenshot({ path: `${process.env.SHOT}/${screen}.png` });
+      await context.close();
+    }
+  });
+}
 
 // The notebook's mottos stand in a strip over the fan, where the Projects
 // tab's deadline strip stands: under the view toggle, over what scrolls,
