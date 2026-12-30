@@ -8,6 +8,7 @@ vi.mock('react-dom', async (original) => ({ ...(await original()), createPortal:
 import { DayPlannerContext } from '../context/DayPlannerContext.jsx';
 import { FeaturesContext } from '../context/FeaturesContext.jsx';
 import EnergyDialog, { parseEnergy } from './EnergyDialog.jsx';
+import { energyAt, stepEnergy } from './EnergySlider.jsx';
 import EnergySyncCard from './EnergySyncCard.jsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -17,13 +18,13 @@ afterEach(() => { vi.useRealTimers(); });
 const byProp = (root, prop) => root.root.findAll((n) => typeof n.type === 'string' && prop in n.props)[0] ?? null;
 const text = (root) => JSON.stringify(root.toJSON());
 
-function open(value = null) {
+function open(value = null, { isMobile = false } = {}) {
   const setEnergy = vi.fn();
   const setShowEnergyDialog = vi.fn();
   let root;
   act(() => {
     root = create(
-      <DayPlannerContext.Provider value={{ isMobile: false }}>
+      <DayPlannerContext.Provider value={{ isMobile }}>
         <FeaturesContext.Provider value={{ showEnergyDialog: true, setShowEnergyDialog, setEnergy, energyFor: () => (value === null ? null : { value }) }}>
           <EnergyDialog />
         </FeaturesContext.Provider>
@@ -71,6 +72,58 @@ describe('typing a value', () => {
     const d = open(70);
     act(() => { byProp(d.root, 'data-energy-clear').props.onClick(); });
     expect(d.setEnergy).toHaveBeenCalledWith('2026-12-10', null);
+  });
+});
+
+describe('the slider and the steps', () => {
+  const slider = (d) => byProp(d.root, 'data-energy-slider');
+  const at = (x, pointerId = 1) => ({ clientX: x, pointerId, button: 0, currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 228 }) } });
+  const field = (d) => byProp(d.root, 'data-energy-input').props.value;
+
+  it('reads both ends, the middle, and past the ends', () => {
+    const box = { left: 10, width: 228 };
+    expect([-50, 24, 124, 224, 999].map((x) => energyAt(x, box))).toEqual([0, 0, 50, 100, 100]);
+  });
+
+  it('with nothing set shows no thumb and cannot be saved', () => {
+    const d = open();
+    expect(byProp(d.root, 'data-energy-thumb')).toBeNull();
+    expect(byProp(d.root, 'data-energy-save').props.disabled).toBe(true);
+    expect(field(d)).toBe('');
+    d.enter();
+    expect(d.setEnergy).not.toHaveBeenCalled();
+  });
+
+  it('follows the finger that took it, and no other', () => {
+    const d = open();
+    act(() => slider(d).props.onPointerDown(at(64)));
+    expect(field(d)).toBe('25');
+    act(() => slider(d).props.onPointerMove(at(214, 2)));
+    expect(field(d)).toBe('25');
+    act(() => slider(d).props.onPointerMove(at(164)));
+    act(() => slider(d).props.onPointerUp(at(164)));
+    act(() => slider(d).props.onPointerMove(at(14)));
+    expect(field(d)).toBe('75');
+    act(() => byProp(d.root, 'data-energy-save').props.onClick());
+    expect(d.setEnergy).toHaveBeenCalledWith('2026-12-10', 75);
+  });
+
+  it('a touch that turned into a scroll changes nothing', () => {
+    for (const [before, shown] of [[null, ''], [40, '40']]) {
+      const d = open(before);
+      act(() => slider(d).props.onPointerDown(at(200)));
+      act(() => slider(d).props.onPointerCancel(at(200)));
+      expect(field(d)).toBe(shown);
+    }
+  });
+
+  it('steps by one, stops at the ends, and starts from the middle', () => {
+    expect([stepEnergy(null, 1), stepEnergy(74, -1), stepEnergy(0, -1), stepEnergy(100, 1)]).toEqual([50, 73, 0, 100]);
+    const d = open(99);
+    const up = () => d.root.root.findAll((n) => n.props['data-energy-step'] === 1 && typeof n.type === 'string')[0];
+    act(() => up().props.onClick());
+    expect(field(d)).toBe('100');
+    expect(up().props.disabled).toBe(true);
   });
 });
 
