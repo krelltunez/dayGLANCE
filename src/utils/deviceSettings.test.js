@@ -175,3 +175,17 @@ describe('applyDeviceSettings', () => {
     expect(applyDeviceSettings('junk', target)).toBe(0);
   });
 });
+
+// The Energy score is its own backup field, and its sync is a consent: neither
+// a backup's device settings nor a restore of them may turn it on.
+describe('the Energy score', () => {
+  const entries = { 'day-planner-energy-scores': '[]', 'day-planner-energy-sync': 'true', 'day-planner-energy-claimed': 'true' };
+  it('is not collected', () => {
+    expect(Object.keys(collectDeviceSettings(makeStorage(entries)))).toEqual([]);
+  });
+  it('is not applied from a backup that holds it', () => {
+    const storage = makeStorage();
+    applyDeviceSettings(entries, storage);
+    expect(storage.map.size).toBe(0);
+  });
+});

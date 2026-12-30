@@ -112,7 +112,7 @@ const SchedView = ({ dateRange, embedded = false } = {}) => {
         <div key={day.dateStr} className="flex flex-col gap-1.5">
           <div className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide ${day.dateStr === todayStr ? 'text-blue-500' : textSecondary} pt-1`}>
             <span>{dayLabel(day)}</span>
-            <DayHeaderActions dateStr={day.dateStr} size={12} />
+            <DayHeaderActions dateStr={day.dateStr} size={12} energyIcon={false} />
           </div>
           {/* A repeating project's chip sits right under the date, above the
               deadlines: it stands for the day's all-day tasks, read first. */}

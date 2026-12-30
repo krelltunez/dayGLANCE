@@ -81,6 +81,12 @@ const EXCLUDED_KEYS = new Set([
   // IndexedDB (#2141). A restore still reads this key from older backups
   // (utils/dailyNotesStore.js restoreDailyNotesFromBackup).
   'day-planner-daily-notes',
+  // The Energy score is a field of its own too, one a server's backup leaves
+  // out unless its sync is on (utils/energyPrefs.js). Whether it syncs is a
+  // consent given on this device: a restore never gives it.
+  'day-planner-energy-scores',
+  'day-planner-energy-sync',
+  'day-planner-energy-claimed',
 
   // Volatile markers, sync cursors, and caches — stale after a restore; the
   // owning subsystems rebuild them on their own.

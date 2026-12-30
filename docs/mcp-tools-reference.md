@@ -221,6 +221,14 @@ date as dayGLANCE shows it, or `null` when the date has no note. `last_modified`
 when the app knows it. Where an Obsidian vault is connected, the app's copy is kept in step with the
 vault's daily note, so this is the same text. Read-only over MCP.
 
+**`energy_score` rides every day read.** The same reads return `energy_score`: `{ value, source,
+set_at }` for the user's Energy that day, or `null`. `value` is a whole number from 0 to 100, how
+much effortful work the user has in them, higher meaning more. `source` is `"manual"` (typed in the
+app) or `"mcp"`. `null` is the usual case and means "not set": never read it as low. It is the
+connected user's own; another member's is never returned, and no field says there is one. dayGLANCE
+shows it beside the date and schedules nothing by it. It has nothing to do with a block's `energy`
+(`effort` or `restore`), which is what the block takes. `dayglance_set_energy` writes it.
+
 **Frames are not blocks.** `dayglance_get_today`, `dayglance_get_day`, and the schedule resources
 also return a `frames` array beside `blocks`. A block is work ON the day; a frame is a window the
 user set aside FOR a kind of work, so it is reported separately and never appears in `blocks`.
@@ -253,15 +261,15 @@ No parameters. Returns `{ ok: true, server: "dayGLANCE MCP" }`.
 ### `dayglance_get_today`
 Today's schedule; resolves the current **local** calendar date on the user's machine — use
 this instead of guessing the date.
-No parameters. Returns `blocks`, `frames` and `daily_note` with local times, completion state, the
+No parameters. Returns `blocks`, `frames`, `daily_note` and `energy_score` with local times, completion state, the
 resolved date, and the IANA timezone. Blocks include `routine` blocks (today only), imported
 `calendar_event` items, and, under the calendar consent tier, `device_calendar_event` items. A
 task from yesterday still running after midnight appears as a block with `continues_from` (see
 Block types).
 
 ### `dayglance_get_day`
-One local calendar date's schedule, in the same shape as `dayglance_get_today`: `blocks`, `frames`
-and `daily_note`. For the current date prefer `dayglance_get_today`.
+One local calendar date's schedule, in the same shape as `dayglance_get_today`: `blocks`, `frames`,
+`daily_note` and `energy_score`. For the current date prefer `dayglance_get_today`.
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
@@ -967,14 +975,40 @@ saved all the same and a `note` says Habits is turned off in Settings. The user'
 previous count back; a count that changed since (a tap, another write, sync) is left alone and the
 reversal is skipped.
 
+### `dayglance_set_energy`
+Set the connected user's Energy for one day: how much effortful work they have in them. In the app
+it is typed in from today's date header; this is for a client that has the number from elsewhere,
+and for filling in past days.
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `value` | integer or null | yes | 0 to 100, higher meaning more capacity. `null` clears the day. |
+| `date` | string | no | Local `YYYY-MM-DD`. Default today. Any past day; a day after today → `validation`. |
+| `idempotency_key` | string | no | A replay returns the first result and changes nothing again. |
+
+**Putting a reading on 0 to 100 is the client's part.** dayGLANCE knows no device's scale and takes
+the number as it is.
+
+A day holds one value, so the write is idempotent by its date: the same value again changes nothing
+(`changed: false`, nothing journaled), and a different one replaces what is there, whether it came
+from an earlier write or from the user's own entry. Read `energy_score` first where that matters.
+
+There is no `assignee_id`: in multi-user mode a member's Energy is set from their own connection.
+
+Returns `{ date, energy_score, previous, changed, replayed, timezone }`, with `energy_score` and
+`previous` in the shape the day reads use, or `null`. The user's undo puts the previous value back
+with its source; a value that changed since is left alone and the reversal is skipped. Whether the
+value leaves the device through sync is the user's setting ("Sync Energy from this device", off by
+default) and does not affect this tool.
+
 ---
 
 ## Resources (read-only)
 
 | URI | Content |
 |---|---|
-| `dayglance://schedule/today` | Today's `blocks`, `frames` and `daily_note`, local date + timezone echoed. Includes `routine` blocks. |
-| `dayglance://schedule/week/current` | The week containing today, starting on the configured week-start day (`week_start_day`, 0 = Sunday). Each day carries its own `blocks`, `frames` and `daily_note`. Only the day that is today can carry `routine` blocks; the other six showing none is expected. |
+| `dayglance://schedule/today` | Today's `blocks`, `frames`, `daily_note` and `energy_score`, local date + timezone echoed. Includes `routine` blocks. |
+| `dayglance://schedule/week/current` | The week containing today, starting on the configured week-start day (`week_start_day`, 0 = Sunday). Each day carries its own `blocks`, `frames`, `daily_note` and `energy_score`. Only the day that is today can carry `routine` blocks; the other six showing none is expected. |
 | `dayglance://goals/tree` | Goal/project hierarchy with duration-weighted progress — same data as `dayglance_get_goal_progress`, descriptions read from linked Obsidian notes included. |
 
 All three read over the same renderer path as the tools and respect the same consent tiers;

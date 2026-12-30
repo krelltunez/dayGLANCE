@@ -103,6 +103,7 @@ import { getOccurrencesInRange, getRecurrencePresets, seriesTakesDate } from './
 import { getPartialTag, getFilteredTags, applyTagCompletion, getPartialDate, getPartialTime, getPartialDeadline, getPartialPriority, getPartialDuration, getDateCandidates, parseFlexibleDate, getTimeCandidates, parseFlexibleTime, completeShortcutText, cleanTitle, removeFromTitle } from './utils/suggestionParser.js';
 import ClockTimePicker from './components/ClockTimePicker.jsx';
 import HabitDayPopup from './components/HabitDayPopup.jsx';
+import EnergyDialog from './components/EnergyDialog.jsx';
 import FrameEditor from './components/FrameEditor.jsx';
 import QuickAddFrameForm from './components/QuickAddFrameForm.jsx';
 import { clearTimelineSelection } from './hooks/useTimelineSelection.js';
@@ -236,6 +237,8 @@ import useDeadlinePriority from './hooks/useDeadlinePriority.js';
 import useDayWindows from './hooks/useDayWindows.js';
 import useSkippedEvents from './hooks/useSkippedEvents.js';
 import useWishes from './hooks/useWishes.js';
+import useEnergyScores from './hooks/useEnergyScores.js';
+import { energyBackupField, restoreEnergyScores } from './utils/energyPrefs.js';
 import useMissedActions from './hooks/useMissedActions.js';
 import { missedOneOffRows, missedRowsReader } from '@glance-apps/jobo-core/src/missedRows.js';
 import useMissedTasks from './hooks/useMissedTasks.js';
@@ -2113,6 +2116,12 @@ const DayPlanner = () => {
   const {
     dayWindows, dayWindowsRef, getDayWindow, setDayWindow, clearDayWindow, applyRemoteDayWindows,
   } = useDayWindows();
+  // The daily Energy score, one row per member per day, synced only where this
+  // device's user turned that on. See src/hooks/useEnergyScores.js.
+  const {
+    energyScores, energyFor, setEnergy, energySyncEnabled, setEnergySync, energyForSync, applyRemoteEnergy,
+  } = useEnergyScores({ owner: meUserSyncId, tidy: dataLoaded && !isTrayMode });
+  const [showEnergyDialog, setShowEnergyDialog] = useState(false);
   const wishRemovedRef = useRef(null);
   // Aspire's notebook (#1686): wishes and mottos, synced on their own and a
   // member's own under multi-user. Loaded whether or not the Aspire switch
@@ -2812,7 +2821,7 @@ const DayPlanner = () => {
     enabled: !isTrayMode && !!cloudSyncConfig?.enabled,
     dataLoaded, syncKeyReady, syncKeyReadyRef,
     suppressCloudUploadRef, cloudSyncDebounceRef, cloudSyncDownloadRef,
-    changeKeys: [tasks, unscheduledTasks, recycleBin, taskCalendarUrl, completedTaskUids, recurringTasks, routineDefinitions, allTodayRoutines, routinesDate, routineCompletions, removedTodayRoutineIds, use24HourClock, habits, habitLogs, habitsEnabled, routinesEnabled, dailyNotes, dayWindows, skippedEvents, wishMap, missedTasks, gtdFrames, frameSets, bucketConfig, multiUserEnabled, users],
+    changeKeys: [tasks, unscheduledTasks, recycleBin, taskCalendarUrl, completedTaskUids, recurringTasks, routineDefinitions, allTodayRoutines, routinesDate, routineCompletions, removedTodayRoutineIds, use24HourClock, habits, habitLogs, habitsEnabled, routinesEnabled, dailyNotes, dayWindows, skippedEvents, wishMap, missedTasks, energySyncEnabled ? energyScores : null, gtdFrames, frameSets, bucketConfig, multiUserEnabled, users],
   });
 
   // ── GLANCEvault DB transport ─────────────────────────────────────────────
@@ -4956,6 +4965,7 @@ const DayPlanner = () => {
         // holds it among the device's stored keys.
         wishes: wishesRef.current,
         missedTasks: missedTasksRef.current,
+        ...energyBackupField(),
         ...(joboRecordsRef.current !== undefined ? { joboRecords: joboRecordsRef.current } : {}),
         goalsProjectsEnabled: JSON.parse(localStorage.getItem('day-planner-goals-projects-enabled') || 'false'),
         autoBackupConfig: JSON.parse(localStorage.getItem('day-planner-auto-backup-config') || 'null'),
@@ -4992,7 +5002,7 @@ const DayPlanner = () => {
   };
 
   // Auto-backup: build payload (reuses buildSyncPayload data format)
-  const buildAutoBackupPayload = () => ({
+  const buildAutoBackupPayload = ({ remote = false } = {}) => ({
     type: 'auto-backup',
     version: 1,
     timestamp: new Date().toISOString(),
@@ -5038,6 +5048,9 @@ const DayPlanner = () => {
       // First-class since the notes moved to IndexedDB (#2141). Omitted, not
       // {}, while they have not loaded (utils/dailyNotesStore.js).
       dailyNotes: getStoredDailyNotes(),
+      // First-class rather than among the device settings, because a backup on
+      // a server holds it only where the user agreed to that.
+      ...energyBackupField({ remote }),
       deviceSettings: collectDeviceSettings(),
     }
   });
@@ -5089,7 +5102,7 @@ const DayPlanner = () => {
     autoBackupInProgressRef.current = true;
     try {
       setAutoBackupStatus(prev => ({ ...prev, remote: { ...prev.remote, status: 'backing-up' } }));
-      const payload = buildAutoBackupPayload();
+      const payload = buildAutoBackupPayload({ remote: true });
       // Skip the upload when the target already holds this exact content
       // (utils/backupDedupe.js, #2144). The listing is a PROPFIND; the upload
       // it saves is the whole payload.
@@ -5140,6 +5153,7 @@ const DayPlanner = () => {
       // so the post-reload cycle full-pulls and LWW-merges (never blind-pushes).
       resetVaultSyncCursor();
       applyEngineData(data);
+      restoreEnergyScores(data);
       // The notes write is asynchronous (IndexedDB); let it land first.
       await flushDailyNotes();
       window.location.reload();
@@ -5161,6 +5175,7 @@ const DayPlanner = () => {
       // restoreFromAutoBackup for the stale-snapshot/stale-HWM hazard).
       resetVaultSyncCursor();
       applyEngineData(backup.data);
+      restoreEnergyScores(backup.data);
       await flushDailyNotes();
       window.location.reload();
     } catch (err) {
@@ -5266,6 +5281,7 @@ const DayPlanner = () => {
     if (data.areas) localStorage.setItem('day-planner-areas', JSON.stringify(data.areas));
     if (data.wishes && typeof data.wishes === 'object' && !Array.isArray(data.wishes)) localStorage.setItem('day-planner-wishes', JSON.stringify(data.wishes));
     if (data.missedTasks && typeof data.missedTasks === 'object' && !Array.isArray(data.missedTasks)) localStorage.setItem('day-planner-missed-tasks', JSON.stringify(data.missedTasks));
+    restoreEnergyScores(data);
     if (data.goalsProjectsEnabled !== undefined) localStorage.setItem('day-planner-goals-projects-enabled', JSON.stringify(data.goalsProjectsEnabled));
     if (data.autoBackupConfig) localStorage.setItem('day-planner-auto-backup-config', JSON.stringify(data.autoBackupConfig));
     // Onboarding flags: the Getting Started checklist can also be re-enabled
@@ -5451,7 +5467,7 @@ const DayPlanner = () => {
     setTasks, setTodayRoutines, setUnscheduledOrderTimestamp, setUnscheduledTasks, setUse24HourClock, setUsers,
     setWeatherTempUnit, setWeatherZip, applyingRemoteDataRef, suppressClearPendingRef, suppressCloudUploadRef, suppressTimestampRef,
     applyRemoteDayWindows, applyRemoteJobo, applyRemoteSkippedEvents, stampTaskTimestamps, skippedEventsRef,
-    applyRemoteWishes, wishesRef, applyRemoteMissedTasks, missedTasksRef,
+    applyRemoteWishes, wishesRef, applyRemoteMissedTasks, missedTasksRef, applyRemoteEnergy, energyForSync,
   });
 
   // Refresh the engine's callback dereferences every render so they always
@@ -5459,7 +5475,7 @@ const DayPlanner = () => {
   // (constructed once); only these references move.
   engineCallbacksRef.current = {
     buildPayload:       buildSyncPayload,
-    buildBackupPayload: buildAutoBackupPayload,
+    buildBackupPayload: () => buildAutoBackupPayload({ remote: true }),
     applyPayload:       applyEngineData,
     syncRetentionDays,
     multiUserEnabled,
@@ -6423,6 +6439,7 @@ const DayPlanner = () => {
     // user by the read model with the notebook's own rule, and this
     // device's switch. With it off nothing of the notebook is read.
     wishes: wishMap,
+    energyScores,
     aspireEnabled,
     // JOBO (#1726, read-only): the ledger as it is loaded, which is
     // `undefined` until it is, and this device's switch. The read model
@@ -6445,7 +6462,7 @@ const DayPlanner = () => {
   }), [
     tasks, recurringTasks, unscheduledTasks, allTodayRoutines, routinesDate, routineCompletions,
     routinesEnabled, gtdFrames, frameSets, recycleBin, goals, projects, areas, dailyNotes, bucketConfig, users,
-    multiUserEnabled, habits, habitLogs, habitsEnabled, skippedEvents, missedTasks, wishMap, aspireEnabled, joboRecords, joboEnabled, currentTime, meUserSyncId, weekStartDay,
+    multiUserEnabled, habits, habitLogs, habitsEnabled, skippedEvents, missedTasks, wishMap, energyScores, aspireEnabled, joboRecords, joboEnabled, currentTime, meUserSyncId, weekStartDay,
   ]);
   useMcpBridge(mcpReadState, {
     // Write setters (Phase 3): handleMcpWrite applies the canonical shapes
@@ -6470,6 +6487,8 @@ const DayPlanner = () => {
     // A logged count (dayglance_log_habit) goes through the setter the
     // past-day popup uses, which stamps the day for sync's merge.
     setHabitCountOn,
+    // The daily Energy score: the header entry's own setter, for this user.
+    setEnergy,
   }, {
     // A linked goal's or project's description lives in its Obsidian note
     // (2026-10-04): the MCP reads and writes it through the planner's own
@@ -7877,6 +7896,7 @@ const DayPlanner = () => {
     aspireEnabled, setAspireEnabled,
     // Aspire's notebook (#1686, hooks/useWishes.js).
     wishes, mottos, addWish, editWish, removeWish, moveWish,
+    energyFor, setEnergy, energySyncEnabled, setEnergySync, showEnergyDialog, setShowEnergyDialog,
     joboRecords, joboLoaded, joboWritable, joboError, recordJobo, reloadJobo, recordJoboUndo,
     // JOBO's measured time by day, for the Aspire fan (utils/aspireTime.js):
     // null with JOBO off or the ledger not loaded.
@@ -8891,6 +8911,7 @@ const DayPlanner = () => {
 
       {/* A past day's habits: see and change its counts (#2608) */}
       <HabitDayPopup />
+      <EnergyDialog />
 
       {/* Habit Management Modal */}
       {showHabitModal && <HabitModal />}

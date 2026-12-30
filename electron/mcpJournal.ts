@@ -64,6 +64,9 @@ export type UndoOp =
   // dayglance_log_habit: one day's count, put back to `before` only while it
   // is still `after` (a later tap is never overwritten).
   | { kind: 'restore_habit_count'; habitId: string; date: string; before: number; after: number }
+  // dayglance_set_energy: one day's value, put back only while it is still
+  // `after`. `before` keeps its source; null is a day that had none.
+  | { kind: 'restore_energy'; date: string; before: { value: number; source: 'manual' | 'mcp' } | null; after: number | null }
   /**
    * A description written into a linked Obsidian note (2026-10-04): the
    * previous section goes back through the same refuse-on-change save, under
@@ -116,6 +119,8 @@ export function undoGroupKey(op: UndoOp): string {
     case 'remove_created_habit':
     case 'restore_habit_count':
       return `habit:${op.habitId}`;
+    case 'restore_energy':
+      return `energy:${op.date}`;
     case 'restore_note_description':
       return `${op.entityKind}:${op.entityId}`;
     case 'restore_recurring_completion':

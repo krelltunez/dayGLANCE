@@ -37,6 +37,9 @@ function registered(multiUser: boolean): Registered[] {
     },
     registerResource: () => {},
   } as unknown as McpServer;
+  // The clock moves on with each call, so the write limit never stands between
+  // a tool and its planner, however many tools there are.
+  let clock = 0;
   const bridge = { request: async () => ({ ok: true, data: {} }), ping: async () => true, dispose() {} };
   registerReadTools(server, {
     bridge, now: () => Date.parse('2030-03-12T12:00:00Z'), timeZone: () => 'UTC',
@@ -44,7 +47,7 @@ function registered(multiUser: boolean): Registered[] {
   } as unknown as ReadToolDeps);
   registerJournalReadTool(server, { entries: () => [], timeZone: () => 'UTC' } as unknown as JournalReadDeps);
   registerWriteTools(server, {
-    bridge, gate: createWriteGate({ now: () => 0 }), store: createIdempotencyStore({ now: () => 0 }), token: () => 'tok',
+    bridge, gate: createWriteGate({ now: () => (clock += 60_000) }), store: createIdempotencyStore({ now: () => 0 }), token: () => 'tok',
     includeWrites: () => true, noteMcpWrite: () => {}, onWritesDisabled: () => {}, multiUserEnabled: () => multiUser,
     now: () => Date.parse('2030-03-12T12:00:00Z'), timeZone: () => 'UTC', journal: () => {},
   } as unknown as WriteToolDeps);
@@ -55,7 +58,7 @@ function registered(multiUser: boolean): Registered[] {
 const SAMPLE: Record<string, unknown> = {
   date: '2030-03-14', start: '2030-03-14 09:00', start_time: '09:00', start_date: '2030-03-14',
   target_date: '2030-04-01', deadline: '2030-03-20', week_of: '2030-03-14',
-  duration_minutes: 30, priority: 1, target: 3, count: 2, delta: 1, limit: 10,
+  duration_minutes: 30, priority: 1, target: 3, value: 74, count: 2, delta: 1, limit: 10,
   scope: 'series', status: 'active', task_order: 'manual', energy: 'effort', type: 'do_more',
   icon: 'Target', color: 'blue', unit: 'glasses', days_of_week: ['mon'],
   clear_fields: [], assignee_ids: ['u1'], completed: true, all_day: false, include_archived: true,

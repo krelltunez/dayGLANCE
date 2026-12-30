@@ -19,7 +19,7 @@ import {
 import { mergeRetiredTaskIds, pruneRetiredTaskIds, applyRetirementsToTaskLists } from './utils/retiredTaskIds.js';
 import { dropTombstonedObsidianTasks, dropTombstonedObsidianNotes } from './utils/obsidianDeletions.js';
 import { containObsidianGhostRows } from './utils/obsidianGhostRows.js';
-import { mergeDayWindowMaps, dayWindowMapsEqual, migrateDayWindows, mergeSkippedEvents, skippedEventsEqual, mergeWishes, wishesEqual, mergeMissedTasks, missedTasksEqual } from '@glance-apps/dayglance-vault';
+import { mergeDayWindowMaps, dayWindowMapsEqual, migrateDayWindows, mergeSkippedEvents, skippedEventsEqual, mergeWishes, wishesEqual, mergeMissedTasks, missedTasksEqual, mergeEnergyScores } from '@glance-apps/dayglance-vault';
 import { mergeJoboCollections } from './jobo/ledger.js';
 import { mergeHabitLogs, mergeRoutineCompletions, mergeCompletedDates } from '@glance-apps/dayglance-vault';
 
@@ -514,6 +514,18 @@ export const mergeSyncData = (local, remote, retentionDays) => {
       result.data.joboRecords = jobo.merged;
       if (jobo.localChanged) result.localChanged = true;
       if (jobo.remoteChanged) result.remoteChanged = true;
+    }
+  }
+  // The daily Energy score: a dayGLANCE-only collection the upstream merge
+  // drops, merged through the vault rows' own pick. A device that does not
+  // sync it sends no key, and the file's rows then pass through untouched: a
+  // write from that device must not take the others' values out of the file.
+  {
+    const energy = mergeEnergyScores(local?.energyScores, remote?.energyScores);
+    if (energy.merged !== undefined) {
+      result.data.energyScores = energy.merged;
+      if (energy.localChanged) result.localChanged = true;
+      if (energy.remoteChanged) result.remoteChanged = true;
     }
   }
   // Keep device-local settings on this device's own value rather than the

@@ -120,7 +120,7 @@ const SchedDashboard = () => {
               <div className={`flex items-center justify-between border-b ${borderClass} pb-1`}>
                 <span className={`flex items-center gap-1.5 text-sm font-semibold ${day.dateStr === todayStr ? 'text-blue-500' : textPrimary}`}>
                   <span>{dayLabel(day)}</span>
-                  <DayHeaderActions dateStr={day.dateStr} />
+                  <DayHeaderActions dateStr={day.dateStr} energyIcon={false} />
                 </span>
                 <button
                   onClick={() => addTaskOnDay(day.dateStr)}

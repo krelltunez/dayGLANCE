@@ -45,6 +45,7 @@ import { blockEnd } from './blockEnd.js';
 import { buildHabits } from './habits.js';
 import { buildWishes, wishOfGoal, wishesOf } from './wishes.js';
 import { buildJoboDay, buildJoboTimeSummary } from './jobo.js';
+import { energyScoreOn } from './energyScore.js';
 
 export { expandRecurringForDate };
 
@@ -335,7 +336,7 @@ export function buildDayBlocks(state, params, missedOn = missedReader(state)) {
   // what is still empty. Putting frames in `blocks` would make every existing
   // caller that iterates blocks start seeing windows as if they were work.
   const frames = buildFrames(state, date, { includeNative });
-  return { blocks, frames, missed: missedOn(date), daily_note: dailyNoteFor(state, date) };
+  return { blocks, frames, missed: missedOn(date), daily_note: dailyNoteFor(state, date), energy_score: energyScoreOn(state, date) };
 }
 
 /**

@@ -42,6 +42,7 @@ import { planCreateTask } from './mcpCreateArgs.js';
 import { planUpdateTask } from './mcpUpdateArgs.js';
 import { planUpdateRecurringTask } from './mcpRecurringArgs.js';
 import { planCreateHabit, planLogHabit, MAX_HABIT_TARGET, MAX_HABIT_COUNT } from './mcpHabitArgs.js';
+import { planSetEnergy } from './mcpEnergyArgs.js';
 import { COLOR_NAMES } from '@glance-apps/agenda-core';
 import { HABIT_ICON_NAMES, HABIT_COLOR_NAMES, MAX_ACTIVE_HABITS } from '@glance-apps/dayglance-mcp';
 import {
@@ -843,6 +844,40 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
         const planned = planLogHabit(args, localDateOf(deps.now(), deps.timeZone()));
         if (!planned.ok) return toolError(planned.code, planned.message);
         const r = await deps.bridge.request('log_habit', { ...planned.plan, transitionId });
+        return fromRenderer(r, { timezone: deps.timeZone() }, capture);
+      });
+    },
+  );
+
+  // The day's Energy score. dayGLANCE knows no wearable's scale, so putting a
+  // reading on 0-100 is the client's part, and the description says so. No
+  // assignee_id: the number is the connected user's own, never set for someone.
+  server.registerTool(
+    'dayglance_set_energy',
+    {
+      description:
+        "Set the user's Energy for a day: one whole number from 0 to 100 for how much effortful work they have in " +
+        'them, higher meaning more capacity. dayGLANCE shows it beside the date and does not schedule by it. Write ' +
+        'only what the user told you or a source they asked you to use, and convert it to 0-100 first: dayGLANCE ' +
+        "does not know any device's scale and takes the number as it is. value null clears the day. date defaults " +
+        'to today; a past day can be set, to fill in history, a future one cannot. A day holds one value: a second ' +
+        'write replaces it, and the value the user typed in as well, so read energy_score from dayglance_get_today ' +
+        'or dayglance_get_day first and ask before replacing one with source "manual". The same value again changes ' +
+        'nothing. Always the connected user\'s own day. Returns date, energy_score ({ value, source, set_at } or ' +
+        'null), previous (the same shape, or null) and changed. Undo puts the previous value back, unless it ' +
+        'changed since.',
+      inputSchema: z.object({
+        value: z.number().nullable().describe('Required. A whole number from 0 to 100, or null to clear the day.'),
+        date: z.string().optional().describe('The day, strict YYYY-MM-DD in local time. Default today. Not after today.'),
+        idempotency_key: IDEMPOTENCY_ARG,
+      }),
+    },
+    async (args: Record<string, unknown>) => {
+      const idempotency_key = args['idempotency_key'];
+      return write('set_energy', idempotency_key, async (transitionId, capture) => {
+        const planned = planSetEnergy(args, localDateOf(deps.now(), deps.timeZone()));
+        if (!planned.ok) return toolError(planned.code, planned.message);
+        const r = await deps.bridge.request('set_energy', { ...planned.plan, transitionId });
         return fromRenderer(r, { timezone: deps.timeZone() }, capture);
       });
     },

@@ -190,16 +190,16 @@ describe('the registered surface, read over the wire', () => {
   afterAll(() => h.close());
   afterEach(() => { multiUser = false; bridge.calls.length = 0; });
 
-  it('lists exactly the tools the reference documents: 28 without multi-user, 29 with', async () => {
+  it('lists exactly the tools the reference documents: 29 without multi-user, 30 with', async () => {
     const client = await h.connect();
     const without = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(without).toEqual(documentedTools.filter((n) => n !== 'dayglance_list_users'));
-    expect(without).toHaveLength(28);
+    expect(without).toHaveLength(29);
 
     multiUser = true;
     const withUsers = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(withUsers).toEqual(documentedTools);
-    expect(withUsers).toHaveLength(29);
+    expect(withUsers).toHaveLength(30);
   });
 
   it('a multi-user toggle changes the schema on the SAME connection\'s next request, no reconnect', async () => {
@@ -1283,6 +1283,47 @@ describe('habits over the wire (#2609)', () => {
       await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1', delta: 1, idempotency_key: 'glass-1' } });
       const again = await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1', delta: 1, idempotency_key: 'glass-1' } });
       expect(body(again)).toMatchObject({ replayed: true });
+      expect(bridge.calls).toHaveLength(3);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('set_energy: today by default, null clears, one row a day; a bad call is told the scale and never reaches the app', async () => {
+    const bridge = fakeBridge({
+      set_energy: (p) => {
+        const { date, value } = p as { date: string; value: number | null };
+        return {
+          ok: true,
+          data: { date, energy_score: value === null ? null : { value, source: 'mcp', set_at: null }, previous: null, changed: true },
+          undo: { summary: `Set Energy for ${date}: none → ${value}`, op: { kind: 'restore_energy', date, before: null, after: value } },
+        };
+      },
+    });
+    const journal: unknown[] = [];
+    const h = await start({ writeDeps: writeDeps(bridge.bridge, { journal: (rec) => journal.push(rec) }) });
+    try {
+      const client = await h.connect();
+      const listed = (await client.listTools()).tools.find((t) => t.name === 'dayglance_set_energy');
+      expect(Object.keys(listed?.inputSchema.properties ?? {}).sort()).toEqual(['date', 'idempotency_key', 'value']);
+      expect(listed?.description).toMatch(/does not know any device's scale/);
+
+      const r = await client.callTool({ name: 'dayglance_set_energy', arguments: { value: 74 } });
+      expect(body(r)).toMatchObject({ date: '2026-10-04', energy_score: { value: 74, source: 'mcp' }, changed: true });
+      expect(bridge.calls[0]).toMatchObject({ method: 'set_energy', params: { date: '2026-10-04', value: 74 } });
+      expect(journal[0]).toMatchObject({ tool: 'dayglance_set_energy', op: { kind: 'restore_energy', date: '2026-10-04', before: null, after: 74 } });
+
+      // History, and a day cleared.
+      await client.callTool({ name: 'dayglance_set_energy', arguments: { value: 0, date: '2026-09-01' } });
+      await client.callTool({ name: 'dayglance_set_energy', arguments: { value: null, date: '2026-09-02' } });
+      expect(bridge.calls.slice(1).map((c) => c.params)).toMatchObject([{ date: '2026-09-01', value: 0 }, { date: '2026-09-02', value: null }]);
+
+      for (const value of [101, -1, 74.5]) {
+        const bad = await client.callTool({ name: 'dayglance_set_energy', arguments: { value } });
+        expect(body(bad)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/^value must be a whole number from 0 to 100/) } });
+      }
+      const future = await client.callTool({ name: 'dayglance_set_energy', arguments: { value: 50, date: '2026-10-05' } });
+      expect(body(future)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/after today/) } });
       expect(bridge.calls).toHaveLength(3);
     } finally {
       await h.close();

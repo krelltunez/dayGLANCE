@@ -141,6 +141,36 @@ export function resetVaultSyncCursor(storageKeyPrefix = DEFAULT_STORAGE_KEY_PREF
   try { createIdbKeyValue(SNAPSHOT_DB_NAME).del(`${storageKeyPrefix}-db-sync-snapshot`); } catch { /* ignore */ }
 }
 
+// Ask the next cycle to read one collection kind from the vault again, from the
+// start. For a kind whose syncing is a choice (the Energy score): while the
+// choice was off its rows went past the pull cursor unapplied, and an
+// incremental pull never lists them again.
+//
+// Only a note, taken up at the START of a cycle (takeRepull below), so it can
+// be written while one is in flight. It stays until a cycle has committed, so
+// a failure or a closed app only delays it. Unlike resetVaultSyncCursor it does
+// not void the baseline of every other kind, which would push the whole data
+// set again.
+const REPULL_SUFFIX = '-db-sync-repull';
+export function requestVaultRepull(kind, storageKeyPrefix = DEFAULT_STORAGE_KEY_PREFIX) {
+  const kinds = readRepull(storageKeyPrefix);
+  if (kinds.includes(kind)) return;
+  try { localStorage.setItem(`${storageKeyPrefix}${REPULL_SUFFIX}`, JSON.stringify([...kinds, kind])); } catch { /* ignore */ }
+}
+function readRepull(storageKeyPrefix) {
+  try {
+    const kinds = JSON.parse(localStorage.getItem(`${storageKeyPrefix}${REPULL_SUFFIX}`) || '[]');
+    return Array.isArray(kinds) ? kinds.filter((k) => typeof k === 'string') : [];
+  } catch { return []; }
+}
+function clearRepull(storageKeyPrefix, done) {
+  const left = readRepull(storageKeyPrefix).filter((k) => !done.includes(k));
+  try {
+    if (left.length) localStorage.setItem(`${storageKeyPrefix}${REPULL_SUFFIX}`, JSON.stringify(left));
+    else localStorage.removeItem(`${storageKeyPrefix}${REPULL_SUFFIX}`);
+  } catch { /* ignore */ }
+}
+
 // Native keystore slot for the DB root key. On native shells the bridge exposes a
 // SINGLE legacy slot (getSyncKey/storeSyncKey) that the WebDAV file tier already
 // uses; storing the DB root key there too makes the two tiers clobber each other,
@@ -894,6 +924,11 @@ export function createDbEngine(callbacks = {}) {
       // (and the guard does not have to skip and re-fetch) every ledger row as
       // a vanish-delete on launch. See carryAbsentCollections in dbAdapter.js.
       let carriedHashes = {};
+      // Kinds to read again from the start (requestVaultRepull). A kind this
+      // cycle's payload omits waits: its pulled rows would not be applied.
+      const repull = readRepull(storageKeyPrefix).filter((kind) => mirror[kind] !== undefined);
+      const neverPulled = preCycleHwm === 0;
+      if (repull.length && !neverPulled) engine.setHighWaterMark(0);
       // Bug-2 state: glitch-suspect vanish-deletes the guard skipped this cycle.
       let glitchSkipped = [];
       // Deletes the diff actually marked dirty this cycle (with the guard's
@@ -908,7 +943,9 @@ export function createDbEngine(callbacks = {}) {
       // drainSync → re-seed → push again, re-uploading the full local dataset
       // until a pull finally succeeded. See the cycle-order note in the wrapper
       // header above.
-      if (engine.getHighWaterMark() === 0) {
+      // Asked of the cursor as it was before a repull rewound it: that cycle has
+      // a baseline, and diffs against it as usual.
+      if (neverPulled) {
         for (const id of Object.keys(baseHashes)) engine.markDirty(id);
         if (pushDbg) console.log('[push] initial full-seed cycle (HWM=0) — every row dirty');
       } else {
@@ -1086,6 +1123,8 @@ export function createDbEngine(callbacks = {}) {
         if (!isSuppressedError(err)) throw err;
         armDeferredRetry(Math.max(1000, err.retryInMs ?? 1000));
         callbacks.onStatusChange?.('idle');
+        // Only a repull had moved the cursor, and it did not run either.
+        if (repull.length) engine.setHighWaterMark(preCycleHwm);
         // Nothing ran and the cursor did not move, so the mark equals the live
         // cursor and the startup recovery would no-op on it anyway. Cleared for
         // hygiene, so a mark left in storage always means a real death.
@@ -1355,6 +1394,7 @@ export function createDbEngine(callbacks = {}) {
           glitchUnresolved.slice(0, 25), glitchUnresolved.length > 25 ? `(+${glitchUnresolved.length - 25} more)` : ''
         );
       }
+      if (repull.length) clearRepull(storageKeyPrefix, repull);
       // Device cursor: reported only once the pulled state is committed and
       // the HWM can no longer be rolled back (see the note above the commit).
       await engine.updateDeviceCursor();

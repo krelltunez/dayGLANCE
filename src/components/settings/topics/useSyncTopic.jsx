@@ -8,6 +8,7 @@ import CloudSyncSettingsForm from '../../CloudSyncSettingsForm.jsx';
 import ICloudDiagnostics from '../../ICloudDiagnostics.jsx';
 import ICloudSyncToggle from '../../ICloudSyncToggle.jsx';
 import DirectAccessSyncCard from '../../DirectAccessSyncCard.jsx';
+import EnergySyncCard from '../../EnergySyncCard.jsx';
 import { isDirectAccessSupported } from '../../../sync/directAccessTransport.js';
 import { cloudSyncProviders } from '../../../utils/cloudSyncProviders.js';
 import { isAvailable as isICloudAvailable } from '../../../intents/icloudFileTransport.js';
@@ -99,6 +100,15 @@ export default function useSyncTopic() {
                   )}
                   </>
                 )}
+              />
+              {/* What a channel carries, not a channel: the one kind of data
+                  sync leaves out until it is asked for. */}
+              <EnergySyncCard
+                showICloudNote={isICloudAvailable()}
+                darkMode={darkMode}
+                textPrimary={textPrimary}
+                textSecondary={textSecondary}
+                borderClass={borderClass}
               />
               {/* Last: read-only, and about every transport above. */}
               {/* On every platform: the panel reports GLANCEvault and WebDAV

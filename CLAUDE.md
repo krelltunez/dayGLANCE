@@ -846,6 +846,44 @@ behind the Experimental switch. The rules:
   From the Calendar it goes to the Goals space and leaves word
   (`aspireOpenRequestRef`) for the space to open it when it comes up.
 
+# Energy score
+
+One number per user per day, 0 to 100, higher meaning more capacity for
+effortful work: typed in from the day header or written over MCP, and shown
+there. It is a slot (phase 1): **nothing reads it.** Scheduling, frames, the
+briefings and the totals do not know of it. The rules:
+
+- **The row and its rules are one module**,
+  `packages/dayglance-vault/src/energyScores.js`: `{ id, date, owner, value,
+  source, setAt }`, one per user and day, merged per row by the newer `setAt`.
+  A cleared day is a row whose value is `null`, never a deletion. `useEnergyScores`
+  is the only writer.
+- **No value is not 0**, and is the normal case: test for `null`, never truth.
+- **A member sees their own.** Every reader goes through `energyScoreFor` with
+  "Me"; another member's value reaches no view and no MCP answer. The unowned
+  rows from before "Me" was chosen become that user's once per device
+  (`claimEnergyScores`): copied, not moved, and not taken for a day another
+  member has already claimed.
+- **It leaves the device only by consent.** "Sync Energy from this device" is
+  per device, off by default, and turned on only from the dialog that says
+  what goes where. Off, the payload OMITS the key (which deletes nothing) and
+  a pulled row is not applied; on, `requestVaultRepull` reads the ones that
+  went past the cursor. A backup kept on this device holds the values, one
+  sent to a server only where they sync (`energyBackupField({ remote })`), and
+  no backup or restore turns the switch on (`deviceSettings.js`).
+- **Never in the iCloud file** (`stripForICloud`), and never to or from
+  HealthKit or Health Connect.
+- **The app knows no vendor.** The number is already on this scale when it
+  arrives: no table of ranges, no source but `manual` and `mcp`.
+- **The app sets today alone; MCP takes a past date** (`dayglance_set_energy`),
+  never a future one, and the same value again is no write.
+- **In the header an unset today is a dimmed way in, any other unset day
+  nothing.** WEEK and SCHED draw the number without its icon, and write their
+  dates as short as the drawn widths ask (`useStripDateFormat`), so a day's
+  column never grows. `test/layout/energyHeader.layout.js` holds both states.
+- **Its Japanese strings are English on purpose** until the user supplies
+  them; `src/locales.test.js` holds them there.
+
 # Repeating projects
 
 A project can carry a cadence, `project.recurrence` (a task's recurrence

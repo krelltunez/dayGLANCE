@@ -100,6 +100,8 @@ const REPRESENTATIVE = {
     const date = new Date().toISOString().slice(0, 10);
     return { [`t9|${date}`]: { taskId: 't9', date, title: 'Call', color: null, projectId: null, plan: { startTime: '09:00', duration: 15, isAllDay: false }, at: ISO, updatedAt: ISO } };
   })(),
+  // The daily Energy score, on a device that syncs it.
+  energyScores: [{ id: '2026-08-01', date: '2026-08-01', owner: null, value: 70, source: 'manual', setAt: ISO }],
   habits: [{ id: 'h1', name: 'walk', lastModified: ISO }],
   habitLogs: { '2026-08-01': { h1: 1 } },
   habitLogTimestamps: { '2026-08-01:h1': ISO },

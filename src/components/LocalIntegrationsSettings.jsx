@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, ChevronDown, Copy, Plug, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
+import ConsentDialog from './ConsentDialog.jsx';
 
 // Local integrations settings (docs/mcp-server-spec.md §6.2/§6.3/§6.4):
 // the Stream Deck listener toggle and the MCP server's consent-tiered
@@ -121,6 +122,7 @@ const LocalIntegrationsSettings = ({ variant }) => {
     title: t('settings.mcpConsentReadTitle', { defaultValue: MCP_BASE_CONSENT.title }),
     paragraphs: [
       t('settings.mcpConsentReadParagraph1', { defaultValue: MCP_BASE_CONSENT.paragraphs[0] }),
+      t('settings.mcpConsentReadEnergy'),
       t('settings.mcpConsentReadParagraph2', { defaultValue: MCP_BASE_CONSENT.paragraphs[1] }),
       t('settings.mcpConsentReadParagraph3', { defaultValue: MCP_BASE_CONSENT.paragraphs[2] }),
       t('settings.mcpConsentReadParagraph4', { defaultValue: MCP_BASE_CONSENT.paragraphs[3] }),
@@ -143,6 +145,7 @@ const LocalIntegrationsSettings = ({ variant }) => {
     title: t('settings.mcpConsentWritesTitle', { defaultValue: MCP_WRITES_CONSENT.title }),
     paragraphs: [
       t('settings.mcpConsentWritesParagraph1', { defaultValue: MCP_WRITES_CONSENT.paragraphs[0] }),
+      t('settings.mcpConsentWritesEnergy'),
       t('settings.mcpConsentWritesParagraph2', { defaultValue: MCP_WRITES_CONSENT.paragraphs[1] }),
     ],
     accept: t('settings.mcpConsentWritesAccept', { defaultValue: MCP_WRITES_CONSENT.accept }),
@@ -644,34 +647,12 @@ const LocalIntegrationsSettings = ({ variant }) => {
 
       {/* §6.4 consent dialog — the ONLY source of consentConfirmed flags. */}
       {consent && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => setConsent(null)}>
-          <div
-            className={`w-full max-w-md rounded-xl border ${borderClass} ${darkMode ? 'bg-gray-800' : 'bg-white'} p-5 space-y-3 shadow-xl`}
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-label={consent.copy.title}
-          >
-            <h4 className={`font-semibold ${textPrimary}`}>{consent.copy.title}</h4>
-            {consent.copy.paragraphs.map((text, i) => (
-              <p key={i} className={`text-sm ${textSecondary}`}>{text}</p>
-            ))}
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setConsent(null)}
-                className={`px-4 py-2 ${darkMode ? 'bg-gray-700 hover:bg-gray-600' : 'bg-stone-200 hover:bg-stone-300'} ${textPrimary} rounded-lg text-sm transition-colors`}
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={consent.onAccept}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm"
-              >
-                {consent.copy.accept}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConsentDialog
+          copy={consent.copy}
+          onAccept={consent.onAccept}
+          onCancel={() => setConsent(null)}
+          darkMode={darkMode} textPrimary={textPrimary} textSecondary={textSecondary} borderClass={borderClass}
+        />
       )}
     </>
   );
