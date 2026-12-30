@@ -726,7 +726,7 @@ function NowLine({ nowMin }) {
  * @param alarm           The next clock-app alarm's mark (dialAlarmMark in
  *                        utils/nextAlarm.js), or null: Android only, today only.
  */
-const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayTasks = null, missed = null, prevMissed = null, missedActions = null, frames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null,
+const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayTasks = null, missed = null, prevMissed = null, missedActions = null, frames = null, dayFrames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null,
   // A short, narrow viewport (DayDialModal): the legend and the all-day pill
   // give their height to the dial, and the modal's buttons (`corners`) sit in
   // the corners the round face leaves empty.
@@ -737,8 +737,8 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
   const formatMinutes = (minutes) => formatDuration(minutes, t);
 
   const model = useMemo(
-    () => computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped, missed: missed || [], prevMissed: prevMissed || [] }),
-    [dayTasks, dayWindow, prevDayTasks, series, isEventSkipped, missed, prevMissed],
+    () => computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped, missed: missed || [], prevMissed: prevMissed || [], frames: dayFrames || [] }),
+    [dayTasks, dayWindow, prevDayTasks, series, isEventSkipped, missed, prevMissed, dayFrames],
   );
 
   // Today's routines as bars for the outer track. Null on any other date —

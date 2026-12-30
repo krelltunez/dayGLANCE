@@ -3,6 +3,7 @@ import { BrainCircuit, LayoutGrid, Inbox, CalendarDays, Check, Loader } from 'lu
 import { useTranslation } from 'react-i18next';
 import { renderTitle } from '../utils/textFormatting.jsx';
 import { aiActive } from '../ai.js';
+import { takesTasks } from '../utils/busyFrames.js';
 
 const SmartSchedulePanel = ({ aiConfig, inboxTasks, smartScheduleResults, smartScheduleLoading, smartScheduleError, smartScheduleAccepted, setSmartScheduleAccepted, onRun, onApply, onCancel, darkMode, textPrimary, textSecondary, borderClass, cardBg, hoverBg, gtdFrames, formatTime, mode = 'inbox' }) => {
   const { t } = useTranslation();
@@ -19,7 +20,7 @@ const SmartSchedulePanel = ({ aiConfig, inboxTasks, smartScheduleResults, smartS
     );
   }
 
-  if (gtdFrames.filter(f => f.enabled).length === 0) {
+  if (gtdFrames.filter(takesTasks).length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 gap-3">
         <LayoutGrid size={48} className={textSecondary} />

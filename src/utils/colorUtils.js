@@ -80,6 +80,17 @@ const _FBorder = {
 export const frameColorBg     = (color, darkMode) => (darkMode ? _FB.dark : _FB.light)[color]       || (darkMode ? 'rgba(165,180,252,0.08)' : 'rgba(165,180,252,0.18)');
 export const frameColorBorder = (color, darkMode) => (darkMode ? _FBorder.dark : _FBorder.light)[color] || (darkMode ? 'rgba(165,180,252,0.4)'  : 'rgba(79,70,229,0.75)');
 
+/**
+ * What a frame's band on a timeline is filled with. A busy one is hatched in
+ * its own colour over the usual tint: time spoken for, not time set aside.
+ */
+export const frameBandBackground = (frame, darkMode) => {
+  const tint = frameColorBg(frame.color, darkMode);
+  if (!frame.busy) return tint;
+  const stripe = frameColorBorder(frame.color, darkMode).replace(/[\d.]+\)$/, darkMode ? '0.16)' : '0.14)');
+  return `repeating-linear-gradient(135deg, ${stripe} 0 6px, transparent 6px 14px), ${tint}`;
+};
+
 /** Converts a task's .color field (Tailwind class or native hex) to a hex string. */
 export const taskColorToHex = (color, nativeCalendarColor) => {
   if (nativeCalendarColor) return nativeCalendarColor;

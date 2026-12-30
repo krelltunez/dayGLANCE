@@ -346,9 +346,10 @@ export function buildLauncherSnapshot({
     const date = new Date(base);
     date.setDate(base.getDate() + d);
     const dateStr = dateToString(date);
-    for (const f of frameInstancesForDate(date)) {
+    const dayFrames = frameInstancesForDate(date);
+    for (const f of dayFrames) {
       const slots = computeAvailableSlots(f, {
-        state: routineState, tasks: timedByDate.get(dateStr) || [], dateStr, todayStr: dateStr, nowMinutes: 0,
+        state: routineState, tasks: timedByDate.get(dateStr) || [], dayFrames, dateStr, todayStr: dateStr, nowMinutes: 0,
         // The night before's rows still running after midnight are busy here
         // too (#2278), as the app's own frame availability counts them.
         prevDayTasks: timedByDate.get(shiftDateStr(dateStr, -1)) || [],

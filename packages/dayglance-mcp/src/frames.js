@@ -51,6 +51,8 @@ export function toFrameObject(instance, availableSlots) {
     end: instance.end,
     energy_level: instance.energyLevel,
     buffer_minutes: instance.bufferMinutes,
+    // Time spoken for elsewhere (a job, say): never offered, so no free slots.
+    busy: instance.busy === true,
     // The tags this window is FOR. Emitted so the caller can pick work that
     // suits it; dayGLANCE does not filter anything on the caller's behalf.
     tag_affinity: instance.tagAffinity ?? [],
@@ -107,12 +109,14 @@ export function buildFrames(state, date, { includeNative = false } = {}) {
   // hold the start of this one (#2278), under the same consent tier.
   const prevDayTasks = rowsOn(shiftDateStr(date, -1));
 
-  return frameInstancesForDate(frames, date, { frameSets }).map((instance) => toFrameObject(
+  const dayFrames = frameInstancesForDate(frames, date, { frameSets });
+  return dayFrames.map((instance) => toFrameObject(
     instance,
     computeAvailableSlots(instance, {
       state,
       tasks: dayTasks,
       prevDayTasks,
+      dayFrames,
       dateStr: date,
       todayStr: state?.todayDate ?? '',
       nowMinutes: typeof state?.nowMinutes === 'number' ? state.nowMinutes : 0,

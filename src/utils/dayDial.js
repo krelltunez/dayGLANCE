@@ -202,7 +202,7 @@ export function dialLaneBand(rInner, rOuter, lane = 0, laneCount = 1) {
  *                  saying which word to read, and in no total.
  * @param options.prevMissed The previous date's, for the part after midnight.
  */
-export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null, { series = null, isEventSkipped = () => false, missed = [], prevMissed = [] } = {}) {
+export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null, { series = null, isEventSkipped = () => false, missed = [], prevMissed = [], frames = [] } = {}) {
   // Shared shape for anything that becomes a wedge.
   const toBlock = (t) => ({
     id: t.id,
@@ -324,7 +324,7 @@ export function computeDialModel(dayTasks, dayWindow = null, prevDayTasks = null
     if (stopM < DIAL_DAY_MINUTES) sleep.push({ startMin: stopM, endMin: DIAL_DAY_MINUTES });
   }
 
-  const summary = computeDaySummary(dayTasks, null, dayWindow, { isEventSkipped });
+  const summary = computeDaySummary(dayTasks, null, dayWindow, { isEventSkipped, dayFrames: frames });
 
   return {
     blocks,
@@ -1315,7 +1315,7 @@ export function projectDialSnapshot({
   date, dayTasks, prevDayTasks = null, dayWindow = null, routines = null, routineCompletions = null,
   frames = null, series = null, isEventSkipped, missed = [], prevMissed = [],
 }) {
-  const model = computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped, missed, prevMissed });
+  const model = computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped, missed, prevMissed, frames: frames || [] });
   const bars = computeDialRoutines(routines, routineCompletions);
   // Same cleaning the Up Next projection applies: wikilinks and #tags out of
   // the display title; the first tag kept separately for the hub's italic line.

@@ -38,7 +38,7 @@ export default function TitlebarSummaryStrip() {
     getTasksForDate, listEndOfDayTime, currentTime, isEventSkipped,
     darkMode, textPrimary, textSecondary,
   } = useDayPlannerCtx();
-  const { getDayWindow } = useFeaturesCtx();
+  const { getDayWindow, getFrameInstancesForDate } = useFeaturesCtx();
   const { t } = useTranslation();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -53,9 +53,9 @@ export default function TitlebarSummaryStrip() {
       getTasksForDate(new Date(currentTime)),
       listEndOfDayTime,
       getDayWindow?.(todayStr) ?? null,
-      { isEventSkipped },
+      { isEventSkipped, dayFrames: getFrameInstancesForDate?.(new Date(currentTime)) },
     ),
-    [getTasksForDate, listEndOfDayTime, getDayWindow, currentTime, todayStr, isEventSkipped],
+    [getTasksForDate, listEndOfDayTime, getDayWindow, getFrameInstancesForDate, currentTime, todayStr, isEventSkipped],
   );
 
   // Nothing to measure (empty day, no declared window): leave the bar empty.

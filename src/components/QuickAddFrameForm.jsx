@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { FRAME_COLORS } from '../constants/frames.js';
 import ClockTimePicker from './ClockTimePicker.jsx';
 import { useTranslation } from 'react-i18next';
+import BusyFrameSwitch from './BusyFrameSwitch.jsx';
 
 const QuickAddFrameForm = ({ dateStr, dateDisplay, defaultStart, defaultEnd, defaultColor, existingFrames, getFrameInstancesForDate, onSave, onCancel, darkMode, textPrimary, textSecondary, borderClass, hoverBg, formatTime, isTablet, use24HourClock }) => {
   const { t } = useTranslation();
@@ -12,6 +13,7 @@ const QuickAddFrameForm = ({ dateStr, dateDisplay, defaultStart, defaultEnd, def
   const [color, setColor] = useState(defaultColor);
   const [energyLevel, setEnergyLevel] = useState('medium');
   const [bufferMinutes, setBufferMinutes] = useState(5);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [timePickerField, setTimePickerField] = useState(null); // 'start' | 'end' | null
   const labelRef = useRef(null);
@@ -49,6 +51,7 @@ const QuickAddFrameForm = ({ dateStr, dateDisplay, defaultStart, defaultEnd, def
       enabled: true,
       exceptions: {},
       singleDate: dateStr,
+      ...(busy ? { busy: true } : {}),
     });
   };
 
@@ -110,6 +113,9 @@ const QuickAddFrameForm = ({ dateStr, dateDisplay, defaultStart, defaultEnd, def
         </div>
       </div>
 
+      <BusyFrameSwitch busy={busy} onChange={setBusy} darkMode={darkMode} textPrimary={textPrimary} textSecondary={textSecondary} />
+
+      {!busy && (
       <div>
         <label className={`text-xs font-medium ${textSecondary} block mb-1`}>{t('frames.energyLevel')}</label>
         <div className="flex gap-1">
@@ -124,6 +130,7 @@ const QuickAddFrameForm = ({ dateStr, dateDisplay, defaultStart, defaultEnd, def
           ))}
         </div>
       </div>
+      )}
 
       <button onClick={handleSave} className="w-full py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
         {t('frames.createFrame')}

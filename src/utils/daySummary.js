@@ -17,6 +17,9 @@ import { deriveBlockEnergy, ENERGY_RESTORE } from './energyAxis.js';
 //    exactly what unblocked time is measuring.
 //  - A calendar event marked as skipped (#2554) counts nowhere, as if it were
 //    not on the day: its hour is not spent, so it is unblocked.
+//  - A busy frame (utils/busyFrames.js) is time spoken for: it is not unblocked,
+//    inside the day's window. It is no block, so it is in no other figure and
+//    does not stretch the window. Any other frame leaves its time unblocked.
 //  - Completed blocks still count. This is a summary of the day's shape, not a
 //    todo list; completing a meeting doesn't un-spend the hour.
 //  - Planned-vs-done is planned vs DONE (completion state), not vs actual
@@ -73,6 +76,7 @@ function mergedCoverage(intervals) {
  *                     Blocks OUTSIDE the markers still extend the window —
  *                     same rule as the past-end-of-day clamp, a 6am run with a
  *                     7am start marker must never yield negative numbers.
+ * @param dayFrames   Optional: the date's frame instances.
  * @param isEventSkipped Optional hooks/useSkippedEvents.js reader.
  * @returns {{
  *   categories: Array<{tag: string, minutes: number, colorHex: string,
@@ -93,13 +97,19 @@ function mergedCoverage(intervals) {
  *   windowEndMin: number|null,
  * }}
  */
-export function computeDaySummary(dayTasks, endOfDayTime = null, dayWindow = null, { isEventSkipped } = {}) {
+export function computeDaySummary(dayTasks, endOfDayTime = null, dayWindow = null, { isEventSkipped, dayFrames = [] } = {}) {
   const timed = attendedRows(dayTasks, isEventSkipped).filter(
     (t) => t && !t.isAllDay && t.startTime && (t.duration || 0) > 0,
   );
 
   const markerStart = dayWindow?.start ? timeToMin(dayWindow.start) : null;
   const markerStop = dayWindow?.stop ? timeToMin(dayWindow.stop) : null;
+
+  const busy = (dayFrames || []).filter((f) => f.busy).map((f) => [timeToMin(f.start), timeToMin(f.end)]);
+  // Minutes of the window under neither a block nor a busy frame.
+  const unblockedIn = (from, to, blocks) => Math.max(0, to - from - mergedCoverage(
+    [...blocks, ...busy].map(([s, e]) => [Math.max(s, from), Math.min(e, to)]).filter(([s, e]) => e > s),
+  ));
 
   if (timed.length === 0) {
     // With BOTH markers set, an empty day is finally measurable: the whole
@@ -116,7 +126,7 @@ export function computeDaySummary(dayTasks, endOfDayTime = null, dayWindow = nul
       effortMinutes: 0,
       restoreMinutes: 0,
       blockedMinutes: 0,
-      unblockedMinutes: hasFullWindow ? markerStop - markerStart : null,
+      unblockedMinutes: hasFullWindow ? unblockedIn(markerStart, markerStop, []) : null,
       windowStartMin: hasFullWindow ? markerStart : null,
       windowEndMin: hasFullWindow ? markerStop : null,
     };
@@ -208,7 +218,7 @@ export function computeDaySummary(dayTasks, endOfDayTime = null, dayWindow = nul
   const windowEndMin = rightEdge !== null ? Math.max(latestEnd, rightEdge) : latestEnd;
 
   const blockedMinutes = mergedCoverage(intervals);
-  const unblockedMinutes = Math.max(0, windowEndMin - windowStartMin - blockedMinutes);
+  const unblockedMinutes = unblockedIn(windowStartMin, windowEndMin, intervals);
 
   return {
     categories,

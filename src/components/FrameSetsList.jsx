@@ -56,13 +56,14 @@ function FrameRow({ frame, onEdit, dimmed, dragging, grip, darkMode, textPrimary
         <div className={`w-3 h-3 rounded-full ${frame.color}`} />
         <span className={`font-medium text-sm ${textPrimary}`}>{frame.label}</span>
         {frame.singleDate && <span className={`text-[10px] px-1.5 py-0.5 rounded ${darkMode ? 'bg-purple-900/50 text-purple-300' : 'bg-purple-100 text-purple-700'}`}>{t('frames.oneTime')}</span>}
+        {frame.busy && <span data-frame-busy className={`text-[10px] px-1.5 py-0.5 rounded ${darkMode ? 'bg-gray-700' : 'bg-stone-200'} ${textSecondary}`}>{t('frames.busy')}</span>}
         {!frame.enabled && <span className={`text-[10px] px-1.5 py-0.5 rounded ${darkMode ? 'bg-gray-700' : 'bg-stone-200'} ${textSecondary}`}>{offLabel}</span>}
       </div>
       <div className={`text-xs ${textSecondary} mt-1`}>
         {formatTime(frame.start)} – {formatTime(frame.end)} · {frame.singleDate
           ? formatLocalizedDate(new Date(frame.singleDate + 'T12:00:00'), { month: 'short', day: 'numeric' })
           : (frame.days || []).map(d => dayLabels[d]).join(', ')}
-        {frame.energyLevel && frame.energyLevel !== 'medium' && ` · ${frame.energyLevel} energy`}
+        {!frame.busy && frame.energyLevel && frame.energyLevel !== 'medium' && ` · ${frame.energyLevel} energy`}
       </div>
     </div>
   );

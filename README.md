@@ -343,6 +343,9 @@ sit behind the timeline as shaded bands, and the day fills in around them.
   helper offers matching work from your inbox first.
 - **Energy level.** Mark a frame low, medium or high energy, so a demanding
   window does not get filled with whatever happened to be next.
+- **Busy time.** Mark a frame as busy when the time belongs to something else,
+  like a job you don't track here. It is hatched on the timeline, counts as no
+  free time, and nothing is suggested in it; a task you put there yourself stays.
 
 Drop a task into a frame from the timeline, or open the frame and pick from the
 filtered inbox. With the AI add-on enabled (**Settings → AI**), **Frame nudge**

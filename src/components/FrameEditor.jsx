@@ -5,6 +5,7 @@ import ClockTimePicker from './ClockTimePicker.jsx';
 import { useTranslation } from 'react-i18next';
 import { formatLocalizedDate, localizedWeekdays } from '../utils/localeFormatting.js';
 import { findFrameOverlap } from '../utils/frameOverlap.js';
+import BusyFrameSwitch from './BusyFrameSwitch.jsx';
 
 const FrameEditor = ({ frame, onSave, onDelete, onCancel, allTags, darkMode, textPrimary, textSecondary, borderClass, cardBg, hoverBg, existingFrames, use24HourClock, isTablet, frameSets = [], defaultSetId = null }) => {
   const { t } = useTranslation();
@@ -18,6 +19,9 @@ const FrameEditor = ({ frame, onSave, onDelete, onCancel, allTags, darkMode, tex
   const [tagAffinity, setTagAffinity] = useState(frame?.tagAffinity || []);
   const [energyLevel, setEnergyLevel] = useState(frame?.energyLevel || 'medium');
   const [bufferMinutes, setBufferMinutes] = useState(frame?.bufferMinutes ?? 5);
+  // Time spoken for elsewhere. What only matters to a frame tasks go into
+  // (energy, buffer, tags) is hidden, and kept for when it is switched off.
+  const [busy, setBusy] = useState(!!frame?.busy);
   const [enabled, setEnabled] = useState(frame?.enabled ?? true);
   const [singleDate, setSingleDate] = useState(frame?.singleDate || null);
   // The frame's set (#2305): '' for none. A frame in a set this device does
@@ -93,6 +97,9 @@ const FrameEditor = ({ frame, onSave, onDelete, onCancel, allTags, darkMode, tex
     } else {
       delete frameData.singleDate;
     }
+    // Absent, not false, for any other frame (utils/busyFrames.js).
+    if (busy) frameData.busy = true;
+    else delete frameData.busy;
     // Absent, not null, for no set: the same shape a frame from before sets has.
     if (setId !== '') frameData.setId = setId;
     else delete frameData.setId;
@@ -191,6 +198,9 @@ const FrameEditor = ({ frame, onSave, onDelete, onCancel, allTags, darkMode, tex
         </div>
       </div>
 
+      <BusyFrameSwitch busy={busy} onChange={setBusy} darkMode={darkMode} textPrimary={textPrimary} textSecondary={textSecondary} />
+
+      {!busy && (<>
       {/* Energy Level */}
       <div>
         <label className={`text-xs font-medium ${textSecondary} block mb-1`}>{t('frames.energyLevel')}</label>
@@ -215,9 +225,10 @@ const FrameEditor = ({ frame, onSave, onDelete, onCancel, allTags, darkMode, tex
         <input type="range" min={0} max={30} step={5} value={bufferMinutes} onChange={e => setBufferMinutes(Number(e.target.value))}
           className="w-full" />
       </div>
+      </>)}
 
       {/* Tag Affinity */}
-      {allTags.length > 0 && (
+      {!busy && allTags.length > 0 && (
         <div>
           <label className={`text-xs font-medium ${textSecondary} block mb-1`}>{t('frames.tagAffinity')}</label>
           <div className="flex gap-1.5 flex-wrap">

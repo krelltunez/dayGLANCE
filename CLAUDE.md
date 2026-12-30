@@ -633,6 +633,25 @@ are load-bearing, each covered by a test:
   plugin leaves an unknown type for a newer build, which then applies it
   weeks late.
 
+# Busy frames
+
+A frame can be marked as busy (`frame.busy`): time spoken for elsewhere, like a
+job whose tasks are not kept here (`src/utils/busyFrames.js`). The rules:
+
+- **It has no free time, decided in one place**: agenda-core's
+  `computeAvailableSlots` answers `[]` for it, and takes its time out of a frame
+  it overlaps. A caller passes the date's instances as `dayFrames`.
+- **It is not unblocked time either** (`computeDaySummary`'s `dayFrames`): the
+  summary strips, the title bar, the Day Dial and the widgets' figure. Any
+  other frame leaves its time unblocked.
+- **The app puts nothing there; the user may.** Smart Schedule, rescheduling
+  and the nudge (`nudgeFrameAt`) stay out, and "has a frame to fill" is asked
+  with `takesTasks`, never `enabled` alone. A drop is not moved past it: it is
+  no obstacle (`eventObstacles.js`).
+- **The field is absent, not false**, on any other frame and instance.
+- **Every timeline draws it with `frameBandBackground` and `frameBandLabel`**,
+  hatched and labelled. `test/layout/busyFrame.layout.js` measures each view.
+
 # Skipped calendar events
 
 A calendar event can be marked as skipped for one occurrence (#2554): it stays

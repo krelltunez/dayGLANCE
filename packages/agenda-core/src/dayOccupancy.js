@@ -151,11 +151,16 @@ export function mergeIntervals(intervals, bufferMinutes = 0) {
  *
  * `nowMinutes` clips today's slots to the present. Past dates are entirely
  * elapsed; future dates are not clipped at all.
+ *
+ * A BUSY frame (`busy`) has no free time, whatever is in it: it is spoken for
+ * elsewhere. `dayFrames` is the date's frame instances, so that a busy one also
+ * takes its time out of a frame it overlaps (one stretched for a day, say).
  */
 export function computeAvailableSlots(frameInstance, {
   state = {},
   tasks = [],
   prevDayTasks = [],
+  dayFrames = [],
   dateStr,
   todayStr,
   nowMinutes = 0,
@@ -168,6 +173,7 @@ export function computeAvailableSlots(frameInstance, {
   // too. Stated explicitly so a later edit to that arithmetic cannot silently
   // start emitting negative-length slots for a malformed frame.
   if (frameStart === null || frameEnd === null || frameEnd <= frameStart) return [];
+  if (frameInstance.busy) return [];
   const buffer = frameInstance.bufferMinutes || 0;
 
   // The "now" floor: today clips to the current minute, past dates are fully
@@ -178,7 +184,11 @@ export function computeAvailableSlots(frameInstance, {
 
   // Clip occupancy to the frame; anything outside it is not this frame's
   // business, and an interval spilling past the edge would eat the boundary.
-  const occupied = computeOccupiedIntervals(state, dateStr, { tasks, prevDayTasks, defaultDuration })
+  const busyFrames = dayFrames
+    .filter((f) => f.busy)
+    .map((f) => ({ start: timeToMinutes(f.start), end: timeToMinutes(f.end) }))
+    .filter((i) => i.start !== null && i.end !== null);
+  const occupied = [...computeOccupiedIntervals(state, dateStr, { tasks, prevDayTasks, defaultDuration }), ...busyFrames]
     .filter((i) => i.end > frameStart && i.start < frameEnd)
     .map((i) => ({ start: Math.max(i.start, frameStart), end: Math.min(i.end, frameEnd) }));
 
