@@ -94,6 +94,7 @@ struct DialFaceView: View {
             glyphs
             track
             ticks
+            busyFrames
             blocks(styles)
             separators(styles)
             frames
@@ -245,6 +246,18 @@ struct DialFaceView: View {
             Path.dialSector(rInner: r.inner, rOuter: r.outer, startMin: f.startMin, endMin: f.endMin)
                 .stroke(paint(WidgetDialPalette.muteFrame(hex: f.colorHex)).opacity(DialFrames.opacity),
                         style: StrokeStyle(lineWidth: r.width, lineJoin: .round))
+        }
+    }
+
+    // A busy frame's time is taken: hatched across its enclosure in the
+    // outline's colour, under the blocks, so a task put there reads over it.
+    private var busyFrames: some View {
+        ForEach(Array(input.frames.filter { $0.busy && DialFrames.drawn($0) }.enumerated()), id: \.offset) { _, f in
+            let r = DialFrames.radii(depth: f.depth)
+            let area = Path.dialSector(rInner: r.inner, rOuter: r.outer, startMin: f.startMin, endMin: f.endMin)
+            Path.dialStripes(in: area.boundingRect)
+                .fill(paint(WidgetDialPalette.muteFrame(hex: f.colorHex)).opacity(DialFrames.busyOpacity))
+                .clipShape(area)
         }
     }
 

@@ -41,7 +41,8 @@ import { notBucketed } from '../utils/bucketList.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { aiFeatureOn } from '../ai.js';
 import { keyboardSheet } from '../utils/keyboardInset.js';
-import { takesTasks } from '../utils/busyFrames.js';
+import { listsFrame, takesTasks } from '../utils/busyFrames.js';
+import GlanceNowMarker from './GlanceNowMarker.jsx';
 
 // The task notes and subtasks sheet sits on the soft keyboard rather than under it.
 const NOTES_SHEET = keyboardSheet('60vh');
@@ -889,7 +890,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
       const availSlots = computeAvailableSlots(frame, today);
       const totalAvail = availSlots.reduce((sum, s) => sum + s.minutes, 0);
       // Hide frames with no availability and no tasks (fully blocked by calendar events)
-      if (totalAvail > 0 || frameTasks.length > 0) {
+      if (listsFrame(frame, totalAvail, frameTasks.length)) {
         sections.push({ type: 'frame', frame, tasks: frameTasks, totalAvail });
       }
       frameTasks.forEach(t => assignedTaskIds.add(String(t.id)));
@@ -905,29 +906,16 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
       ? { info: null, afterAll: false }
       : agendaNowInSections(sections, nowMin, (t) => !!t.missed || !!isEventSkipped?.(t));
 
-    const renderMobileNowMarker = (key) => {
-      const gapStr = formatDuration(agendaNowMarker.gapMinutes, t);
-      return (
-        <div key={key} className="flex gap-2.5 py-2.5">
-          <div className="w-1.5 rounded-full flex-shrink-0 bg-red-500" />
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-red-500">{t('glance.freeTimeMessage', { time: formatTime(agendaNowMarker.nowTimeStr), duration: gapStr })}</div>
-            {agendaNowMarker.gapMinutes < 30 ? (
-              <div className="text-xs italic text-red-500 mt-0.5">{t('app.getReadyToBeProductive')}</div>
-            ) : agendaNowMarker.inboxCount > 0 ? (
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="text-xs italic text-red-500">{t('app.maybeTackleInbox')}</span>
-                {agendaNowMarker.showNudge && aiFeatureOn(aiConfig, 'frameNudge') && activeFrameForNudge?.minutesRemaining > 30 && (
-                  <button onClick={() => { setFrameNudgeDismissedKey(''); generateFrameNudge(); revealFrameNudgeCard(); }} className="flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-teal-500/20 hover:bg-teal-500/30 text-teal-600 dark:text-teal-400 transition-colors">
-                    <Sparkles size={9} />AI
-                  </button>
-                )}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      );
-    };
+    const canNudge = aiFeatureOn(aiConfig, 'frameNudge') && activeFrameForNudge?.minutesRemaining > 30;
+    const renderMobileNowMarker = (key) => (
+      <GlanceNowMarker
+        key={key}
+        marker={agendaNowMarker}
+        formatTime={formatTime}
+        className="py-2.5"
+        onNudge={canNudge ? () => { setFrameNudgeDismissedKey(''); generateFrameNudge(); revealFrameNudgeCard(); } : null}
+      />
+    );
 
     const renderMobileTaskItem = (task, keyPrefix) => {
       if (task.missed) return <MissedRow key={`${keyPrefix}-${task.id}`} item={task} faded compact />;
@@ -1086,29 +1074,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
     return (
     <div className="space-y-1.5">
       {/* Now marker before first task (only when no frame sections handle positioning) */}
-      {attendsToday && sections.length === 0 && !agendaNowMarker.insideTask && agendaNowMarker.insertAfterIndex < 0 && (() => {
-        const gapStr = formatDuration(agendaNowMarker.gapMinutes, t);
-        return (
-          <div key="mobile-now-marker" className="flex gap-2.5 py-2.5">
-            <div className="w-1.5 rounded-full flex-shrink-0 bg-red-500" />
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-red-500">{t('glance.freeTimeMessage', { time: formatTime(agendaNowMarker.nowTimeStr), duration: gapStr })}</div>
-              {agendaNowMarker.gapMinutes < 30 ? (
-                <div className="text-xs italic text-red-500 mt-0.5">{t('app.getReadyToBeProductive')}</div>
-              ) : agendaNowMarker.inboxCount > 0 ? (
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-xs italic text-red-500">{t('app.maybeTackleInbox')}</span>
-                  {agendaNowMarker.showNudge && aiFeatureOn(aiConfig, 'frameNudge') && activeFrameForNudge?.minutesRemaining > 30 && (
-                    <button onClick={() => { setFrameNudgeDismissedKey(''); generateFrameNudge(); revealFrameNudgeCard(); }} className="flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-teal-500/20 hover:bg-teal-500/30 text-teal-600 dark:text-teal-400 transition-colors">
-                      <Sparkles size={9} />AI
-                    </button>
-                  )}
-                </div>
-              ) : null}
-            </div>
-          </div>
-        );
-      })()}
+      {attendsToday && sections.length === 0 && !agendaNowMarker.insideTask && agendaNowMarker.insertAfterIndex < 0 && renderMobileNowMarker('mobile-now-marker')}
       {/* Non-scheduled items (all-day, deadlines) */}
       {nonScheduled.map(task => renderMobileTaskItem(task, 'mobile-glance'))}
       {/* Frame-grouped and unframed sections */}
@@ -1138,6 +1104,13 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
                   <span className="text-xs font-semibold" style={{ color: borderColor }}>{section.frame.label}</span>
                   <span className={`text-xs ${textSecondary}`}>{formatTime(section.frame.start)} – {formatTime(section.frame.end)}</span>
                 </div>
+                {section.frame.busy && (
+                  <div className="mt-1 flex">
+                    <span data-glance-frame-busy className={`text-xs font-medium px-2 py-0.5 rounded-full ${darkMode ? 'bg-white/10 text-gray-300' : 'bg-black/5 text-gray-600'}`}>
+                      {t('frames.busy')}
+                    </span>
+                  </div>
+                )}
                 {section.totalAvail > 0 && (
                   <div className="mt-1 flex items-center gap-1">
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${darkMode ? 'bg-blue-900/40 text-blue-300' : 'bg-blue-100 text-blue-700'}`}>
@@ -1155,7 +1128,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
                 )}
               </div>
               <div className="px-2 pb-1.5">
-                {section.tasks.length === 0 && !markerInThisFrame ? (
+                {section.tasks.length === 0 && !markerInThisFrame ? !section.frame.busy && (
                   <p className={`text-xs ${textSecondary} py-2 px-1 italic`}>{t('app.noTasksScheduled')}</p>
                 ) : (() => {
                   const items = [];

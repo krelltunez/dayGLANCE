@@ -5778,10 +5778,27 @@ const DayPlanner = () => {
     leavesOut: seriesOffCalendar,
   }), [tasks, unscheduledTasks, currentTime, expandedRecurringTasks, isVisibleForUser, seriesOffCalendar]);
 
+  // Get frame instances for a given date (which templates apply)
+  // Thin wrapper over the pure module. Ownership is applied HERE rather than
+  // inside it: frames carry ownerSyncId (single-owner), which the shared
+  // isVisibleForUser predicate does not understand, so the scoping cannot be
+  // delegated to a generic filter without leaking other members' frames.
+  // The frame sets go in whole (#2305): a set is only looked up by a frame's
+  // setId, and without them every set's frames would show on every date.
+  const getFrameInstancesForDate = useCallback(
+    (date) => frameInstancesForDate(
+      gtdFrames.filter(f => ownedBy(f, meUserSyncId)),
+      dateToString(date),
+      { frameSets },
+    ),
+    [gtdFrames, frameSets, ownedBy, meUserSyncId],
+  );
+
   // Compute "now" marker position and inbox gap nudge for DayGlance agenda
   const agendaNowMarker = useMemo(() => buildAgendaNowMarker({
     todayAgenda, now: currentTime, unscheduledTasks, isVisibleForUser, isEventSkipped,
-  }), [todayAgenda, currentTime, unscheduledTasks, isVisibleForUser, isEventSkipped]);
+    dayFrames: getFrameInstancesForDate(currentTime),
+  }), [todayAgenda, currentTime, unscheduledTasks, isVisibleForUser, isEventSkipped, getFrameInstancesForDate]);
 
   // GLANCEahead: compute tomorrow's preview data
   const glanceAhead = useMemo(() => {
@@ -5864,22 +5881,6 @@ const DayPlanner = () => {
     }
     return map;
   }, [tasksWithEventNotes, expandedRecurringTasks, isVisibleForUser]);
-
-  // Get frame instances for a given date (which templates apply)
-  // Thin wrapper over the pure module. Ownership is applied HERE rather than
-  // inside it: frames carry ownerSyncId (single-owner), which the shared
-  // isVisibleForUser predicate does not understand, so the scoping cannot be
-  // delegated to a generic filter without leaking other members' frames.
-  // The frame sets go in whole (#2305): a set is only looked up by a frame's
-  // setId, and without them every set's frames would show on every date.
-  const getFrameInstancesForDate = useCallback(
-    (date) => frameInstancesForDate(
-      gtdFrames.filter(f => ownedBy(f, meUserSyncId)),
-      dateToString(date),
-      { frameSets },
-    ),
-    [gtdFrames, frameSets, ownedBy, meUserSyncId],
-  );
 
   // A date's tasks, as the day holds them (getTasksForDate: no filter, for
   // scheduling, free time, the nudge, focus, the Day Dial and snapshots) and

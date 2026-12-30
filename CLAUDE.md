@@ -651,6 +651,18 @@ job whose tasks are not kept here (`src/utils/busyFrames.js`). The rules:
 - **The field is absent, not false**, on any other frame and instance.
 - **Every timeline draws it with `frameBandBackground` and `frameBandLabel`**,
   hatched and labelled. `test/layout/busyFrame.layout.js` measures each view.
+- **GLANCE's "now" line runs its free time up to the next busy time**
+  (`buildAgendaNowMarker`'s `dayFrames`); inside it there is none, and the line
+  says until when (`busyUntil`, drawn by `GlanceNowMarker`). LIST cuts its gaps
+  at the same edges (`busySpans`, `splitAtBusy`), each still a drop target.
+- **A busy frame is listed though nothing is free in it** (`listsFrame`):
+  GLANCE and the Android day list, which hide any other such frame. There it
+  is labelled, not hatched: stripes ran behind the text.
+- **The dials hatch it under the blocks**, the hub says "Busy", and it is no
+  part of the Frames figure (`computeDialFrames`). The widgets draw it from
+  `busy: true` in the payload, on a list section and on `dial.frames[]`, sent
+  only when true; the cached face's seed carries it (`DialFaceInput`, Kotlin
+  and Swift: change both). The launcher gets `frames[].busy`.
 
 # Skipped calendar events
 

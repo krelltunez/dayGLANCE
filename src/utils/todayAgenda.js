@@ -23,6 +23,7 @@
 import { continuationsFromPreviousDay, nowAndNext, shiftDateStr } from '@glance-apps/agenda-core';
 import { notBucketed } from './bucketList.js';
 import { attendedRows } from './attendedRows.js';
+import { busySpans } from './busyFrames.js';
 
 const minutesOf = (time) => {
   const [h, m] = (time || '0:0').split(':').map(Number);
@@ -159,8 +160,11 @@ export const agendaItemAsTodayRow = (item) => (item._continuation
  * @param {Array} input.todayAgenda @param {Date} input.now
  * @param {Array} input.unscheduledTasks @param {Function} input.isVisibleForUser
  * @param {Function} [input.isEventSkipped] hooks/useSkippedEvents.js
+ * @param {Array} [input.dayFrames] today's frame instances: a busy one's time
+ *   is not free, so the free time runs up to it, and inside it there is none
+ *   and `busyUntil` ('HH:MM', else null) says when it ends
  */
-export function buildAgendaNowMarker({ todayAgenda, now, unscheduledTasks, isVisibleForUser, isEventSkipped = () => false }) {
+export function buildAgendaNowMarker({ todayAgenda, now, unscheduledTasks, isVisibleForUser, isEventSkipped = () => false, dayFrames = [] }) {
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const nowH = String(now.getHours()).padStart(2, '0');
   const nowM = String(now.getMinutes()).padStart(2, '0');
@@ -212,9 +216,15 @@ export function buildAgendaNowMarker({ todayAgenda, now, unscheduledTasks, isVis
     // No more scheduled tasks — gap is rest of day (cap at a large number)
     gapMinutes = 24 * 60 - nowMin;
   }
+  const busy = busySpans(dayFrames).find(x => x.end > nowMin);
+  const isBusy = !!busy && busy.start <= nowMin;
+  if (busy) gapMinutes = isBusy ? 0 : Math.min(gapMinutes, busy.start - nowMin);
+  const busyUntil = isBusy
+    ? `${String(Math.floor(busy.end / 60)).padStart(2, '0')}:${String(busy.end % 60).padStart(2, '0')}`
+    : null;
   const incompleteInbox = unscheduledTasks.filter(t => notBucketed(t) && !t.completed && !t.isExample && isVisibleForUser(t));
   const showNudge = gapMinutes >= 60 && incompleteInbox.length > 0;
-  return { insertAfterIndex, nowTimeStr, showNudge, inboxCount: incompleteInbox.length, gapMinutes, insideTask };
+  return { insertAfterIndex, nowTimeStr, showNudge, inboxCount: incompleteInbox.length, gapMinutes, busyUntil, insideTask };
 }
 
 /**

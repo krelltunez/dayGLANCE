@@ -76,8 +76,47 @@ test('the phone\'s LIST says Busy, not how much of it is free', async ({ browser
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   await expect(page.getByText('Office', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Busy', { exact: true }).first()).toBeVisible();
+  // No stretch of it reads as free, and each is still a place to drop a task.
+  const gaps = await page.locator('[data-gap-from]').evaluateAll((n) => n.map((g) => ({
+    from: +g.dataset.gapFrom, to: +g.dataset.gapTo, busy: g.dataset.gapBusy === 'true', text: g.innerText,
+  })));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/busy-LIST.png` });
+  const inside = gaps.filter((g) => g.from < 900 && g.to > 540);
+  expect(inside.length).toBeGreaterThan(0);
+  for (const g of inside) {
+    expect(g.busy).toBe(true);
+    expect(g.to).toBeLessThanOrEqual(900);
+    expect(g.text).not.toContain('free');
+  }
+  expect(gaps.filter((g) => g.from >= 900).every((g) => !g.busy)).toBe(true);
   await context.close();
 });
+
+for (const screen of ['desktop1600', 'phone375']) {
+  test(`GLANCE lists a busy frame and says until when, not how much is free · ${screen}`, async ({ browser }) => {
+    const { context, page } = await open(browser, screen, {});
+    await settle(page);
+    const now = page.locator('[data-glance-now]').filter({ visible: true });
+    await expect(now).toHaveCount(1);
+    await now.scrollIntoViewIfNeeded();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/busy-GLANCE-${screen}.png` });
+    await expect(now).toHaveAttribute('data-glance-now', 'busy');
+    await expect(now).toContainText(/busy until (3:00|15:00)/);
+    await expect(page.locator('[data-glance-frame-busy]').filter({ visible: true })).toHaveText('Busy');
+    await context.close();
+  });
+
+  test(`the Day Dial hatches a busy frame · ${screen}`, async ({ browser }) => {
+    const { context, page } = await open(browser, screen, {});
+    await settle(page);
+    await page.locator(screen === 'phone375' ? 'button[aria-label="Day Dial"]' : 'button[title="Calendar day (O)"]').first().click();
+    await expect(page.locator('[data-busy-frame]')).toHaveCount(1);
+    await expect(page.locator('[data-dial-busy]')).toHaveText('Busy');
+    await settle(page);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/busy-DIAL-${screen}.png` });
+    await context.close();
+  });
+}
 
 test('a task dropped into a busy frame stays where it was put', async ({ browser }) => {
   const { context, page } = await open(browser, 'desktop1600', { 'day-planner-default-view': '"multi"' });

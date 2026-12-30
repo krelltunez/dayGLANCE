@@ -90,7 +90,7 @@ struct DialFaceInput: Equatable {
                 pair.count == 2 && pair[1] > pair[0] ? DialFrameSlot(startMin: Double(pair[0]), endMin: Double(pair[1])) : nil
             }
             return DialFrame(name: f.name ?? "", colorHex: f.colorHex, startMin: Double(start), endMin: Double(end),
-                             depth: f.depth ?? 0, slots: slots)
+                             depth: f.depth ?? 0, slots: slots, busy: f.busy ?? false)
         }
         self.init(blocks: blocks, sky: segments,
                   sunriseMin: sky?.sunriseMin.map(Double.init), sunsetMin: sky?.sunsetMin.map(Double.init),
@@ -116,7 +116,7 @@ struct DialFaceInput: Equatable {
         // edited frame must name a new face. Names and free slots are the
         // hub's and stay out; a day without frames keeps its old key.
         for f in frames {
-            parts.append("f:\(f.startMin)|\(f.endMin)|\(f.depth)|\(f.colorHex ?? "-")")
+            parts.append("f:\(f.startMin)|\(f.endMin)|\(f.depth)|\(f.colorHex ?? "-")\(f.busy ? "|busy" : "")")
         }
         return parts.joined(separator: "\n")
     }

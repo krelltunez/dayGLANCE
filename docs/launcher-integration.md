@@ -74,6 +74,11 @@ dial's frame readout come from it, so the two dials agree. A build that sends
 none leaves the launcher to work it out from the tasks it draws. A task still
 running from the night before is already netted out (below).
 
+**`frames[].busy`** is `true` on a frame marked as busy, time spoken for
+elsewhere, and absent on any other. Its `slots` are always empty. The app
+hatches it and says "Busy" where another frame's free time stands; a launcher
+that does not read the key shows a frame with nothing free.
+
 ### Tasks that run past midnight (#2278)
 
 A task row is one row on one `date`. When a timed row's start plus its

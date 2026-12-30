@@ -358,6 +358,8 @@ export function buildLauncherSnapshot({
         id: `${f.frameId}:${dateStr}`, frameId: String(f.frameId), date: dateStr,
         start: f.start, end: f.end, name: f.label || '', colorHex: taskColorToHex(f.color),
         slots: slots.map(x => ({ start: x.start, end: x.end })),
+        // Time spoken for elsewhere: its slots are empty, and this says why.
+        ...(f.busy ? { busy: true } : {}),
       });
     }
   }

@@ -380,6 +380,8 @@ export const DIAL_FRAME_OUTER_GAP = 2 / FRAME_SPEC_BAND;
 export const DIAL_FRAME_STEP = 3.2 / FRAME_SPEC_BAND;
 export const DIAL_FRAME_STROKE = 1.8 / FRAME_SPEC_BAND;
 export const DIAL_FRAME_OPACITY = 0.45;
+/** A busy frame's hatch across the band, under the blocks, in the outline's colour. */
+export const DIAL_BUSY_OPACITY = 0.3;
 /**
  * The deepest drawn level. One step in (3.2 of 22) already puts the outline
  * on the band's own edges; a second would draw it through the wedges'
@@ -443,12 +445,13 @@ const spanLength = (spans) => spans.reduce((sum, x) => sum + (x.endMin - x.start
  *    are the ring's own (tasks and calendar events, done or not; sleep and
  *    routines are never in `blocks`; a skipped event is not scheduled time),
  *    merged, so lanes do not count twice.
- *    Frame minutes are the union of the TOP-LEVEL frames, so neither nesting
+ *    Frame minutes are the union of the frames, so neither nesting
  *    nor an overlap counts a minute twice. A frame with nothing in it is 0 %.
- *    null when the day has no frames: there is no honest number to show.
+ *    A busy frame is not there to be filled and is left out of both.
+ *    null when the day has no other frame: there is no honest number to show.
  *
  * @returns {{frames: Array<{id, name, colorHex, startMin, endMin, depth,
- *   slots: Array<{startMin, endMin}>}>, percent: number|null}}
+ *   slots: Array<{startMin, endMin}>, busy?: true}>, percent: number|null}}
  */
 export function computeDialFrames(instances, blocks = []) {
   const frames = (instances || [])
@@ -461,6 +464,7 @@ export function computeDialFrames(instances, blocks = []) {
       slots: (f.slots || [])
         .map((x) => ({ startMin: timeToMin(x.start), endMin: timeToMin(x.end) }))
         .filter((x) => x.endMin > x.startMin),
+      ...(f.busy ? { busy: true } : {}),
     }))
     .filter((f) => f.endMin > f.startMin);
 
@@ -472,8 +476,8 @@ export function computeDialFrames(instances, blocks = []) {
     .map((f, i) => ({ ...f, depth: Math.min(DIAL_FRAME_MAX_DEPTH, levels[i]) }))
     .sort((a, b) => a.startMin - b.startMin || a.depth - b.depth);
 
-  if (frames.length === 0) return { frames: out, percent: null };
-  const framed = mergeSpans(frames.filter((_, i) => levels[i] === 0));
+  const framed = mergeSpans(frames.filter((f) => !f.busy)); // a nested frame adds nothing to the one around it
+  if (framed.length === 0) return { frames: out, percent: null };
   const busy = mergeSpans((blocks || []).filter((b) => !b.skipped));
   let filled = 0;
   for (const f of framed) {
@@ -1306,7 +1310,7 @@ export function computeSkySnapshot(date, coords) {
  *   lane?: number, laneCount?: number, skipped?: true,
  *   endsNextDay?: true, endMinTrue?: number, startedPrevDay?: true,
  * }>, allDay: Array<{id, title, completed: boolean, colorHex, done?: number, total?: number}>,
- *   frames: Array<{name, colorHex, startMin, endMin, depth, slots: Array<[startMin, endMin]>}>,
+ *   frames: Array<{name, colorHex, startMin, endMin, depth, slots: Array<[startMin, endMin]>, busy?: true}>,
  *   totals: {effortMinutes: number, restoreMinutes: number,
  *            sleepMinutes: number|null, unblockedMinutes: number|null,
  *            framesPercent: number|null}}}
@@ -1412,6 +1416,7 @@ export function projectDialSnapshot({
     endMin: minute(f.endMin),
     depth: f.depth,
     slots: f.slots.map((x) => [minute(x.startMin), minute(x.endMin)]),
+    ...(f.busy ? { busy: true } : {}), // hatched, and the hub says Busy
   }));
 
   return { date, blocks, allDay, frames: framesOut, totals };

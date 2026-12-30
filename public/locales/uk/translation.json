@@ -2468,6 +2468,7 @@
   "glance": {
     "allDoneMessage": "{{time}}, усе зроблено!",
     "freeTimeMessage": "{{time}}, вільного часу: {{duration}}",
+    "busyUntilMessage": "{{time}}, зайнято до {{until}}",
     "taskCount_one": "{{count}} завдання",
     "taskCount_few": "{{count}} завдання",
     "taskCount_many": "{{count}} завдань",

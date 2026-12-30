@@ -170,3 +170,23 @@ describe('projectDialSnapshot frames', () => {
     expect(snap.totals.framesPercent).toBeNull();
   });
 });
+
+describe('a busy frame', () => {
+  const job = frame({ frameId: 'job', start: '09:00', end: '17:00', busy: true });
+  const open = frame({ frameId: 'open', start: '18:00', end: '20:00' });
+  const blocks = [{ startMin: 1080, endMin: 1140 }, { startMin: 600, endMin: 660 }];
+  it('is marked, and is no part of the Frames figure', () => {
+    const { frames, percent } = computeDialFrames([job, open], blocks);
+    expect(frames.map((f) => f.busy)).toEqual([true, undefined]);
+    expect(percent).toBe(50); // the open frame's hour of two; the job's 480 minutes count nowhere
+    expect(computeDialFrames([job], blocks).percent).toBeNull();
+  });
+  it('counts a frame that lies inside it', () => {
+    expect(computeDialFrames([job, frame({ frameId: 'in', start: '10:00', end: '12:00' })], blocks).percent).toBe(50);
+  });
+  it('reaches the widgets, and no other frame carries the mark', () => {
+    const out = projectDialSnapshot({ date: '2026-09-21', dayTasks: [], frames: [job, open] }).frames;
+    expect(out[0].busy).toBe(true);
+    expect('busy' in out[1]).toBe(false);
+  });
+});
