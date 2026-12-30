@@ -65,7 +65,7 @@ const count = (storage, key) => {
  *
  * @param {object} args
  * @param {object} args.transport                                 see the package
- * @param {boolean} [args.transport.stripsHealthLogs=true]        strip health-store counts from what is written
+ * @param {boolean} [args.transport.stripsHealthLogs=true]        leave health-store counts and the Energy score out of what is written
  * @param {object} args.io                                        see the package
  * @param {(payload: object, habits: Array) => object} args.io.stripHealthSourcedLogs
  * @param {Array}    args.io.habits

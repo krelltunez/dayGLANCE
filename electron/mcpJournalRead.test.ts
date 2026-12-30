@@ -44,6 +44,13 @@ describe('describeUndoOp: the ids each op touched', () => {
     }
   });
 
+  it("an Energy write names no entity, being a day's, and says what the day held", () => {
+    expect(describeOp({ kind: 'restore_energy', date: '2026-10-04', before: { value: 60, source: 'manual' }, after: 74 }))
+      .toEqual({ changes: [{ field: 'energy_score', before: 60 }] });
+    expect(describeOp({ kind: 'restore_energy', date: '2026-10-04', before: null, after: 74 }))
+      .toEqual({ changes: [{ field: 'energy_score', before: null }] });
+  });
+
   it('uses the read tools\' wire names and ids', () => {
     expect(describeOp({ kind: 'remove_created', taskId: 't1' }).ids).toEqual({ task_id: 't1' });
     // A block is its task: the same id on both surfaces.

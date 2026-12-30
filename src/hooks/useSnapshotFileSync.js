@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { runSnapshotFileCycle } from '../sync/snapshotFileSync.js';
 import { mergeSyncData } from '../mergeSync.js';
-import { stripHealthSourcedLogs } from '../utils/healthLogFilter.js';
+import { stripForICloud } from '../utils/healthLogFilter.js';
 import { decryptData, encryptData, isEncryptedEnvelope, hasEncryptionReady, getSyncPassphrase, initSessionKey } from '../utils/crypto.js';
 import { getDeviceId } from '../sync/deviceId.js';
 import { timeAsync } from '../utils/perfTrace.js';
@@ -159,7 +159,7 @@ export default function useSnapshotFileSync({
           habits: ioRef.current.habits,
           syncRetentionDays: ioRef.current.syncRetentionDays,
           mergeSyncData,
-          stripHealthSourcedLogs,
+          stripHealthSourcedLogs: stripForICloud,
           isEncryptedEnvelope,
           decryptData,
           encryptData,

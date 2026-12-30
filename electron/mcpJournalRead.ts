@@ -186,6 +186,9 @@ export function describeUndoOp(op: UndoOp, timeZone: string): JournalDescription
       return { ids: { habit_id: String(op.habitId) } };
     case 'restore_habit_count':
       return { ids: { habit_id: String(op.habitId) }, changes: [{ field: 'count', before: op.before }] };
+    // A day's value belongs to no task, so it has no id to be found by.
+    case 'restore_energy':
+      return { changes: [{ field: 'energy_score', before: op.before?.value ?? null }] };
     case 'restore_note_description': {
       // The description went into the linked note; the record half of the
       // same call, when it had one, rides along as `fields`.

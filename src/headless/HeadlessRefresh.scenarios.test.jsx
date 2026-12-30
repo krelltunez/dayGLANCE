@@ -363,6 +363,37 @@ describe('HeadlessRefresh', () => {
     root.unmount();
   });
 
+  it("sends the Energy scores and applies a pulled one only where this device's user turned that on", async () => {
+    const row = (date, value, setAt = '2026-12-14T10:00:00.000Z') => ({ id: date, date, owner: null, value, source: 'manual', setAt });
+    const local = [row('2026-10-18', 40)];
+    const remote = [row('2026-10-18', 55, '2026-12-14T11:00:00.000Z'), row('2026-10-19', 70)];
+    const run = async (sync) => {
+      ls.clear();
+      seedStorage(ls);
+      ls.setItem('day-planner-energy-scores', JSON.stringify(local));
+      if (sync) ls.setItem('day-planner-energy-sync', 'true');
+      const { bridge, calls } = fakeBridge();
+      globalThis.window.DayGlanceNative = bridge;
+      const seen = [];
+      const factory = vi.fn((callbacks) => ({
+        sync: async () => {
+          const payload = await callbacks.buildPayload();
+          seen.push(payload.data);
+          const { data } = mergeSyncData(payload.data, { ...payload.data, energyScores: remote }, 0);
+          await callbacks.applyPayload(data, { allowEmpty: true });
+        },
+        getLastSynced: () => '2026-10-19T10:00:00.000Z',
+      }));
+      const root = await mount({ bridge: () => bridge, createFileEngine: factory, createVaultEngine: () => null, now: () => new Date('2026-10-19T12:00:00') });
+      await until(() => calls.headlessDone.length > 0);
+      expect(calls.headlessDone[0]).toMatchObject({ outcome: 'ran' });
+      root.unmount();
+      return { sent: seen[0].energyScores, stored: JSON.parse(ls.getItem('day-planner-energy-scores')) };
+    };
+    expect(await run(true)).toEqual({ sent: local, stored: remote });
+    expect(await run(false)).toEqual({ sent: undefined, stored: local });
+  });
+
   it('pushes the tasks logged as missed from storage and applies a pulled merge to storage (#2261)', async () => {
     seedStorage(ls);
     // Relative to the real clock: rows are pruned at a window from now.

@@ -75,7 +75,10 @@ const NATIVE_NOTE =
   'An event with skipped: true is one the user marked as skipped (they will not attend, or did not): ' +
   'it stays on the day, but treat its time as free, as each frame\'s available_slots already does. ' +
   'Blocks carry assignee_id when assigned (multi-user). ' + LINK_NOTE + ' The response also carries daily_note, the ' +
-  "user's note for that day as dayGLANCE shows it (text and last_modified), or null; it is read-only over MCP.";
+  "user's note for that day as dayGLANCE shows it (text and last_modified), or null; it is read-only over MCP. " +
+  'It also carries energy_score: the user\'s capacity for effortful work that day, { value, source, set_at } with ' +
+  'value from 0 (none) to 100 (most), or null, which is the usual case and means not set, never low. It is about ' +
+  'the day and unrelated to a block\'s energy field; dayGLANCE itself does not schedule by it.';
 
 // Same reasoning as NATIVE_NOTE: state the limit in the description so the
 // model knows it before it spends a call finding out. A routine is occupied

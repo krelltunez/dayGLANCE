@@ -1,5 +1,6 @@
 import React from 'react';
 import DayKeyTasks from './DayKeyTasks.jsx';
+import DayEnergy from './DayEnergy.jsx';
 import { NotebookPen, Target } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
@@ -15,8 +16,8 @@ import { habitsForDay, showsPastHabitRings } from '../utils/habitDays.js';
 // day groups take just the buttons (DayHeaderActions) beside their own
 // labels. One place, so the four views cannot drift apart again.
 
-/** The daily-note and focus-log buttons for a day. Stops propagation so a parent's tap target keeps its own meaning. */
-export function DayHeaderActions({ dateStr, size = 14, className = '' }) {
+/** The daily-note and focus-log buttons for a day, and its Energy score. Stops propagation so a parent's tap target keeps its own meaning. */
+export function DayHeaderActions({ dateStr, size = 14, className = '', energyIcon = true }) {
   const { t } = useTranslation();
   const { dailyNotes, setDailyNotesModalDate } = useDayPlannerCtx();
   const { focusLog, setFocusLogModalDate } = useFeaturesCtx();
@@ -50,6 +51,8 @@ export function DayHeaderActions({ dateStr, size = 14, className = '' }) {
       >
         <Target size={size} />
       </button>
+      {/* Last, so on the days without one the buttons stay where they are. */}
+      <DayEnergy dateStr={dateStr} size={size} icon={energyIcon} />
     </span>
   );
 }

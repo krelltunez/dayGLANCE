@@ -14,3 +14,4 @@ export * from './habits.js';
 export * from './wishes.js';
 export * from './jobo.js';
 export * from './missed.js';
+export * from './energyScore.js';

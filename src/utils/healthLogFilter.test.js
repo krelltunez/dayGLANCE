@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { healthSourcedHabitIds, stripHealthSourcedLogs } from './healthLogFilter.js';
+import { readFileSync } from 'node:fs';
+import { healthSourcedHabitIds, stripHealthSourcedLogs, stripForICloud } from './healthLogFilter.js';
 import { mergeSyncData } from '../mergeSync.js';
 
 const habits = [
@@ -105,5 +106,28 @@ describe('merge preserves local health logs when remote (stripped) omits them', 
     const { data } = mergeSyncData(local, remote, 0);
     expect(data.habitLogs['2026-07-01']['h-steps']).toBe(8000);
     expect(data.habitLogs['2026-07-01']['h-water']).toBe(4);
+  });
+});
+
+// The daily Energy score is never in the iCloud file, whether or not this
+// device syncs it elsewhere.
+describe('stripForICloud', () => {
+  const payload = { version: 2, data: { tasks: [{ id: 't' }], energyScores: [{ id: '2026-07-01', value: 70 }], habitLogs: { '2026-07-01': { 'h-steps': 8000, 'h-water': 4 } } } };
+
+  it('leaves the Energy scores and the health counts out, and the rest in', () => {
+    const { data } = stripForICloud(payload, habits);
+    expect(data).toEqual({ tasks: [{ id: 't' }], habitLogs: { '2026-07-01': { 'h-water': 4 } } });
+    expect(payload.data.energyScores).toHaveLength(1);
+  });
+
+  it('leaves the scores out for someone with no health habit too', () => {
+    expect(stripForICloud(payload, []).data).not.toHaveProperty('energyScores');
+  });
+
+  it('is the strip the snapshot sync and its diagnostics use', () => {
+    const src = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    expect(src('../hooks/useSnapshotFileSync.js')).toContain('stripHealthSourcedLogs: stripForICloud');
+    expect(src('./icloudDiagnostics.js')).not.toContain('stripHealthSourcedLogs(');
+    expect(src('./icloudDiagnostics.js')).toContain('stripForICloud(');
   });
 });

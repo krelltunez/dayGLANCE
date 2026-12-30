@@ -59,6 +59,47 @@ describe('DayHeaderActions', () => {
   });
 });
 
+// The Energy score: today is a way in, any other day only a value it has.
+describe('Energy in the day header', () => {
+  const today = ymd(new Date());
+  const past = ymd(yesterday());
+  const scores = (map) => ({ features: { energyFor: (d) => (d in map ? { value: map[d] } : null), setShowEnergyDialog: vi.fn() } });
+  const part = (html) => /<(button|span)[^>]*data-day-energy="[^"]*"[^>]*>.*?<\/\1>/s.exec(html)?.[0] ?? null;
+
+  it('today with nothing set is a dimmed button with no number', async () => {
+    const el = part(await render(<DayHeaderActions dateStr={today} />, scores({})));
+    expect(el).toMatch(/^<button/);
+    expect(el).toContain('data-day-energy="empty"');
+    expect(el).toContain('opacity-50');
+    expect(el).toContain('aria-label="Set today&#x27;s Energy"');
+    expect(el).toContain('<svg');
+  });
+
+  it('another day with nothing set draws nothing at all', async () => {
+    for (const day of [past, '2099-01-01']) {
+      expect(await render(<DayHeaderActions dateStr={day} />, scores({ [today]: 70 }))).not.toContain('data-day-energy');
+    }
+  });
+
+  it('a set day says its number, 0 included; only today can be pressed', async () => {
+    const now = part(await render(<DayHeaderActions dateStr={today} />, scores({ [today]: 0 })));
+    expect(now).toMatch(/^<button/);
+    expect(now).toContain('>0</span>');
+    expect(now).not.toContain('opacity-50');
+    expect(now).toContain('aria-label="Energy: 0"');
+    const then = part(await render(<DayHeaderActions dateStr={past} />, scores({ [past]: 74 })));
+    expect(then).toMatch(/^<span/);
+    expect(then).toContain('>74</span>');
+  });
+
+  it('without room for both, a set day is the number alone and an empty today keeps the icon', async () => {
+    const set = part(await render(<DayHeaderActions dateStr={today} energyIcon={false} />, scores({ [today]: 70 })));
+    expect(set).not.toContain('<svg');
+    expect(set).toContain('>70</span>');
+    expect(part(await render(<DayHeaderActions dateStr={today} energyIcon={false} />, scores({})))).toContain('<svg');
+  });
+});
+
 describe('DayHeaderCell', () => {
   it('shows the short date with the actions and an add-all-day tooltip', async () => {
     const html = await render(<DayHeaderCell date={new Date(2026, 8, 16, 12)} className="flex-1" />);

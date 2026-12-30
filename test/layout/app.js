@@ -20,6 +20,7 @@ export const VIEWPORTS = {
   foldOpen1092: { width: 1092, height: 984, isMobile: true, layout: 'panel' },
   tablet1024: { width: 1024, height: 768, isMobile: true, layout: 'panel' },
   tabletPortrait1024: { width: 1024, height: 1366, isMobile: true, layout: 'panel' },
+  desktop1280: { width: 1280, height: 800, isMobile: false, layout: 'panel' },
   desktop1600: { width: 1600, height: 1000, isMobile: false, layout: 'panel' },
 };
 

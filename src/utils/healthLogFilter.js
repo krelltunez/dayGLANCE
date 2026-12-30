@@ -68,3 +68,17 @@ export function stripHealthSourcedLogs(payload, habits = []) {
 
   return { ...payload, data: nextData };
 }
+
+/**
+ * What the iCloud file must not hold: the health-store counts above and the
+ * daily Energy score. The score is typed in or written over MCP, not read from
+ * HealthKit, but 5.1.3(ii) forbids personal health information in iCloud
+ * without tying it to HealthKit, and leaving step counts out while putting a
+ * readiness number in would make no sense. The Settings toggle says so.
+ */
+export function stripForICloud(payload, habits = []) {
+  const stripped = stripHealthSourcedLogs(payload, habits);
+  if (stripped?.data?.energyScores === undefined) return stripped;
+  const { energyScores: _energyScores, ...data } = stripped.data;
+  return { ...stripped, data };
+}

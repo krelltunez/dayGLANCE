@@ -33,6 +33,7 @@ import { useTranslation } from 'react-i18next';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { oneViewColumns } from '../utils/dayViewColumns.js';
 import useViewportResize from '../hooks/useViewportResize.js';
+import useStripDateFormat from '../hooks/useStripDateFormat.js';
 
 const CalendarHeader = () => {
   const {
@@ -104,7 +105,7 @@ const CalendarHeader = () => {
   const weekSeriesSummaries = (date) => (getSeriesSummariesForDate?.(date) || [])
     .filter(s => !projectFilter || s.projectId === String(projectFilter));
   const missed = useMissedRows();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { loadWikiNote, saveWikiNote, openInObsidian } = useSyncCtx();
   const {
     focusLog, setFocusLogModalDate,
@@ -115,7 +116,13 @@ const CalendarHeader = () => {
     goalsProjectsEnabled, projects,
     projectFilter, setProjectFilter,
     openRoutinesDashboard,
+    energyFor,
   } = useFeaturesCtx();
+  // WEEK's and SCHED's seven days (useStripDateFormat): what their lines hold.
+  const strip = useStripDateFormat(JSON.stringify([
+    effectiveViewMode, i18n?.language, dateToString(new Date()),
+    (weekViewDates || []).map((date) => [dateToString(date), energyFor?.(dateToString(date))?.value]),
+  ]));
 
   // DAY's header and all-day strip draw ONE too (#2598), over its one
   // full-day column.
@@ -205,18 +212,19 @@ const CalendarHeader = () => {
           <div
             key={dateStr}
             onClick={() => { goToDate(date); openNewAllDayTask(dateStr); }}
-            className={`flex-1 flex items-center justify-center py-1.5 px-1 text-center cursor-pointer transition-colors ${idx > 0 ? `border-l ${borderClass}` : ''}
+            data-strip-day={dateStr}
+            ref={idx === 0 ? strip.ref : undefined}
+            className={`flex-1 min-w-0 overflow-hidden flex items-center justify-center py-1.5 text-center cursor-pointer transition-colors ${idx > 0 ? `border-l ${borderClass}` : ''}
               ${isSelected ? (darkMode ? 'bg-blue-900/40' : 'bg-blue-100') : isDateToday ? (darkMode ? 'bg-blue-900/20' : 'bg-blue-50') : ''}`}
             style={{ minHeight: 'var(--header-row-h)' }}
             title={`${t('task.addTask')}: ${t('task.allDay')}`}
           >
-            <div className={`font-bold flex items-center justify-center gap-1.5 whitespace-nowrap ${isDateToday || isSelected ? 'text-blue-600' : textPrimary}`}>
-              <span>{formatLocalizedDate(date, { weekday: 'short' })}</span>
+            <div className={`font-bold flex items-center justify-center gap-1 whitespace-nowrap ${strip.textClass} ${isDateToday || isSelected ? 'text-blue-600' : textPrimary}`}>
+              <span className={strip.weekdayClass}>{formatLocalizedDate(date, { weekday: 'short' })}</span>
               <span className={`font-normal ${isDateToday || isSelected ? 'text-blue-500' : textSecondary}`}>
-                {/* Short month: seven cells plus the two buttons must fit the narrow cycler's width */}
-                {formatLocalizedDate(date, { month: 'short', day: 'numeric' })}
+                {formatLocalizedDate(date, strip.dateFormat)}
               </span>
-              <DayHeaderActions dateStr={dateStr} />
+              <DayHeaderActions dateStr={dateStr} energyIcon={false} className="!gap-0" />
             </div>
           </div>
         );
@@ -237,18 +245,20 @@ const CalendarHeader = () => {
         return (
           <div
             key={dateStr}
-            className={`flex-1 flex items-center justify-center py-1.5 px-1 text-center cursor-pointer transition-colors ${idx > 0 ? `border-l ${borderClass}` : ''}
+            data-strip-day={dateStr}
+            ref={idx === 0 ? strip.ref : undefined}
+            className={`flex-1 min-w-0 overflow-hidden flex items-center justify-center py-1.5 text-center cursor-pointer transition-colors ${idx > 0 ? `border-l ${borderClass}` : ''}
               ${isDateToday ? (darkMode ? 'bg-blue-900/30 hover:bg-blue-900/50' : 'bg-blue-50 hover:bg-blue-100') : (darkMode ? 'hover:bg-gray-700' : 'hover:bg-stone-100')}`}
             style={{ minHeight: 'var(--header-row-h)' }}
             onClick={() => openNewAllDayTask(dateStr)}
             title={`${t('task.addTask')}: ${t('task.allDay')}`}
           >
-            <div className={`font-bold flex items-center justify-center gap-1.5 ${isDateToday ? 'text-blue-600' : textPrimary}`}>
-              <span>{formatLocalizedDate(date, { weekday: 'short' })}</span>
+            <div className={`font-bold flex items-center justify-center gap-1 whitespace-nowrap ${strip.textClass} ${isDateToday ? 'text-blue-600' : textPrimary}`}>
+              <span className={strip.weekdayClass}>{formatLocalizedDate(date, { weekday: 'short' })}</span>
               <span className={`font-normal ${isDateToday ? 'text-blue-500' : textSecondary}`}>
-                {formatLocalizedDate(date, { month: 'long', day: 'numeric' })}
+                {formatLocalizedDate(date, strip.dateFormat)}
               </span>
-              <DayHeaderActions dateStr={dateStr} />
+              <DayHeaderActions dateStr={dateStr} energyIcon={false} className="!gap-0" />
             </div>
           </div>
         );

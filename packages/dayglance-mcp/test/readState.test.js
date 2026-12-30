@@ -121,7 +121,7 @@ const APP = { now: NOW, userSyncId: ME, weekStartDay: 1 };
 const APP_BEFORE = { currentTime: NOW, meUserSyncId: ME, weekStartDay: 1 };
 
 const KEYS = [
-  'areas', 'aspireEnabled', 'bucketConfig', 'dailyNotes', 'frameSets', 'frames', 'goals', 'habitLogs', 'habits', 'habitsEnabled',
+  'areas', 'aspireEnabled', 'bucketConfig', 'dailyNotes', 'energyScores', 'frameSets', 'frames', 'goals', 'habitLogs', 'habits', 'habitsEnabled',
   'isVisibleForUser', 'joboEnabled', 'joboRecords', 'missedTasks', 'multiUserEnabled',
   'nowMinutes', 'projects', 'recurringTasks', 'recycleBin', 'routineCompletions', 'routines',
   'routinesDate', 'routinesEnabled', 'skippedEvents', 'tasks', 'todayDate', 'unscheduledTasks', 'userSyncId', 'users', 'weekStartDay', 'wishes',

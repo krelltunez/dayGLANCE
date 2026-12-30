@@ -38,7 +38,7 @@ export const SYNC_ENGINE_DATA_DEPS = Object.freeze({
   values: Object.freeze(['allTodayRoutines', 'areas', 'bucketConfig', 'completedTaskUids', 'dailyNotes', 'dayWindowsRef', 'frameSets', 'goals', 'goalsProjectsEnabled', 'gtdFrames', 'habitLogs', 'habits', 'habitsEnabled', 'icsCalendars', 'joboRecordsRef', 'minimizedSections', 'multiUserEnabled', 'obsidianCompletionDates', 'obsidianConfig', 'primaryCalendarMeta', 'projects', 'recurringTasks', 'recycleBin', 'removedTodayRoutineIds', 'routineCompletionTimestamps', 'routineCompletions', 'routineDefinitions', 'routinesDate', 'routinesEnabled', 'skippedEventsRef', 'syncUrl', 'taskCalendarUrl', 'tasks', 'tasksLiveRef', 'unscheduledLiveRef', 'unscheduledOrderTimestamp', 'unscheduledTasks', 'use24HourClock', 'users', 'weatherTempUnit', 'weatherZip', 'wishesRef', 'missedTasksRef']),
   setters: Object.freeze(['setAreas', 'setBucketConfig', 'setCompletedTaskUids', 'setDailyNotes', 'setFrameSets', 'setGoals', 'setGoalsProjectsEnabled', 'setGtdFrames', 'setHabitLogs', 'setHabits', 'setHabitsEnabled', 'setIcsCalendars', 'setMultiUserEnabled', 'setObsidianCompletionDates', 'setObsidianConfig', 'setPrimaryCalendarMeta', 'setProjects', 'setRecurringTasks', 'setRecycleBin', 'setRemovedTodayRoutineIds', 'setRoutineCompletionTimestamps', 'setRoutineCompletions', 'setRoutineDefinitions', 'setRoutinesDate', 'setRoutinesEnabled', 'setSyncUrl', 'setTaskCalendarAuth', 'setTaskCalendarUrl', 'setTasks', 'setTodayRoutines', 'setUnscheduledOrderTimestamp', 'setUnscheduledTasks', 'setUse24HourClock', 'setUsers', 'setWeatherTempUnit', 'setWeatherZip']),
   refs: Object.freeze(['applyingRemoteDataRef', 'suppressClearPendingRef', 'suppressCloudUploadRef', 'suppressTimestampRef']),
-  functions: Object.freeze(['applyRemoteDayWindows', 'applyRemoteJobo', 'applyRemoteSkippedEvents', 'applyRemoteWishes', 'applyRemoteMissedTasks', 'stampTaskTimestamps']),
+  functions: Object.freeze(['applyRemoteDayWindows', 'applyRemoteJobo', 'applyRemoteSkippedEvents', 'applyRemoteWishes', 'applyRemoteMissedTasks', 'applyRemoteEnergy', 'energyForSync', 'stampTaskTimestamps']),
 });
 
 const ALL_DEPS = [...SYNC_ENGINE_DATA_DEPS.values, ...SYNC_ENGINE_DATA_DEPS.setters, ...SYNC_ENGINE_DATA_DEPS.refs, ...SYNC_ENGINE_DATA_DEPS.functions];
@@ -75,7 +75,7 @@ export default function useSyncEngineData(deps) {
     setTasks, setTodayRoutines, setUnscheduledOrderTimestamp, setUnscheduledTasks, setUse24HourClock, setUsers,
     setWeatherTempUnit, setWeatherZip, applyingRemoteDataRef, suppressClearPendingRef, suppressCloudUploadRef, suppressTimestampRef,
     applyRemoteDayWindows, applyRemoteJobo, applyRemoteSkippedEvents, stampTaskTimestamps, skippedEventsRef,
-    applyRemoteWishes, wishesRef, applyRemoteMissedTasks, missedTasksRef,
+    applyRemoteWishes, wishesRef, applyRemoteMissedTasks, missedTasksRef, applyRemoteEnergy, energyForSync,
   } = deps;
 
   const buildSyncPayload = () => {
@@ -185,6 +185,10 @@ export default function useSyncEngineData(deps) {
         wishes: wishesRef.current,
         // Tasks logged as missed, per row by its own updatedAt (useMissedTasks.js).
         missedTasks: missedTasksRef.current,
+        // The daily Energy score, only where this device's user turned its sync
+        // on (useEnergyScores.js). Off, the key is absent and both tiers leave
+        // what they hold alone; [] would mean this device syncs it and has none.
+        ...(energyForSync() !== undefined ? { energyScores: energyForSync() } : {}),
         habits,
         habitLogs,
         habitLogTimestamps: JSON.parse(localStorage.getItem('day-planner-habit-log-timestamps') || '{}'),
@@ -516,6 +520,8 @@ export default function useSyncEngineData(deps) {
     if (data.wishes) applyRemoteWishes(data.wishes);
     // So do the tasks logged as missed (useMissedTasks.js).
     if (data.missedTasks) applyRemoteMissedTasks(data.missedTasks);
+    // And the Energy score; the hook drops it where its sync is off.
+    if (Array.isArray(data.energyScores)) applyRemoteEnergy(data.energyScores);
     if (data.habits) {
       localStorage.setItem('day-planner-habits', JSON.stringify(data.habits));
       setHabits(data.habits);

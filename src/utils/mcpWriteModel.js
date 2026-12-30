@@ -46,7 +46,7 @@ import {
   applyCreateGoal, applyUpdateGoal, applyCreateProject, applyUpdateProject,
   applyGoalProjectUndoOps, GOAL_PROJECT_UNDO_KINDS,
 } from './goalProjectMutations.js';
-import { toBlock, inboxItem, goalItem, projectItem, recurrenceToWire, wireEnergy, habitItem } from '@glance-apps/dayglance-mcp/model';
+import { toBlock, inboxItem, goalItem, projectItem, recurrenceToWire, wireEnergy, habitItem, energyScoreOn, wireStamp } from '@glance-apps/dayglance-mcp/model';
 import { applyCreateHabit, applyLogHabit, habitCountOn } from './habitMutations.js';
 import { resolveRetirement } from './retiredTaskIds.js';
 import { recurringTaskInstance } from './expandRecurringTasks.js';
@@ -56,11 +56,14 @@ import { recordDeletedTaskTombstone } from './deletedTaskTombstones.js';
 /** The undo kinds the habit setters reverse, apart from the task store's. */
 const HABIT_UNDO_KINDS = ['remove_created_habit', 'restore_habit_count'];
 
+/** And the Energy score's one. */
+const ENERGY_UNDO_KIND = 'restore_energy';
+
 const WRITE_METHODS = new Set([
   'create_task', 'schedule_task', 'move_block', 'resize_block', 'set_completion',
   'update_task', 'update_recurring_task', 'add_subtask', 'update_subtask',
   'create_goal', 'update_goal', 'create_project', 'update_project',
-  'create_habit', 'log_habit',
+  'create_habit', 'log_habit', 'set_energy',
   'undo_mcp_writes',
 ]);
 
@@ -75,7 +78,7 @@ const at = (date, startTime) => (startTime ? `${date} ${startTime}` : `${date}`)
  * @param state   live slices: { tasks, unscheduledTasks, recurringTasks, goals, projects, areas, users }
  * @param setters { setTasks, setUnscheduledTasks, setRecurringTasks, setRecycleBin,
  *                  setGoals, setProjects, deleteGoal, deleteProject,
- *                  setHabits, deleteHabit, setHabitCountOn }
+ *                  setHabits, deleteHabit, setHabitCountOn, setEnergy }
  * @param request { method, params }
  * Returns { ok:true, data, undo? } | { ok:false, error:{ code, message } } —
  * same envelope as handleMcpRequest plus the §4.3 undo descriptor, which the
@@ -384,6 +387,24 @@ function dispatchWrite(state, setters, method, params) {
       }
       return { ok: true, data, ...(undo ? { undo } : {}) };
     }
+    case 'set_energy': {
+      // The day's Energy score (dayglance_set_energy), through the header
+      // entry's own setter: this user's row, stamped for sync.
+      const { date, value } = params;
+      const previous = energyScoreOn(state, date);
+      const changed = (previous?.value ?? null) !== value;
+      if (changed) setters.setEnergy(date, value, 'mcp');
+      const undo = changed ? {
+        summary: `Set Energy for ${date}: ${previous?.value ?? 'none'} → ${value ?? 'none'}`,
+        op: {
+          kind: 'restore_energy', date, after: value,
+          before: previous ? { value: previous.value, source: previous.source } : null,
+        },
+      } : undefined;
+      const after = !changed ? previous
+        : value === null ? null : { value, source: 'mcp', set_at: wireStamp(nowIso, state.timeZone) };
+      return { ok: true, data: { date, energy_score: after, previous, changed }, ...(undo ? { undo } : {}) };
+    }
     case 'update_goal': {
       const beforeGoal = (state.goals ?? []).find((g) => g && g.id === params.goalId);
       const r = applyUpdateGoal(state, { ...params, nowIso });
@@ -425,7 +446,7 @@ function dispatchWrite(state, setters, method, params) {
       // delete shape) so the vault propagates a legitimate delete instead of
       // healing back a fingerprint-less vanish — see applyUndoOps.
       const ops = params.ops ?? [];
-      const taskOps = ops.filter((op) => !GOAL_PROJECT_UNDO_KINDS.includes(op?.kind) && !HABIT_UNDO_KINDS.includes(op?.kind));
+      const taskOps = ops.filter((op) => !GOAL_PROJECT_UNDO_KINDS.includes(op?.kind) && !HABIT_UNDO_KINDS.includes(op?.kind) && op?.kind !== ENERGY_UNDO_KIND);
       const habitOps = ops.filter((op) => HABIT_UNDO_KINDS.includes(op?.kind));
       const entityOps = ops.filter((op) => GOAL_PROJECT_UNDO_KINDS.includes(op?.kind));
       const r = applyUndoOps(state, taskOps, { nowIso });
@@ -468,6 +489,20 @@ function dispatchWrite(state, setters, method, params) {
         if (present && setters.setHabitCountOn && now === op.after) {
           setters.setHabitCountOn(op.date, op.habitId, op.before);
           counts[op.date] = { ...(counts[op.date] ?? {}), [op.habitId]: op.before };
+          undone += 1;
+        } else {
+          skipped += 1;
+        }
+      }
+      // An undone Energy value, on the same terms: only while the day still
+      // holds what the write left there.
+      const energy = new Map();
+      for (const op of ops) {
+        if (op?.kind !== ENERGY_UNDO_KIND) continue;
+        const held = energy.has(op.date) ? energy.get(op.date) : (energyScoreOn(state, op.date)?.value ?? null);
+        if (setters.setEnergy && held === op.after) {
+          setters.setEnergy(op.date, op.before?.value ?? null, op.before?.source ?? 'mcp');
+          energy.set(op.date, op.before?.value ?? null);
           undone += 1;
         } else {
           skipped += 1;

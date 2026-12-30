@@ -37,7 +37,7 @@ import { listConflictCopies, lastSweep } from '../sync/conflictCopies.js';
 import { isICloudSyncEnabled } from './icloudSyncPref.js';
 import { explainSnapshotMerge } from '../sync/snapshotMergeExplain.js';
 import { mergeSyncData } from '../mergeSync.js';
-import { stripHealthSourcedLogs } from './healthLogFilter.js';
+import { stripForICloud } from './healthLogFilter.js';
 import { perfSnapshot, formatPerfLines } from './perfTrace.js';
 
 /** Shape returned when a probe cannot run on this platform. */
@@ -385,7 +385,7 @@ export function dryRunMerge(raw, deps = {}, { stripsHealthLogs = true } = {}) {
   // and its question is asked of the data whole. The habit definitions ride in
   // the payload itself.
   const strip = deps.strip ?? (stripsHealthLogs
-    ? (data) => stripHealthSourcedLogs({ data }, data?.habits ?? local?.habits ?? []).data
+    ? (data) => stripForICloud({ data }, data?.habits ?? local?.habits ?? []).data
     : (data) => data);
   return explainSnapshotMerge({ local, remote: remote.data, retentionDays, merge: deps.merge ?? mergeSyncData, outgoing: strip });
 }
