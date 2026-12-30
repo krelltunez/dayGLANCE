@@ -168,13 +168,15 @@ for (const view of ['week', 'sched']) {
 
 test('starring a task measures the row again', async ({ browser }) => {
   const { context, page } = await openView(browser, { view: 'sched', screen: 'desktop1600' }, 'en', JSON.stringify([row(TODAY, 84)]));
-  const today = async () => (await cells(page, TODAY)).find((c) => c.today);
-  expect(await today()).toMatchObject({ text: 'Sep 16' });
+  const before = stepOf(await cells(page, TODAY), 'en');
+  expect(before).toBeGreaterThanOrEqual(0);
   await page.getByRole('button', { name: 'Star as a key task for today' }).first().click();
   await expect(page.locator('[data-strip-day] [data-day-key-tasks]')).toHaveCount(1);
-  const after = await today();
-  expect(after).toMatchObject({ text: '16', energy: { text: '84', icon: true } });
-  expect(after.overflow).toBeLessThanOrEqual(1);
+  const after = await cells(page, TODAY);
+  // A shorter step, whichever one this machine's font leaves room for.
+  expect(stepOf(after, 'en')).toBeGreaterThan(before);
+  for (const c of after) expect(c.overflow, `${c.date}: ${c.text}`).toBeLessThanOrEqual(1);
+  expect(after.find((c) => c.today).energy).toMatchObject({ text: '84', icon: true });
   await context.close();
 });
 
