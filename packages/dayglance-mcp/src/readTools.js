@@ -89,7 +89,9 @@ const FRAME_NOTE =
   '(GTD frames), each with available_slots and available_minutes ALREADY NET of tasks, routines, ' +
   'and, for today, time that has already passed, with the frame\'s buffer applied. Do not subtract ' +
   'the blocks again. Each frame carries tag_affinity, the #tags that window is meant for: match your ' +
-  'own candidate tasks against it, dayGLANCE does not filter anything for you. Frames are read-only ' +
+  'own candidate tasks against it, dayGLANCE does not filter anything for you. A frame with busy: true ' +
+  'is time the user has given to something else, such as a job: it has no free slots, so do not propose ' +
+  'work inside it, and schedule there only at a time the user asked for. Frames are read-only ' +
   'and are windows rather than work, so they are NOT in "blocks".';
 
 const ROUTINE_NOTE =

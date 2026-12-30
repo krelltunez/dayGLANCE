@@ -383,3 +383,23 @@ describe('obstacleName and describeObstacle', () => {
     expect(describeObstacle(null)).toBe('a calendar event');
   });
 });
+
+describe('busy frames', () => {
+  const free = { frameId: 'f', start: '09:00', end: '12:00' };
+  const day = { dateStr: TODAY, todayStr: TODAY, nowMinutes: 0 };
+
+  it('have no free time, with nothing in them', () => {
+    expect(computeAvailableSlots({ ...free, busy: true }, day)).toEqual([]);
+    expect(computeAvailableSlots(free, day)).toHaveLength(1);
+  });
+  it('take their time out of a frame they overlap, and only busy ones do', () => {
+    const over = { frameId: 'g', start: '10:00', end: '14:00' };
+    expect(computeAvailableSlots(free, { ...day, dayFrames: [free, { ...over, busy: true }] }))
+      .toEqual([{ start: '09:00', end: '10:00', minutes: 60 }]);
+    expect(computeAvailableSlots(free, { ...day, dayFrames: [free, over] }))
+      .toEqual([{ start: '09:00', end: '12:00', minutes: 180 }]);
+  });
+  it('are no obstacle: a task put there by hand stays', () => {
+    expect(adjustPastConflicts(routineState([]), TODAY, { startTime: '10:00', duration: 30, dayFrames: [{ ...free, busy: true }] }).adjustedStartTime).toBe('10:00');
+  });
+});

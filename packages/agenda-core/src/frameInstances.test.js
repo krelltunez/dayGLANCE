@@ -60,3 +60,11 @@ describe('frameInstancesForDate', () => {
     expect(frameAppliesTo(F({ days: undefined }), MON, 1)).toBe(false);
   });
 });
+
+describe('a busy frame', () => {
+  const f = { id: 'job', enabled: true, days: [1], start: '09:00', end: '17:00', label: 'Office' };
+  it('says so on its instance, and any other frame has no such field', () => {
+    expect(frameInstancesForDate([{ ...f, busy: true }], '2026-09-21')[0].busy).toBe(true);
+    expect(frameInstancesForDate([f], '2026-09-21')[0]).not.toHaveProperty('busy');
+  });
+});

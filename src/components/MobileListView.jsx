@@ -1853,7 +1853,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
                       </span>
                     </div>
                     <div className={`text-[10px] ${textSecondary} mt-1`}>
-                      {t('mobileList.frameSummary', {
+                      {frame.busy ? t('frames.busy') : t('mobileList.frameSummary', {
                         count: taskCount,
                         available: availStr,
                         defaultValue_one: '{{count}} task scheduled · {{available}} available',

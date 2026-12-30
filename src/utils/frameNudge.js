@@ -13,6 +13,16 @@ const toMinutes = (time) => {
 };
 
 /**
+ * The frame a nudge would be for at `nowMin`: the earliest one running, or none
+ * while a busy frame runs. That time is spoken for, so nothing is suggested.
+ */
+export function nudgeFrameAt(frames, nowMin) {
+  const running = (frames || []).filter(f => nowMin >= toMinutes(f.start) && nowMin < toMinutes(f.end));
+  if (running.some(f => f.busy)) return null;
+  return running.sort((a, b) => toMinutes(a.start) - toMinutes(b.start))[0] ?? null;
+}
+
+/**
  * @param {object} input
  * @param {number} input.nowMin           minutes since midnight
  * @param {Array}  input.frames           today's frame instances ({ start, end, ... })
@@ -23,9 +33,7 @@ const toMinutes = (time) => {
  *         | { status: 'no-frame' | 'frame-ending' | 'no-free-time' | 'no-fit', frame?, effectiveMinutes? }}
  */
 export function planFrameNudge({ nowMin, frames, gapMinutes, inboxTasks, todayTasks }) {
-  const frame = [...(frames || [])]
-    .sort((a, b) => toMinutes(a.start) - toMinutes(b.start))
-    .find(f => nowMin >= toMinutes(f.start) && nowMin < toMinutes(f.end));
+  const frame = nudgeFrameAt(frames, nowMin);
   if (!frame) return { status: 'no-frame' };
 
   const minutesRemaining = toMinutes(frame.end) - nowMin;

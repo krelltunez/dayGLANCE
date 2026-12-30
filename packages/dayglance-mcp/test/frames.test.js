@@ -51,6 +51,7 @@ describe('frame objects', () => {
       end: '12:00',
       energy_level: 'high',
       buffer_minutes: 5,
+      busy: false,
       tag_affinity: ['#writing'],
       available_minutes: 180,
       available_slots: [{ start: '09:00', end: '12:00', minutes: 180 }],
@@ -102,6 +103,14 @@ describe('buildFrames availability', () => {
   it('does not clip a future date', () => {
     const [f] = buildFrames(state({ todayDate: '2026-09-20', nowMinutes: 23 * 60 }), MON);
     expect(f.available_minutes).toBe(180);
+  });
+
+  it('says a busy frame is busy and offers nothing in it, nor in what it overlaps', () => {
+    const job = F({ id: 'job', label: 'Office', start: '11:00', end: '17:00', busy: true });
+    const [open, busy] = buildFrames(state({ frames: [F(), job] }), MON);
+    expect(busy).toMatchObject({ label: 'Office', busy: true, available_minutes: 0, available_slots: [] });
+    expect(open.busy).toBe(false);
+    expect(open.available_slots).toEqual([{ start: '09:00', end: '10:55', minutes: 115 }]);
   });
 
   it('ignores tasks on other dates', () => {

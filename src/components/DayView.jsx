@@ -21,7 +21,7 @@ import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import useDayViewHourHeight from '../hooks/useDayViewHourHeight.js';
 import { getHGBarsForDate } from '../hooks/useHyperGlance.js';
 import HyperGlanceBar from './HyperGlanceBar.jsx';
-import { frameColorBg, frameColorBorder } from '../utils/colorUtils.js';
+import { frameBandBackground, frameColorBorder } from '../utils/colorUtils.js';
 import { cardDoubleClickHandler } from '../utils/cardDoubleClick.js';
 import { readDefaultTaskDuration } from '../utils/defaultTaskDuration.js';
 import { consumeSwallowedClick, useTimelineSelection, useTimelineSweep } from '../hooks/useTimelineSelection.js';
@@ -29,6 +29,8 @@ import TimelineSelectionBlock from './TimelineSelectionBlock.jsx';
 import { fabFoot } from '../utils/timelineFabs.js';
 import LaneOverflowChip, { useLaneCapacity } from './LaneOverflowChip.jsx';
 import { laneOverflows, overflowAsRow } from '../utils/conflictPosition.js';
+import { useTranslation } from 'react-i18next';
+import { frameBandLabel } from '../utils/busyFrames.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -137,6 +139,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
   const isHoveringThisCol = hoverPreviewTime && !draggedTask && !isResizing
     && hoverPreviewDate && dateToString(hoverPreviewDate) === col.dateStr;
 
+  const { t } = useTranslation();
   const { projectFilter, routinesEnabled, todayRoutines, routineCompletions, toggleRoutineCompletion, goalsProjectsEnabled, projects, hgVisibleProjects, getFrameInstancesForDate, computeAvailableSlots, setFrameContextMenu } = useFeaturesCtx();
 
   const isDateToday = col.dateStr === dateToString(new Date());
@@ -353,7 +356,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
                 const top = (visStart - colStartMin) * hourHeight / 60;
                 const height = (visEnd - visStart) * hourHeight / 60;
                 if (height <= 0) return null;
-                const bg = frameColorBg(frame.color, darkMode);
+                const bg = frameBandBackground(frame, darkMode);
                 const border = frameColorBorder(frame.color, darkMode);
                 const availableSlots = computeAvailableSlots(frame, col.date);
                 return (
@@ -361,11 +364,12 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
                     <div
                       data-ctx-menu
                       data-frame-band={frame.frameId}
+                      data-frame-busy={frame.busy || undefined}
                       className="absolute left-0 right-0 rounded-sm pointer-events-auto select-none"
                       style={{ top: `${top}px`, height: `${height}px`, background: bg, borderLeft: `3px solid ${border}` }}
                       onContextMenu={(e) => { e.preventDefault(); setFrameContextMenu({ x: e.clientX, y: e.clientY, frameId: frame.frameId, dateStr: col.dateStr }); }}
                     >
-                      <span className="absolute top-1 left-1.5 text-[10px] font-medium pointer-events-none select-none" style={{ color: border }}>{frame.label}</span>
+                      <span className="absolute top-1 left-1.5 text-[10px] font-medium pointer-events-none select-none" style={{ color: border }}>{frameBandLabel(frame, t)}</span>
                       <div data-frame-resize className="absolute top-0 left-0 right-0 h-2 cursor-n-resize" onMouseDown={(e) => handleFrameResizeStart(frame.frameId, col.dateStr, 'top', e, { hourHeight })} />
                       <div data-frame-resize className="absolute bottom-0 left-0 right-0 h-2 cursor-s-resize" onMouseDown={(e) => handleFrameResizeStart(frame.frameId, col.dateStr, 'bottom', e, { hourHeight })} />
                     </div>

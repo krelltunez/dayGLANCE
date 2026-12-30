@@ -75,6 +75,8 @@ export function frameInstancesForDate(frames, dateStr, options) {
         tagAffinity: f.tagAffinity || [],
         energyLevel: f.energyLevel || 'medium',
         bufferMinutes: f.bufferMinutes ?? 5,
+        // Time spoken for elsewhere: it has no free slots (dayOccupancy.js).
+        ...(f.busy ? { busy: true } : {}),
       };
     })
     .filter(Boolean);

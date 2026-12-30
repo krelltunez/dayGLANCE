@@ -78,7 +78,7 @@ import { defaultUse24HourClock, defaultWeekStartDay, formatLocalizedDate, locali
 import { ENGLISH_DAILY_NOTE_TEMPLATE, buildLocalizedDailyNoteTemplate, buildLocalizedTaskHeading, localizeDefaultDailyNoteTemplate } from './utils/dailyNoteTemplate.js';
 import { notBucketed, demoteToBucket, normalizeBucketConfig } from './utils/bucketList.js';
 import { buildTodayAgenda, buildAgendaNowMarker } from './utils/todayAgenda.js';
-import { planFrameNudge, resolveFrameNudgeAnswer } from './utils/frameNudge.js';
+import { nudgeFrameAt, planFrameNudge, resolveFrameNudgeAnswer } from './utils/frameNudge.js';
 import { getOverdueTasks as collectOverdueTasks } from './utils/getOverdueTasks.js';
 import { getStoredDailyNotes, flushDailyNotes, restoreDailyNotesFromBackup } from './utils/dailyNotesStore.js';
 import { readBinAutoEmptyDays, BIN_AUTO_EMPTY_KEY } from './utils/recycleBinRetention.js';
@@ -316,6 +316,7 @@ import { occurrenceSubtasks } from './utils/recurringSubtasks.js';
 import { readDefaultTaskDuration } from './utils/defaultTaskDuration.js';
 import { markMilestone } from './utils/perfTrace.js';
 import useViewportResize from './hooks/useViewportResize.js';
+import { takesTasks } from './utils/busyFrames.js';
 
 
 
@@ -5864,6 +5865,22 @@ const DayPlanner = () => {
     return map;
   }, [tasksWithEventNotes, expandedRecurringTasks, isVisibleForUser]);
 
+  // Get frame instances for a given date (which templates apply)
+  // Thin wrapper over the pure module. Ownership is applied HERE rather than
+  // inside it: frames carry ownerSyncId (single-owner), which the shared
+  // isVisibleForUser predicate does not understand, so the scoping cannot be
+  // delegated to a generic filter without leaking other members' frames.
+  // The frame sets go in whole (#2305): a set is only looked up by a frame's
+  // setId, and without them every set's frames would show on every date.
+  const getFrameInstancesForDate = useCallback(
+    (date) => frameInstancesForDate(
+      gtdFrames.filter(f => ownedBy(f, meUserSyncId)),
+      dateToString(date),
+      { frameSets },
+    ),
+    [gtdFrames, frameSets, ownedBy, meUserSyncId],
+  );
+
   // A date's tasks, as the day holds them (getTasksForDate: no filter, for
   // scheduling, free time, the nudge, focus, the Day Dial and snapshots) and
   // as the calendar shows them (getCalendarTasksForDate: the tag filter and
@@ -5882,6 +5899,7 @@ const DayPlanner = () => {
   } = useDayReads({
     tasksByDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy, calendarFilterDateStrs,
     isEventSkipped, missedRowsOf,
+    frameInstancesOf: getFrameInstancesForDate,
   });
 
   // JOBO slice 6: a date before today shows what was done
@@ -5955,31 +5973,11 @@ const DayPlanner = () => {
 
   // --- GTD Frames: Instance computation + Available time calculation ---
 
-  // Get frame instances for a given date (which templates apply)
-  // Thin wrapper over the pure module. Ownership is applied HERE rather than
-  // inside it: frames carry ownerSyncId (single-owner), which the shared
-  // isVisibleForUser predicate does not understand, so the scoping cannot be
-  // delegated to a generic filter without leaking other members' frames.
-  // The frame sets go in whole (#2305): a set is only looked up by a frame's
-  // setId, and without them every set's frames would show on every date.
-  const getFrameInstancesForDate = useCallback(
-    (date) => frameInstancesForDate(
-      gtdFrames.filter(f => ownedBy(f, meUserSyncId)),
-      dateToString(date),
-      { frameSets },
-    ),
-    [gtdFrames, frameSets, ownedBy, meUserSyncId],
-  );
-
   // --- Frame Nudge --- (must be after getFrameInstancesForDate and getTasksForDate)
   const activeFrameForNudge = useMemo(() => {
     const nowMin = currentTime.getHours() * 60 + currentTime.getMinutes();
     const today = new Date();
-    const frame = getFrameInstancesForDate(today).find(f => {
-      const fStart = timeToMinutes(f.start);
-      const fEnd = timeToMinutes(f.end);
-      return nowMin >= fStart && nowMin < fEnd;
-    }) || null;
+    const frame = nudgeFrameAt(getFrameInstancesForDate(today), nowMin);
     if (!frame) return null;
     return { ...frame, minutesRemaining: timeToMinutes(frame.end) - nowMin };
   }, [currentTime, getFrameInstancesForDate]);
@@ -6054,7 +6052,7 @@ const DayPlanner = () => {
   const prevFrameNudgeKeyRef = useRef(null);
   useEffect(() => {
     if (isTrayMode || !aiFeatureOn(aiConfig, 'frameNudge')) return;
-    if (myFrames.filter(f => f.enabled).length === 0) return;
+    if (myFrames.filter(takesTasks).length === 0) return;
     if (activeFrameNudgeKey === prevFrameNudgeKeyRef.current) return;
     prevFrameNudgeKeyRef.current = activeFrameNudgeKey;
     // Only auto-fire when inside an active frame (not free time)
@@ -9071,6 +9069,8 @@ const DayPlanner = () => {
       {frameContextMenu && (() => {
         const fmX = Math.min(frameContextMenu.x, window.innerWidth - 168);
         const fmY = Math.min(frameContextMenu.y, window.innerHeight - 3 * 36 - 16);
+        // A busy frame has no free slot to schedule into.
+        const isBusy = !!gtdFrames.find(f => f.id === frameContextMenu.frameId)?.busy;
         return (
         <div className="fixed inset-0 z-[70]" onClick={() => setFrameContextMenu(null)} onContextMenu={(e) => { e.preventDefault(); setFrameContextMenu(null); }}>
           <div
@@ -9084,6 +9084,7 @@ const DayPlanner = () => {
               <Clock size={14} />
               Adjust time
             </button>
+            {!isBusy && (
             <button
               className={`w-full text-left px-3 py-2 text-sm ${textPrimary} ${hoverBg} transition-colors flex items-center gap-2`}
               onClick={() => openFrameSchedule(frameContextMenu.frameId, frameContextMenu.dateStr)}
@@ -9091,6 +9092,7 @@ const DayPlanner = () => {
               <ListChecks size={14} />
               Manually schedule
             </button>
+            )}
             <button
               className={`w-full text-left px-3 py-2 text-sm text-red-500 ${hoverBg} transition-colors flex items-center gap-2`}
               onClick={() => skipFrameForDay(frameContextMenu.frameId, frameContextMenu.dateStr)}

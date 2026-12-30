@@ -234,6 +234,7 @@ user set aside FOR a kind of work, so it is reported separately and never appear
 | `tag_affinity` | the `#tags` this window is meant for |
 | `energy_level` | `low` / `medium` / `high`, as the user set it |
 | `buffer_minutes` | breathing room kept around each occupied stretch |
+| `busy` | `true` for time the user has given to something else, such as a job. It has no `available_slots` and takes its time out of a frame it overlaps. Propose nothing inside it; a task the user asks for at a given time there is written as usual |
 | `read_only` | always true; frames are edited in the app |
 
 Do **not** subtract `blocks` from a frame yourself: `available_slots` has already done it, with the

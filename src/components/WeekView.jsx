@@ -30,7 +30,7 @@ import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import useWeekViewHourHeight from '../hooks/useWeekViewHourHeight.js';
 import useTimelineZoom from '../hooks/useTimelineZoom.js';
 import { getHGBarsForDate, isHGSessionReachable } from '../hooks/useHyperGlance.js';
-import { hexToRgba, frameColorBg, frameColorBorder } from '../utils/colorUtils.js';
+import { hexToRgba, frameBandBackground, frameColorBorder } from '../utils/colorUtils.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import EventRail from './EventRail.jsx';
 import useViewportResize from '../hooks/useViewportResize.js';
@@ -233,13 +233,14 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
         const fEndMin = timeToMinutes(frame.end);
         const top = (fStartMin - startMinute) * hourHeight / 60;
         const height = Math.max((fEndMin - fStartMin) * hourHeight / 60, 4);
-        const bg = frameColorBg(frame.color, darkMode);
+        const bg = frameBandBackground(frame, darkMode);
         const border = frameColorBorder(frame.color, darkMode);
         return (
           <div
             key={frame.frameId}
             data-ctx-menu
             data-frame-band={frame.frameId}
+            data-frame-busy={frame.busy || undefined}
             className="absolute left-0 right-0 pointer-events-auto select-none"
             style={{ top: `${top}px`, height: `${height}px`, background: bg, borderLeft: `3px solid ${border}` }}
             onContextMenu={(e) => { e.preventDefault(); setFrameContextMenu({ x: e.clientX, y: e.clientY, frameId: frame.frameId, dateStr }); }}

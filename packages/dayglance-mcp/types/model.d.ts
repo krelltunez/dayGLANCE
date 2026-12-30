@@ -230,6 +230,7 @@ export interface FrameObject {
   end: string;
   energy_level: string;
   buffer_minutes: number;
+  busy: boolean;
   tag_affinity: string[];
   available_minutes: number;
   available_slots: FrameSlot[];

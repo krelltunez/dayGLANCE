@@ -262,3 +262,28 @@ describe('computeDaySummary — START/STOP day-window markers', () => {
     expect(computeDaySummary([], null, { start: '22:00', stop: '08:00' }).unblockedMinutes).toBeNull();
   });
 });
+
+describe('computeDaySummary — busy frames', () => {
+  const office = { start: '09:00', end: '17:00', busy: true };
+  const window = { start: '08:00', stop: '22:00' };
+  const unblocked = (tasks, dayFrames, win = window) => computeDaySummary(tasks, null, win, { dayFrames }).unblockedMinutes;
+
+  it('are not unblocked, on an empty day too, and an ordinary frame still is', () => {
+    expect(unblocked([], [office])).toBe(6 * 60);
+    expect(unblocked([], [{ ...office, busy: undefined }])).toBe(14 * 60);
+    expect(unblocked([block('19:00', 60, 'gym')], [office])).toBe(5 * 60);
+  });
+  it('do not count a task inside one twice', () => {
+    expect(unblocked([block('12:00', 60, 'errand')], [office])).toBe(6 * 60);
+  });
+  it('count only inside the window, and never stretch it', () => {
+    expect(unblocked([], [office], { start: '12:00', stop: '20:00' })).toBe(3 * 60);
+    const s = computeDaySummary([block('10:00', 60, 'a'), block('19:00', 60, 'b')], null, null, { dayFrames: [office] });
+    expect([s.windowStartMin, s.windowEndMin, s.unblockedMinutes]).toEqual([600, 1200, 120]);
+  });
+  it('are in no other figure', () => {
+    const { unblockedMinutes: _a, ...withBusy } = computeDaySummary([block('19:00', 60, '#gym')], null, window, { dayFrames: [office] });
+    const { unblockedMinutes: _b, ...without } = computeDaySummary([block('19:00', 60, '#gym')], null, window);
+    expect(withBusy).toEqual(without);
+  });
+});

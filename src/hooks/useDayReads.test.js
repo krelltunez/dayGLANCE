@@ -35,7 +35,7 @@ const tasksByDate = {
 };
 const PROJECTS = [{ id: 'household', title: 'Household' }, { id: 'work', title: 'Work' }];
 
-function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY], byDate = tasksByDate, projects = PROJECTS, isEventSkipped, missedRowsOf } = {}) {
+function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY], byDate = tasksByDate, projects = PROJECTS, isEventSkipped, missedRowsOf, frameInstancesOf } = {}) {
   const { filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf } = useComputedViews({
     tasks: [], unscheduledTasks: [], recurringTasks: [], selectedDate: at(DAY),
     selectedTags, hiddenProjects,
@@ -43,7 +43,7 @@ function useReads({ hiddenProjects = [], selectedTags = ['errand'], dates = [DAY
     inboxTagFilter: [], inboxProjectFilter: [], projects, goalsProjectsEnabled: true, isVisibleForUser: () => true,
   });
   return useDayReads({
-    tasksByDate: byDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy: {}, calendarFilterDateStrs: dates, isEventSkipped, missedRowsOf,
+    tasksByDate: byDate, filterForCalendar, leaveOffCalendar, leaveHiddenSeries, seriesSummariesOf, routineOccupancy: {}, calendarFilterDateStrs: dates, isEventSkipped, missedRowsOf, frameInstancesOf,
   });
 }
 
@@ -107,6 +107,17 @@ describe('a skipped calendar event leaves its time free (#2554)', () => {
 
   it('but it stays in the day', () => {
     expect(ids(reads.getTasksForDate(at(DAY)))).toEqual(['standup', 'meeting']);
+  });
+});
+
+describe('a busy frame', () => {
+  it('has no free time, and takes its own out of a frame it overlaps, on the dial too', () => {
+    const job = { frameId: 'job', date: DAY, start: '15:00', end: '18:00', busy: true };
+    const reads = useReads({ byDate: {}, frameInstancesOf: () => [frame, job] });
+    for (const read of [reads.computeAvailableSlots, reads.dialFrameSlots]) {
+      expect(read(job, at(DAY))).toEqual([]);
+      expect(slots(read(frame, at(DAY)))).toEqual(['09:00-15:00']);
+    }
   });
 });
 

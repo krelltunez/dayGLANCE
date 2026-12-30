@@ -92,7 +92,7 @@ const DayDialModal = () => {
     tasks, unscheduledTasks,
   } = useDayPlannerCtx();
   const {
-    getDayWindow, dialFramesForDate, routinesEnabled, todayRoutines, routineCompletions, toggleRoutineCompletion,
+    getDayWindow, getFrameInstancesForDate, dialFramesForDate, routinesEnabled, todayRoutines, routineCompletions, toggleRoutineCompletion,
     habitsEnabled, activeHabits, getTodayHabitCount, setHabitCount, incrementHabit,
     goalsProjectsEnabled, projects, goals, areas,
     focusLog, focusModeAvailable, enterFocusMode,
@@ -585,6 +585,10 @@ const DayDialModal = () => {
     [layers.frames, dialFramesForDate, selectedDate],
   );
 
+  // The day's frames whatever the layers show, for the Unblocked figure: a
+  // busy frame's time is not free because its enclosure is not drawn.
+  const dayFrames = useMemo(() => getFrameInstancesForDate?.(selectedDate) ?? [], [getFrameInstancesForDate, selectedDate]);
+
   // Starting a session leaves the dial: focus mode is its own fullscreen
   // view, with its own wake lock and (on Android) its own notification.
   // enterFocusMode derives the block from NOW, which is why the dial only
@@ -816,6 +820,7 @@ const DayDialModal = () => {
         prevMissed={prevMissed}
         missedActions={dialMissedActions}
         frames={dialFrames}
+        dayFrames={dayFrames}
         // Routines are a today-only construct (useRoutines rolls them at
         // midnight), so any other date gets none rather than a stale set.
         routines={layers.routines && routinesEnabled && isToday ? todayRoutines : null}

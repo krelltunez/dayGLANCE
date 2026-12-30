@@ -144,6 +144,8 @@ export interface FrameInstance {
   tagAffinity: string[];
   energyLevel: string;
   bufferMinutes: number;
+  /** Time spoken for elsewhere: no free slots. Absent on any other frame. */
+  busy?: true;
 }
 /** Every set, or frameSetsById's Map of them. Omitted: frames read as if they had no set. */
 export interface FrameSetOptions {
@@ -209,6 +211,8 @@ export interface SlotOptions {
   state?: RoutineState;
   tasks?: unknown[];
   prevDayTasks?: unknown[];
+  /** The date's frame instances: a busy one takes its time out of a frame it overlaps. */
+  dayFrames?: ReadonlyArray<{ start: string; end: string; busy?: boolean }>;
   dateStr?: string;
   todayStr?: string;
   nowMinutes?: number;
