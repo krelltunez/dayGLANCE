@@ -48,7 +48,7 @@ Sync timing, real editor buffers, and Templater stay manual.
 `test/layout/` opens the app in Chromium (Playwright) at set screen sizes,
 languages and clocks, and measures what is drawn: jsdom has no layout, so the
 Vitest suite cannot see an overlap. `npm run test:layout`; CI runs it as the
-`layout` job. Screens and languages are in `test/layout/app.js`. When a change
+`layout` job, split over four machines. Screens and languages are in `test/layout/app.js`. When a change
 touches where something sits on screen (a floating control, a scroll
 container's padding, labels placed by width), add or extend a test there, and
 check it fails with the fix removed. Two rules it holds today:
