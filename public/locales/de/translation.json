@@ -2334,6 +2334,7 @@
   "glance": {
     "allDoneMessage": "{{time}}, alles erledigt!",
     "freeTimeMessage": "{{time}}, {{duration}} freie Zeit",
+    "busyUntilMessage": "{{time}}, belegt bis {{until}}",
     "taskCount_one": "{{count}} Aufgabe",
     "taskCount_other": "{{count}} Aufgaben",
     "eventCount_one": "{{count}} Termin",

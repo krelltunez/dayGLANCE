@@ -2334,6 +2334,7 @@
   "glance": {
     "allDoneMessage": "{{time}}、すべて完了です",
     "freeTimeMessage": "{{time}}、空き時間は{{duration}}です",
+    "busyUntilMessage": "{{time}}、{{until}}まで予定あり",
     "taskCount_one": "タスク{{count}}件",
     "taskCount_other": "タスク{{count}}件",
     "eventCount_one": "予定{{count}}件",

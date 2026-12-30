@@ -42,7 +42,7 @@ data class DialFaceInput(
             moon?.let { add("moon=${it.fraction}|${it.waxing.bit()}|${it.minutes}|${if (it.mirror) "s" else "n"}") }
             // Static for the day and drawn into the face: an edited frame names
             // a new face. Names and free slots are the hub's and stay out.
-            for (f in frames) add("f:${f.startMin}|${f.endMin}|${f.depth}|${f.colorHex ?: "-"}")
+            for (f in frames) add("f:${f.startMin}|${f.endMin}|${f.depth}|${f.colorHex ?: "-"}${if (f.busy) "|busy" else ""}")
         }.joinToString("\n")
 
     companion object {
@@ -107,7 +107,7 @@ data class DialFaceInput(
                     val b = pair.optDouble(1)
                     if (!a.isNaN() && !b.isNaN() && b > a) slots += a to b
                 }
-                frames += DialFrame(f.str("name") ?: "", f.str("colorHex"), start, end, f.optInt("depth", 0), slots)
+                frames += DialFrame(f.str("name") ?: "", f.str("colorHex"), start, end, f.optInt("depth", 0), slots, f.optBoolean("busy", false))
             }
             return DialFaceInput(blocks, segments, sky?.num("sunriseMin"), sky?.num("sunsetMin"), moon, projectedDay, frames)
         }

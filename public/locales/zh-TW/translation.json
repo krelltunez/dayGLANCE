@@ -2328,6 +2328,7 @@
   "glance": {
     "allDoneMessage": "{{time}}，全部完成！",
     "freeTimeMessage": "{{time}}，有 {{duration}} 空閒時間",
+    "busyUntilMessage": "{{time}}，忙碌至 {{until}}",
     "taskCount_one": "{{count}} 個待辦事項",
     "taskCount_other": "{{count}} 個待辦事項",
     "eventCount_one": "{{count}} 個事件",

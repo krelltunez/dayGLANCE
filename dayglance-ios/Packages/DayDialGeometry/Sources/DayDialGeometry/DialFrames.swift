@@ -24,15 +24,18 @@ public struct DialFrame: Equatable {
     /// Free time inside the frame, NOT floored at now: each entry takes
     /// "still available" at its own minute.
     public var slots: [DialFrameSlot]
+    /// Time spoken for elsewhere: hatched, and the hub says so.
+    public var busy: Bool
 
     public init(name: String, colorHex: String?, startMin: Double, endMin: Double, depth: Int = 0,
-                slots: [DialFrameSlot] = []) {
+                slots: [DialFrameSlot] = [], busy: Bool = false) {
         self.name = name
         self.colorHex = colorHex
         self.startMin = startMin
         self.endMin = endMin
         self.depth = depth
         self.slots = slots
+        self.busy = busy
     }
 }
 
@@ -67,6 +70,8 @@ public enum DialFrames {
     public static let step = 3.2 / 22
     public static let stroke = 1.8 / 22
     public static let opacity = 0.45
+    /// A busy frame's hatch, under the blocks (DIAL_BUSY_OPACITY).
+    public static let busyOpacity = 0.3
     /// One level of nesting is drawn; a second step would put the outline
     /// through the wedges. Deeper frames draw at this level.
     public static let maxDepth = 1

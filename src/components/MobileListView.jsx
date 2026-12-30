@@ -17,6 +17,7 @@ import { dateToString, stripWikilinksAndTags } from '../utils/taskUtils.js';
 import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import { taskColorToHex } from '../utils/colorUtils.js';
 import { formatDuration } from '../utils/formatDuration.js';
+import { busySpans, splitAtBusy } from '../utils/busyFrames.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { triggerHaptic } from '../native.js';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
@@ -532,7 +533,7 @@ function Row({ timeLabel, timeColour, spineColour, spineStyle, marker, cardHeigh
 
 // ─── GapRow ───────────────────────────────────────────────────────────────────
 
-function GapRow({ fromMin, toMin, spineColour, textSecondary, formatTime, minutesToTime, dragTargetMin, dragBlocked, darkMode, pageBg, eodMarkerMin }) {
+function GapRow({ fromMin, toMin, busy = false, spineColour, textSecondary, formatTime, minutesToTime, dragTargetMin, dragBlocked, darkMode, pageBg, eodMarkerMin }) {
   const { t } = useTranslation();
   const h = gapHeight(toMin - fromMin);
   const showLabel = (toMin - fromMin) >= 45;
@@ -545,6 +546,7 @@ function GapRow({ fromMin, toMin, spineColour, textSecondary, formatTime, minute
     <div
       data-gap-from={fromMin}
       data-gap-to={toMin}
+      data-gap-busy={busy || undefined}
       style={{ display: 'flex', height: h }}
     >
       {/* Time col */}
@@ -562,8 +564,9 @@ function GapRow({ fromMin, toMin, spineColour, textSecondary, formatTime, minute
       </div>
       {/* Spine col */}
       <div style={{ width: SPINE_COL_W, flexShrink: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        {/* Long gaps (≥30 min): cover solid spine then overlay dashes to show free time */}
-        {(toMin - fromMin) >= 30 && pageBg && (
+        {/* Long gaps (≥30 min): cover solid spine then overlay dashes to show free time.
+            Time in a busy frame is not free, and keeps the solid spine. */}
+        {!busy && (toMin - fromMin) >= 30 && pageBg && (
           <>
             <div style={{ position: 'absolute', top: 0, bottom: 0, left: '50%', marginLeft: -1, width: 2, background: pageBg, zIndex: 1, pointerEvents: 'none' }} />
             <div style={{ position: 'absolute', top: 0, bottom: 0, left: '50%', marginLeft: -1, width: 2, background: dashedGradient(spineColour), zIndex: 2, pointerEvents: 'none' }} />
@@ -613,7 +616,7 @@ function GapRow({ fromMin, toMin, spineColour, textSecondary, formatTime, minute
         ) : (
           showLabel && (toMin - fromMin) >= 60 && (
             <span className={`text-[10px] ${textSecondary}`} style={{ opacity: 0.35 }}>
-              {t('mobileList.freeDuration', {
+              {busy ? t('frames.busy') : t('mobileList.freeDuration', {
                 duration: durLabel(toMin - fromMin, t),
                 defaultValue: '{{duration}} free',
               })}
@@ -954,8 +957,9 @@ const MobileListView = ({ hideInboxHandle = false }) => {
   // start time; the tasks inside the frame stay ordinary list rows that simply
   // sort after it. duration spans the whole frame so past-hiding tracks the
   // frame's END (the segment builder never advances the cursor past the start).
+  const dayFrames = useMemo(() => getFrameInstancesForDate(selectedDate), [getFrameInstancesForDate, selectedDate]);
   const frameItems = useMemo(() =>
-    getFrameInstancesForDate(selectedDate).map(f => ({
+    dayFrames.map(f => ({
       _kind: 'frame',
       id: `frame-${f.frameId}`,
       frame: f,
@@ -963,7 +967,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
       startTime: f.start,
       duration: Math.max(0, timeToMinutes(f.end) - timeToMinutes(f.start)),
     })),
-  [getFrameInstancesForDate, selectedDate, timeToMinutes]);
+  [dayFrames, timeToMinutes]);
 
   // The previous date's tasks still running after midnight (#2278): drawn
   // from 00:00 for the minutes they run into this date, as the other
@@ -1379,6 +1383,21 @@ const MobileListView = ({ hideInboxHandle = false }) => {
     const segs = [];
     const items = visibleItems;
 
+    // A gap is cut where busy time starts and ends, each piece still a drop
+    // target. Not past the end-of-day line, which ends the list's last gap.
+    const busy = busySpans(dayFrames);
+    const pushGap = (id, fromMin, toMin, eodAt = null) => {
+      const cut = eodAt !== null && eodAt > fromMin && eodAt < toMin ? eodAt : toMin;
+      const pieces = splitAtBusy(fromMin, cut, busy);
+      pieces.forEach((piece, i) => {
+        const last = i === pieces.length - 1;
+        segs.push({
+          type: 'gap', id: last ? id : `${id}-${i}`,
+          fromMin: piece.from, toMin: last ? toMin : piece.to, busy: piece.busy,
+        });
+      });
+    };
+
     // '00:00' means midnight = end of day, treat as 1440 min
     const eodMin = listEndOfDayTime
       ? (listEndOfDayTime === '00:00' ? 1440 : timeToMinutes(listEndOfDayTime))
@@ -1391,7 +1410,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
       const trailEnd = eodMin !== null && eodMin > cursor + 30
         ? (eodMin === 1440 ? eodMin : eodMin + 30)
         : cursor + 30;
-      segs.push({ type: 'gap', id: 'gap-trail', fromMin: cursor, toMin: trailEnd });
+      pushGap('gap-trail', cursor, trailEnd, eodMin);
       return segs;
     }
 
@@ -1429,7 +1448,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
       // skipped event (#2554): its time reads as free, as on the timelines.
       if (item._kind === 'frame' || isSkippedItem(item)) {
         if (startMin - cursor >= 5) {
-          segs.push({ type: 'gap', id: `gap-${idx}`, fromMin: cursor, toMin: startMin });
+          pushGap(`gap-${idx}`, cursor, startMin);
         }
         segs.push({ type: 'item', id: item.id, item, startMin, endMin: startMin });
         cursor = Math.max(cursor, startMin);
@@ -1438,7 +1457,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
 
       const gapMin = startMin - cursor;
       if (gapMin >= 5) {
-        segs.push({ type: 'gap', id: `gap-${idx}`, fromMin: cursor, toMin: startMin });
+        pushGap(`gap-${idx}`, cursor, startMin);
       } else if (gapMin < 0) {
         const overlapMin = Math.round(-gapMin);
         if (overlapMin >= 1) segs.push({ type: 'overlap', id: `overlap-${idx}`, overlapMin });
@@ -1460,9 +1479,9 @@ const MobileListView = ({ hideInboxHandle = false }) => {
     const trailEnd = eodMin !== null && eodMin > cursor + 30
       ? (eodMin === 1440 ? eodMin : eodMin + 30)
       : cursor + 30;
-    segs.push({ type: 'gap', id: 'gap-trail', fromMin: cursor, toMin: trailEnd });
+    pushGap('gap-trail', cursor, trailEnd, eodMin);
     return segs;
-  }, [visibleItems, isToday, nowMin, timeToMinutes, listEndOfDayTime, isSkippedItem]);
+  }, [visibleItems, dayFrames, isToday, nowMin, timeToMinutes, listEndOfDayTime, isSkippedItem]);
 
   // Page background colour — used behind markers (checkbox fill) and long-gap dashed overlays
   const pageBg = darkMode ? '#1f2937' : '#ffffff';
@@ -1729,6 +1748,7 @@ const MobileListView = ({ hideInboxHandle = false }) => {
               key={seg.id}
               fromMin={seg.fromMin}
               toMin={seg.toMin}
+              busy={seg.busy}
               spineColour={spineColorAt(midMin)}
               textSecondary={textSecondary}
               formatTime={formatTime}

@@ -48,10 +48,10 @@ data class DialHubRow(
  * the minute is inside ([DialFrames.current]) and its free time from then on.
  */
 data class DialHubFrame(val name: String, val colorHex: String?, val startMin: Double, val endMin: Double,
-                        val availableMinutes: Double) {
+                        val availableMinutes: Double, val busy: Boolean = false) {
     companion object {
         fun of(frames: List<DialFrame>, nowMin: Double): DialHubFrame? = DialFrames.current(frames, nowMin)?.let {
-            DialHubFrame(it.name, it.colorHex, it.startMin, it.endMin, DialFrames.availableMinutes(it, nowMin))
+            DialHubFrame(it.name, it.colorHex, it.startMin, it.endMin, DialFrames.availableMinutes(it, nowMin), it.busy)
         }
     }
 }
@@ -105,6 +105,8 @@ interface DialHubCopy {
     fun thenUntilSleep(duration: String): String
     /** "27m available": the free time left in the current frame. */
     fun available(duration: String): String
+    /** "Busy": the current frame's time is spoken for elsewhere. */
+    fun busy(): String
     fun sleep(): String
     fun outdated(): String
     fun zoneChanged(): String
@@ -183,7 +185,9 @@ data class DialHubRows(
                         // it is the live row (a strip, not a face redraw).
                         title = DialHubRow(frame.name, DialHubRowStyle.TITLE_FRAME, shrinks = true, colorHex = frame.colorHex)
                         stack += DialHubRow("${copy.clock(frame.startMin)}–${copy.clock(frame.endMin)}", DialHubRowStyle.DETAIL)
-                        if (frame.availableMinutes > 0) {
+                        if (frame.busy) {
+                            stack += DialHubRow(copy.busy(), DialHubRowStyle.DETAIL)
+                        } else if (frame.availableMinutes > 0) {
                             liveIndex = stack.size
                             hasLive = true
                             stack += DialHubRow(copy.available(copy.duration(frame.availableMinutes)), DialHubRowStyle.RUNWAY)

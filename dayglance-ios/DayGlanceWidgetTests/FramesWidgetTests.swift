@@ -76,6 +76,19 @@ final class FramesWidgetTests: XCTestCase {
         XCTAssertTrue(spoken.contains("Admin, 14:00–17:45, 27 minutes available"), spoken)
     }
 
+    func testABusyFrameSaysSoAndNamesItsOwnFace() {
+        var job = [frame("Work", "#3b82f6", 540, 1020)]
+        let plain = input(frames: job)
+        job[0].busy = true
+        let busy = input(frames: job)
+        XCTAssertNotEqual(plain.digest, busy.digest, "the hatch is drawn into the face")
+        let state = DialHub.resolve(blocks: [], nowMin: 600)
+        let hub = DialHubFrame(frames: busy.frames, nowMin: 600)
+        XCTAssertEqual(DialHubView(date: noon, state: state, use24Hour: true, frame: hub).rows().stack.map(\.text), ["09:00–17:00", "Busy"])
+        let spoken = DialHubView.summary(date: noon, state: state, use24Hour: true, status: .live, plannedAsOf: nil, frame: hub)
+        XCTAssertTrue(spoken.contains("Work, 09:00–17:00, Busy"), spoken)
+    }
+
     func testNoFreeTimeLeftDropsTheAvailableRow() {
         let full = DialHubFrame(name: "Admin", colorHex: "#f59e0b", startMin: 840, endMin: 1065, availableMinutes: 0)
         let h = DialHubView(date: noon, state: DialHub.resolve(blocks: [], nowMin: 1000), use24Hour: true, frame: full)

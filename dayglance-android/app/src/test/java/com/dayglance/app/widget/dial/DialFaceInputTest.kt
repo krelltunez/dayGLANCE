@@ -53,6 +53,16 @@ class DialFaceInputTest {
         assertTrue(DialFaceInput.from(bad, false).frames.isEmpty())
     }
 
+    @Test fun `a busy frame is read, and names a new face`() {
+        fun day(busy: String) = DialFaceInput.from(
+            JSONObject("""{"dial":{"blocks":[],"frames":[{"name":"Work","startMin":540,"endMin":1020,"depth":0,"slots":[]$busy}]}}"""), false)
+        val plain = day("")
+        val busy = day(""","busy":true""")
+        assertFalse(plain.frames[0].busy)
+        assertTrue(busy.frames[0].busy)
+        assertNotEquals(plain.seed, busy.seed)
+    }
+
     @Test fun `a projected day reads its own entry and marks the tier`() {
         val day = root.getJSONArray("days").getJSONObject(0)
         val input = DialFaceInput.from(day, projectedDay = true)

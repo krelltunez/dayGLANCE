@@ -34,6 +34,7 @@
 // week would get projected days with recurring blocks silently missing.
 
 import { stripWikilinksAndTags, dateToString } from './taskUtils.js';
+import { listsFrame } from './busyFrames.js';
 import { taskColorToHex, frameColorToHex } from './colorUtils.js';
 import { computeSkySnapshot, projectDialSnapshot } from './dayDial.js';
 import { dayTimedBlocks } from '@glance-apps/agenda-core';
@@ -154,7 +155,7 @@ export function buildScheduleSections({ scheduled, frames, frameAvailableMinutes
     const totalAvail = frameAvailableMinutes(frame);
     const frameColorHex = frameColorToHex(frame.color);
 
-    if (totalAvail > 0 || frameTasks.length > 0) {
+    if (listsFrame(frame, totalAvail, frameTasks.length)) {
       sections.push({
         type: 'frame',
         name: frame.label,
@@ -162,6 +163,8 @@ export function buildScheduleSections({ scheduled, frames, frameAvailableMinutes
         start: frame.start,
         end: frame.end,
         availableMinutes: totalAvail,
+        // Sent only when true: an older widget reads a frame with no free time.
+        ...(frame.busy ? { busy: true } : {}),
         tasks: frameTasks.map(serialize),
       });
     }

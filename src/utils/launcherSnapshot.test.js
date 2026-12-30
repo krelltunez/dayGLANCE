@@ -164,6 +164,13 @@ describe('buildLauncherSnapshot', () => {
     expect(buildLauncherSnapshot(base({ todayRoutines: [{ id: 'r1', name: 'x' }], routinesEnabled: false })).routines).toEqual([]);
   });
 
+  it('marks a busy frame, with nothing free in it, and no other', () => {
+    const f = { frameId: 'f1', start: '09:00', end: '12:00', label: 'Office', color: '#c8c8d2' };
+    const { frames } = buildLauncherSnapshot(base({ frameInstancesForDate: () => [{ ...f, busy: true }, { ...f, frameId: 'f2', start: '13:00', end: '14:00' }] }));
+    expect(frames[0]).toMatchObject({ busy: true, slots: [] });
+    expect('busy' in frames[1]).toBe(false);
+  });
+
   it('lists frame instances per day across the window, exceptions included by construction', () => {
     const asked = [];
     const snap = buildLauncherSnapshot(base({

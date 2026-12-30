@@ -22,6 +22,8 @@ data class DialFrame(
     val depth: Int = 0,
     /** Free time inside the frame, NOT floored at now. */
     val slots: List<Pair<Double, Double>> = emptyList(),
+    /** Time spoken for elsewhere: hatched, and the hub says so. */
+    val busy: Boolean = false,
 )
 
 data class DialFrameRadii(val inner: Double, val outer: Double, val width: Double)
@@ -34,6 +36,8 @@ object DialFrames {
     /** 1.8pt: the spec's 1.2pt read too faint on device. */
     const val STROKE = 1.8 / 22
     const val OPACITY = 0.45
+    /** A busy frame's hatch, under the blocks (DIAL_BUSY_OPACITY). */
+    const val BUSY_OPACITY = 0.3
     /** One level of nesting is drawn; a second step would cross the wedges. */
     const val MAX_DEPTH = 1
     /** Shorter frames are not drawn as an enclosure (the hub still sees them). */

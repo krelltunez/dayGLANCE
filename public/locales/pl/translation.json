@@ -2462,6 +2462,7 @@
   "glance": {
     "allDoneMessage": "{{time}}, wszystko zrobione!",
     "freeTimeMessage": "{{time}}, wolny czas: {{duration}}",
+    "busyUntilMessage": "{{time}}, zajęte do {{until}}",
     "taskCount_one": "{{count}} zadanie",
     "taskCount_few": "{{count}} zadania",
     "taskCount_many": "{{count}} zadań",

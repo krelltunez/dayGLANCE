@@ -137,20 +137,22 @@ struct DialHubFrame: Equatable {
     var startMin: Double
     var endMin: Double
     var availableMinutes: Double
+    var busy: Bool
 
-    init(name: String, colorHex: String?, startMin: Double, endMin: Double, availableMinutes: Double) {
+    init(name: String, colorHex: String?, startMin: Double, endMin: Double, availableMinutes: Double, busy: Bool = false) {
         self.name = name
         self.colorHex = colorHex
         self.startMin = startMin
         self.endMin = endMin
         self.availableMinutes = availableMinutes
+        self.busy = busy
     }
 
     /// The current frame at `nowMin`, or nil outside every frame.
     init?(frames: [DialFrame], nowMin: Double) {
         guard let f = DialFrames.current(frames, nowMin: nowMin) else { return nil }
         self.init(name: f.name, colorHex: f.colorHex, startMin: f.startMin, endMin: f.endMin,
-                  availableMinutes: DialFrames.availableMinutes(f, nowMin: nowMin))
+                  availableMinutes: DialFrames.availableMinutes(f, nowMin: nowMin), busy: f.busy)
     }
 }
 
@@ -272,7 +274,9 @@ struct DialHubView: View {
                 // The frame, as GLANCE shows it: name, span, time still free.
                 title = frameTitle(f)
                 stack.append(detailRow(frameSpan(f)))
-                if f.availableMinutes > 0 {
+                if f.busy {
+                    stack.append(detailRow(String(localized: "Busy")))
+                } else if f.availableMinutes > 0 {
                     stack.append(HubRow(text: frameAvailable(f), font: .system(size: H.runwayFontSize),
                                         color: Color(hex: H.runwayColorHex).opacity(H.runwayOpacity),
                                         metrics: UIFont.systemFont(ofSize: H.runwayFontSize)))
@@ -452,7 +456,8 @@ struct DialHubView: View {
                 parts.append(String(localized: "Sleep") + ", " + String(localized: "until \(clock(s.endMin))"))
             } else if let f = frame {
                 var line = "\(f.name), \(clock(f.startMin))–\(clock(f.endMin.truncatingRemainder(dividingBy: DialGeometry.dayMinutes)))"
-                if f.availableMinutes > 0 { line += ", " + String(localized: "\(wide(f.availableMinutes)) available") }
+                if f.busy { line += ", " + String(localized: "Busy") }
+                else if f.availableMinutes > 0 { line += ", " + String(localized: "\(wide(f.availableMinutes)) available") }
                 parts.append(line)
             } else if let o = state.open {
                 var line = String(localized: "\(wide(o.minutesUntil)) open")
