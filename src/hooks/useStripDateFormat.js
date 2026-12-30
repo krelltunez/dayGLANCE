@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 
-// The widest first. In the last a long weekday (Portuguese) gives way.
-const STEPS = [
-  { dateFormat: { month: 'short', day: 'numeric' }, textClass: '', weekdayClass: '' },
-  { dateFormat: { month: 'numeric', day: 'numeric' }, textClass: '', weekdayClass: '' },
-  { dateFormat: { day: 'numeric' }, textClass: 'text-sm min-w-0', weekdayClass: 'min-w-0 truncate' },
+// The widest first. The Energy icon goes last of what is drawn: without it the
+// number reads as the count of the target it stands beside. Only then does a
+// long weekday (Portuguese) give way.
+export const STEPS = [
+  { dateFormat: { month: 'short', day: 'numeric' }, textClass: '', weekdayClass: '', energyIcon: true },
+  { dateFormat: { month: 'numeric', day: 'numeric' }, textClass: '', weekdayClass: '', energyIcon: true },
+  { dateFormat: { day: 'numeric' }, textClass: 'text-sm', weekdayClass: '', energyIcon: true },
+  { dateFormat: { day: 'numeric' }, textClass: 'text-sm min-w-0', weekdayClass: 'min-w-0 truncate', energyIcon: false },
 ];
 
 /**
- * How a seven-day strip writes its dates (WEEK's header, SCHED's): "Sep 16"
+ * How a seven-day strip writes its days (WEEK's header, SCHED's): "Sep 16"
  * where every day's line fits its column, else "9/16", else the day alone in
- * smaller type (the title above names the month), and the same for the whole
- * row. Decided from the drawn widths, never by the language or the screen: a
- * day's line also holds two buttons and, some days, its Energy score, and a
- * column that grew to hold them would leave its lane.
+ * smaller type (the title above names the month), and last without the Energy
+ * score's icon; the same for the whole row. Decided from the drawn widths,
+ * never by the view, the language or the screen: a day's line also holds two
+ * buttons and, some days, its key tasks and its Energy score, and a column
+ * that grew to hold them would leave its lane.
  *
  * `content` names everything else the lines are drawn from. When it or the
  * column's width changes the widest is drawn and measured again, before the

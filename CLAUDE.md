@@ -878,9 +878,11 @@ briefings and the totals do not know of it. The rules:
 - **The app sets today alone; MCP takes a past date** (`dayglance_set_energy`),
   never a future one, and the same value again is no write.
 - **In the header an unset today is a dimmed way in, any other unset day
-  nothing.** WEEK and SCHED draw the number without its icon, and write their
-  dates as short as the drawn widths ask (`useStripDateFormat`), so a day's
-  column never grows. `test/layout/energyHeader.layout.js` holds both states.
+  nothing.** The number keeps its icon: alone beside the target it reads as a
+  count of targets. WEEK's and SCHED's rows measure themselves
+  (`useStripDateFormat`): the date shortens first, the icon goes last, and a
+  day's column never grows. By drawn width, never by view.
+  `test/layout/energyHeader.layout.js` holds both states.
 - **Its Japanese strings are English on purpose** until the user supplies
   them; `src/locales.test.js` holds them there.
 
