@@ -140,12 +140,18 @@ const ACK = {
   // re-encoding a header, and three archives that tar reads differently from
   // other programs (GNU sparse blocks, a PAX key with leading whitespace, an
   // 8-digit checksum). An override to tar 8 has to be above 8.1.5.
+  // Six more, found 2026-12-30, are fixed only in tar 8 as well (by 8.0.5):
+  // quadratic work on a path of repeated `c:` roots, and five more archives
+  // that tar reads differently from other programs (PAX and ustar headers, a
+  // refused header's body, a file named with a trailing slash).
   ...Object.fromEntries([
     'GHSA-mhqm-9wj8-w7r4', 'GHSA-jmj2-9c5q-vw73', 'GHSA-hqgx-p3r3-2cfg', 'GHSA-gvrf-jx37-rjv5',
     'GHSA-6wwr-g865-f46r', 'GHSA-4pf9-5fpx-xmr6', 'GHSA-3wwj-8j6r-q339', 'GHSA-98v3-7xjr-fg83',
     'GHSA-wpwg-r92p-fjjh', 'GHSA-rgjp-p5j7-w36x', 'GHSA-qv2w-fc3h-pm27', 'GHSA-p96f-8xj2-g85p',
     'GHSA-mpg7-vg3p-wc3m', 'GHSA-ffhw-4r4q-5cwv', 'GHSA-7c32-79xj-j3jp', 'GHSA-72fp-85cc-g945',
     'GHSA-xm6h-2993-3ch9', 'GHSA-9hmx-4f52-v64x', 'GHSA-9239-v992-p74f',
+    'GHSA-5mp5-f8vr-fwgg', 'GHSA-qm2x-gh7j-rqqf', 'GHSA-8282-h5g3-523j', 'GHSA-844h-fxvq-x544',
+    'GHSA-p4w4-63wp-74wq', 'GHSA-fv35-hr65-fh5c',
     'GHSA-5qxq-cgm8-6j7r', 'GHSA-343g-5v7x-x325',
     'GHSA-5vw7-xqq4-x9hg', 'GHSA-hjrx-998g-jwmr', 'GHSA-9pfw-68pj-348w', 'GHSA-2h56-6pjq-xv8m',
   ].map((id) => [id, {
