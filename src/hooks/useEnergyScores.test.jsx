@@ -63,7 +63,7 @@ function device(vault, { owner = null, tidy = true, tasks = [] } = {}) {
   const ls = memStorage();
   let app; let root; let me = owner; let engine; let nativeKey = null;
   let rest = { ...EMPTY, tasks };
-  const use = () => {
+  const enter = () => {
     globalThis.localStorage = ls;
     setVaultConfig({ enabled: true, vaultUrl: 'https://vault.test', vaultToken: 'tok', accountId: 'acct' });
     setSyncPassphrase('correct horse battery staple');
@@ -77,7 +77,7 @@ function device(vault, { owner = null, tidy = true, tasks = [] } = {}) {
     rest = others;
     if (Array.isArray(energyScores)) app.applyRemoteEnergy(energyScores);
   });
-  use();
+  enter();
   act(() => { root = create(<Host />); });
   if (vault) {
     engine = createDbEngine({
@@ -90,15 +90,15 @@ function device(vault, { owner = null, tidy = true, tasks = [] } = {}) {
     ls, data, apply,
     get app() { return app; },
     get rest() { return rest; },
-    run(fn) { use(); act(() => { fn(app); }); },
+    run(fn) { enter(); act(() => { fn(app); }); },
     set(date, value, source) { d.run((a) => a.setEnergy(date, value, source)); },
     sync(on) { d.run((a) => a.setEnergySync(on)); },
-    become(next) { use(); me = next; act(() => root.update(<Host />)); },
-    async cycle() { use(); await act(async () => { await engine.dbSyncCycle(); }); },
-    async failedCycle() { use(); await act(async () => { await engine.dbSyncCycle().catch(() => {}); }); },
+    become(next) { enter(); me = next; act(() => root.update(<Host />)); },
+    async cycle() { enter(); await act(async () => { await engine.dbSyncCycle(); }); },
+    async failedCycle() { enter(); await act(async () => { await engine.dbSyncCycle().catch(() => {}); }); },
     read: (date = DAY) => app.energyFor(date)?.value ?? null,
     stored: () => JSON.parse(ls.getItem(KEY) || '[]'),
-    reload() { use(); act(() => root.unmount()); act(() => { root = create(<Host />); }); },
+    reload() { enter(); act(() => root.unmount()); act(() => { root = create(<Host />); }); },
     close: () => act(() => root.unmount()),
   };
   open.push(d);
