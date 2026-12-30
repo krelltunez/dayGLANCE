@@ -11,8 +11,9 @@ import { dateToString } from '../utils/taskUtils.js';
  * other day only shows a value it has, since the app sets today alone: an
  * empty icon would offer something it does not do.
  *
- * `icon={false}` for the headers with no room for both (WEEK, SCHED): the
- * number stands alone, and the icon only where there is no number.
+ * `icon={false}` where the drawn width has no room for both
+ * (hooks/useStripDateFormat.js): the number stands alone, and the icon only
+ * where there is no number.
  */
 export default function DayEnergy({ dateStr, size = 14, icon = true }) {
   const { t } = useTranslation();

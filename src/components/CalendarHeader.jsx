@@ -33,6 +33,7 @@ import { useTranslation } from 'react-i18next';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { oneViewColumns } from '../utils/dayViewColumns.js';
 import useViewportResize from '../hooks/useViewportResize.js';
+import { starredOn } from '../utils/starredTasks.js';
 import useStripDateFormat from '../hooks/useStripDateFormat.js';
 
 const CalendarHeader = () => {
@@ -82,7 +83,7 @@ const CalendarHeader = () => {
     moveToRecycleBin, moveToInbox,
     setInboxProjectFilter, setInboxPriorityFilter, setHideCompletedInbox,
     setHideProjectTasksInbox, setHideStandaloneTasksInbox,
-    getTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate, getSeriesSummariesForDate,
+    getTasksForDate, getCalendarTasksForDate, getDayDisplayForDate, getDeadlineTasksForDate, getSeriesSummariesForDate,
     getTaskCalendarStyle,
     setTaskRef,
     formatTime, minutesToTime,
@@ -121,7 +122,10 @@ const CalendarHeader = () => {
   // WEEK's and SCHED's seven days (useStripDateFormat): what their lines hold.
   const strip = useStripDateFormat(JSON.stringify([
     effectiveViewMode, i18n?.language, dateToString(new Date()),
-    (weekViewDates || []).map((date) => [dateToString(date), energyFor?.(dateToString(date))?.value]),
+    (weekViewDates || []).map((date) => [
+      dateToString(date), energyFor?.(dateToString(date))?.value,
+      starredOn((getCalendarTasksForDate || getTasksForDate)?.(date), dateToString(date)).length,
+    ]),
   ]));
 
   // DAY's header and all-day strip draw ONE too (#2598), over its one
@@ -214,7 +218,7 @@ const CalendarHeader = () => {
             onClick={() => { goToDate(date); openNewAllDayTask(dateStr); }}
             data-strip-day={dateStr}
             ref={idx === 0 ? strip.ref : undefined}
-            className={`flex-1 min-w-0 overflow-hidden flex items-center justify-center py-1.5 text-center cursor-pointer transition-colors ${idx > 0 ? `border-l ${borderClass}` : ''}
+            className={`flex-1 min-w-0 flex items-center justify-center py-1.5 text-center cursor-pointer transition-colors ${idx > 0 ? `border-l ${borderClass}` : ''}
               ${isSelected ? (darkMode ? 'bg-blue-900/40' : 'bg-blue-100') : isDateToday ? (darkMode ? 'bg-blue-900/20' : 'bg-blue-50') : ''}`}
             style={{ minHeight: 'var(--header-row-h)' }}
             title={`${t('task.addTask')}: ${t('task.allDay')}`}
@@ -224,7 +228,7 @@ const CalendarHeader = () => {
               <span className={`font-normal ${isDateToday || isSelected ? 'text-blue-500' : textSecondary}`}>
                 {formatLocalizedDate(date, strip.dateFormat)}
               </span>
-              <DayHeaderActions dateStr={dateStr} energyIcon={false} className="!gap-0" />
+              <DayHeaderActions dateStr={dateStr} energyIcon={strip.energyIcon} className="!gap-0" />
             </div>
           </div>
         );
@@ -247,7 +251,7 @@ const CalendarHeader = () => {
             key={dateStr}
             data-strip-day={dateStr}
             ref={idx === 0 ? strip.ref : undefined}
-            className={`flex-1 min-w-0 overflow-hidden flex items-center justify-center py-1.5 text-center cursor-pointer transition-colors ${idx > 0 ? `border-l ${borderClass}` : ''}
+            className={`flex-1 min-w-0 flex items-center justify-center py-1.5 text-center cursor-pointer transition-colors ${idx > 0 ? `border-l ${borderClass}` : ''}
               ${isDateToday ? (darkMode ? 'bg-blue-900/30 hover:bg-blue-900/50' : 'bg-blue-50 hover:bg-blue-100') : (darkMode ? 'hover:bg-gray-700' : 'hover:bg-stone-100')}`}
             style={{ minHeight: 'var(--header-row-h)' }}
             onClick={() => openNewAllDayTask(dateStr)}
@@ -258,7 +262,7 @@ const CalendarHeader = () => {
               <span className={`font-normal ${isDateToday ? 'text-blue-500' : textSecondary}`}>
                 {formatLocalizedDate(date, strip.dateFormat)}
               </span>
-              <DayHeaderActions dateStr={dateStr} energyIcon={false} className="!gap-0" />
+              <DayHeaderActions dateStr={dateStr} energyIcon={strip.energyIcon} className="!gap-0" />
             </div>
           </div>
         );

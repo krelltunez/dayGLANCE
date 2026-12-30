@@ -77,7 +77,7 @@ export default function DayKeyTasks({ dateStr, size = 14 }) {
       {open && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`absolute top-full left-1/2 -translate-x-1/2 mt-1 z-50 rounded-lg shadow-xl border p-1 text-left font-normal min-w-[220px] max-w-[300px]
+          className={`absolute top-full left-1/2 -translate-x-1/2 mt-1 z-50 rounded-lg shadow-xl border p-1 text-left font-normal whitespace-normal min-w-[220px] max-w-[300px]
             ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-stone-300 text-stone-900'}`}
         >
           <div className={`px-2 py-1 text-[11px] uppercase tracking-wide ${textSecondary}`}>
