@@ -109,7 +109,7 @@ test('typed in from the header, on a short phone with the field in reach', async
   const { context, page } = await openView(browser, { view: 'grid', screen: 'communicator360', tab: 'Timeline' }, 'en', '[]');
   await page.locator('[data-day-energy="empty"]').first().click();
   const input = page.locator('[data-energy-input]');
-  await expect(input).toBeFocused();
+  await expect(page.locator('[data-energy-slider] input'), 'no keyboard until the number is tapped').toBeFocused();
   const box = await page.locator('[data-energy-dialog] [role="dialog"]').boundingBox();
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(VIEWPORTS.communicator360.height + 1);

@@ -998,7 +998,7 @@ There is no `assignee_id`: in multi-user mode a member's Energy is set from thei
 Returns `{ date, energy_score, previous, changed, replayed, timezone }`, with `energy_score` and
 `previous` in the shape the day reads use, or `null`. The user's undo puts the previous value back
 with its source; a value that changed since is left alone and the reversal is skipped. Whether the
-value leaves the device through sync is the user's setting ("Sync Energy from this device", off by
+value leaves the device through sync is the user's setting ("Sync Energy on this device", off by
 default) and does not affect this tool.
 
 ---

@@ -864,7 +864,7 @@ briefings and the totals do not know of it. The rules:
   rows from before "Me" was chosen become that user's once per device
   (`claimEnergyScores`): copied, not moved, and not taken for a day another
   member has already claimed.
-- **It leaves the device only by consent.** "Sync Energy from this device" is
+- **It leaves the device only by consent.** "Sync Energy on this device" is
   per device, off by default, and turned on only from the dialog that says
   what goes where. Off, the payload OMITS the key (which deletes nothing) and
   a pulled row is not applied; on, `requestVaultRepull` reads the ones that
@@ -877,6 +877,10 @@ briefings and the totals do not know of it. The rules:
   arrives: no table of ranges, no source but `manual` and `mcp`.
 - **The app sets today alone; MCP takes a past date** (`dayglance_set_energy`),
   never a future one, and the same value again is no write.
+- **Entry on a phone brings up no keyboard** (`EnergyDialog.jsx`): the slider
+  has the focus, and the number is typed only when it is tapped. The slider is
+  ours (`EnergySlider.jsx`), since a touch anywhere on it must move the thumb.
+  With nothing set there is no thumb and Save is off: never a default score.
 - **In the header an unset today is a dimmed way in, any other unset day
   nothing.** WEEK and SCHED draw the number without its icon, and write their
   dates as short as the drawn widths ask (`useStripDateFormat`), so a day's

@@ -207,6 +207,8 @@ describe('locale bundles', () => {
     // has named it: do not fill these in from anywhere else.
     'energyScore.set': ['ja'],
     'energyScore.hint': ['ja'],
+    'energyScore.lower': ['ja'],
+    'energyScore.raise': ['ja'],
     'energyScore.syncTitle': ['ja'],
     'energyScore.syncOffHint': ['ja'],
     'energyScore.syncOnHint': ['ja'],
