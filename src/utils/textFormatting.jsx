@@ -65,6 +65,12 @@ export const markdownTableAt = (lines, i) => {
   return { header, align, rows, next };
 };
 
+// encodeURIComponent leaves parentheses in note names. Consume paired ones
+// without swallowing the closing delimiter of Markdown or surrounding prose.
+const noteUriPattern = /(?:trilium|obsidian):\/\/(?:[^\s<>"()[\]]|\([^\s<>"()[\]]*\))+/.source;
+const inlinePattern = /(`([^`]+)`)|\[([^\]\n]+)\]\(dayglance:\/\/task\?id=([^)\s]+)\)|\*\*(.+?)\*\*|\*(.+?)\*|__(.+?)__|~~(.+?)~~|(https?:\/\/[^\s<>"{}|\\^`[\]]+)/.source
+  + String.raw`|\[([^\]\n]+)\]\((${noteUriPattern})\)|\b(${noteUriPattern})`;
+
 export const renderFormattedText = (text) => {
   if (!text) return null;
 
@@ -76,7 +82,7 @@ export const renderFormattedText = (text) => {
     if (!str) return null;
     const parts = [];
     let last = 0;
-    const re = /(`([^`]+)`)|\[([^\]\n]+)\]\(dayglance:\/\/task\?id=([^)\s]+)\)|\*\*(.+?)\*\*|\*(.+?)\*|__(.+?)__|~~(.+?)~~|(https?:\/\/[^\s<>"{}|\\^`[\]]+)|\[([^\]\n]+)\]\(((?:trilium|obsidian):\/\/[^\s)]+)\)|\b((?:trilium|obsidian):\/\/[^\s<>"()[\]]+)/g;
+    const re = new RegExp(inlinePattern, 'g');
     let m;
     while ((m = re.exec(str)) !== null) {
       if (m.index > last) parts.push(str.slice(last, m.index));

@@ -499,8 +499,11 @@ function createWindow(): BrowserWindow {
 
   // Only the main window also supports validated note links.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isNoteAppUri(url)) shell.openExternal(url);
-    else openExternalSafe(url);
+    if (isNoteAppUri(url)) {
+      shell.openExternal(url).catch(() => { /* No registered note app. */ });
+    } else {
+      openExternalSafe(url);
+    }
     return { action: 'deny' };
   });
 

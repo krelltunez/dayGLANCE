@@ -1,7 +1,7 @@
 // Shared by the note renderer and the main window's external launch boundary.
 // Match the raw authority exactly to exclude credentials, ports and other actions.
 export function isNoteAppUri(uri: string): boolean {
-  if (/^trilium:\/\/notes\/[a-zA-Z0-9_-]+$/.test(uri)) return true;
+  if (/^trilium:\/\/notes\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(uri)) return true;
   if (!/^obsidian:\/\/open\?[^#\s\\<>"\x00-\x1f\x7f]+$/.test(uri)) return false;
 
   const seen = new Set<string>();
