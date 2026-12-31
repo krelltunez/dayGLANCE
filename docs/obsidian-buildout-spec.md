@@ -592,6 +592,32 @@ up. The maintained frontmatter map and link writes ask the same question.
 Not covered: an editor transaction by the stamper in a focused note, which
 keeps its cursor rules. Pinned by scope scenarios 22b to 22d.
 
+### 2.11 Missing is not removed (2026-12-31)
+
+Found while tracing 2.10, and reproduced in the harness. A computer that
+was asleep holds its own copy of a note, days behind. If anything touches
+that copy before Obsidian Sync catches up (a typed line is enough), the
+plugin there reports it with a new mtime, and every line added elsewhere
+meanwhile is missing from the report. The note-scoped deletion inference
+read each as removed: after its 90 seconds the task was tombstoned, or, if
+the app's record was newer, kept and its line appended a second time.
+
+**The rule (built).** A line is removed only where the reporting copy had
+it. Each copy keeps the tokens of the text it last reported, per note, in
+its device-local state, and a report carries `gone`: token to the time this
+copy first saw it gone, repeated for 30 days, since a note has one row in
+the stream and a report nobody pulled is replaced by the next. dayGLANCE
+takes a missing tagged line as a candidate only if it is in `gone`, stamped
+at that time, or if its token is still in the text (a cancelled line is no
+task). Without `gone` it judges by absence alone, as before: a report from an
+older plugin, and a copy's first report of a note. `gone` is ignored by an
+older app.
+
+When a removal is not reported (the line came and went between two reports of
+every copy that had it), the task stays. That is the side to be wrong on.
+Pinned by scope scenario 22e, `heldLines.test.ts` and
+`obsidianNoteScopedDeletions.test.js`.
+
 ## 3. Decisions of record
 
 These were arrived at rather than being obvious, and are recorded so they are not relitigated by accident.

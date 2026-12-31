@@ -98,6 +98,16 @@
 //     than any observation batch — present ids are rescued by definition,
 //     and absent ids are the vault-wide detector's jurisdiction with its
 //     own guards and channel.
+// MISSING IS NOT REMOVED (2026-12-31, buildout spec 2.11). An observation is
+// one COPY's read of the note, and a computer that was asleep can report a
+// copy days behind: every line added elsewhere meanwhile is missing from it,
+// and no 90 seconds of absence says otherwise. So a report from a plugin that
+// tracks its lines names the ones it HELD and no longer has (`goneLines`), and
+// a tagged task it neither held nor shows is no evidence. A removal is stamped
+// when that copy first saw it, not at the note's latest mtime. A token still in
+// the text counts as before: the line is there and is no longer a task (a
+// cancelled one). A note reported without the list is judged by absence alone.
+//
 // A v1 store (bare entries map, no touchedAt) migrates conservatively:
 // unknown continuity is treated as broken, clocks restart.
 
@@ -109,13 +119,15 @@
  * @param {Record<string, {lastModified?: string}>} observedNotes
  *   the batch's applied daily notes (applyBridgeObservations().dailyNotes) —
  *   date → { lastModified: the observation's file mtime, ISO }
+ * @param {Record<string, {gone: Record<string, string>, text: string}>} [goneLines]
+ *   applyBridgeObservations().goneLines, by date or path
  * @param {Set<string>} scannedIds  ids + legacy hints across the batch's
  *   parsed tasks (applyBridgeObservations().scannedIds)
  * @param {object[]} tasks  current scheduled tasks (pre-merge)
  * @param {object[]} inbox  current inbox tasks (pre-merge)
  * @returns {Array<{id: string, noteDate: string, deletedAt: string}>}
  */
-export function inferNoteScopedDeletionCandidates({ observedNotes, observedPaths = null, scannedIds, tasks, inbox }) {
+export function inferNoteScopedDeletionCandidates({ observedNotes, observedPaths = null, goneLines = null, scannedIds, tasks, inbox }) {
   const out = [];
   const paths = observedPaths || {};
   const notes = observedNotes || {};
@@ -145,7 +157,14 @@ export function inferNoteScopedDeletionCandidates({ observedNotes, observedPaths
     if (!note) continue; // note not in this batch — no evidence either way
     if (scannedIds.has(id)) continue; // line present (or a tagged line advertises this id as its hint)
     if (t.obsidianLegacyId && scannedIds.has(String(t.obsidianLegacyId))) continue;
-    out.push({ id, noteDate, deletedAt: note.lastModified || new Date().toISOString() });
+    let deletedAt = note.lastModified || new Date().toISOString();
+    const lines = note.deleted ? null : goneLines?.[noteDate];
+    if (lines && t.obsidianBlockId && !lines.text.includes(`^dg-${t.obsidianBlockId}`)) {
+      const since = lines.gone[t.obsidianBlockId];
+      if (!since) continue; // never reached that copy: it says nothing about it
+      if (since < deletedAt) deletedAt = since;
+    }
+    out.push({ id, noteDate, deletedAt });
   }
   return out;
 }

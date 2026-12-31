@@ -50,6 +50,10 @@ it merge from a days-old version and double every line added since
 (`docs/obsidian-buildout-spec.md` 2.10). A new write to an existing note asks
 it first, and goes through `ownWrite`, so the plugin does not wait for itself.
 
+**A line missing from a report is a deletion only where that copy of the vault
+had it** (`dayglance-obsidian-plugin/src/heldLines.ts`, `gone` on a report,
+buildout spec 2.11): a computer back from sleep reports notes days behind.
+
 A task placed in a project's note gets ONE token whichever device places it
 (`placementToken` in `src/utils/retiredTaskIds.js`, scenarios 5a to 5f of
 `projectNotes.scenarios.test.ts`): derived from the note and the task's own id,

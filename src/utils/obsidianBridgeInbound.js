@@ -572,6 +572,10 @@ export function applyBridgeObservations(observations, {
   // lines exist — the same evidence a deleted scoped note gives — and the
   // caller feeds it to the note-scoped inference under the same hold.
   const deletedDailyNotes = {};
+  // date-or-path → { gone, text }: the lines the reporting copy says it held
+  // and no longer has (the plugin's heldLines.ts), beside the text it read.
+  // Absent from an older plugin, and on a copy's first report of a note.
+  const goneLines = {};
   const withdrawn = [];   // paths that left the scope
   const links = [];       // project/goal note link observations (companion §4.3), for the caller
   const allScheduled = [];
@@ -645,6 +649,7 @@ export function applyBridgeObservations(observations, {
         continue;
       }
       scopedNotes[obs.path] = { lastModified: at };
+      if (obs.gone) goneLines[obs.path] = { gone: obs.gone, text: obs.content };
       if (obs.mtime) noteMtimes[obs.path] = at;
       const beforeScheduled = allScheduled.length;
       const beforeInbox = allInbox.length;
@@ -686,6 +691,7 @@ export function applyBridgeObservations(observations, {
       lastModified: obs.mtime ? new Date(obs.mtime).toISOString() : (obs.observedAt || new Date().toISOString()),
       fromObsidian: true,
     };
+    if (obs.gone) goneLines[dateStr] = { gone: obs.gone, text: obs.content };
     if (obs.mtime) noteMtimes[dateStr] = dailyNotes[dateStr].lastModified;
     mergeParsedObsidianTasks(
       parseTasksFromMarkdown(obs.content, dateStr, seenBlockIds),
@@ -697,5 +703,5 @@ export function applyBridgeObservations(observations, {
     ...[...allScheduled, ...allInbox].map((t) => String(t.id)),
     ...[...allScheduled, ...allInbox].filter((t) => t.obsidianLegacyId).map((t) => String(t.obsidianLegacyId)),
   ]);
-  return { dailyNotes, noteMtimes, deletedDailyNotes, scopedNotes, withdrawn, links, scheduledTasks: allScheduled, inboxTasks: allInbox, scannedIds, unapplied, lineSchedule, damagedNotes: [...damagedNotes] };
+  return { dailyNotes, noteMtimes, goneLines, deletedDailyNotes, scopedNotes, withdrawn, links, scheduledTasks: allScheduled, inboxTasks: allInbox, scannedIds, unapplied, lineSchedule, damagedNotes: [...damagedNotes] };
 }
