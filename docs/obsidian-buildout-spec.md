@@ -470,6 +470,14 @@ through a mint. Pinned by scope scenario 23: a tokenized line doubled, the
 live task's fields intact, the refusal logged, one token in the note, and
 the removal of the duplicate converging back to one task.
 
+**An exact copy is not a task (2026-12-31).** The same damage came back in the
+field: three project lines repeated as a block, tokens and all, each shown as
+a second task. How the note came to be doubled under the one-applier rule was
+not established. The parser now reads a line that repeats another in the same
+note, token included, as nothing; a copy that differs (edited or checked off)
+still parses as untagged. The line itself stays for a human to remove. Pinned
+by scope scenario 23b.
+
 **The wipe, found on 2026-09-16.** The same evening, at 7:04 PM, a single
 revision from the Windows machine replaced the project note's Tasks
 section body with four completed lines from its middle, after a shared

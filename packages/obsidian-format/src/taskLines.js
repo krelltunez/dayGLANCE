@@ -387,8 +387,9 @@ export function setTaskLineCancelled(lines, { obsidianRawTitle = null, blockId =
  * Returns { scheduledTasks: [...], inboxTasks: [...] }
  *
  * @param {Set<string>} [seenBlockIds]  duplicate `^dg-` guard. First occurrence
- *   of an id wins; later lines carrying the same id (a copy-paste inside
- *   Obsidian) are parsed as if untagged, becoming ordinary content-derived
+ *   of an id wins; an exact copy of the line in the same note is no task at
+ *   all, and other later lines carrying the same id (a copy-paste inside
+ *   Obsidian, since edited) are parsed as if untagged, becoming ordinary content-derived
  *   tasks. The sync passes ONE set across every file in the scan so the rule
  *   holds vault-wide, not merely per file.
  */
@@ -450,6 +451,7 @@ export function parseTasksFromMarkdown(content, dateStr, seenBlockIds = new Set(
   const noteFields = notePath ? { obsidianNotePath: noteKeyForPath(notePath) } : { obsidianFileDate: dateStr };
 
   const { lines } = splitNoteLines(content);
+  const taggedLines = new Set();
 
   for (const line of lines) {
     // Match: optional whitespace, -, space, [x or space], space, rest
@@ -478,6 +480,12 @@ export function parseTasksFromMarkdown(content, dateStr, seenBlockIds = new Set(
     let lineCompletedAt = null;
     const idSplit = splitBlockId(rawTitle);
     if (idSplit.blockId) {
+      // THE SAME LINE TWICE IN ONE NOTE, token and all, is one task: Obsidian
+      // Sync merges two edited copies of a note by keeping both sides' lines
+      // (buildout spec 2.8). Read as untagged, the copy became a second task.
+      const whole = line.trim();
+      if (taggedLines.has(whole)) continue;
+      taggedLines.add(whole);
       rawTitle = idSplit.text.trim();
       // TAGGED LINES ONLY: split the completion marker out of the title so it
       // never becomes part of task identity (see the marker section above).

@@ -813,9 +813,10 @@ describe('vault task scope, end to end', () => {
     await bootWithScopedNote();
     const id = A.byPath(NOTE)[0].id;
     A.patch(id, { notes: 'keep me', color: 'bg-orange-500' });
-    // A merge doubled the line, token and all (the incident's shape).
+    // A merge doubled the line with its token, one side's copy checked off (an exact copy is scenario 23b).
     const line = s.text(NOTE)!.split('\n').find((l) => l.includes('^dg-'))!;
-    await s.write(NOTE, s.text(NOTE)!.replace(line, `${line}\n${line}`));
+    const copy = line.replace('- [ ]', '- [x]');
+    await s.write(NOTE, s.text(NOTE)!.replace(line, `${line}\n${copy}`));
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await s.settle();
@@ -832,13 +833,40 @@ describe('vault task scope, end to end', () => {
       expect(new Set(s.text(NOTE)!.match(/\^dg-[a-z0-9]{8}/g)).size).toBe(1);
     } finally { errSpy.mockRestore(); }
     // The human removes the duplicate; the app converges to one task with its fields intact.
-    await s.write(NOTE, s.text(NOTE)!.replace(`${line}\n${line}`, line));
+    await s.write(NOTE, s.text(NOTE)!.replace(`${line}\n${copy}`, line));
     await s.settle();
     await A.sync();
     await s.advance(100_000);
     await A.sync();
     expect(A.byPath(NOTE).map((t) => t.id)).toEqual([id]);
     expect(A.all().find((t) => t.id === id)).toMatchObject({ notes: 'keep me', color: 'bg-orange-500' });
+  });
+
+  it('23b. AN EXACT COPY IS NOT A SECOND TASK (2026-12-31): a merge repeats a line, token and all; the app shows one task, and lets go of a copy an earlier version had made', async () => {
+    await bootWithScopedNote();
+    const id = A.byPath(NOTE)[0].id;
+    A.patch(id, { notes: 'keep me', color: 'bg-orange-500' });
+    const line = s.text(NOTE)!.split('\n').find((l) => l.includes('^dg-'))!;
+    // Another task between them, as the block of three in the field was.
+    const doubled = `${line}\n- [ ] Between ^dg-between1\n${line}`;
+    // First as an earlier version left it: the copy differs, and is imported.
+    await s.write(NOTE, s.text(NOTE)!.replace(line, doubled.replace(/\n(- \[ \] )([^\n]*)$/, '\n$1Copy of $2')));
+    await s.settle();
+    await A.sync();
+    await A.writeback();
+    await s.plugin.transport.drain();
+    await s.settle();
+    await A.sync();
+    expect(A.byPath(NOTE)).toHaveLength(3);
+    // Then identical.
+    await s.write(NOTE, s.text(NOTE)!.replace('Copy of ', ''));
+    await s.settle();
+    for (let i = 0; i < 3; i++) { await A.sync(); await A.writeback(); await s.plugin.transport.drain(); await s.advance(100_000); }
+    await A.sync();
+    expect(A.byPath(NOTE).map((t) => t.id).sort()).toEqual([id, 'obsidian-dg-between1'].sort());
+    expect(A.all().find((t) => t.id === id)).toMatchObject({ notes: 'keep me', color: 'bg-orange-500' });
+    // The note itself is left as it is.
+    expect(s.text(NOTE)!.split(line).length - 1).toBe(2);
   });
 
   it('24. THE GATE COVERS PARSED TASKS (2026-09-17): a stale report of a daily note with the old title does not revert a dayGLANCE retitle; a newer Obsidian edit still wins', async () => {

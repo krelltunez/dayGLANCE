@@ -104,14 +104,23 @@ describe('parseTasksFromMarkdown — ^dg- ids', () => {
     expect(after.inboxTasks[0].obsidianRawTitle).toBe('Completely new words');
   });
 
-  it('duplicate ids (copy-paste): first occurrence wins, later ones parse as untagged', () => {
+  it('the same line twice in one note, token and all, is one task', () => {
+    const line = '- [ ] 11:00-11:30 Oil the lock #house [[Oil the lock]] [scheduled:: 2026-12-31] ^dg-xxxxxxxx';
+    const out = parseTasksFromMarkdown(`${line}\n- [ ] Other ^dg-yyyyyyyy\n${line}  \n`, '2026-08-22', new Set(), { notePath: 'Projects/House.md' });
+    expect(out.scheduledTasks.map((t) => t.id)).toEqual([appIdForBlockId('xxxxxxxx')]);
+    expect(out.inboxTasks.map((t) => t.id)).toEqual([appIdForBlockId('yyyyyyyy')]);
+    // Two lines with no token are two lines, as they were.
+    expect(parseTasksFromMarkdown('- [ ] Plain\n- [ ] Plain', '2026-08-22').inboxTasks).toHaveLength(2);
+  });
+
+  it('duplicate ids (copy-paste, since edited): first occurrence wins, later ones parse as untagged', () => {
     const { inboxTasks } = parseTasksFromMarkdown(
-      '- [ ] Original ^dg-xxxxxxxx\n- [ ] Original ^dg-xxxxxxxx',
+      '- [ ] Original ^dg-xxxxxxxx\n- [ ] Original, again ^dg-xxxxxxxx',
       '2026-08-22',
     );
     expect(inboxTasks).toHaveLength(2);
     expect(inboxTasks[0].id).toBe(appIdForBlockId('xxxxxxxx'));
-    expect(inboxTasks[1].id).toBe(legacyObsidianId('2026-08-22', 'Original'));
+    expect(inboxTasks[1].id).toBe(legacyObsidianId('2026-08-22', 'Original, again'));
     expect(inboxTasks[1].obsidianBlockId).toBeUndefined();
   });
 
