@@ -226,23 +226,12 @@ describe('AUDIT FIX M9 — the fuse extension: an aged retirement outlives the c
   });
 });
 
-describe('placementTokenOwner: whose token a task on its way into a note derives', async () => {
-  const { placementTokenOwner } = await import('./retiredTaskIds.js');
-  const T = 'obsidian-dg-aaaa1111';
-  const at = '2026-12-31T10:00:00.000Z';
-
-  it('is free when nobody holds it, and when the retirement is this task\'s own', () => {
-    expect(placementTokenOwner({}, 'u1', T, new Set())).toBe('free');
-    expect(placementTokenOwner({ u1: { retiredAt: at, successor: T } }, 'u1', T, new Set())).toBe('free');
-  });
-  it('waits when it is live and nothing says whose it is', () => {
-    expect(placementTokenOwner({}, 'u1', T, new Set([T]))).toBe('wait');
-  });
-  it('is taken when another task was given it, live or gone, or this pass gave it away', () => {
-    const record = { u2: { retiredAt: at, successor: T } };
-    expect(placementTokenOwner(record, 'u1', T, new Set([T]))).toBe('taken');
-    expect(placementTokenOwner(record, 'u1', T, new Set())).toBe('taken');
-    expect(placementTokenOwner({}, 'u1', T, new Set(), new Set([T]))).toBe('taken');
+describe('placementToken: the token of a task on its way into a note', async () => {
+  const { placementToken } = await import('./retiredTaskIds.js');
+  it('is one per task and note, the same on every device, for ever', () => {
+    expect(placementToken('Projects/House.md', 'u1')).toBe('reqs3vic');
+    expect(placementToken('Projects/House.md', 'u2')).not.toBe(placementToken('Projects/House.md', 'u1'));
+    expect(placementToken('Projects/Boat.md', 'u1')).not.toBe(placementToken('Projects/House.md', 'u1'));
   });
 });
 

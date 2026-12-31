@@ -325,32 +325,23 @@ describe('project and goal notes: creation, the maintained map, the project fiel
     expect(ids(A)).toEqual(ids(B));
   });
 
-  it('5c. THE LINE BEFORE THE RENAME (2026-12-31): a device that sees another\'s line for a task before the sync brings the rename waits for it; a task that really is another one gets its own line', async () => {
+  it('5c. THE LINE BEFORE THE RENAME (2026-12-31): a device that reads another\'s line for a task before the sync brings the rename knows it for its own, keeps its newer edit, and writes no second line', async () => {
     const project = await bootLinked();
     const B = mountDevice('B', { projects: [{ ...project }] });
-    for (const d of [A, B]) d.add({ id: 'uuid-1', title: 'Oil the lock', projectId: 'p1' });
+    A.add({ id: 'uuid-1', title: 'Oil the lock', projectId: 'p1' });
+    B.add({ id: 'uuid-1', title: 'Oil the lock', projectId: 'p1', date: '2026-09-04', startTime: '11:00', duration: 30 });
     await A.writeback();
     await s.plugin.transport.drain();
     await s.settle();
     await B.sync();
     await B.writeback();
     await s.plugin.transport.drain();
-    const lines = () => s.text(NOTE)!.split('\n').filter((l) => l.includes('Oil the lock'));
-    expect(lines()).toHaveLength(1);
-    expect(B.all().map((t) => t.id)).toContain('uuid-1'); // waiting, not renamed
-
-    // No rename comes: after the hold it is a task of its own, on its own line.
-    await s.advance(3 * 60 * 1000 + 1000);
-    await B.sync();
-    await B.writeback();
-    await s.plugin.transport.drain();
-    expect(lines()).toHaveLength(2);
-
-    // A task whose token this device knows is another task's does not wait.
-    A.add({ id: 'uuid-9', title: 'Oil the lock', projectId: 'p1' });
-    await A.writeback();
-    await s.plugin.transport.drain();
-    expect(lines()).toHaveLength(3);
+    const lines = s.text(NOTE)!.split('\n').filter((l) => l.includes('Oil the lock'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/- \[ \] 11:00-11:30 Oil the lock/);
+    const mine = B.all().filter((t) => t.title.startsWith('Oil the lock'));
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ id: A.all().find((t) => t.title.startsWith('Oil the lock'))!.id, startTime: '11:00', projectId: 'p1' });
   });
 
   it('5d. two tasks with one title placed in the same pass get a line each', async () => {
@@ -361,6 +352,36 @@ describe('project and goal notes: creation, the maintained map, the project fiel
     await s.plugin.transport.drain();
     expect(s.text(NOTE)!.split('\n').filter((l) => l.includes('Oil the lock'))).toHaveLength(2);
     expect(new Set(A.all().filter((t) => t.projectId === 'p1').map((t) => t.id)).size).toBe(2);
+  });
+
+  it('5e. ONE NAME, THREE PROJECTS, TWO DEVICES: three tasks, one line in each project\'s note, and none of them waits', async () => {
+    const title = 'Provide ASC compliance details';
+    const P = [{ id: 'p2', title: 'Two', status: 'active', obsidianNotePath: 'Projects/Two.md' }, { id: 'p3', title: 'Three', status: 'active', obsidianNotePath: 'Projects/Three.md' }];
+    for (const p of P) s.write(p.obsidianNotePath, `# ${p.title}\n\n## Tasks\n\n## Done\n`);
+    const project = await bootLinked(P);
+    const B = mountDevice('B', { projects: [{ ...project }, ...P.map((p) => ({ ...p }))] });
+    await B.sync();
+    ['p1', 'p2', 'p3'].forEach((projectId, i) => { for (const d of [A, B]) d.add({ id: `same-${i}`, title, projectId, date: '2026-09-04', startTime: '11:00', duration: 30 }); });
+    for (const d of [A, B]) { await d.writeback(); await s.plugin.transport.drain(); }
+    const lines = [NOTE, 'Projects/Two.md', 'Projects/Three.md'].map((n) => s.text(n)!.split('\n').filter((l) => l.includes(title)));
+    expect(lines.map((l) => l.length)).toEqual([1, 1, 1]);
+    expect(new Set(lines.map(([l]) => l.match(/\^dg-\w+/)![0])).size).toBe(3);
+    for (const d of [A, B]) expect(new Set(d.all().filter((t) => t.title.startsWith(title)).map((t) => t.id)).size).toBe(3);
+  });
+
+  it('5f. A NAME USED AGAIN: a new task named as one typed in the note and since finished gets a line of its own', async () => {
+    await bootLinked();
+    const { deriveBlockId } = await import('../../packages/obsidian-format/src/identity.js');
+    const token = deriveBlockId(NOTE, 'Oil the lock');
+    s.write(NOTE, s.text(NOTE)!.replace('## Tasks', `## Tasks\n- [x] Oil the lock \u2705 2026-01-05 ^dg-${token}`));
+    await s.settle();
+    await A.sync();
+    A.add({ id: 'uuid-new', title: 'Oil the lock', projectId: 'p1', date: '2026-09-04', startTime: '11:00', duration: 30 });
+    await A.writeback();
+    await s.plugin.transport.drain();
+    const lines = s.text(NOTE)!.split('\n').filter((l) => l.includes('Oil the lock'));
+    expect(lines).toHaveLength(2);
+    expect(lines.filter((l) => l.startsWith('- [ ] 11:00-11:30'))).toHaveLength(1);
   });
 
   it('5b. PLANNER "Send to bottom" (2026-10-11): a quick-add to a linked project is re-ided by the writeback; the offer still finds it through the retired-id record and moves it last, and the order survives the round trip', async () => {

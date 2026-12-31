@@ -36,8 +36,7 @@ import {
   recordRetirements as recordRetirementEntries,
   isTombstonedRemint,
   isLiveCollisionMint,
-  placementTokenOwner,
-  PLACEMENT_COLLISION_HOLD_MS,
+  placementToken,
   RETIRED_TASK_IDS_STORAGE_KEY,
   RETIRED_ID_DUAL_WRITE,
   resolveRetirement,
@@ -600,8 +599,6 @@ export default function useObsidianSync({
   const writebackPendingRef = useRef(false);
   // (task id)>(token) pairs whose re-mint refusal has been logged this session.
   const remintRefusalLoggedRef = useRef(new Set());
-  // Tasks waiting to learn whose token theirs is (placementTokenOwner): {id → since}.
-  const placementHoldRef = useRef(new Map());
   // Line writes sent and not yet seen back (utils/obsidianOwnWrites.js).
   const ownWritesRef = useRef(null);
   if (!ownWritesRef.current) ownWritesRef.current = createOwnWriteRegistry();
@@ -2084,7 +2081,6 @@ export default function useObsidianSync({
       const reappended = readLineReappends();
       let reappendedDirty = false;
       let budget = PLACEMENT_PER_PASS;
-      const mintedNow = new Set();
       for (const task of [...tasks, ...unscheduledTasks]) {
         if (budget <= 0) break;
         if (!task || task.archived || task.recurrence || task.recurringTemplateId) continue;
@@ -2112,39 +2108,33 @@ export default function useObsidianSync({
         let blockId = task.obsidianBlockId || null;
         let minted = null;
         if (wantsMove && !blockId) {
-          // From the title WITHOUT its schedule. Two devices can place one
-          // task, one before it was scheduled and one after, or in different
-          // date formats (⏳ where the Tasks plugin is seen, else a Dataview
-          // field); hashed with the date, each made a token of its own and the
-          // note got the task twice.
-          minted = deriveBlockId(home, undatedTitle);
+          // From the task's own id, never its title or its schedule
+          // (placementToken): one task is one line whichever device writes
+          // it, and two tasks with one name are two.
+          minted = placementToken(home, task.id);
           if (isTombstonedRemint(remintRecord, task.id, appIdForBlockId(minted), remintTombstoneBundles, writebackLiveIds)) {
             logRemintRefusalOnce(task.id, minted, `Obsidian: REFUSING to re-mint ^dg-${minted} for ${task.id} while placing it in ${home} (retire/tombstone oscillation guard).`);
             continue;
           }
-          // LIVE COLLISION (spec 2.8, the app half): a second app task with
-          // the same title entering the same note derives the first task's
-          // token (placementTokenOwner tells the two apart from one task
-          // another device has already placed, which waits). Two distinct tasks get two tokens: the second derives
-          // from the title AND its own app id, deterministic on every
-          // device, written onto the line with the append so it never
-          // exists untagged. The alternative, the identity move onto the
-          // live task, merged the two silently.
-          const owner = placementTokenOwner(remintRecord, task.id, appIdForBlockId(minted), writebackLiveIds, mintedNow);
-          if (owner === 'wait') {
-            const since = placementHoldRef.current.get(String(task.id)) ?? Date.now();
-            placementHoldRef.current.set(String(task.id), since);
-            if (Date.now() - since < PLACEMENT_COLLISION_HOLD_MS) {
-              budget++;
-              writebackPendingRef.current = true; // the next cycle runs this pass again
-              continue;
-            }
-          }
-          placementHoldRef.current.delete(String(task.id));
-          if (owner !== 'free') minted = deriveBlockId(home, `${undatedTitle}\u0000${task.id}`);
-          mintedNow.add(appIdForBlockId(minted));
           remintRefusalLoggedRef.current.delete(`${task.id}>${minted}`);
           blockId = minted;
+        }
+
+        // The token is this task's alone, so a row that has it already is this
+        // task, placed by another device and read from the note (or synced)
+        // before the rename got here. The newer copy is kept, as one row.
+        const twinId = minted ? appIdForBlockId(minted) : null;
+        const twin = twinId ? [...tasks, ...unscheduledTasks].find(t => t && String(t.id) === twinId) : null;
+        if (twin && Date.parse(twin.lastModified || 0) > Date.parse(task.lastModified || 0)) {
+          const oldId = task.id;
+          nativeCommits.push(() => {
+            const drop = prev => prev.filter(t => t.id !== oldId);
+            setTasks(drop);
+            setUnscheduledTasks(drop);
+            delete obsidianPrevTaskStateRef.current[oldId];
+            recordRetirements([oldId], twinId);
+          });
+          continue;
         }
 
         // The old line goes, then the new one lands. The two notes'
@@ -2202,8 +2192,9 @@ export default function useObsidianSync({
           : { importSource: null, obsidianRawTitle: null, obsidianNotePath: null, obsidianFileDate: undefined };
         nativeCommits.push(() => {
           const apply = t => (t.id === oldId ? { ...t, ...fields } : t);
-          setTasks(prevTasks => prevTasks.map(apply));
-          setUnscheduledTasks(prevTasks => prevTasks.map(apply));
+          const withoutTwin = prev => (twin ? prev.filter(t => t.id !== newId) : prev);
+          setTasks(prevTasks => withoutTwin(prevTasks).map(apply));
+          setUnscheduledTasks(prevTasks => withoutTwin(prevTasks).map(apply));
           const snap = obsidianPrevTaskStateRef.current;
           delete snap[oldId];
           if (wantsMove) {

@@ -94,6 +94,7 @@ export const RETIRED_TASK_IDS_STORAGE_KEY = 'day-planner-retired-task-ids';
 // @glance-apps/dayglance-vault (#2280) beside the vault adapter that applies
 // them, with the entry helpers the rules below share; imported back here.
 export { mergeRetiredTaskIds, pruneRetiredTaskIds } from '@glance-apps/dayglance-vault';
+import { deriveBlockId } from '@glance-apps/obsidian-format';
 import { retiredAtMs as ts, isValidRetirement as validEntry } from '@glance-apps/dayglance-vault/src/retiredTaskIds.js';
 
 /** Read the record from localStorage (empty map on absence/corruption). */
@@ -214,29 +215,17 @@ export function isTombstonedRemint(record, taskId, successorId, tombstoneBundles
   return false;
 }
 
-/** How long a task waits when its token is live and nothing says whose it is. */
-export const PLACEMENT_COLLISION_HOLD_MS = 3 * 60 * 1000;
-
 /**
- * Whose token is it? A task on its way into a linked note derives
- * `successorId`; another device may have placed this same task already.
+ * The token of a dayGLANCE task on its way into a linked note, from its own id.
  *
- *   'free'   nobody holds it: use it
- *   'taken'  another task was given it (its retirement names that task, or this
- *            pass just did): this one needs a token of its own
- *   'wait'   it is live, and nothing says whose. The line another device wrote
- *            for THIS task reaches us through the plugin's report, often before
- *            the sync brings the rename: a second token here put the task in
- *            the note twice. The rename settles it; after
- *            PLACEMENT_COLLISION_HOLD_MS the caller takes it as another task.
+ * Every device holds the task under that id, so all of them derive one token
+ * and the note gets one line, however each writes the date and whatever is
+ * renamed or scheduled in between. From the title (as it was, schedule and
+ * all) two devices could make two; from the title without the schedule, a new
+ * task took the token of a finished one with its name.
  */
-export function placementTokenOwner(record, taskId, successorId, liveIds, mintedNow = new Set()) {
-  const successor = String(successorId);
-  if (mintedNow.has(successor)) return 'taken';
-  for (const [oldId, entry] of Object.entries(record || {})) {
-    if (oldId !== String(taskId) && validEntry(entry) && String(entry.successor) === successor) return 'taken';
-  }
-  return isLiveCollisionMint(taskId, successor, liveIds) ? 'wait' : 'free';
+export function placementToken(noteKey, taskId) {
+  return deriveBlockId(noteKey, `task:${taskId}`);
 }
 
 // Fields that belong to the successor's IDENTITY and must survive a content
