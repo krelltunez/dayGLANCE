@@ -254,3 +254,14 @@ describe('guardSnapshotSize: ids', () => {
     expect(out.habits[0].id).toBe('h1');
   });
 });
+
+describe('a busy frame in the day list', () => {
+  const sections = (frame) => buildScheduleSections({
+    scheduled: [], frames: [{ frameId: 'f', label: 'Office', color: 'bg-blue-200', start: '09:00', end: '17:00', ...frame }],
+    frameAvailableMinutes: () => 0, serialize: (t) => t,
+  });
+  it('is listed with nothing free and nothing in it, and marked', () => {
+    expect(sections({ busy: true })).toEqual([expect.objectContaining({ name: 'Office', availableMinutes: 0, busy: true, tasks: [] })]);
+    expect(sections({})).toEqual([]);
+  });
+});

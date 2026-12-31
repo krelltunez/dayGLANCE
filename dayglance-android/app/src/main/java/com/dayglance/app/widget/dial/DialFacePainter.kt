@@ -72,6 +72,7 @@ class DialFacePainter(private val fonts: DialFonts) {
         drawGlyphs(c, input)
         drawTrack(c)
         drawTicks(c)
+        drawBusyFrames(c, input.frames)
         val styles = DialBand.styles(input.blocks, nowMin, input.projectedDay)
         drawBlocks(c, styles)
         drawSeparators(c, styles)
@@ -212,6 +213,14 @@ class DialFacePainter(private val fonts: DialFonts) {
         val cut = fill(Color.argb((DialStripes.OPACITY * 255).toInt(), 0, 0, 0)).apply {
             xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
         }
+        c.save()
+        c.clipPath(sector)
+        c.drawPath(stripes(sector), cut)
+        c.restore()
+    }
+
+    /** The bands of [DialStripes] over [sector]'s bounds, to be clipped to it. */
+    private fun stripes(sector: Path): Path {
         val box = RectF().also { sector.computeBounds(it, true) }
         val half = (DialStripes.PERIOD / 2).toFloat()
         val bands = Path()
@@ -223,10 +232,7 @@ class DialFacePainter(private val fonts: DialFonts) {
             bands.lineTo(s - box.bottom, box.bottom)
             bands.close()
         }
-        c.save()
-        c.clipPath(sector)
-        c.drawPath(bands, cut)
-        c.restore()
+        return bands
     }
 
     private fun drawSeparators(c: Canvas, styles: List<DialBlockStyle>) {
@@ -250,17 +256,33 @@ class DialFacePainter(private val fonts: DialFonts) {
         for (f in frames) {
             if (!DialFrames.drawn(f)) continue
             val r = DialFrames.radii(f.depth)
-            val start = start(f.startMin)
-            val sweep = sweep(f.startMin, f.endMin)
-            val outline = Path().apply {
-                arcTo(oval(r.outer), start, sweep, true)
-                arcTo(oval(r.inner), start + sweep, -sweep)
-                close()
-            }
-            c.drawPath(outline, stroke(r.width, Paint.Cap.BUTT).apply {
+            c.drawPath(enclosure(f, r), stroke(r.width, Paint.Cap.BUTT).apply {
                 strokeJoin = Paint.Join.ROUND
                 color = color(DialPalette.muteFrame(f.colorHex), DialFrames.OPACITY)
             })
+        }
+    }
+
+    private fun enclosure(f: DialFrame, r: DialFrameRadii): Path {
+        val start = start(f.startMin)
+        val sweep = sweep(f.startMin, f.endMin)
+        return Path().apply {
+            arcTo(oval(r.outer), start, sweep, true)
+            arcTo(oval(r.inner), start + sweep, -sweep)
+            close()
+        }
+    }
+
+    // A busy frame's time is taken: hatched across its enclosure in the
+    // outline's colour, before the blocks, so a task put there reads over it.
+    private fun drawBusyFrames(c: Canvas, frames: List<DialFrame>) {
+        for (f in frames) {
+            if (!f.busy || !DialFrames.drawn(f)) continue
+            val area = enclosure(f, DialFrames.radii(f.depth))
+            c.save()
+            c.clipPath(area)
+            c.drawPath(stripes(area), fill(color(DialPalette.muteFrame(f.colorHex), DialFrames.BUSY_OPACITY)))
+            c.restore()
         }
     }
 

@@ -16,6 +16,7 @@ import {
   type BridgeResult as RendererResult,
 } from '@glance-apps/mcp-host';
 import type { ReadToolDeps } from '@glance-apps/dayglance-mcp';
+import { COLOR_NAMES } from '@glance-apps/agenda-core';
 import { buildMcpReadState, handleMcpRequest } from '@glance-apps/dayglance-mcp/model';
 import type { WriteToolDeps } from './mcpWriteTools.js';
 import type { JournalReadDeps } from './mcpJournalRead.js';
@@ -189,16 +190,16 @@ describe('the registered surface, read over the wire', () => {
   afterAll(() => h.close());
   afterEach(() => { multiUser = false; bridge.calls.length = 0; });
 
-  it('lists exactly the tools the reference documents: 28 without multi-user, 29 with', async () => {
+  it('lists exactly the tools the reference documents: 29 without multi-user, 30 with', async () => {
     const client = await h.connect();
     const without = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(without).toEqual(documentedTools.filter((n) => n !== 'dayglance_list_users'));
-    expect(without).toHaveLength(28);
+    expect(without).toHaveLength(29);
 
     multiUser = true;
     const withUsers = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(withUsers).toEqual(documentedTools);
-    expect(withUsers).toHaveLength(29);
+    expect(withUsers).toHaveLength(30);
   });
 
   it('a multi-user toggle changes the schema on the SAME connection\'s next request, no reconnect', async () => {
@@ -624,6 +625,39 @@ describe('project writes carry the project-level target date (2026-10-21)', () =
       expect(error.message).toContain('"manual"');
       expect(error.message).toContain('"deadline"');
       expect(error.message).toContain('"priority"');
+      expect(bridge.calls).toHaveLength(2);
+    } finally {
+      await h.close();
+    }
+  });
+
+  // #2675: the colour goes through by name, and a wrong one is answered with
+  // the names there are, before the bridge.
+  it('create_project and update_project take color, the reads and the reference name it', async () => {
+    const bridge = fakeBridge(projectScript);
+    const h = await start({ writeDeps: writeDeps(bridge.bridge), readDeps: readDeps(bridge.bridge) });
+    try {
+      const client = await h.connect();
+      const { tools } = await client.listTools();
+      for (const name of ['dayglance_create_project', 'dayglance_update_project']) {
+        const tool = tools.find((x) => x.name === name)!;
+        const described = JSON.stringify((tool.inputSchema.properties as Record<string, unknown>).color);
+        for (const color of COLOR_NAMES) expect(described, name).toContain(color);
+      }
+      expect(tools.find((x) => x.name === 'dayglance_get_goal_progress')!.description).toContain('color');
+      for (const color of COLOR_NAMES) expect(reference).toContain(`\`${color}\``);
+
+      await client.callTool({ name: 'dayglance_create_project', arguments: { title: 'Trip', color: 'teal' } });
+      expect(bridge.calls[0]).toMatchObject({ method: 'create_project', params: { title: 'Trip', color: 'teal' } });
+      await client.callTool({ name: 'dayglance_update_project', arguments: { project_id: 'p1', color: 'pink' } });
+      expect(bridge.calls[1]).toMatchObject({ method: 'update_project', params: { projectId: 'p1', set: { color: 'pink' }, clear: [] } });
+
+      const bad = await client.callTool({ name: 'dayglance_update_project', arguments: { project_id: 'p1', color: 'mauve' } });
+      expect(bad.isError).toBe(true);
+      const error = (body(bad) as { error: { code: string; message: string } }).error;
+      expect(error.code).toBe('validation');
+      expect(error.message).toContain('teal');
+      expect(error.message).toContain('"mauve"');
       expect(bridge.calls).toHaveLength(2);
     } finally {
       await h.close();
@@ -1249,6 +1283,47 @@ describe('habits over the wire (#2609)', () => {
       await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1', delta: 1, idempotency_key: 'glass-1' } });
       const again = await client.callTool({ name: 'dayglance_log_habit', arguments: { habit_id: 'h1', delta: 1, idempotency_key: 'glass-1' } });
       expect(body(again)).toMatchObject({ replayed: true });
+      expect(bridge.calls).toHaveLength(3);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('set_energy: today by default, null clears, one row a day; a bad call is told the scale and never reaches the app', async () => {
+    const bridge = fakeBridge({
+      set_energy: (p) => {
+        const { date, value } = p as { date: string; value: number | null };
+        return {
+          ok: true,
+          data: { date, energy_score: value === null ? null : { value, source: 'mcp', set_at: null }, previous: null, changed: true },
+          undo: { summary: `Set Energy for ${date}: none → ${value}`, op: { kind: 'restore_energy', date, before: null, after: value } },
+        };
+      },
+    });
+    const journal: unknown[] = [];
+    const h = await start({ writeDeps: writeDeps(bridge.bridge, { journal: (rec) => journal.push(rec) }) });
+    try {
+      const client = await h.connect();
+      const listed = (await client.listTools()).tools.find((t) => t.name === 'dayglance_set_energy');
+      expect(Object.keys(listed?.inputSchema.properties ?? {}).sort()).toEqual(['date', 'idempotency_key', 'value']);
+      expect(listed?.description).toMatch(/does not know any device's scale/);
+
+      const r = await client.callTool({ name: 'dayglance_set_energy', arguments: { value: 74 } });
+      expect(body(r)).toMatchObject({ date: '2026-10-04', energy_score: { value: 74, source: 'mcp' }, changed: true });
+      expect(bridge.calls[0]).toMatchObject({ method: 'set_energy', params: { date: '2026-10-04', value: 74 } });
+      expect(journal[0]).toMatchObject({ tool: 'dayglance_set_energy', op: { kind: 'restore_energy', date: '2026-10-04', before: null, after: 74 } });
+
+      // History, and a day cleared.
+      await client.callTool({ name: 'dayglance_set_energy', arguments: { value: 0, date: '2026-09-01' } });
+      await client.callTool({ name: 'dayglance_set_energy', arguments: { value: null, date: '2026-09-02' } });
+      expect(bridge.calls.slice(1).map((c) => c.params)).toMatchObject([{ date: '2026-09-01', value: 0 }, { date: '2026-09-02', value: null }]);
+
+      for (const value of [101, -1, 74.5]) {
+        const bad = await client.callTool({ name: 'dayglance_set_energy', arguments: { value } });
+        expect(body(bad)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/^value must be a whole number from 0 to 100/) } });
+      }
+      const future = await client.callTool({ name: 'dayglance_set_energy', arguments: { value: 50, date: '2026-10-05' } });
+      expect(body(future)).toMatchObject({ error: { code: 'validation', message: expect.stringMatching(/after today/) } });
       expect(bridge.calls).toHaveLength(3);
     } finally {
       await h.close();

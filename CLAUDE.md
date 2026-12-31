@@ -48,7 +48,7 @@ Sync timing, real editor buffers, and Templater stay manual.
 `test/layout/` opens the app in Chromium (Playwright) at set screen sizes,
 languages and clocks, and measures what is drawn: jsdom has no layout, so the
 Vitest suite cannot see an overlap. `npm run test:layout`; CI runs it as the
-`layout` job. Screens and languages are in `test/layout/app.js`. When a change
+`layout` job, split over four machines. Screens and languages are in `test/layout/app.js`. When a change
 touches where something sits on screen (a floating control, a scroll
 container's padding, labels placed by width), add or extend a test there, and
 check it fails with the fix removed. Two rules it holds today:
@@ -633,6 +633,37 @@ are load-bearing, each covered by a test:
   plugin leaves an unknown type for a newer build, which then applies it
   weeks late.
 
+# Busy frames
+
+A frame can be marked as busy (`frame.busy`): time spoken for elsewhere, like a
+job whose tasks are not kept here (`src/utils/busyFrames.js`). The rules:
+
+- **It has no free time, decided in one place**: agenda-core's
+  `computeAvailableSlots` answers `[]` for it, and takes its time out of a frame
+  it overlaps. A caller passes the date's instances as `dayFrames`.
+- **It is not unblocked time either** (`computeDaySummary`'s `dayFrames`): the
+  summary strips, the title bar, the Day Dial and the widgets' figure. Any
+  other frame leaves its time unblocked.
+- **The app puts nothing there; the user may.** Smart Schedule, rescheduling
+  and the nudge (`nudgeFrameAt`) stay out, and "has a frame to fill" is asked
+  with `takesTasks`, never `enabled` alone. A drop is not moved past it: it is
+  no obstacle (`eventObstacles.js`).
+- **The field is absent, not false**, on any other frame and instance.
+- **Every timeline draws it with `frameBandBackground` and `frameBandLabel`**,
+  hatched and labelled. `test/layout/busyFrame.layout.js` measures each view.
+- **GLANCE's "now" line runs its free time up to the next busy time**
+  (`buildAgendaNowMarker`'s `dayFrames`); inside it there is none, and the line
+  says until when (`busyUntil`, drawn by `GlanceNowMarker`). LIST cuts its gaps
+  at the same edges (`busySpans`, `splitAtBusy`), each still a drop target.
+- **A busy frame is listed though nothing is free in it** (`listsFrame`):
+  GLANCE and the Android day list, which hide any other such frame. There it
+  is labelled, not hatched: stripes ran behind the text.
+- **The dials hatch it under the blocks**, the hub says "Busy", and it is no
+  part of the Frames figure (`computeDialFrames`). The widgets draw it from
+  `busy: true` in the payload, on a list section and on `dial.frames[]`, sent
+  only when true; the cached face's seed carries it (`DialFaceInput`, Kotlin
+  and Swift: change both). The launcher gets `frames[].busy`.
+
 # Skipped calendar events
 
 A calendar event can be marked as skipped for one occurrence (#2554): it stays
@@ -767,6 +798,11 @@ behind the Experimental switch. The rules:
   JOBO's own index (`joboPastDayIndex`, `jobo/pastDay.js`), so only measured
   time counts, cut to the days it fell on; overlapping records of one task
   count once. Nothing is stored.
+- **A project's box says what it holds** (`src/utils/aspireProjectFacts.js`):
+  tasks done of all, today's repeating ones, and the nearest date to meet, its
+  own target date or an open Inbox task's deadline. It owns no rule: the counts
+  are the project card's and the dates the deadline strip's (28 days ahead,
+  none for a project completed or on hold).
 - **Time that cannot be placed is counted as outside, never shared out**: a
   record whose task is gone, has no project, or whose project hangs from no
   goal on the fan. The summary names it. Another member's task's time is
@@ -814,6 +850,50 @@ behind the Experimental switch. The rules:
 - **`A` opens and closes the notebook** on the desktop with the switch on.
   From the Calendar it goes to the Goals space and leaves word
   (`aspireOpenRequestRef`) for the space to open it when it comes up.
+
+# Energy score
+
+One number per user per day, 0 to 100, higher meaning more capacity for
+effortful work: typed in from the day header or written over MCP, and shown
+there. It is a slot (phase 1): **nothing reads it.** Scheduling, frames, the
+briefings and the totals do not know of it. The rules:
+
+- **The row and its rules are one module**,
+  `packages/dayglance-vault/src/energyScores.js`: `{ id, date, owner, value,
+  source, setAt }`, one per user and day, merged per row by the newer `setAt`.
+  A cleared day is a row whose value is `null`, never a deletion. `useEnergyScores`
+  is the only writer.
+- **No value is not 0**, and is the normal case: test for `null`, never truth.
+- **A member sees their own.** Every reader goes through `energyScoreFor` with
+  "Me"; another member's value reaches no view and no MCP answer. The unowned
+  rows from before "Me" was chosen become that user's once per device
+  (`claimEnergyScores`): copied, not moved, and not taken for a day another
+  member has already claimed.
+- **It leaves the device only by consent.** "Sync Energy on this device" is
+  per device, off by default, and turned on only from the dialog that says
+  what goes where. Off, the payload OMITS the key (which deletes nothing) and
+  a pulled row is not applied; on, `requestVaultRepull` reads the ones that
+  went past the cursor. A backup kept on this device holds the values, one
+  sent to a server only where they sync (`energyBackupField({ remote })`), and
+  no backup or restore turns the switch on (`deviceSettings.js`).
+- **Never in the iCloud file** (`stripForICloud`), and never to or from
+  HealthKit or Health Connect.
+- **The app knows no vendor.** The number is already on this scale when it
+  arrives: no table of ranges, no source but `manual` and `mcp`.
+- **The app sets today alone; MCP takes a past date** (`dayglance_set_energy`),
+  never a future one, and the same value again is no write.
+- **Entry on a phone brings up no keyboard** (`EnergyDialog.jsx`): the slider
+  has the focus, and the number is typed only when it is tapped. The slider is
+  ours (`EnergySlider.jsx`), since a touch anywhere on it must move the thumb.
+  With nothing set there is no thumb and Save is off: never a default score.
+- **In the header an unset today is a dimmed way in, any other unset day
+  nothing.** The number keeps its icon: alone beside the target it reads as a
+  count of targets. WEEK's and SCHED's rows measure themselves
+  (`useStripDateFormat`): the date shortens first, the icon goes last, and a
+  day's column never grows. By drawn width, never by view.
+  `test/layout/energyHeader.layout.js` holds both states.
+- **Its Japanese strings are English on purpose** until the user supplies
+  them; `src/locales.test.js` holds them there.
 
 # Repeating projects
 

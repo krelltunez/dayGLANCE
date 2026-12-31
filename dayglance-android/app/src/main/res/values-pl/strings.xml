@@ -28,6 +28,7 @@
     <string name="widget_project_today">↻ Dziś %1$d/%2$d</string>
     <string name="widget_repeating_all_done">Wszystko zrobione na dziś ✓</string>
     <string name="widget_free">%1$s wolne</string>
+    <string name="widget_frame_busy">Zajęte</string>
     <string name="widget_glanceahead_header">GLANCEahead — %1$s</string>
     <string name="widget_day_starts_at">Dzień zaczyna się o %1$s</string>
     <plurals name="widget_count_tasks">

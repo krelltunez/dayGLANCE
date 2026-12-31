@@ -100,6 +100,8 @@ function device(overrides = {}) {
       deps.applyRemoteSkippedEvents = vi.fn();
       deps.applyRemoteWishes = vi.fn();
       deps.applyRemoteMissedTasks = vi.fn();
+      deps.applyRemoteEnergy = vi.fn();
+      deps.energyForSync = () => undefined;
       deps.applyRemoteJobo = vi.fn();
       deps.stampTaskTimestamps = (list) => list;
       // The hook holds no React state of its own (the deps object carries every

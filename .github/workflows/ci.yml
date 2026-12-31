@@ -53,8 +53,15 @@ jobs:
   # The layout geometry harness (test/layout): the app in Chromium, measured.
   # jsdom has no layout, so this is the only place the roadmap axis and the
   # GLANCE list's room under its floating buttons are seen as drawn.
+  # Split over four machines, each test on one of them: on one it was most of
+  # the wait for a PR. To change how many, change the list alone.
   layout:
     runs-on: ubuntu-latest
+    strategy:
+      # Every failure at once, not only the first machine's.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -74,7 +81,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Layout
-        run: npm run test:layout
+        run: npm run test:layout -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # The suite again on the newest Node. Node 25 changed the runtime under the
   # tests (it defines localStorage and sessionStorage on globalThis), and a

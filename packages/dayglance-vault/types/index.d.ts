@@ -116,6 +116,33 @@ export function mergeDayWindowMaps(local: DayWindowMap | null | undefined, remot
 export function dayWindowMapsEqual(a: DayWindowMap | null | undefined, b: DayWindowMap | null | undefined): boolean;
 export function resolveDayWindow(map: DayWindowMap | null | undefined, dateStr: string): { start: string | null; stop: string | null } | null;
 
+// ── energyScores.js ──────────────────────────────────────────────────────────
+
+export type EnergySource = 'manual' | 'mcp';
+export interface EnergyScoreRow {
+  id: string; date: string; owner: string | null; value: number | null; source: EnergySource; setAt: string;
+}
+export const ENERGY_SCORES_KIND: 'energyScores';
+export const ENERGY_SCORES_STORAGE_KEY: string;
+export const ENERGY_MIN: number;
+export const ENERGY_MAX: number;
+export const ENERGY_SOURCES: readonly EnergySource[];
+export function isEnergyValue(v: unknown): v is number;
+export function energyScoreId(date: string, owner?: string | null): string;
+export function normalizeEnergyScore(raw: unknown): EnergyScoreRow | null;
+export function normalizeEnergyScores(list: unknown): EnergyScoreRow[];
+export function pickEnergyScore(a: EnergyScoreRow, b: EnergyScoreRow): EnergyScoreRow;
+export function energyScoresEqual(a: unknown, b: unknown): boolean;
+export function mergeEnergyScores(local: unknown, remote: unknown): {
+  merged: EnergyScoreRow[] | undefined; localChanged: boolean; remoteChanged: boolean;
+};
+export function energyScoreFor(list: EnergyScoreRow[] | null | undefined, date: string, owner?: string | null): EnergyScoreRow | null;
+export function setEnergyScore(
+  list: EnergyScoreRow[] | null | undefined,
+  entry: { date: string; owner?: string | null; value: number | null; source?: EnergySource; at?: string },
+): EnergyScoreRow[];
+export function claimEnergyScores(list: EnergyScoreRow[] | null | undefined, owner: string | null | undefined): EnergyScoreRow[];
+
 // ── wishes.js ────────────────────────────────────────────────────────────────
 
 export type WishKind = 'wish' | 'motto';

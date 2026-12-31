@@ -116,3 +116,18 @@ describe('Day Dial frames', () => {
     expect(html).not.toContain('available');
   });
 });
+
+describe('a busy frame on the dial', () => {
+  const busy = { ...FRAME_SCENARIOS.empty, frames: FRAME_SCENARIOS.empty.frames.map((f) => ({ ...f, busy: true, slots: [] })) };
+  it('is hatched, says Busy in the hub, and has no Frames figure', async () => {
+    const i18n = await i18nEn();
+    const html = render(i18n, busy);
+    expect(html).toContain('data-busy-frame');
+    expect(html).toMatch(/data-dial-busy[^>]*>Busy</);
+    expect(html).toMatch(/Frames: Reading, [^"<]*, Busy/);
+    expect(legendValue(html, 'Frames')).toBeNull();
+    const plain = render(i18n, FRAME_SCENARIOS.empty);
+    expect(plain).not.toContain('data-busy-frame');
+    expect(plain).not.toContain('data-dial-busy');
+  });
+});

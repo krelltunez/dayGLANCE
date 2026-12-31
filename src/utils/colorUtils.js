@@ -1,15 +1,6 @@
-// Task color palette — used in the task editor color picker and as defaults.
-export const TASK_COLORS = [
-  { name: 'Blue',   class: 'bg-blue-500' },
-  { name: 'Purple', class: 'bg-purple-500' },
-  { name: 'Green',  class: 'bg-green-500' },
-  { name: 'Orange', class: 'bg-orange-500' },
-  { name: 'Pink',   class: 'bg-pink-500' },
-  { name: 'Indigo', class: 'bg-indigo-500' },
-  { name: 'Red',    class: 'bg-red-500' },
-  { name: 'Teal',   class: 'bg-teal-500' },
-  { name: 'Yellow', class: 'bg-yellow-500' },
-];
+// The palette and a project's effective colour are agenda-core's, so MCP reads
+// and writes with the same ones (packages/agenda-core/src/projectColor.js).
+export { TASK_COLORS, PROJECT_FALLBACK_COLOR, getProjectColor } from '@glance-apps/agenda-core';
 
 // Maps Tailwind CSS background-color classes to hex values for the native Android widget.
 // The widget renders in a separate process and cannot resolve Tailwind classes.
@@ -89,6 +80,17 @@ const _FBorder = {
 export const frameColorBg     = (color, darkMode) => (darkMode ? _FB.dark : _FB.light)[color]       || (darkMode ? 'rgba(165,180,252,0.08)' : 'rgba(165,180,252,0.18)');
 export const frameColorBorder = (color, darkMode) => (darkMode ? _FBorder.dark : _FBorder.light)[color] || (darkMode ? 'rgba(165,180,252,0.4)'  : 'rgba(79,70,229,0.75)');
 
+/**
+ * What a frame's band on a timeline is filled with. A busy one is hatched in
+ * its own colour over the usual tint: time spoken for, not time set aside.
+ */
+export const frameBandBackground = (frame, darkMode) => {
+  const tint = frameColorBg(frame.color, darkMode);
+  if (!frame.busy) return tint;
+  const stripe = frameColorBorder(frame.color, darkMode).replace(/[\d.]+\)$/, darkMode ? '0.16)' : '0.14)');
+  return `repeating-linear-gradient(135deg, ${stripe} 0 6px, transparent 6px 14px), ${tint}`;
+};
+
 /** Converts a task's .color field (Tailwind class or native hex) to a hex string. */
 export const taskColorToHex = (color, nativeCalendarColor) => {
   if (nativeCalendarColor) return nativeCalendarColor;
@@ -96,16 +98,3 @@ export const taskColorToHex = (color, nativeCalendarColor) => {
   if (color.startsWith('#')) return color;
   return TAILWIND_TO_HEX[color] || '#3b82f6';
 };
-
-/** Default color for projects with no explicit color and no parent goal. */
-export const PROJECT_FALLBACK_COLOR = 'bg-blue-500';
-
-/**
- * Effective display color for a project: its own color if one was picked,
- * else the parent goal's color, else the standalone default (blue).
- * Colors are copied at creation (a later goal-color change does not ripple
- * into existing projects that saved their own color), but projects created
- * before the color field existed fall through to the goal here.
- */
-export const getProjectColor = (project, parentGoal) =>
-  project?.color || parentGoal?.color || PROJECT_FALLBACK_COLOR;

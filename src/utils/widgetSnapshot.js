@@ -398,7 +398,7 @@ export function buildWidgetSnapshot({
     // window — the native side should show nothing rather than "0m".
     daySummary: (() => {
       const win = getDayWindow(todayStr);
-      const sum = computeDaySummary(getTasksForDate(today), listEndOfDayTime, win, { isEventSkipped });
+      const sum = computeDaySummary(getTasksForDate(today), listEndOfDayTime, win, { isEventSkipped, dayFrames: getFrameInstancesForDate(today) });
       return {
         date: todayStr,
         windowStart: win?.start ?? null,

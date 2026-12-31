@@ -65,6 +65,7 @@ import TouchInboxTaskRow from './TouchInboxTaskRow.jsx';
 import useIncrementalList from '../hooks/useIncrementalList.js';
 import { keyboardOverTabLayout, keyboardSheet } from '../utils/keyboardInset.js';
 import { hasMissingProject } from '../utils/inboxFilter.js';
+import { takesTasks } from '../utils/busyFrames.js';
 
 // The task notes and subtasks sheet sits on the soft keyboard rather than under it.
 const NOTES_SHEET = keyboardSheet('60vh');
@@ -509,7 +510,7 @@ const MobileLayout = () => {
   // The Inbox's Smart Schedule FAB: AI scheduling on, a frame to schedule
   // into, and an open inbox task to place (the desktop header's same test).
   const inboxSmartScheduleAvailable = !!(aiFeatureOn(aiConfig, 'smartScheduling')
-    && myFrames.filter(f => f.enabled).length > 0
+    && myFrames.filter(takesTasks).length > 0
     && unscheduledTasks.filter(t => notBucketed(t) && !t.completed && !t.isExample).length > 0);
   const inboxFilterBtnRef = useRef(null);
   const inboxFilterActive =

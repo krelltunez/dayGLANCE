@@ -44,6 +44,13 @@ describe('describeUndoOp: the ids each op touched', () => {
     }
   });
 
+  it("an Energy write names no entity, being a day's, and says what the day held", () => {
+    expect(describeOp({ kind: 'restore_energy', date: '2026-10-04', before: { value: 60, source: 'manual' }, after: 74 }))
+      .toEqual({ changes: [{ field: 'energy_score', before: 60 }] });
+    expect(describeOp({ kind: 'restore_energy', date: '2026-10-04', before: null, after: 74 }))
+      .toEqual({ changes: [{ field: 'energy_score', before: null }] });
+  });
+
   it('uses the read tools\' wire names and ids', () => {
     expect(describeOp({ kind: 'remove_created', taskId: 't1' }).ids).toEqual({ task_id: 't1' });
     // A block is its task: the same id on both surfaces.
@@ -138,11 +145,11 @@ describe('describeUndoOp: field changes, as the read tools would show the values
       title: goal.title, description: goal.description, start_date: goal.start_date, target_date: goal.target_date,
       area_id: goal.area_id, status: goal.status, assignee_ids: goal.assignee_ids,
     });
-    const projectBefore = { title: 'Roof', description: '', goalId: 'g1', targetDate: '2026-11-01', status: 'active', taskSort: 'deadline', assignedUserSyncIds: ['u2'] };
+    const projectBefore = { title: 'Roof', description: '', goalId: 'g1', targetDate: '2026-11-01', status: 'active', taskSort: 'deadline', color: 'bg-teal-500', assignedUserSyncIds: ['u2'] };
     const project = projectItem({ id: 'p1', ...projectBefore }) as Record<string, unknown>;
     expect(changesOf({ kind: 'restore_project_fields', projectId: 'p1', before: projectBefore })).toEqual({
       title: project.title, description: project.description, goal_id: project.goal_id, target_date: project.target_date,
-      status: project.status, task_order: project.task_order, assignee_ids: project.assignee_ids,
+      status: project.status, task_order: project.task_order, color: project.color, assignee_ids: project.assignee_ids,
     });
     // A project that had no order stored was in the manual order (#2394).
     expect(changesOf({ kind: 'restore_project_fields', projectId: 'p1', before: {}, absentBefore: ['taskSort'] })).toEqual({ task_order: 'manual' });

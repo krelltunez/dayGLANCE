@@ -203,6 +203,24 @@ describe('locale bundles', () => {
    * tell you to drop that language.
    */
   const UNTRANSLATED = {
+    // The daily Energy score is held in English in Japanese until the vendor
+    // has named it: do not fill these in from anywhere else.
+    'energyScore.set': ['ja'],
+    'energyScore.hint': ['ja'],
+    'energyScore.lower': ['ja'],
+    'energyScore.raise': ['ja'],
+    'energyScore.syncTitle': ['ja'],
+    'energyScore.syncOffHint': ['ja'],
+    'energyScore.syncOnHint': ['ja'],
+    'energyScore.syncICloudNote': ['ja'],
+    'energyScore.consentTitle': ['ja'],
+    'energyScore.consentWhat': ['ja'],
+    'energyScore.consentWhere': ['ja'],
+    'energyScore.consentHousehold': ['ja'],
+    'energyScore.consentStop': ['ja'],
+    'energyScore.consentAccept': ['ja'],
+    'settings.mcpConsentReadEnergy': ['ja'],
+    'settings.mcpConsentWritesEnergy': ['ja'],
     // The JOBO Plan/Do view (5918cef) shipped these with only zh-CN done.
     'jobo.view.addDo': ['de', 'es', 'fr', 'it', 'pl', 'pt-BR', 'pt-PT', 'uk'],
     'jobo.view.capturedPlan': ['de', 'es', 'fr', 'it', 'pl', 'pt-BR', 'pt-PT', 'uk'],
@@ -237,6 +255,13 @@ describe('locale bundles', () => {
       'no language renders these in English any more, either translated or deleted; '
       + 'drop them from ENGLISH_ON_PURPOSE / UNTRANSLATED',
     ).toEqual([]);
+  });
+
+  // The Japanese for Energy is the vendor's to name. The list above holds the
+  // phrases; the one-word strings are held here, where a word that slipped in
+  // would otherwise pass as a translation.
+  it('holds every Energy string in English in Japanese', () => {
+    expect(bundles.ja.energyScore).toEqual(bundles.en.energyScore);
   });
 
   // And a language listed as waiting that is not waiting any more.

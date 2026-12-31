@@ -329,7 +329,7 @@ class NativeBridge(
      *   allDay:    [{ id, title, colorHex }],
      *   deadlines: [{ id, title, colorHex }],
      *   sections:  [{ type:"frame"|"unframed", name?, colorHex?, start?, end?,
-     *                 availableMinutes?, tasks:[{ id, title, colorHex, startTime, duration, tags[] }] }],
+     *                 availableMinutes?, busy?, tasks:[{ id, title, colorHex, startTime, duration, tags[] }] }],
      *   routines:  [{ id, name, startTime, isAllDay }],
      *   updatedAt
      * }

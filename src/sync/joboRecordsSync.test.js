@@ -555,8 +555,9 @@ describe('scenario 14: a payload that omits the ledger key at the launch push', 
 
   it('the carry helper: an omitted kind carries its snapshot entries, an empty one carries nothing', () => {
     const prev = { [jid(rec())]: 'h1', 'tasks:t1': 'h2', 'dailyNotes:2026-09-19': 'h3' };
-    expect(absentCollectionKinds({ ...EMPTY })).toEqual(['joboRecords']);
-    expect(absentCollectionKinds({ ...EMPTY, joboRecords: [] })).toEqual([]);
+    // The Energy score is the other one a payload can leave out (its sync is off).
+    expect(absentCollectionKinds({ ...EMPTY })).toEqual(['joboRecords', 'energyScores']);
+    expect(absentCollectionKinds({ ...EMPTY, joboRecords: [], energyScores: [] })).toEqual([]);
     expect(carryAbsentCollections(prev, { ...EMPTY })).toEqual({ [jid(rec())]: 'h1' });
     expect(carryAbsentCollections(prev, { ...EMPTY, joboRecords: [] })).toEqual({});
     // A payload with no tasks key either carries both kinds.

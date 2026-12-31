@@ -75,7 +75,10 @@ const NATIVE_NOTE =
   'An event with skipped: true is one the user marked as skipped (they will not attend, or did not): ' +
   'it stays on the day, but treat its time as free, as each frame\'s available_slots already does. ' +
   'Blocks carry assignee_id when assigned (multi-user). ' + LINK_NOTE + ' The response also carries daily_note, the ' +
-  "user's note for that day as dayGLANCE shows it (text and last_modified), or null; it is read-only over MCP.";
+  "user's note for that day as dayGLANCE shows it (text and last_modified), or null; it is read-only over MCP. " +
+  'It also carries energy_score: the user\'s capacity for effortful work that day, { value, source, set_at } with ' +
+  'value from 0 (none) to 100 (most), or null, which is the usual case and means not set, never low. It is about ' +
+  'the day and unrelated to a block\'s energy field; dayGLANCE itself does not schedule by it.';
 
 // Same reasoning as NATIVE_NOTE: state the limit in the description so the
 // model knows it before it spends a call finding out. A routine is occupied
@@ -89,7 +92,9 @@ const FRAME_NOTE =
   '(GTD frames), each with available_slots and available_minutes ALREADY NET of tasks, routines, ' +
   'and, for today, time that has already passed, with the frame\'s buffer applied. Do not subtract ' +
   'the blocks again. Each frame carries tag_affinity, the #tags that window is meant for: match your ' +
-  'own candidate tasks against it, dayGLANCE does not filter anything for you. Frames are read-only ' +
+  'own candidate tasks against it, dayGLANCE does not filter anything for you. A frame with busy: true ' +
+  'is time the user has given to something else, such as a job: it has no free slots, so do not propose ' +
+  'work inside it, and schedule there only at a time the user asked for. Frames are read-only ' +
   'and are windows rather than work, so they are NOT in "blocks".';
 
 const ROUTINE_NOTE =
@@ -496,7 +501,8 @@ export function registerReadTools(server, deps) {
         'projects). tasks_done and tasks_total count the non-archived tasks attached to the project, scheduled ' +
         'or not; progress weighs their minutes, so it is not tasks_done / tasks_total. ' +
         'dayglance_list_project_tasks lists those tasks. Each project also carries task_order, how it lists its ' +
-        'unscheduled tasks: "manual" or "deadline" (set with dayglance_update_project).',
+        'unscheduled tasks: "manual" or "deadline", and color, the colour it is shown in: its own, else its ' +
+        "goal's, else blue (both set with dayglance_update_project).",
       inputSchema: z.object({
         goal_id: z.string().optional().describe('Narrow to one goal by id.'),
         window: z.enum(['active', 'all']).optional().describe("Status scope. Default 'active'."),

@@ -7,6 +7,7 @@ import DialComplications from './DialComplications.jsx';
 import {
   DIAL_COLORS,
   DIAL_DAY_MINUTES,
+  DIAL_BUSY_OPACITY,
   DIAL_FRAME_MAX_DEPTH,
   DIAL_FRAME_MIN_MINUTES,
   DIAL_FRAME_OPACITY,
@@ -242,6 +243,27 @@ function FrameEnclosures({ frames, dialPx, selectedId, onEnter, onLeave, onTap }
               pointerEvents="none"
             />
             <path d={d} fill="none" stroke="transparent" strokeWidth={hit} pointerEvents="stroke" />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+// A busy frame's time is taken: hatched across the band in its own colour,
+// under the wedges, so a task put there stays the thing to read.
+function BusyHatch({ frames, dialPx }) {
+  return (
+    <g pointerEvents="none">
+      {frames.filter((f) => f.busy).map((f) => {
+        const r = appFrameRadii(f.depth, dialPx);
+        const pattern = `dial-busy-${f.id}`.replace(/[^\w-]/g, '_');
+        return (
+          <g key={f.id} data-busy-frame="">
+            <pattern id={pattern} patternUnits="userSpaceOnUse" width="16" height="16" patternTransform="rotate(45)">
+              <rect width="7" height="16" fill={muteDialFrameColor(f.colorHex)} />
+            </pattern>
+            <path d={dialSectorPath(CX, CY, r.inner, r.outer, f.startMin, f.endMin)} fill={`url(#${pattern})`} fillOpacity={DIAL_BUSY_OPACITY} />
           </g>
         );
       })}
@@ -726,7 +748,7 @@ function NowLine({ nowMin }) {
  * @param alarm           The next clock-app alarm's mark (dialAlarmMark in
  *                        utils/nextAlarm.js), or null: Android only, today only.
  */
-const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayTasks = null, missed = null, prevMissed = null, missedActions = null, frames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null,
+const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayTasks = null, missed = null, prevMissed = null, missedActions = null, frames = null, dayFrames = null, routines = null, routineCompletions = null, daylight = null, moon = null, focusSpans = null, onStartFocus = null, complications = null, onOpenTask = null, onToggleTaskComplete = null, onSetHabitCount = null, onIncrementHabit = null, dayWindow, date, nowMin = null, dayIsPast = false, formatTime, use24HourClock = false, sun = null, hourlyWeather = null, onToggleComplete = null, onOpenInPlanner = null, onStepDay = null, onGoToday = null, chromeVisible = true, alarm = null,
   // A short, narrow viewport (DayDialModal): the legend and the all-day pill
   // give their height to the dial, and the modal's buttons (`corners`) sit in
   // the corners the round face leaves empty.
@@ -737,8 +759,8 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
   const formatMinutes = (minutes) => formatDuration(minutes, t);
 
   const model = useMemo(
-    () => computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped, missed: missed || [], prevMissed: prevMissed || [] }),
-    [dayTasks, dayWindow, prevDayTasks, series, isEventSkipped, missed, prevMissed],
+    () => computeDialModel(dayTasks, dayWindow, prevDayTasks, { series, isEventSkipped, missed: missed || [], prevMissed: prevMissed || [], frames: dayFrames || [] }),
+    [dayTasks, dayWindow, prevDayTasks, series, isEventSkipped, missed, prevMissed, dayFrames],
   );
 
   // Today's routines as bars for the outer track. Null on any other date —
@@ -1097,6 +1119,7 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
       return [
         `${t('dial.frames', 'Frames')}: ${b.name}`,
         `${formatTime(minToHHMM(b.startMin))} – ${formatTime(minToHHMM(b.endMin % DIAL_DAY_MINUTES))}`,
+        b.busy ? t('frames.busy') : null,
         avail > 0 ? t('dial.frameAvailable', '{{time}} available', { time: formatMinutes(avail) }) : null,
       ].filter(Boolean).join(', ');
     }
@@ -1536,6 +1559,7 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
               blocks ride concentric lanes (assignDialLanes) instead of
               painting over each other; an unstacked day still fills the
               whole band. */}
+          <BusyHatch frames={frameItems} dialPx={dialPx} />
           {laneOrdered.map((b) => {
             const band = dialLaneBand(R_INNER, R_EDGE, b.lane, b.laneCount);
             const tone = blockTone(b);
@@ -1738,6 +1762,9 @@ const DayDial = ({ dayTasks, series = null, isEventSkipped = undefined, prevDayT
               <div className="text-white/40 text-[clamp(11px,1.8vmin,16px)] mt-0.5 tabular-nums">
                 {formatTime(minToHHMM(shownFrame.startMin))}–{formatTime(minToHHMM(shownFrame.endMin % DIAL_DAY_MINUTES))}
               </div>
+              {shownFrame.busy && (
+                <div data-dial-busy className="text-white/40 text-[clamp(11px,1.8vmin,16px)] mt-0.5">{t('frames.busy')}</div>
+              )}
               {nowMin !== null && dialFrameAvailableMinutes(shownFrame, nowMin) > 0 && (
                 <div className="text-[#4ec9b0]/75 text-[clamp(11px,1.8vmin,16px)] mt-0.5">
                   {t('dial.frameAvailable', '{{time}} available', {

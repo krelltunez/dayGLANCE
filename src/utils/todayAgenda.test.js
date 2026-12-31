@@ -200,3 +200,23 @@ describe('agendaWithMissed', () => {
     expect(agendaWithMissed(agenda, [])).toBe(agenda);
   });
 });
+
+describe('buildAgendaNowMarker with a busy frame', () => {
+  const inbox = [{ id: 'i', title: 'Inbox' }];
+  const marker = (hour, minute, dayFrames, todayAgenda = []) => buildAgendaNowMarker({
+    todayAgenda, now: new Date(2026, 9, 12, hour, minute), unscheduledTasks: inbox, isVisibleForUser: () => true, dayFrames,
+  });
+  const job = { start: '09:00', end: '17:05', busy: true };
+  it('has no free time inside it, and says until when', () => {
+    expect(marker(10, 0, [job])).toMatchObject({ gapMinutes: 0, busyUntil: '17:05', showNudge: false });
+  });
+  it('runs the free time up to it, and not past it', () => {
+    expect(marker(8, 20, [job])).toMatchObject({ gapMinutes: 40, busyUntil: null, showNudge: false });
+    expect(marker(17, 5, [job])).toMatchObject({ gapMinutes: 415, busyUntil: null, showNudge: true });
+    const next = { id: 't', _agendaType: 'scheduled', startTime: '08:30', duration: 10 };
+    expect(marker(8, 20, [job], [next]).gapMinutes).toBe(10);
+  });
+  it('leaves any other frame as free time', () => {
+    expect(marker(10, 0, [{ ...job, busy: undefined }])).toMatchObject({ gapMinutes: 840, busyUntil: null });
+  });
+});

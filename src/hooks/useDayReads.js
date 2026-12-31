@@ -47,16 +47,19 @@ import { countHiddenOnDates } from '../utils/calendarFilter.js';
  *   day, but holds none of a frame's free time
  * @param {(dateStr: string) => object[]} [deps.missedRowsOf]  the tasks planned
  *   on a date that were missed (#2261, jobo-core missedRowsReader)
+ * @param {(date: Date) => object[]} [deps.frameInstancesOf]  a date's frame
+ *   instances: a busy one's time is not free in a frame it overlaps
  */
 const KEEP_ALL = (list) => list;
 const NO_SUMMARIES = () => [];
 const NONE_SKIPPED = () => false;
+const NO_FRAMES = () => [];
 const NO_MISSES = () => [];
 
 export default function useDayReads({
   tasksByDate, filterForCalendar, leaveOffCalendar = KEEP_ALL, leaveHiddenSeries = KEEP_ALL,
   seriesSummariesOf = NO_SUMMARIES, routineOccupancy, calendarFilterDateStrs = [],
-  isEventSkipped = NONE_SKIPPED, missedRowsOf = NO_MISSES,
+  isEventSkipped = NONE_SKIPPED, missedRowsOf = NO_MISSES, frameInstancesOf = NO_FRAMES,
 }) {
   // A date's tasks as the day HOLDS them: every visible row, no filter. It
   // takes the date alone; there is no filtered variant of it to ask for.
@@ -157,11 +160,12 @@ export default function useDayReads({
       state: routineOccupancy,
       // Last night's task still running after midnight is busy time (#2278).
       ...getFrameOccupants(slotDate),
+      dayFrames: frameInstancesOf(slotDate),
       dateStr: dateToString(slotDate),
       todayStr: dateToString(now),
       nowMinutes: now.getHours() * 60 + now.getMinutes(),
     });
-  }, [getFrameOccupants, routineOccupancy]);
+  }, [getFrameOccupants, frameInstancesOf, routineOccupancy]);
 
   // A frame's free time as the Day Dial ships it: the same rule over the same
   // unfiltered day, with one difference on purpose. No now floor (todayStr is
@@ -172,11 +176,12 @@ export default function useDayReads({
     return computeAvailableSlotsPure(frameInstance, {
       state: routineOccupancy,
       ...getFrameOccupants(date),
+      dayFrames: frameInstancesOf(date),
       dateStr,
       todayStr: dateStr,
       nowMinutes: 0,
     });
-  }, [getFrameOccupants, routineOccupancy]);
+  }, [getFrameOccupants, frameInstancesOf, routineOccupancy]);
 
   return {
     getTasksForDate, getCalendarTasksForDate, getSeriesSummariesForDate, calendarHiddenCount,

@@ -38,6 +38,8 @@ export interface McpReadData {
   missedTasks?: Record<string, unknown>;
   /** Aspire's notebook: the whole map, every member's rows. wishes.js lists it for the user. */
   wishes?: Record<string, unknown>;
+  /** The daily Energy score's rows, every member's; energyScoreOn reads this user's. */
+  energyScores?: unknown[];
   /** JOBO's ledger rows, tombstones included; omit (never []) while the ledger has not loaded. */
   joboRecords?: unknown[];
   /** The device's JOBO switch, or a host's own setting. Only `true` turns the read on. */
@@ -101,6 +103,8 @@ export interface McpReadState {
   missedTasks?: Record<string, unknown>;
   /** Aspire's notebook map, unscoped; read through wishesOf / buildWishes. */
   wishes?: Record<string, unknown>;
+  /** The daily Energy score's rows, every member's; energyScoreOn reads this user's. */
+  energyScores?: unknown[];
   /** JOBO's ledger rows, or undefined while not loaded; read through jobo.js. */
   joboRecords?: unknown[];
   joboEnabled: boolean;
@@ -179,7 +183,7 @@ export function buildDayBlocks(
   state: Partial<McpReadState>,
   params: { date: string; include_native?: boolean },
   missedOn?: (date: string) => MissedItem[],
-): { blocks: Record<string, unknown>[]; frames: FrameObject[]; missed: MissedItem[]; daily_note: { text: string; last_modified?: string } | null };
+): { blocks: Record<string, unknown>[]; frames: FrameObject[]; missed: MissedItem[]; daily_note: { text: string; last_modified?: string } | null; energy_score: EnergyScoreWire | null };
 export function weekDatesFor(dateStr: string, weekStartDay?: number): string[];
 export function buildWeek(
   state: Partial<McpReadState>,
@@ -191,7 +195,7 @@ export function buildUnscheduledItems(
 ): { items: Record<string, unknown>[] };
 /** How a project orders its unscheduled tasks, on the wire: deadlines first, or the dragged order alone. */
 export function projectTaskOrder(project: unknown): 'manual' | 'deadline';
-export function projectItem(project: unknown, progressTasks?: unknown[]): Record<string, unknown>;
+export function projectItem(project: unknown, progressTasks?: unknown[], goals?: unknown[]): Record<string, unknown>;
 export function goalItem(goal: unknown, state: Partial<McpReadState>, progressTasks?: unknown[], wishes?: WishRowLike[]): Record<string, unknown>;
 export function buildAreas(state: Partial<McpReadState>): { areas: Array<{ id: unknown; name: string }> };
 export function buildGoalProgress(
@@ -211,7 +215,7 @@ export function buildProjectTasks(
   params?: { project_id?: unknown; include_completed?: boolean },
 ):
   | { notFound: true }
-  | { notFound: false; project: { id: unknown; title: unknown; status: unknown; task_order: 'manual' | 'deadline' }; items: Record<string, unknown>[] };
+  | { notFound: false; project: { id: unknown; title: unknown; status: unknown; task_order: 'manual' | 'deadline'; color: string }; items: Record<string, unknown>[] };
 export function buildUsers(state: Partial<McpReadState>): { users: Array<{ id: unknown; name: string }> };
 export function handleMcpRequest(
   state: Partial<McpReadState>,
@@ -230,6 +234,7 @@ export interface FrameObject {
   end: string;
   energy_level: string;
   buffer_minutes: number;
+  busy: boolean;
   tag_affinity: string[];
   available_minutes: number;
   available_slots: FrameSlot[];
@@ -360,3 +365,13 @@ export function buildJoboDay(state: Partial<McpReadState> | null | undefined, pa
  * (`wishes`, `no_wish_minutes`); the same two answers when there are no figures.
  */
 export function buildJoboTimeSummary(state: Partial<McpReadState> | null | undefined, params?: { from?: string; to?: string }): Record<string, unknown>;
+
+// ── energyScore.js ────────────────────────────────────────────────────────────────
+
+/** A day's Energy score: 0 to 100, higher meaning more capacity for effortful work. */
+export interface EnergyScoreWire { value: number; source: 'manual' | 'mcp'; set_at: ReturnType<typeof wireStamp> }
+export const ENERGY_MIN: number;
+export const ENERGY_MAX: number;
+export function isEnergyValue(v: unknown): v is number;
+/** This user's score for a date, or null when none is set. */
+export function energyScoreOn(state: Partial<McpReadState> | null | undefined, date: string): EnergyScoreWire | null;

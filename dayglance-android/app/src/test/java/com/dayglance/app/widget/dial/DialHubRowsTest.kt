@@ -32,6 +32,7 @@ class DialHubRowsTest {
         override fun thenOpen(duration: String) = "then $duration open"
         override fun thenUntilSleep(duration: String) = "then $duration until sleep"
         override fun available(duration: String) = "$duration available"
+        override fun busy() = "Busy"
         override fun sleep() = "Sleep"
         override fun outdated() = "Outdated"
         override fun zoneChanged() = "Time zone changed"
@@ -74,6 +75,15 @@ class DialHubRowsTest {
         val full = DialHubFrame("Admin", "#f59e0b", 840.0, 1065.0, 0.0)
         val r = DialHubRows.build(DialHubStatus.LIVE, DialHub.resolve(emptyList(), 1000.0), English, frame = full)
         assertEquals(listOf("14:00–17:45"), r.stack.map { it.text })
+        assertNull(r.liveRow)
+    }
+
+    @Test fun `a busy frame says so in place of free time, and nothing is live`() {
+        val job = DialFrame("Work", "#3b82f6", 540.0, 1020.0, 0, emptyList(), busy = true)
+        val r = DialHubRows.build(DialHubStatus.LIVE, DialHub.resolve(emptyList(), 600.0), English,
+            frame = DialHubFrame.of(listOf(job), 600.0))
+        assertEquals("Work", r.title?.text)
+        assertEquals(listOf("09:00–17:00", "Busy"), r.stack.map { it.text })
         assertNull(r.liveRow)
     }
 

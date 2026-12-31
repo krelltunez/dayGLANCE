@@ -55,6 +55,8 @@ export function readClock(now, timeZone) {
  *   missedTasks (the one-off tasks logged as missed, every member's),
  *   wishes (the notebook's map, every member's), aspireEnabled (the device's
  *   Aspire switch, or a host's own setting; not a synced slice),
+ *   energyScores (the daily Energy score's rows, every member's; absent on a
+ *   device or in a payload that does not sync them),
  *   joboRecords (the JOBO ledger's rows, or undefined while it has not
  *   loaded: never [] for a ledger that could not be read), joboEnabled (the
  *   device's JOBO switch, or a host's own setting)
@@ -118,6 +120,9 @@ export function buildMcpReadState(data, { now, timeZone, userSyncId, weekStartDa
     // from a host's configuration must not open it.
     wishes: d.wishes,
     aspireEnabled: d.aspireEnabled === true,
+    // The daily Energy score: every member's rows. energyScore.js answers with this
+    // user's alone.
+    energyScores: d.energyScores,
     // JOBO's ledger (#1726), as the payload carries it: every row, tombstones
     // included, or undefined while it has not loaded. jobo.js reads it with
     // JOBO's own rules and tells "not loaded" from "nothing recorded"; it is

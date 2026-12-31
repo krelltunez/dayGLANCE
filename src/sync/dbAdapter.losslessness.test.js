@@ -125,6 +125,10 @@ function buildFixture() {
       '2026-06-17': { text: 'shipped v3.4', lastModified: ts(400) },
       '2026-06-16': { text: '', lastModified: ts(900), deleted: true }, // tombstone entry
     },
+    energyScores: [
+      { id: '2026-06-17', date: '2026-06-17', owner: null, value: 0, source: 'manual', setAt: ts(400) },
+      { id: '2026-06-18_u1', date: '2026-06-18', owner: 'u1', value: null, source: 'mcp', setAt: ts(300) }, // cleared day
+    ],
     habits: [
       { id: 7101, name: 'Water', icon: '💧', createdAt: ts(5000), lastModified: ts(300), archived: false },
       { id: 7102, name: 'Read', createdAt: ts(6000), archived: true }, // no lastModified → createdAt fallback
@@ -248,7 +252,8 @@ describe('dbAdapter losslessness gate', () => {
       // pickJoboRecord (docs/jobo-ledger-persistence.md): two devices holding
       // pristine copies of one record tie on updatedAt, and the engine's own
       // "remote wins" tie would leave each keeping the other's, never converging.
-      expect(isInsertOnly(r.entity)).toBe(r.kind === 'singleton' || r.kind === 'recurringTasks' || r.kind === 'joboRecords');
+      // energyScores the same, through pickEnergyScore.
+      expect(isInsertOnly(r.entity)).toBe(r.kind === 'singleton' || r.kind === 'recurringTasks' || r.kind === 'joboRecords' || r.kind === 'energyScores');
     }
   });
 

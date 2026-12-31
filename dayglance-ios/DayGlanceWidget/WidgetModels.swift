@@ -253,6 +253,8 @@ struct DialFrameWire: Codable {
     var endMin: Int?
     var depth: Int?
     var slots: [[Int]]?
+    /// Time spoken for elsewhere; absent on any other frame.
+    var busy: Bool?
 }
 
 struct DialAllDayItem: Codable {

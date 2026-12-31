@@ -144,6 +144,8 @@ export interface FrameInstance {
   tagAffinity: string[];
   energyLevel: string;
   bufferMinutes: number;
+  /** Time spoken for elsewhere: no free slots. Absent on any other frame. */
+  busy?: true;
 }
 /** Every set, or frameSetsById's Map of them. Omitted: frames read as if they had no set. */
 export interface FrameSetOptions {
@@ -209,6 +211,8 @@ export interface SlotOptions {
   state?: RoutineState;
   tasks?: unknown[];
   prevDayTasks?: unknown[];
+  /** The date's frame instances: a busy one takes its time out of a frame it overlaps. */
+  dayFrames?: ReadonlyArray<{ start: string; end: string; busy?: boolean }>;
   dateStr?: string;
   todayStr?: string;
   nowMinutes?: number;
@@ -301,3 +305,17 @@ export function blockEnergySource(task: { title?: string | null; energy?: unknow
   setByUser: boolean;
   source: 'set' | 'title' | 'default';
 };
+
+// ── projectColor.js ──────────────────────────────────────────────────────────
+
+/** The colours the app offers, each with its stored class. */
+export const TASK_COLORS: ReadonlyArray<{ name: string; class: string }>;
+export const PROJECT_FALLBACK_COLOR: string;
+/** A project's colour class as the app draws it: its own, else its goal's, else the default. */
+export function getProjectColor(project?: { color?: string } | null, parentGoal?: { color?: string } | null): string;
+/** The palette's names as MCP takes and reports them. */
+export const COLOR_NAMES: readonly string[];
+/** A palette name → the stored class; undefined for anything else. */
+export function colorClassOf(name: unknown): string | undefined;
+/** A stored class → its palette name; a colour outside the palette as it is stored. */
+export function colorNameOf(cls: string): string;

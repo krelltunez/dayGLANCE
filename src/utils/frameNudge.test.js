@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planFrameNudge, resolveFrameNudgeAnswer } from './frameNudge.js';
+import { nudgeFrameAt, planFrameNudge, resolveFrameNudgeAnswer } from './frameNudge.js';
 
 const frame = { frameId: 'f1', label: 'Deep work', start: '09:00', end: '12:00', energyLevel: 'high' };
 const at = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
@@ -72,5 +72,16 @@ describe('resolveFrameNudgeAnswer', () => {
     expect(resolveFrameNudgeAnswer(null, candidates, 60)).toBeNull();
     expect(resolveFrameNudgeAnswer({ taskId: 'nope' }, candidates, 60)).toBeNull();
     expect(resolveFrameNudgeAnswer({ taskId: 'abc' }, candidates, 60)).toBeNull();
+  });
+});
+
+describe('nudgeFrameAt', () => {
+  const open = { frameId: 'a', start: '09:00', end: '12:00' };
+  const job = { frameId: 'b', start: '11:00', end: '17:00', busy: true };
+  it('is the running frame, and none while a busy one runs, even over an open one', () => {
+    expect(nudgeFrameAt([job, open], 10 * 60)).toBe(open);
+    expect(nudgeFrameAt([open, job], 11 * 60)).toBeNull();
+    expect(nudgeFrameAt([open, job], 13 * 60)).toBeNull();
+    expect(planFrameNudge({ nowMin: 13 * 60, frames: [job], gapMinutes: 240, inboxTasks: [{ id: 1 }], todayTasks: [] }).status).toBe('no-frame');
   });
 });

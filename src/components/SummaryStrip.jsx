@@ -95,7 +95,7 @@ export default function SummaryStrip({ compact = false, fabClearance = false, st
     darkMode, textPrimary, textSecondary,
   } = useDayPlannerCtx();
   const {
-    getDayWindow,
+    getDayWindow, getFrameInstancesForDate,
     dayWindowMenuOpen: menuOpen, setDayWindowMenuOpen: setMenuOpen,
   } = useFeaturesCtx();
   const { t } = useTranslation();
@@ -126,8 +126,8 @@ export default function SummaryStrip({ compact = false, fabClearance = false, st
   // whole day, and computing "unblocked" from a filtered subset would report
   // hidden hours as free.
   const summary = useMemo(
-    () => computeDaySummary(getTasksForDate(selectedDate), listEndOfDayTime, dayWindow, { isEventSkipped }),
-    [getTasksForDate, selectedDate, listEndOfDayTime, dayWindow, isEventSkipped],
+    () => computeDaySummary(getTasksForDate(selectedDate), listEndOfDayTime, dayWindow, { isEventSkipped, dayFrames: getFrameInstancesForDate?.(selectedDate) }),
+    [getTasksForDate, selectedDate, listEndOfDayTime, dayWindow, isEventSkipped, getFrameInstancesForDate],
   );
 
   const pill = summaryPillClass(darkMode);

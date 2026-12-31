@@ -92,6 +92,8 @@ class DayGlanceWidgetListFactory(
             val start: String,
             val end: String,
             val availableMinutes: Int,
+            /** Time spoken for elsewhere: listed with nothing free, and labelled. */
+            val busy: Boolean = false,
         ) : AgendaItem(TYPE_FRAME_HEADER)
         class RoutineGroup(val names: List<String>) : AgendaItem(TYPE_ROUTINE)
         class GlanceAhead(
@@ -341,7 +343,7 @@ class DayGlanceWidgetListFactory(
         val hasSections = sectionsArray != null && (0 until (sectionsArray.length())).any { i ->
             val sec = sectionsArray.optJSONObject(i) ?: return@any false
             val tasks = sec.optJSONArray("tasks") ?: return@any false
-            tasks.length() > 0 || sec.optInt("availableMinutes", 0) > 0
+            tasks.length() > 0 || sec.optInt("availableMinutes", 0) > 0 || sec.optBoolean("busy", false)
         }
 
         if (hasOverdueToday || hasSections) {
@@ -371,13 +373,15 @@ class DayGlanceWidgetListFactory(
                     "frame" -> {
                         val frameTasks = sec.optJSONArray("tasks") ?: JSONArray()
                         val availMins = sec.optInt("availableMinutes", 0)
-                        if (frameTasks.length() > 0 || availMins > 0) {
+                        val busy = sec.optBoolean("busy", false)
+                        if (frameTasks.length() > 0 || availMins > 0 || busy) {
                             items += AgendaItem.FrameHeader(
                                 name = sec.optString("name", "Frame"),
                                 colorHex = sec.optString("colorHex", "#3b82f6"),
                                 start = sec.optString("start", ""),
                                 end = sec.optString("end", ""),
                                 availableMinutes = availMins,
+                                busy = busy,
                             )
                             for (j in 0 until frameTasks.length()) {
                                 val t = frameTasks.optJSONObject(j) ?: continue
@@ -796,8 +800,11 @@ class DayGlanceWidgetListFactory(
         val timeRange = buildFrameTimeRange(item.start, item.end)
         rv.setTextViewText(R.id.tv_frame_times, timeRange)
 
-        // Available time
-        if (item.availableMinutes > 0) {
+        // Available time, or that there is none to have
+        if (item.busy) {
+            rv.setTextViewText(R.id.tv_frame_avail, context.getString(R.string.widget_frame_busy))
+            rv.setViewVisibility(R.id.tv_frame_avail, View.VISIBLE)
+        } else if (item.availableMinutes > 0) {
             val avail = formatMinutes(item.availableMinutes)
             rv.setTextViewText(R.id.tv_frame_avail, context.getString(R.string.widget_free, avail))
             rv.setViewVisibility(R.id.tv_frame_avail, View.VISIBLE)

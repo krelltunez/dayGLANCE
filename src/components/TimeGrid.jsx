@@ -39,6 +39,8 @@ import { continuationLayoutRow, dragPreviewSpillFor, resizePreviewForDate } from
 import { fabFoot } from '../utils/timelineFabs.js';
 import LaneOverflowChip, { useLaneCapacity } from './LaneOverflowChip.jsx';
 import { laneOverflows, overflowAsRow } from '../utils/conflictPosition.js';
+import { frameBandLabel } from '../utils/busyFrames.js';
+import { frameBandBackground, frameColorBorder } from '../utils/colorUtils.js';
 
 const TimeGrid = () => {
   const {
@@ -256,56 +258,20 @@ const TimeGrid = () => {
             const top = Math.round(minutesToPosition(frameStartMin));
             const bottom = Math.round(minutesToPosition(frameEndMin));
             const height = bottom - top;
-            const colorMap = darkMode ? {
-              'bg-indigo-200': 'rgba(165,180,252,0.08)',
-              'bg-amber-200': 'rgba(253,230,138,0.08)',
-              'bg-green-200': 'rgba(167,243,208,0.08)',
-              'bg-blue-200': 'rgba(191,219,254,0.08)',
-              'bg-rose-200': 'rgba(254,205,211,0.08)',
-              'bg-purple-200': 'rgba(221,214,254,0.08)',
-              'bg-teal-200': 'rgba(153,246,228,0.08)',
-              'bg-orange-200': 'rgba(254,215,170,0.08)',
-            } : {
-              'bg-indigo-200': 'rgba(165,180,252,0.18)',
-              'bg-amber-200': 'rgba(253,230,138,0.18)',
-              'bg-green-200': 'rgba(167,243,208,0.18)',
-              'bg-blue-200': 'rgba(191,219,254,0.18)',
-              'bg-rose-200': 'rgba(254,205,211,0.18)',
-              'bg-purple-200': 'rgba(221,214,254,0.18)',
-              'bg-teal-200': 'rgba(153,246,228,0.18)',
-              'bg-orange-200': 'rgba(254,215,170,0.18)',
-            };
-            const borderColorMap = darkMode ? {
-              'bg-indigo-200': 'rgba(165,180,252,0.4)',
-              'bg-amber-200': 'rgba(253,230,138,0.4)',
-              'bg-green-200': 'rgba(167,243,208,0.4)',
-              'bg-blue-200': 'rgba(191,219,254,0.4)',
-              'bg-rose-200': 'rgba(254,205,211,0.4)',
-              'bg-purple-200': 'rgba(221,214,254,0.4)',
-              'bg-teal-200': 'rgba(153,246,228,0.4)',
-              'bg-orange-200': 'rgba(254,215,170,0.4)',
-            } : {
-              'bg-indigo-200': 'rgba(79,70,229,0.75)',
-              'bg-amber-200': 'rgba(217,119,6,0.75)',
-              'bg-green-200': 'rgba(22,163,74,0.75)',
-              'bg-blue-200': 'rgba(37,99,235,0.75)',
-              'bg-rose-200': 'rgba(225,29,72,0.75)',
-              'bg-purple-200': 'rgba(147,51,234,0.75)',
-              'bg-teal-200': 'rgba(13,148,136,0.75)',
-              'bg-orange-200': 'rgba(234,88,12,0.75)',
-            };
+            const border = frameColorBorder(frame.color, darkMode);
             const availableSlots = computeAvailableSlots(frame, date);
             return (
               <div key={frame.frameId}>
                 <div
                   data-ctx-menu
                   data-frame-band={frame.frameId}
+                  data-frame-busy={frame.busy || undefined}
                   className="absolute left-0 right-0 rounded-sm pointer-events-auto select-none"
                   style={{
                     top: `${top}px`,
                     height: `${height}px`,
-                    background: colorMap[frame.color] || (darkMode ? 'rgba(165,180,252,0.08)' : 'rgba(165,180,252,0.18)'),
-                    borderLeft: `3px solid ${borderColorMap[frame.color] || (darkMode ? 'rgba(165,180,252,0.4)' : 'rgba(79,70,229,0.75)')}`,
+                    background: frameBandBackground(frame, darkMode),
+                    borderLeft: `3px solid ${border}`,
                   }}
                   onContextMenu={(e) => { e.preventDefault(); setFrameContextMenu({ x: e.clientX, y: e.clientY, frameId: frame.frameId, dateStr }); }}
                   onDragOver={(e) => handleDragOver(e, date)}
@@ -315,8 +281,8 @@ const TimeGrid = () => {
                   onClick={(e) => openNewTaskAtTime(e, date, true)}
                   onMouseDown={(e) => onSweepStart(e, date)}
                 >
-                  <span className="absolute top-1 left-1.5 text-[10px] font-medium pointer-events-none select-none" style={{ color: borderColorMap[frame.color] || (darkMode ? 'rgba(165,180,252,0.4)' : 'rgba(79,70,229,0.75)') }}>
-                    {frame.label}
+                  <span className="absolute top-1 left-1.5 text-[10px] font-medium pointer-events-none select-none" style={{ color: border }}>
+                    {frameBandLabel(frame, t)}
                   </span>
                   {/* Resize handles */}
                   <div
@@ -343,7 +309,7 @@ const TimeGrid = () => {
                       style={{
                         top: `${slotTop}px`,
                         height: `${slotHeight}px`,
-                        border: `1.5px dashed ${borderColorMap[frame.color] || (darkMode ? 'rgba(165,180,252,0.4)' : 'rgba(79,70,229,0.75)')}`,
+                        border: `1.5px dashed ${border}`,
                         opacity: 0.5,
                       }}
                     />

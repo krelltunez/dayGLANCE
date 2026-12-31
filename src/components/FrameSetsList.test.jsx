@@ -325,3 +325,34 @@ describe('dragging a frame into another set', () => {
     });
   });
 });
+
+describe('a busy frame', () => {
+  const editorProps = () => ({
+    onSave: vi.fn(), onDelete: vi.fn(), onCancel: vi.fn(), allTags: ['deep'],
+    darkMode: false, textPrimary: '', textSecondary: '', borderClass: '', cardBg: '', hoverBg: '',
+    existingFrames: [], use24HourClock: true,
+  });
+  const busySwitch = (root) => root.root.find((n) => n.type === 'input' && n.props['data-frame-busy-switch'] !== undefined);
+  const save = (root) => act(() => root.root.find((n) => n.type === 'button' && text(n) === 'Save Changes').props.onClick());
+  const asks = (root) => ['Energy Level', 'Buffer between tasks', 'Tag Affinity'].map((l) => text(root.root).includes(l));
+
+  it('is switched on in the editor, which then asks nothing about filling it, and off again with its settings kept', () => {
+    const p = editorProps();
+    const root = mount(<FrameEditor {...p} frame={F('desk', { energyLevel: 'high', tagAffinity: ['deep'] })} />);
+    expect(asks(root)).toEqual([true, true, true]);
+    act(() => busySwitch(root).props.onChange({ target: { checked: true } }));
+    expect(asks(root)).toEqual([false, false, false]);
+    save(root);
+    expect(p.onSave.mock.calls[0][0]).toMatchObject({ busy: true, energyLevel: 'high', tagAffinity: ['deep'] });
+    act(() => busySwitch(root).props.onChange({ target: { checked: false } }));
+    save(root);
+    expect(p.onSave.mock.calls[1][0]).not.toHaveProperty('busy');
+  });
+
+  it('is marked in the list', () => {
+    const root = mount(<FrameSetsList {...props({ frames: [F('job', { busy: true }), F('desk')] })} />);
+    const row = (id) => text(byData(root, 'data-frame-row', id)[0]);
+    expect(row('job')).toContain('Busy');
+    expect(row('desk')).not.toContain('Busy');
+  });
+});

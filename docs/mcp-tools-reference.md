@@ -221,6 +221,14 @@ date as dayGLANCE shows it, or `null` when the date has no note. `last_modified`
 when the app knows it. Where an Obsidian vault is connected, the app's copy is kept in step with the
 vault's daily note, so this is the same text. Read-only over MCP.
 
+**`energy_score` rides every day read.** The same reads return `energy_score`: `{ value, source,
+set_at }` for the user's Energy that day, or `null`. `value` is a whole number from 0 to 100, how
+much effortful work the user has in them, higher meaning more. `source` is `"manual"` (typed in the
+app) or `"mcp"`. `null` is the usual case and means "not set": never read it as low. It is the
+connected user's own; another member's is never returned, and no field says there is one. dayGLANCE
+shows it beside the date and schedules nothing by it. It has nothing to do with a block's `energy`
+(`effort` or `restore`), which is what the block takes. `dayglance_set_energy` writes it.
+
 **Frames are not blocks.** `dayglance_get_today`, `dayglance_get_day`, and the schedule resources
 also return a `frames` array beside `blocks`. A block is work ON the day; a frame is a window the
 user set aside FOR a kind of work, so it is reported separately and never appears in `blocks`.
@@ -234,6 +242,7 @@ user set aside FOR a kind of work, so it is reported separately and never appear
 | `tag_affinity` | the `#tags` this window is meant for |
 | `energy_level` | `low` / `medium` / `high`, as the user set it |
 | `buffer_minutes` | breathing room kept around each occupied stretch |
+| `busy` | `true` for time the user has given to something else, such as a job. It has no `available_slots` and takes its time out of a frame it overlaps. Propose nothing inside it; a task the user asks for at a given time there is written as usual |
 | `read_only` | always true; frames are edited in the app |
 
 Do **not** subtract `blocks` from a frame yourself: `available_slots` has already done it, with the
@@ -252,15 +261,15 @@ No parameters. Returns `{ ok: true, server: "dayGLANCE MCP" }`.
 ### `dayglance_get_today`
 Today's schedule; resolves the current **local** calendar date on the user's machine — use
 this instead of guessing the date.
-No parameters. Returns `blocks`, `frames` and `daily_note` with local times, completion state, the
+No parameters. Returns `blocks`, `frames`, `daily_note` and `energy_score` with local times, completion state, the
 resolved date, and the IANA timezone. Blocks include `routine` blocks (today only), imported
 `calendar_event` items, and, under the calendar consent tier, `device_calendar_event` items. A
 task from yesterday still running after midnight appears as a block with `continues_from` (see
 Block types).
 
 ### `dayglance_get_day`
-One local calendar date's schedule, in the same shape as `dayglance_get_today`: `blocks`, `frames`
-and `daily_note`. For the current date prefer `dayglance_get_today`.
+One local calendar date's schedule, in the same shape as `dayglance_get_today`: `blocks`, `frames`,
+`daily_note` and `energy_score`. For the current date prefer `dayglance_get_today`.
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
@@ -329,7 +338,7 @@ Each goal: `id`, `title`, `status`, `description`, `start_date`, `target_date` (
 `dayglance_list_wishes`; only with Aspire on, and only a wish the connected user holds),
 `assignee_ids` (multi-user), and `obsidian_note` (`{ path, name, missing }`). Each project: `id`, `title`,
 `status`, `description`, `progress_percent` (null when nothing is measurable), `tasks_done`,
-`tasks_total`, `task_order`, plus when present `goal_id`, `target_date` (the project's own due date,
+`tasks_total`, `task_order`, `color`, plus when present `goal_id`, `target_date` (the project's own due date,
 `YYYY-MM-DD`), `assignee_ids`, `obsidian_note`. Standalone projects are listed under
 `standalone_projects`.
 
@@ -339,6 +348,11 @@ on one date in manual order; the rest after, in manual order). `"deadline"` is a
 order stays intact underneath and returns when the project is set back. It is set with
 `dayglance_create_project` and `dayglance_update_project`, or in dayGLANCE from the project's edit
 dialog or its Planner.
+
+**`color`** is the colour the project is shown in, always present: its own, else its goal's, else
+`"blue"`. One of `blue`, `purple`, `green`, `orange`, `pink`, `indigo`, `red`, `teal`, `yellow`; a
+colour stored from outside that palette is given as it is stored. It is set with
+`dayglance_create_project` and `dayglance_update_project`, which take those nine names.
 
 **What a project's counters count.** All three read the same set: every task attached to the
 project that is not archived.
@@ -382,7 +396,7 @@ Paginated. Use it instead of reading day after day to find a project's scheduled
 | `cursor` | string | no | Opaque cursor from a previous response's `next_cursor`. Bound to the project and filter it was issued under. |
 
 Returns `{ project, items, truncated, next_cursor, total, timezone }`, with `project` as
-`{ id, title, status, task_order }`.
+`{ id, title, status, task_order, color }`.
 
 **The list is the set the counters count**: every non-archived task attached to the project. With
 `include_completed` left on, `total` equals the project's `tasks_total`, and the completed items
@@ -861,6 +875,7 @@ area (#2336), copied once, as the project form copies them.
 | `description` | string | no | The project's notes box. |
 | `target_date` | string | no | Local `YYYY-MM-DD` — the project's own due date, matching a goal's target date. Independent of its tasks' deadlines. |
 | `task_order` | `'manual'` \| `'deadline'` | no | How the project lists its unscheduled tasks (see `dayglance_get_goal_progress`). Default `'manual'`. Anything else → `validation` naming the two. |
+| `color` | string | no | One of `blue`, `purple`, `green`, `orange`, `pink`, `indigo`, `red`, `teal`, `yellow`. Default: the goal's colour, `blue` for a standalone project. Anything else → `validation` naming them. |
 | `assignee_ids` | string[] | no | **Multi-user only.** Overrides the inheritance. |
 | `idempotency_key` | string | no | |
 
@@ -877,6 +892,7 @@ Field editor for projects, same contract.
 | `target_date` | string | no | Local `YYYY-MM-DD` — the project's own target date. `"target_date"` in `clear_fields` removes it. |
 | `status` | `'active'` \| `'on-hold'` \| `'completed'` | no | `'archived'` → `validation`. `'on-hold'` pauses the project: it stays listed and intact but is not flagged stalled, warned about its target date or given hyperGLANCE sessions; `'active'` resumes it. Completing requires every task in the project to be completed. |
 | `task_order` | `'manual'` \| `'deadline'` | no | How the project lists its unscheduled tasks. `'deadline'` puts tasks with a deadline first, soonest first; `'manual'` returns to the order the user dragged them into, which `'deadline'` never rewrites. Set, never cleared. Anything else → `validation` naming the two. |
+| `color` | string | no | One of the names `dayglance_create_project` takes. Absent leaves it as it is; set, never cleared. It changes the project alone: tasks already in it keep the colour they have, as when the project is edited in dayGLANCE, and tasks added afterwards take the new one. |
 | `assignee_ids` | string[] | no | **Multi-user only.** |
 | `clear_fields` | string[] | no | `"description"`, `"goal"`, `"assignees"` (multi-user), `"target_date"`. |
 | `idempotency_key` | string | no | |
@@ -959,14 +975,40 @@ saved all the same and a `note` says Habits is turned off in Settings. The user'
 previous count back; a count that changed since (a tap, another write, sync) is left alone and the
 reversal is skipped.
 
+### `dayglance_set_energy`
+Set the connected user's Energy for one day: how much effortful work they have in them. In the app
+it is typed in from today's date header; this is for a client that has the number from elsewhere,
+and for filling in past days.
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `value` | integer or null | yes | 0 to 100, higher meaning more capacity. `null` clears the day. |
+| `date` | string | no | Local `YYYY-MM-DD`. Default today. Any past day; a day after today → `validation`. |
+| `idempotency_key` | string | no | A replay returns the first result and changes nothing again. |
+
+**Putting a reading on 0 to 100 is the client's part.** dayGLANCE knows no device's scale and takes
+the number as it is.
+
+A day holds one value, so the write is idempotent by its date: the same value again changes nothing
+(`changed: false`, nothing journaled), and a different one replaces what is there, whether it came
+from an earlier write or from the user's own entry. Read `energy_score` first where that matters.
+
+There is no `assignee_id`: in multi-user mode a member's Energy is set from their own connection.
+
+Returns `{ date, energy_score, previous, changed, replayed, timezone }`, with `energy_score` and
+`previous` in the shape the day reads use, or `null`. The user's undo puts the previous value back
+with its source; a value that changed since is left alone and the reversal is skipped. Whether the
+value leaves the device through sync is the user's setting ("Sync Energy on this device", off by
+default) and does not affect this tool.
+
 ---
 
 ## Resources (read-only)
 
 | URI | Content |
 |---|---|
-| `dayglance://schedule/today` | Today's `blocks`, `frames` and `daily_note`, local date + timezone echoed. Includes `routine` blocks. |
-| `dayglance://schedule/week/current` | The week containing today, starting on the configured week-start day (`week_start_day`, 0 = Sunday). Each day carries its own `blocks`, `frames` and `daily_note`. Only the day that is today can carry `routine` blocks; the other six showing none is expected. |
+| `dayglance://schedule/today` | Today's `blocks`, `frames`, `daily_note` and `energy_score`, local date + timezone echoed. Includes `routine` blocks. |
+| `dayglance://schedule/week/current` | The week containing today, starting on the configured week-start day (`week_start_day`, 0 = Sunday). Each day carries its own `blocks`, `frames`, `daily_note` and `energy_score`. Only the day that is today can carry `routine` blocks; the other six showing none is expected. |
 | `dayglance://goals/tree` | Goal/project hierarchy with duration-weighted progress — same data as `dayglance_get_goal_progress`, descriptions read from linked Obsidian notes included. |
 
 All three read over the same renderer path as the tools and respect the same consent tiers;
