@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
+import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import ClockTimePicker from './ClockTimePicker.jsx';
 
 /**
@@ -17,6 +18,9 @@ import ClockTimePicker from './ClockTimePicker.jsx';
  * what the user sees in the inputs is what gets stored. Setting either bound
  * is sticky-forward (also becomes the default); Clear affects this day only.
  *
+ * @param showDate Name the day in the title: for a timeline of several days,
+ *                 where the popover's place does not say which it edits.
+ *
  * The clock picker is PORTALED to document.body (established pattern:
  * ProjectCard, SchedTaskCard): SummaryStrip's container is
  * pointer-events-none (inherited, which made an in-place picker
@@ -24,7 +28,7 @@ import ClockTimePicker from './ClockTimePicker.jsx';
  * picker's z-[90] under root-level chrome like the phone FAB. Unset bounds
  * seed the clock at 08:00 / 22:00 so it has a hand to start from.
  */
-export default function DayWindowMenu({ dateStr, onClose, anchorClass = '', anchorStyle }) {
+export default function DayWindowMenu({ dateStr, showDate = false, onClose, anchorClass = '', anchorStyle }) {
   const {
     darkMode, textPrimary, textSecondary, borderClass, cardBg,
     use24HourClock, isTablet, formatTime,
@@ -67,7 +71,11 @@ export default function DayWindowMenu({ dateStr, onClose, anchorClass = '', anch
         className={`${anchorClass} z-50 pointer-events-auto w-72 rounded-lg border shadow-xl p-3 space-y-2.5 text-xs ${cardBg} ${borderClass}`}
         style={anchorStyle}
       >
-        <div className={`font-semibold ${textPrimary}`}>{t('strip.dayWindow')}</div>
+        <div className={`font-semibold ${textPrimary}`}>{t('strip.dayWindow')}{showDate && (
+          <span data-day-window-date={dateStr} className={`font-normal ${textSecondary}`}>
+            {' · '}{formatLocalizedDate(new Date(`${dateStr}T12:00:00`), { weekday: 'short', month: 'short', day: 'numeric' })}
+          </span>
+        )}</div>
         <p className={textSecondary}>{t('strip.dayWindowDesc')}</p>
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-1.5">

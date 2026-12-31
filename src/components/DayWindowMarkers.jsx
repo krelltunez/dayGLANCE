@@ -15,9 +15,14 @@ import { useTranslation } from 'react-i18next';
 const START_COLOR = '#14b8a6'; // teal-500
 const STOP_COLOR = '#6366f1'; // indigo-500
 
-function MarkerLine({ topPx, color, label, onOpenMenu }) {
+// Half a label's height: nearer the column's top than this, a label straddling
+// the line would be cut by what is above the column, so it hangs below.
+const LABEL_HALF_PX = 8;
+
+function MarkerLine({ topPx, color, label, onOpenMenu, atFoot = false }) {
+  const labelShift = atFoot ? '-translate-y-full' : topPx < LABEL_HALF_PX ? '' : '-translate-y-1/2';
   return (
-    <div className="absolute left-0 right-0 pointer-events-none z-[5]" style={{ top: `${topPx}px` }}>
+    <div className={`absolute left-0 right-0 pointer-events-none z-[5] ${atFoot ? '-translate-y-full' : ''}`} style={{ top: `${topPx}px` }}>
       <div className="border-t-2 border-dashed" style={{ borderColor: color }} />
       {/* The chip (just the word, not the line) opens the day-window popover —
           the line itself stays click-transparent so blocks under it remain
@@ -31,7 +36,7 @@ function MarkerLine({ topPx, color, label, onOpenMenu }) {
           e.stopPropagation();
           onOpenMenu();
         }}
-        className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 px-1 rounded text-[9px] font-semibold uppercase tracking-wide text-white pointer-events-auto cursor-pointer"
+        className={`absolute left-1/2 top-0 -translate-x-1/2 ${labelShift} px-1 rounded text-[9px] font-semibold uppercase tracking-wide text-white pointer-events-auto cursor-pointer`}
         style={{ backgroundColor: color }}
       >
         {label}
@@ -43,12 +48,15 @@ function MarkerLine({ topPx, color, label, onOpenMenu }) {
 /**
  * @param dateStr      Day this column renders ('YYYY-MM-DD').
  * @param minToTop     Optional minutes→px transform for views whose columns
- *                     cover a slice of the day (DayView's 8-hour blocks).
+ *                     cover a slice of the day (DayView's 8-hour blocks,
+ *                     WEEK's hour range).
  *                     Defaults to the shared minutesToPosition.
  * @param clipStartMin Optional visible range: a marker outside it is simply
  * @param clipEndMin   not drawn in this column.
+ * @param includeEnd   Draw a marker exactly at clipEndMin too, inside the
+ *                     column's foot: for a view with no next column to have it.
  */
-export default function DayWindowMarkers({ dateStr, minToTop, clipStartMin = 0, clipEndMin = 1440 }) {
+export default function DayWindowMarkers({ dateStr, minToTop, clipStartMin = 0, clipEndMin = 1440, includeEnd = false }) {
   const { minutesToPosition, timeToMinutes } = useDayPlannerCtx();
   const { getDayWindow, setDayWindowMenuOpen } = useFeaturesCtx();
   const { t } = useTranslation();
@@ -58,16 +66,17 @@ export default function DayWindowMarkers({ dateStr, minToTop, clipStartMin = 0, 
 
   const toTop = minToTop ?? minutesToPosition;
   const lines = [];
+  const shown = (min) => min >= clipStartMin && (min < clipEndMin || (includeEnd && min === clipEndMin));
   if (window.start) {
     const min = timeToMinutes(window.start);
-    if (min >= clipStartMin && min < clipEndMin) {
-      lines.push(<MarkerLine key="start" topPx={Math.round(toTop(min))} color={START_COLOR} label={t('strip.markerStart')} onOpenMenu={() => setDayWindowMenuOpen?.(true)} />);
+    if (shown(min)) {
+      lines.push(<MarkerLine key="start" topPx={Math.round(toTop(min))} atFoot={min === clipEndMin} color={START_COLOR} label={t('strip.markerStart')} onOpenMenu={() => setDayWindowMenuOpen?.(dateStr)} />);
     }
   }
   if (window.stop) {
     const min = timeToMinutes(window.stop);
-    if (min >= clipStartMin && min < clipEndMin) {
-      lines.push(<MarkerLine key="stop" topPx={Math.round(toTop(min))} color={STOP_COLOR} label={t('strip.markerEnd')} onOpenMenu={() => setDayWindowMenuOpen?.(true)} />);
+    if (shown(min)) {
+      lines.push(<MarkerLine key="stop" topPx={Math.round(toTop(min))} atFoot={min === clipEndMin} color={STOP_COLOR} label={t('strip.markerEnd')} onOpenMenu={() => setDayWindowMenuOpen?.(dateStr)} />);
     }
   }
   return lines.length > 0 ? <>{lines}</> : null;

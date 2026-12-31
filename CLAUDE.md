@@ -62,6 +62,10 @@ check it fails with the fix removed. Two rules it holds today:
   The Goals space does the same under its own stack: `goalsFabClearance`
   with `goalsFabCount` (`GoalDashboard.jsx`; two buttons with Aspire on),
   held by `test/layout/goalsFabs.layout.js`.
+- **The day window's START and END lines are on every timeline, WEEK
+  included** (`DayWindowMarkers.jsx`), and a line's label opens the menu for
+  its own column's day, which the menu names
+  (`test/layout/dayWindowMarkers.layout.js`).
 - **A timeline column draws as many lanes as its measured width holds**
   (`laneCapacity` and `laneOverflows` in `src/utils/conflictPosition.js`,
   `useLaneCapacity` in `LaneOverflowChip.jsx`), each at least `MIN_LANE_PX`

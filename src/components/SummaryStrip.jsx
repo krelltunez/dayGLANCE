@@ -121,6 +121,9 @@ export default function SummaryStrip({ compact = false, fabClearance = false, st
 
   const dateStr = dateToString(selectedDate);
   const dayWindow = getDayWindow?.(dateStr) ?? null;
+  // A marker's label opens the menu for its own column's day (#2692); the
+  // strip's own button, for the day the strip describes.
+  const menuDateStr = typeof menuOpen === 'string' ? menuOpen : dateStr;
 
   // Tag filter deliberately bypassed: a filtered timeline still occupies the
   // whole day, and computing "unblocked" from a filtered subset would report
@@ -251,7 +254,8 @@ export default function SummaryStrip({ compact = false, fabClearance = false, st
       )}
       {menuOpen && (
         <DayWindowMenu
-          dateStr={dateStr}
+          dateStr={menuDateStr}
+          showDate={visibleDays > 1 || menuDateStr !== dateStr}
           onClose={() => setMenuOpen(false)}
           anchorClass="absolute bottom-full mb-1"
           anchorStyle={{ left: leftInset ?? 8 }}
