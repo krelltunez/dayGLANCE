@@ -555,6 +555,43 @@ would otherwise hide gap 1.
 
 ---
 
+### 2.10 Field incident record (2026-12-31): the block that came twice
+
+**What happened.** A linked project note gained a second copy of seven
+task lines, tokens, note links and completion stamps included, and an
+eighth line gained its `[completed:: ]` stamp twice. Four of the seven
+were finished tasks. Purple duplicates showed in the app, since a second
+line with a live token is read as untagged.
+
+**What Obsidian's version history showed.** Two Macs share the vault. All
+revisions from December 29 to the morning of the 31st came from the
+MacBook. The Mac Studio's last was on December 28; its next, at 9:06 AM on
+the 31st, within minutes of the owner sitting down at it, is the doubled
+one. Beside the doubling it holds one real change: a completion made at
+7:58 AM that the MacBook had not written.
+
+**The mechanism.** A three-way merge of the MacBook's version with the same
+version plus that completion, from the Mac Studio's December 28 version as
+the base, gives the 9:06 revision line for line (run with
+diff-match-patch): the seven lines twice, the ticked copy first, and the
+doubled stamp. From the right base the same merge is clean. So the Mac
+Studio's file held the MacBook's lines while Obsidian Sync still held
+December 28 as the shared version. Sync writes a delivered file first and
+records it after; the plugin, woken by the same wake, wrote the waiting
+completion in between. That last step is inferred, not observed: Obsidian
+Sync is closed and its log was not kept. The merge is what is proven.
+
+**The rule (built).** The plugin writes to an existing note only once it
+has gone `FOREIGN_CHANGE_QUIET_MS` (ten seconds, the stamper's settle
+floor) without a change the plugin did not make. Until then an intent is
+`deferred`, as for a dirty buffer: its row stays listable, and a timer
+drains again when the note is quiet. A note that moved between the read
+and the write is deferred too, where it used to be written over the newer
+content. The plugin's own writes are known by their mtime and hold nothing
+up. The maintained frontmatter map and link writes ask the same question.
+Not covered: an editor transaction by the stamper in a focused note, which
+keeps its cursor rules. Pinned by scope scenarios 22b to 22d.
+
 ## 3. Decisions of record
 
 These were arrived at rather than being obvious, and are recorded so they are not relitigated by accident.

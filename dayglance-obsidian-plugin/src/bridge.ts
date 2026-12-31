@@ -170,6 +170,18 @@ const APPLIED_IDS_CAP = 1000;
 const APPLIER_LEASE_MS = 300_000;
 const APPLIER_RENEW_AFTER_MS = 150_000;
 const APPLIER_CLAIM_SETTLE_MS = 2_000;
+
+// WAIT FOR OBSIDIAN SYNC (2026-12-31 incident; buildout spec 2.10). When
+// Obsidian Sync delivers a note it writes the file, and only then records
+// that version as the one both computers share. A write of ours in between
+// reads to Sync as a local edit made on the OLD shared version, which on a
+// computer that was away for days is days old: Sync merges from there, and
+// every line added since arrives twice, tokens and completion stamps
+// included. So nothing is written to an existing note until it has gone this
+// long without a change this plugin did not make: the stamper's settle floor,
+// for the same reason. The intent stays listable meanwhile (the dirty
+// buffer's 'deferred').
+const FOREIGN_CHANGE_QUIET_MS = 10_000;
 interface ApplierLease { deviceId: string; claimedAt: number; until: number }
 // THE PAIRING SPLIT (2026-09-29, the field incident). A re-pair on one
 // desktop rotated the bridge key; two other copies kept the old data.json
@@ -486,6 +498,15 @@ export class BridgeTransport {
   // only; after a reload the plain mtime is reported again, which is right
   // for a note that has simply been sitting there.
   private arrivedAt = new Map<string, number>();
+  // WAIT FOR OBSIDIAN SYNC (FOREIGN_CHANGE_QUIET_MS): when each note last
+  // changed by a hand other than this plugin's; the notes this plugin is
+  // writing right now; and the mtime its last write left, by which the
+  // modify event of that write is known. An own write not recognised costs a
+  // short wait; the other mistake would cost a doubled note.
+  private foreignChangeAt = new Map<string, number>();
+  private ownWriting = new Set<string>();
+  private ownMtime = new Map<string, number>();
+  private quietTimer: number | null = null;
   // In-memory cursor for the persist-on-intent-only rule (see drain): pages
   // that only skipped config/observation/tombstone rows advance the cursor
   // HERE, not in data.json — every data.json save is a vault file write that
@@ -920,12 +941,17 @@ export class BridgeTransport {
       return out;
     }
     const current = await adapter.read(path);
-    if (this.markdownViews(path).some((v) => v.getViewData() !== current)) {
+    if (this.awaitingQuiet(path) || this.markdownViews(path).some((v) => v.getViewData() !== current)) {
       for (const it of group) out.set(it.intentId, 'deferred');
       return out;
     }
     try {
-      await this.host.app.vault.process(file, (data) => {
+      await this.ownWrite(path, () => this.host.app.vault.process(file, (data) => {
+        if (data !== current) { // changed since the read above: not ours to write yet
+          this.changedUnderUs(path);
+          for (const it of group) out.set(it.intentId, 'deferred');
+          return data;
+        }
         let text = data;
         for (const it of group) {
           const r = applyBridgeIntent(text, it.intent);
@@ -941,7 +967,7 @@ export class BridgeTransport {
           if (!('error' in r) && r.changed && r.text !== null) text = r.text;
         }
         return text;
-      });
+      }));
     } catch (e) {
       console.error('dayGLANCE bridge: intent apply failed', e);
       for (const it of group) out.set(it.intentId, 'failed');
@@ -1021,6 +1047,7 @@ export class BridgeTransport {
     this.stopSse();
     for (const timer of this.observeTimers.values()) window.clearTimeout(timer);
     this.observeTimers.clear();
+    if (this.quietTimer !== null) { window.clearTimeout(this.quietTimer); this.quietTimer = null; }
     for (const timer of this.leaveHolds.values()) window.clearTimeout(timer);
     this.leaveHolds.clear();
   }
@@ -1520,6 +1547,8 @@ export class BridgeTransport {
     if (result.changed && result.text !== null) {
       const file = this.host.app.vault.getAbstractFileByPath(path);
       if (file instanceof TFile) {
+        // Obsidian Sync may still be recording the version it just wrote.
+        if (this.awaitingQuiet(path)) return 'deferred';
         if (current !== null && this.markdownViews(path).some((v) => v.getViewData() !== current)) {
           // DIRTY: unsaved keystrokes exist. Writing now would make Obsidian
           // auto-merge our rewrite into the live buffer — the war's
@@ -1527,20 +1556,27 @@ export class BridgeTransport {
           // user pauses, and the next drain applies.
           return 'deferred';
         }
-        // Open-clean or closed: Vault.process re-derives against the file's
-        // CURRENT content, atomic against a save landing between our read
-        // above and this write. If the content moved and the intent no
-        // longer changes anything, the callback returns data unchanged.
-        await this.host.app.vault.process(file, (data) => {
+        // Open-clean or closed: Vault.process hands over the file's CURRENT
+        // content, atomic against a save landing between our read above and
+        // this write. Content that moved is someone else's change, seconds
+        // old at most: it waits like any other.
+        let moved = false;
+        await this.ownWrite(path, () => this.host.app.vault.process(file, (data) => {
+          if (current !== null && data !== current) { moved = true; return data; }
           const r = applyBridgeIntent(data, intent);
           if ('unsupported' in r || 'error' in r) return data;
           return r.changed && r.text !== null ? r.text : data;
-        });
+        }));
+        if (moved) {
+          this.changedUnderUs(path);
+          return 'deferred';
+        }
       } else {
         // No TFile — a brand-new note (or a rename race). No buffer can
         // exist for a path the vault doesn't know; the raw write is safe.
         await this.ensureParentDirs(path);
-        await adapter.write(path, result.text);
+        const text = result.text;
+        await this.ownWrite(path, () => adapter.write(path, text));
       }
     }
     return 'applied';
@@ -1825,10 +1861,10 @@ export class BridgeTransport {
     const current = await this.host.app.vault.adapter.read(path);
     if (this.markdownViews(path).some((v) => v.getViewData() !== current)) return 'deferred';
     const prev = this.linked.get(path);
-    await this.host.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+    await this.ownWrite(path, () => this.host.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
       if (targetId) fm[PROJECT_NOTE_ID_KEY] = targetId;
       else delete fm[PROJECT_NOTE_ID_KEY];
-    });
+    }));
     if (targetId) {
       this.linked.set(path, targetId);
       if (prev && prev !== targetId) void this.emitLink({ targetId: prev, path, unlinked: true });
@@ -1865,14 +1901,17 @@ export class BridgeTransport {
       return 'applied';
     }
     if (!link && this.noteLinkId(file.path) !== targetId) return 'applied'; // not ours to remove
+    if (this.awaitingQuiet(file.path)) return 'deferred';
     return this.setNoteLink(file, link ? targetId : null);
   }
 
   /** Every linked note, path → dayGLANCE id (for the block writer). */
   linkedNotes(): ReadonlyMap<string, string> { return this.linked; }
 
-  /** The shared write rule, for writers outside this class: unsaved keystrokes exist for `path`. */
+  /** The shared write rule, for writers outside this class: unsaved
+   *  keystrokes exist for `path`, or it changed too recently to write to. */
   async bufferDirty(path: string): Promise<boolean> {
+    if (this.awaitingQuiet(path)) return true;
     const views = this.markdownViews(path);
     if (!views.length) return false;
     const current = await this.host.app.vault.adapter.read(path);
@@ -1906,7 +1945,8 @@ export class BridgeTransport {
     await this.ensureParentDirs(path);
     let created: TFile;
     try {
-      created = await this.host.app.vault.create(path, first.text);
+      const text = first.text;
+      created = await this.ownWrite(path, () => this.host.app.vault.create(path, text));
     } catch (e) {
       // The path appeared between the existence check and the create (a
       // race with Obsidian or a sync): the ordinary apply path handles an
@@ -1918,7 +1958,8 @@ export class BridgeTransport {
     if (body === null) return 'applied'; // template missing or refused: the fallback note stands
     const second = applyBridgeIntent(withCreationFrontmatter(body, date), safeIntent);
     if ('unsupported' in second || 'error' in second || second.text === null) return 'applied';
-    await this.host.app.vault.modify(created, second.text);
+    const rendered = second.text;
+    await this.ownWrite(path, () => this.host.app.vault.modify(created, rendered));
     return 'applied';
   }
 
@@ -2012,7 +2053,7 @@ export class BridgeTransport {
     }
   }
 
-  private async applyCreateIntent(intent: Record<string, unknown>): Promise<'applied'> {
+  private async applyCreateIntent(intent: Record<string, unknown>): Promise<'applied' | 'deferred'> {
     const targetId = asText(intent.targetId).trim();
     const kind = intent.kind === 'goal' ? 'goal' : 'project';
     const title = asText(intent.title).trim();
@@ -2037,6 +2078,7 @@ export class BridgeTransport {
       // A note already named for it: adopt when it belongs to nobody, step
       // aside when it is another entity's.
       const owner = this.noteLinkId(path);
+      if (!owner && this.awaitingQuiet(path)) return 'deferred';
       if (!owner) { await this.setNoteLink(existing, targetId); return 'applied'; }
       if (owner === targetId) return 'applied';
       path = uniqueNotePath(path, (p) => this.host.app.vault.getAbstractFileByPath(p) !== null);
@@ -2057,7 +2099,7 @@ export class BridgeTransport {
       : defaultProjectNote({ title, date: today, hasDataview, dailyFolder, description });
     let created: TFile;
     try {
-      created = await this.host.app.vault.create(path, withCreationFrontmatter(defaultBody, today));
+      created = await this.ownWrite(path, () => this.host.app.vault.create(path, withCreationFrontmatter(defaultBody, today)));
     } catch (e) {
       console.error(`dayGLANCE bridge: could not create ${path}`, e);
       return 'applied';
@@ -2065,7 +2107,7 @@ export class BridgeTransport {
     const templatePath = kind === 'goal' ? settings.goalTemplate : settings.projectTemplate;
     if (templatePath) {
       const body = await this.renderTemplate(templatePath, created, vars);
-      if (body !== null) await this.host.app.vault.modify(created, withCreationFrontmatter(body, today));
+      if (body !== null) await this.ownWrite(path, () => this.host.app.vault.modify(created, withCreationFrontmatter(body, today)));
     }
     await this.setNoteLink(created, targetId);
     return 'applied';
@@ -2365,8 +2407,50 @@ export class BridgeTransport {
     }, delayMs));
   }
 
+  private noteForeignChange(file: TFile): void {
+    if (this.ownWriting.has(file.path) || this.ownMtime.get(file.path) === file.stat.mtime) return;
+    this.foreignChangeAt.set(file.path, Date.now());
+  }
+
+  /** The file moved between our read and our write: someone else's change. */
+  private changedUnderUs(path: string): void {
+    this.foreignChangeAt.set(path, Date.now());
+    this.awaitingQuiet(path); // arms the retry
+  }
+
+  /** True while `path` changed too recently for a write of ours to be safe
+   *  (FOREIGN_CHANGE_QUIET_MS). Arms the drain that retries once it is quiet. */
+  awaitingQuiet(path: string): boolean {
+    const at = this.foreignChangeAt.get(path);
+    if (at === undefined) return false;
+    const since = Date.now() - at;
+    // A clock set back reads as negative: no information, so no wait.
+    if (since < 0 || since >= FOREIGN_CHANGE_QUIET_MS) { this.foreignChangeAt.delete(path); return false; }
+    if (this.quietTimer === null && !this.disposed) {
+      this.quietTimer = window.setTimeout(() => {
+        this.quietTimer = null;
+        this.drainFromNudge();
+      }, FOREIGN_CHANGE_QUIET_MS - since + 50);
+    }
+    return true;
+  }
+
+  /** Run a write of this plugin's own, so its modify event is not taken for
+   *  someone else's change. */
+  private async ownWrite<T>(path: string, write: () => Promise<T>): Promise<T> {
+    this.ownWriting.add(path);
+    try {
+      return await write();
+    } finally {
+      this.ownWriting.delete(path);
+      const file = this.host.app.vault.getAbstractFileByPath(path);
+      if (file instanceof TFile) this.ownMtime.set(path, file.stat.mtime);
+    }
+  }
+
   /** Debounced per path; call from vault modify/create events. */
   scheduleObservation(file: TFile): void {
+    this.noteForeignChange(file);
     if (this.disposed || !this.host.getPairing()) return;
     this.armObserve(file.path, false, OBSERVE_DEBOUNCE_MS);
   }
@@ -2644,14 +2728,15 @@ export class BridgeTransport {
             else this.stampSettle.delete(path);
             if (settled.apply.length > 0) {
               const settledKeys = new Set(settled.apply.map((p) => contentLines[p.line]));
-              await this.host.app.vault.process(file, (data) => {
+              if (this.awaitingQuiet(path)) { rearm(); return; }
+              await this.ownWrite(path, () => this.host.app.vault.process(file, (data) => {
                 const { lines, eol } = splitNoteLines(data);
                 for (const p of planStampInsertions(data, noteDate, stampOpts)) {
                   if (!settledKeys.has(lines[p.line])) continue;
                   lines[p.line] = lines[p.line].slice(0, p.fromCh) + p.insert;
                 }
                 return lines.join(eol);
-              });
+              }));
             }
             // Observe the STAMPED state: re-arm the same per-path debounce
             // (the write's own modify event coalesces into it) and emit on

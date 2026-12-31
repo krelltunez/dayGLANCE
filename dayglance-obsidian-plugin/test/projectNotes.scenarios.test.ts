@@ -212,7 +212,7 @@ describe('project and goal notes: creation, the maintained map, the project fiel
     await s.write('Goals/Home.md', '---\ndayglance-id: g1\n---\n# Home\n');
     await s.write('Projects/House.md', '---\ndayglance-id: p1\n---\n# House\n');
     s.plugin.transport.linkTick();
-    await s.advance(3000);
+    await s.advance(10_500); // the note was just changed by hand: the plugin waits (scope 22b)
     await blocks.tick();
     expect(frontmatterOf('Projects/House.md').dayglance).toEqual({ kind: 'project', status: 'active', goal: '[[Goals/Home]]' });
     expect(frontmatterOf('Goals/Home.md').dayglance).toEqual({ kind: 'goal', status: 'active' });
@@ -863,6 +863,7 @@ describe('project and goal notes: creation, the maintained map, the project fiel
   it('16. a fresh migration whose derived-name file already exists appends into it (option D), adds the link and stores the target', async () => {
     await bootLinked();
     await s.write('Projects/Fence.md', '# Fence\n\nOwner text.\n');
+    await s.advance(10_500); // the note was just changed by hand: the plugin waits (scope 22b)
     A.add({ title: 'Fence', projectId: 'p1', notes: 'gate hinge' });
     await A.writeback();
     await s.plugin.transport.drain(); // placement
@@ -1133,6 +1134,7 @@ describe('project and goal notes: creation, the maintained map, the project fiel
     await s.write(NOTE, s.text(NOTE)!.replace('Dry roof, and gutters.', 'Edited in Obsidian.'));
     await A.api.saveNoteDescription('project', 'p1', NOTE, 'Typed in dayGLANCE.', { base: noteTextHash('Dry roof, and gutters.') });
     await A.flush();
+    await s.advance(10_500); // the note was just changed by hand: the plugin waits (scope 22b)
     await s.plugin.transport.drain();
     const text = s.text(NOTE)!;
     expect(text).toContain('# House\nEdited in Obsidian.\n\n> [!note] Edited in dayGLANCE ');
