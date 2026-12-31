@@ -94,6 +94,15 @@ const ACK = {
   // ^11.0.10 for the 9 and 10 lines (app-builder-lib, @electron/universal and
   // glob itself). Verified: the precache list, the app.asar file list
   // and eslint's findings are the same before and after.
+  // Four more glob advisories, seen 2026-12-31 (GHSA-c2rc-mfgr-7g6v,
+  // GHSA-hp5p-9wvv-f553, GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3), are FIXED by
+  // raising the workbox-build and rimraf overrides to ^15.0.20: glob 14 has
+  // fixes for the first two only. Both callers use calls glob 15 still has
+  // (globSync, hasMagic), and the precache list is the same.
+  // The same day's js-yaml GHSA-2xrw-5p2q-h55j is FIXED by the override's floor,
+  // ^4.3.3, and four ws ones (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr,
+  // GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525) by ^8.23.4 here and in the Stream
+  // Deck plugin, whose committed bin/plugin.js bundles ws: rebuild it with ws.
   //
   // Published 2026-12-01, build-only (`npm ls tar --omit=dev` finds none), and
   // fixed only a major above what its parents depend on. The same day's
