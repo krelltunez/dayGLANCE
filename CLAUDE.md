@@ -472,7 +472,7 @@ What floats over a timeline, and what is drawn on a card (#2668,
   row. `test/layout/timeLeft.layout.js` holds each view.
 - **A card's project has a line of its own under the title, from the card's
   edge as the time is**: never beside the time (the phone's cards from
-  `MOBILE_PROJECT_LINE_MIN_PX`, and SCHED's on a phone), never inside the
+  `MOBILE_PROJECT_LINE_MIN_PX`, and SCHED's), never inside the
   title's column.
 - **A card whose notes are open is not faded** (`src/utils/notesOpenOn.js`).
   Opacity takes in the notes panel, which was read through.

@@ -261,7 +261,7 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
         </span>
         {/* Meta row — always rendered on editable tasks so cards stay uniform */}
         {(!isEvent || timeLabel) && (
-          <span className={`text-sm ${textSecondary} flex items-center gap-3 min-w-0 ${project ? 'flex-wrap gap-y-1' : ''}`} style={{ minHeight: '1.25rem' }}>
+          <span className={`text-sm ${textSecondary} flex items-center gap-3 min-w-0`} style={{ minHeight: '1.25rem' }}>
             {/* The row's own date: the scheduled day, or — for an Inbox task in
                 the Overdue section — the deadline that put it there. A
                 scheduled task's deadline is hidden while it is scheduled
@@ -369,26 +369,24 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
               </a>
             )}
             {tags.length > 0 && (
-              <span className="italic opacity-75 truncate min-w-0 max-w-max flex-[9999_1_3rem]" title={tags.map(t => `#${t}`).join(' ')}>
+              <span className="italic opacity-75 truncate min-w-0" title={tags.map(t => `#${t}`).join(' ')}>
                 {tags.map(t => `#${t}`).join(' ')}
               </span>
             )}
-            {/* On a phone, a line of its own: the row has no room for it. Else at
-                the end of the row, cut short where that is full. */}
-            {project && (
-              <span className={`min-w-0 flex ${isMobile ? 'basis-full' : 'flex-[1_1_5rem] justify-end'}`}>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-xs font-medium truncate min-w-0 ${isMobile ? '' : 'max-w-[12rem]'}`}
-                  style={{
-                    backgroundColor: hexToRgba(hex, darkMode ? 0.22 : 0.12),
-                    color: hex,
-                  }}
-                  data-sched-project title={project.title}
-                >
-                  {project.title}
-                </span>
-              </span>
-            )}
+          </span>
+        )}
+        {/* A line of its own, as on the timelines' cards: in the row it was
+            cut short, and on a phone it ran past the card. */}
+        {project && (
+          <span
+            className="self-start max-w-full px-2 py-0.5 rounded-full text-xs font-medium truncate"
+            style={{
+              backgroundColor: hexToRgba(hex, darkMode ? 0.22 : 0.12),
+              color: hex,
+            }}
+            data-sched-project title={project.title}
+          >
+            {project.title}
           </span>
         )}
       </div>

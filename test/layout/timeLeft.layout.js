@@ -74,6 +74,8 @@ for (const c of CASES) {
       if (c.at === sched) {
         const [row, pill] = await Promise.all([page.locator(sched('run')), page.locator(`${sched('run')} [data-sched-project]`)].map((l) => l.first().boundingBox()));
         expect(pill.x + pill.width, 'the project stays in its card').toBeLessThanOrEqual(row.x + row.width);
+        const time = await page.locator(`${sched('run')} [data-time-left]`).first().boundingBox();
+        expect(pill.y, 'on a line of its own').toBeGreaterThanOrEqual(time.y + time.height - 1);
         expect(pill.width, 'and can be read').toBeGreaterThan(120);
       }
       expect(await read('next')).toEqual({ kind: 'next', text: words.next, inside: true, lines: 1, seen: true });
