@@ -504,7 +504,7 @@ describe('JOBO at a magnified timeline', () => {
   it('keeps a short card short, drawing its contents larger', () => {
     const html = at(1.5, [timed({ endTime: '10:15', progress: 'partial' })]);
     expect(html).toMatch(/data-jobo-record="manual:1"[^>]*title="10:00–10:15 · jobo\.view\.progress\.partial/);
-    expect(html).toMatch(/data-jobo-record="manual:1"[^]*?style="zoom:1\.5"/);
+    expect(html).toMatch(/data-jobo-record="manual:1"[^]*?style="zoom:1\.5;--card-zoom:1\.5"/);
   });
 
   // MUTATION: go back to DAY's hour, which fits eight hours in the window,

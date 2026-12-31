@@ -323,6 +323,35 @@ body.using-pointer a:focus-visible {
   [data-settings-found] { animation: none; }
 }
 
+/* A timeline card's title row, buttons and time stay in view while the card
+   is scrolled off the top, and leave with the card's end. `--timeline-head` is
+   the height of the header the timeline scrolls under (useStickyHeadHeight),
+   nothing where there is none; `--card-zoom` is the zoom of the contents, by
+   which the browser would multiply it. */
+.card-head,
+.card-tab {
+  position: relative;
+}
+/* Only where a box can cut without being a scroll container (.clip-box):
+   elsewhere the title would be pushed down inside its card. */
+@supports (overflow: clip) {
+  .card-head {
+    position: sticky;
+    top: calc(var(--timeline-head, 0px) / var(--card-zoom, 1));
+  }
+  /* The touch views' drag tab, which stands beside the title. */
+  .card-tab {
+    position: sticky;
+    top: calc(var(--timeline-head, 0px) + 3px);
+  }
+}
+/* A box around a .card-head that cuts what overflows it: with `hidden` it is
+   a scroll container of its own, and the title sticks to that instead. */
+.clip-box {
+  overflow: hidden;
+  overflow: clip;
+}
+
 /* A calendar event the user marked as skipped (#2554): hatched in the page's
    colour over the event's own, so it reads as faded and as time that is free.
    Drawn by components/SkippedEventOverlay.jsx inside the card. */

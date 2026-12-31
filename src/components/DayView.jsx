@@ -527,7 +527,7 @@ export const DayViewColumn = ({ col, colIdx, hourHeight, planOnly = false, zoom 
                   ${radiusTop} ${radiusBot}
                   ${isCompleted && !isCalendarEvent && !notesOpenOn(task, expandedNotesTaskId) ? 'opacity-50' : ''}
                   ${isCalendarEvent ? 'cursor-default' : (taskDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer')}
-                  ${expandedNotesTaskId === task.id || expandedTaskMenu === task.id ? 'overflow-visible z-30' : 'overflow-hidden'}
+                  ${expandedNotesTaskId === task.id || expandedTaskMenu === task.id ? 'overflow-visible z-30' : 'clip-box'}
                   ${isCurrentTask ? 'current-task-pulse' : ''}
                 `}
                 style={{
