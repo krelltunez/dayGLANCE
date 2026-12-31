@@ -890,6 +890,47 @@ describe('vault task scope, end to end', () => {
     }
   });
 
+  it('22e. A COPY THAT IS BEHIND DELETES NOTHING (2026-12-31): a computer back from sleep has its old copy of a note touched before Obsidian Sync brings the lines added since; their tasks stay, untouched, and no line is written again; a line removed on that computer once it has caught up is a removal', async () => {
+    await bootWithScopedNote(MONDAY);
+    const { App } = await import('./obsidianStub');
+    const mac = new App() as any;
+    const M = s.plugin.second('plugin-M', undefined, mac);
+    M.data.scope = { folders: ['Projects'], tags: [], completedDays: 14 };
+    const wait = async (rounds: number) => { for (let i = 0; i < rounds; i++) { await s.advance(20_000); await A.sync(); await A.writeback(); } };
+    const titles = () => A.byPath(NOTE).map((t) => t.title.replace(' #obsidian', '')).sort();
+    const intents = () => s.vault.live(BRIDGE_VAULT_APP).filter((r) => r.entityId.startsWith('int:'));
+    await M.transport.drain(); // its config
+    const reported = vi.spyOn(M.transport as any, 'client');
+    await mac.vault.create(NOTE, MONDAY);
+    await wait(2);
+    const all = ['Added there', 'Finished on the other Mac', 'Old task', 'Ticked on the phone'];
+    await s.write(NOTE, TODAY);
+    await wait(2);
+    expect(titles()).toEqual(all);
+
+    // One of them edited since, one not.
+    A.patch(A.byPath(NOTE).find((t) => t.title.startsWith('Ticked on the phone'))!.id, { priority: 2 });
+    const file = mac.vault.getAbstractFileByPath(NOTE);
+    reported.mockClear();
+    await mac.vault.modify(file, `${MONDAY}\nA thought.\n`);
+    await wait(8);
+    expect(reported).toHaveBeenCalled(); // it did report its old copy
+    expect(titles()).toEqual(all);
+    expect(intents()).toEqual([]);
+
+    // Sync catches up, then a line is really removed there.
+    await mac.vault.modify(file, `${TODAY}\nA thought.\n`);
+    await wait(2);
+    await mac.vault.modify(file, `${TODAY}\nA thought.\n`.replace('- [ ] Added there ^dg-aaaaaaa3\n', ''));
+    await wait(8);
+    expect(titles()).toEqual(all.filter((t) => t !== 'Added there'));
+    M.shutdown();
+
+    // What a copy held outlives a restart of Obsidian, or a wake would start blank.
+    s.plugin.reload();
+    expect((s.plugin.transport as any).heldLines[NOTE].has).toContain('aaaaaaa3');
+  });
+
   it('23. THE LIVE-COLLISION REFUSAL (2026-09-13): a duplicated tokenized line never overwrites the live task; removing the duplicate resolves it', async () => {
     await bootWithScopedNote();
     const id = A.byPath(NOTE)[0].id;

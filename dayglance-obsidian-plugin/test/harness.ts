@@ -73,8 +73,9 @@ export interface PluginSide {
    *  id and device-local state, the same files, the same GLANCEvault. It
    *  wires no vault events (it reports nothing); it drains. `pairing`
    *  overrides the copy's stored pairing (the pairing split: a copy still
-   *  on an older one). */
-  second(deviceId: string, pairing?: BridgePairing): { transport: BridgeTransport; data: PluginSide['data']; shutdown(): void };
+   *  on an older one). `ownApp` is another computer's own copy of the files,
+   *  whose changes it does report. */
+  second(deviceId: string, pairing?: BridgePairing, ownApp?: App): { transport: BridgeTransport; data: PluginSide['data']; shutdown(): void };
 }
 
 export interface Scenario {
@@ -167,10 +168,10 @@ export async function createScenario(): Promise<Scenario> {
     },
     reload: () => { transport.shutdown(); boot(); },
     shutdown: () => transport.shutdown(),
-    second: (deviceId, ownPairing = pairing) => {
+    second: (deviceId, ownPairing = pairing, ownApp = app) => {
       const other: PluginSide['data'] = { pairing: ownPairing, bridge: { appliedIds: [], hwm: 0 }, saves: 0, deviceId };
       const t = new BridgeTransport({
-        app,
+        app: ownApp,
         getPairing: () => other.pairing,
         getDeviceId: () => deviceId,
         getBridgeState: () => other.bridge ?? { appliedIds: [], hwm: 0 },
@@ -180,6 +181,7 @@ export async function createScenario(): Promise<Scenario> {
         getViewer: () => pairing.userSyncId ?? null,
         getPluginVersion: () => other.pluginVersion ?? PLUGIN_VERSION,
       } as unknown as ConstructorParameters<typeof BridgeTransport>[0]);
+      if (ownApp !== app) wireVaultEvents(ownApp, t);
       return { transport: t, data: other, shutdown: () => t.shutdown() };
     },
   };

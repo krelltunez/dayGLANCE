@@ -73,6 +73,7 @@ import {
 } from '@glance-apps/obsidian-format';
 import { createVaultClient, type VaultClient } from '@glance-apps/sync/src/vaultClient.js';
 import type { BridgePairing } from './pairing';
+import { goneLines, noteDeletedHere, noteLinesSeen, type HeldLines } from './heldLines';
 import { asText } from './text';
 
 // The slice of Node's http(s) module the live-sync stream uses. Typed here
@@ -138,6 +139,9 @@ export interface BridgeState {
   // (the leave-for-newer-builds policy). The applied-set fast path used to
   // delete them when a retryFloor clamp re-listed them (audit low).
   unsupportedIds?: string[];
+  // The task lines this copy has held, per note it reports (heldLines.ts):
+  // what lets a report say "removed here" apart from "never arrived here".
+  heldLines?: HeldLines;
 }
 
 // Every persisted BridgeState field lives device-locally (main.ts,
@@ -610,6 +614,7 @@ export class BridgeTransport {
     for (const id of host.getBridgeState().unsupportedIds ?? []) {
       if (typeof id === 'string') this.unsupported.add(id);
     }
+    this.heldLines = host.getBridgeState().heldLines ?? {};
     for (const p of host.getBridgeState().pendingObservations ?? []) {
       if (typeof p === 'string') this.pendingObs.add(p);
     }
@@ -630,6 +635,7 @@ export class BridgeTransport {
       linkedNotes: Object.fromEntries([...this.linked].sort(([a], [b]) => a.localeCompare(b))),
       unsupportedIds: [...this.unsupported].slice(-APPLIED_IDS_CAP),
       pendingObservations: [...this.pendingObs],
+      heldLines: this.heldLines,
       ...overrides,
     };
   }
@@ -776,6 +782,8 @@ export class BridgeTransport {
       this.armObserve(path, !exists, OBSERVE_DEBOUNCE_MS);
     }
   }
+
+  private heldLines: HeldLines = {};
 
   private markPending(path: string): void {
     if (this.pendingObs.has(path)) return;
@@ -2769,6 +2777,17 @@ export class BridgeTransport {
       // leaves the file's own mtime untouched.
       const arrival = this.arrivedAt.get(path);
       if (scoped && !deleted && arrival !== undefined && (mtime === null || arrival > mtime)) mtime = arrival;
+      // WHAT THIS COPY REMOVED, as against what never reached it: computers
+      // share the vault, and one that has just woken may report a note days
+      // behind. A line missing from it is a deletion only where this copy
+      // had the line. Absent on the first report of a note (nothing to
+      // compare with); dayGLANCE then judges it as it did before.
+      const at = new Date(mtime ?? Date.now()).toISOString();
+      const gone = deleted || content === null ? undefined : goneLines(this.heldLines, path, content, at);
+      const held = deleted || content === null
+        ? noteDeletedHere(this.heldLines, path, new Date().toISOString())
+        : asWithdrawal ? this.heldLines : noteLinesSeen(this.heldLines, path, content, at);
+      if (held !== this.heldLines) { this.heldLines = held; void this.persistPending(); }
       const subkey = await this.subkeyFor(pairing);
       const payload = asWithdrawal
         ? { v: 1, kind: 'observation', path, withdrawn: true, observedAt: new Date().toISOString() }
@@ -2777,6 +2796,7 @@ export class BridgeTransport {
           content, deleted: deleted || undefined,
           scoped: scoped || undefined,
           mtime, observedAt: new Date().toISOString(),
+          gone,
         };
       const ack = await this.client(pairing).batch(BRIDGE_VAULT_APP, {
         accountId: pairing.accountId,

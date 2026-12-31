@@ -90,6 +90,29 @@ describe('inferNoteScopedDeletionCandidates', () => {
   });
 });
 
+describe('inferNoteScopedDeletionCandidates — lines the reporting copy held (2026-12-31)', () => {
+  const tagged = orphan({ id: DG_ID, obsidianBlockId: BLOCK });
+  const infer = (lines, over = {}) => inferNoteScopedDeletionCandidates({
+    observedNotes: NOTE, scannedIds: new Set(), tasks: [tagged], inbox: [],
+    goneLines: lines ? { [DATE]: lines } : {}, ...over,
+  });
+  it('a line that copy never had is no deletion', () => {
+    expect(infer({ gone: {}, text: '- [ ] Another ^dg-zzzzzzzz' })).toEqual([]);
+  });
+  it('a line it had and lost is one, stamped when it first saw it gone, never after the note', () => {
+    expect(infer({ gone: { [BLOCK]: '2026-08-29T10:00:00.000Z' }, text: '' })[0].deletedAt).toBe('2026-08-29T10:00:00.000Z');
+    expect(infer({ gone: { [BLOCK]: '2099-01-01T00:00:00.000Z' }, text: '' })[0].deletedAt).toBe(MTIME);
+  });
+  it('a line still in the text that is no task any more counts as before', () => {
+    expect(infer({ gone: {}, text: `- [-] ${ORPHAN_RAW} ^dg-${BLOCK}` })[0].deletedAt).toBe(MTIME);
+  });
+  it('no list (an older plugin, a first report), an untagged task, a deleted note: judged by absence', () => {
+    expect(infer(null)).toHaveLength(1);
+    expect(infer({ gone: {}, text: '' }, { tasks: [orphan()] })).toHaveLength(1);
+    expect(infer({ gone: {}, text: '' }, { observedNotes: { [DATE]: { lastModified: MTIME, deleted: true } } })).toHaveLength(1);
+  });
+});
+
 describe('reconcileNoteScopedDeletions (wall-clock confirmation hold)', () => {
   const live = new Set([ORPHAN_ID]);
   const cand = { id: ORPHAN_ID, noteDate: DATE, deletedAt: MTIME };

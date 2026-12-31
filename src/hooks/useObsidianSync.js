@@ -1306,6 +1306,7 @@ export default function useObsidianSync({
             ? inferNoteScopedDeletionCandidates({
                 observedNotes: { ...applied.dailyNotes, ...(applied.deletedDailyNotes || {}) },
                 observedPaths: applied.scopedNotes,
+                goneLines: applied.goneLines,
                 scannedIds: batchScannedIds,
                 tasks: liveTasks,
                 inbox: liveInbox,
