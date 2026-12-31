@@ -15,7 +15,7 @@ const linkElement = (text) => {
   const walk = (node) => {
     if (!node || typeof node !== 'object') return null;
     if (Array.isArray(node)) { for (const child of node) { const hit = walk(child); if (hit) return hit; } return null; }
-    if (node.props?.['data-task-link'] !== undefined) return node;
+    if (node.type === 'a') return node;
     return walk(node.props?.children);
   };
   return walk(renderFormattedText(text));
@@ -55,5 +55,43 @@ describe('task links in notes', () => {
     expect(out).toContain('[bad](dayglance://task?id=%E0%A4%A)');
     // A web address still links as before.
     expect(out).toContain('href="https://example.com');
+  });
+});
+
+describe('note app links', () => {
+  it.each([
+    'trilium://notes/AbCdEf123456',
+    'trilium://notes/root/parent_1/child-2/AbCdEf123456',
+    'obsidian://open?vault=Demo&file=My%20Note',
+    'obsidian://open?vault=Demo&file=Plan%20(2024)',
+  ])(
+    'opens Markdown and bare links without editing for %s', (uri) => {
+      for (const text of [`[Note](${uri})`, `See ${uri}.`, `(see ${uri})`]) {
+        const { props } = linkElement(text);
+        expect(props.href).toBe(uri);
+        expect(props.children).toBe(text.startsWith('[') ? 'Note' : uri);
+        expect(props.target).toBe('_blank');
+        const stopPropagation = vi.fn();
+        props.onClick({ stopPropagation });
+        expect(stopPropagation).toHaveBeenCalledOnce();
+      }
+      expect(html(`(see ${uri})`)).toContain('</a>)');
+      expect(html(`See ${uri}.`)).toContain('</a>.');
+      expect(linkElement('`' + uri + '`')).toBeNull();
+    },
+  );
+
+  it.each([
+    'trilium://notes/', 'trilium://notes/../id', 'trilium://other/id',
+    'trilium://notes/root/../id', 'trilium://notes/root//id',
+    'trilium://notes/root/id/', 'trilium://notes/root/./id',
+    'trilium://notes/root/%2e%2e/id',
+    'obsidian://new?file=Note', 'obsidian://open@other?file=Note',
+    'obsidian://open?vault=Demo', 'obsidian://open?file=%20',
+    'obsidian://open?file=A&file=B', 'obsidian://open?file=A&path=B',
+    'obsidian://open?file=%0A', 'obsidian://open?file=%ZZ', 'javascript:alert(1)',
+  ])('leaves unsupported destinations as text for %s', (uri) => {
+    expect(linkElement(uri)).toBeNull();
+    expect(linkElement(`[Note](${uri})`)).toBeNull();
   });
 });

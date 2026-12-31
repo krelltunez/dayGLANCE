@@ -2,15 +2,12 @@
 // pure function so it can be unit-tested without Electron (same pattern as
 // startupQuit.ts and calendarCache.ts).
 //
-// WHY THIS LIVES IN THE MAIN PROCESS: the renderer cannot open this URL itself.
-// window.open() in a BrowserWindow is intercepted by setWindowOpenHandler, which
-// hands the URL to openExternalSafe() — deliberately restricted to http/https so
-// a renderer compromise can't launch arbitrary schemes. Rather than widen that
-// allowlist, the renderer sends a NOTE NAME over IPC and the main process builds
-// the URL from the vault path it already holds. The renderer never controls the
-// URL, so the allowlist keeps its original security property.
+// Task notes can launch validated obsidian://open links with a file parameter.
+// For vault integration, the renderer still sends a NOTE NAME over IPC and
+// the main process builds the URL from the vault path it already holds.
+// Absolute path launches remain exclusive to the main process.
 //
-// It also has to live here for correctness: on Electron the renderer's vault
+// On Electron the renderer's vault
 // "handle" is a shim (src/obsidianElectronHandle.js) whose name is the constant
 // 'vault', not the real folder name. Only the main process knows the actual
 // vault path, and therefore the vault name Obsidian expects.
