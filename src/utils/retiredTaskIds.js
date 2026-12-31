@@ -94,6 +94,7 @@ export const RETIRED_TASK_IDS_STORAGE_KEY = 'day-planner-retired-task-ids';
 // @glance-apps/dayglance-vault (#2280) beside the vault adapter that applies
 // them, with the entry helpers the rules below share; imported back here.
 export { mergeRetiredTaskIds, pruneRetiredTaskIds } from '@glance-apps/dayglance-vault';
+import { deriveBlockId } from '@glance-apps/obsidian-format';
 import { retiredAtMs as ts, isValidRetirement as validEntry } from '@glance-apps/dayglance-vault/src/retiredTaskIds.js';
 
 /** Read the record from localStorage (empty map on absence/corruption). */
@@ -214,9 +215,28 @@ export function isTombstonedRemint(record, taskId, successorId, tombstoneBundles
   return false;
 }
 
+/**
+ * The token of a dayGLANCE task on its way into a linked note, from its own id.
+ *
+ * Every device holds the task under that id, so all of them derive one token
+ * and the note gets one line, however each writes the date and whatever is
+ * renamed or scheduled in between. From the title (as it was, schedule and
+ * all) two devices could make two; from the title without the schedule, a new
+ * task took the token of a finished one with its name.
+ */
+export function placementToken(noteKey, taskId) {
+  return deriveBlockId(noteKey, `task:${taskId}`);
+}
+
 // Fields that belong to the successor's IDENTITY and must survive a content
 // redirect: everything else on the retired copy is user content and moves.
-const IDENTITY_FIELDS = ['id', 'importSource', 'obsidianBlockId', 'obsidianLegacyId', 'obsidianRawTitle', 'obsidianFileDate'];
+// The note the line is in, and the task's own note, are part of it: without the
+// path the task read as outside its project's note, and its next edit was
+// written to a daily note that has no such line.
+const IDENTITY_FIELDS = [
+  'id', 'importSource', 'obsidianBlockId', 'obsidianLegacyId', 'obsidianRawTitle', 'obsidianFileDate',
+  'obsidianNotePath', 'obsidianNoteTarget', 'obsidianNoteLinkSeen', 'obsidianNoteLinkSeenAt',
+];
 
 /**
  * Apply the retirement record to one task list.
@@ -273,6 +293,31 @@ export function applyTaskRetirements(list, record, liveIds) {
 }
 
 /**
+ * A newer edit under a retired id can be the MOVE itself: a task dragged from
+ * the Inbox to the timeline while another device was renaming it. Its successor
+ * is then in the other list, where the redirect above does not look, and the
+ * drag was dropped with the old id. The successor goes to the list the newer
+ * copy is in, and is redirected onto there. Same arrays when nothing moves.
+ */
+function bringSuccessorsAcross(tasks, inbox, record) {
+  let lists = [tasks, inbox];
+  for (const [to, from] of [[0, 1], [1, 0]]) {
+    for (const t of lists[to]) {
+      const successor = t && resolveRetirement(record, t.id);
+      if (!successor || successor === String(t.id)) continue;
+      const is = (x) => x && String(x.id) === successor;
+      const row = lists[from].find(is);
+      if (!row || lists[to].some(is) || !(ts(t.lastModified) > ts(row.lastModified))) continue;
+      const next = [...lists];
+      next[from] = lists[from].filter((x) => !is(x));
+      next[to] = [...lists[to], row];
+      lists = next;
+    }
+  }
+  return lists;
+}
+
+/**
  * Convenience wrapper for a { tasks, unscheduledTasks } pair: builds the
  * cross-list live-id set and applies the record to both lists. `recycleBin`
  * (and any other task-shaped list passed) contributes to the LIVE set only:
@@ -287,8 +332,9 @@ export function applyRetirementsToTaskLists({ tasks, unscheduledTasks, recycleBi
   const b = Array.isArray(recycleBin) ? recycleBin : [];
   if (!record || Object.keys(record).length === 0) return { tasks: t, unscheduledTasks: u };
   const liveIds = new Set([...t, ...u, ...b].filter(Boolean).map((x) => String(x.id)));
+  const [t2, u2] = bringSuccessorsAcross(t, u, record);
   return {
-    tasks: applyTaskRetirements(t, record, liveIds),
-    unscheduledTasks: applyTaskRetirements(u, record, liveIds),
+    tasks: applyTaskRetirements(t2, record, liveIds),
+    unscheduledTasks: applyTaskRetirements(u2, record, liveIds),
   };
 }
