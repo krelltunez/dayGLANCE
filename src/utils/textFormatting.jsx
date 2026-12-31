@@ -65,9 +65,12 @@ export const markdownTableAt = (lines, i) => {
   return { header, align, rows, next };
 };
 
-// encodeURIComponent leaves parentheses in note names. Consume paired ones
-// without swallowing the closing delimiter of Markdown or surrounding prose.
-const noteUriPattern = /(?:trilium|obsidian):\/\/(?:[^\s<>"()[\]]|\([^\s<>"()[\]]*\))+/.source;
+// encodeURIComponent leaves parentheses in note names. Consume paired ones,
+// up to three deep, without swallowing the closing delimiter of Markdown or
+// surrounding prose.
+const NOTE_URI_CHAR = String.raw`[^\s<>"()[\]]`;
+const inParens = (inner) => String.raw`\((?:${NOTE_URI_CHAR}|${inner})*\)`;
+const noteUriPattern = String.raw`(?:trilium|obsidian):\/\/(?:${NOTE_URI_CHAR}|${inParens(inParens(String.raw`\(${NOTE_URI_CHAR}*\)`))})+`;
 const inlinePattern = /(`([^`]+)`)|\[([^\]\n]+)\]\(dayglance:\/\/task\?id=([^)\s]+)\)|\*\*(.+?)\*\*|\*(.+?)\*|__(.+?)__|~~(.+?)~~|(https?:\/\/[^\s<>"{}|\\^`[\]]+)/.source
   + String.raw`|\[([^\]\n]+)\]\((${noteUriPattern})\)|\b(${noteUriPattern})`;
 
@@ -108,7 +111,10 @@ export const renderFormattedText = (text) => {
         parts.push(<s key={gk++}>{m[8]}</s>);
       } else {
         const href = m[9] || m[11] || m[12]?.replace(/[.,;!?]+$/, '');
-        const valid = Boolean(m[9]) || isNoteAppUri(href);
+        // Stopped at a parenthesis that never closes, a bare link names only the
+        // start of the note's name, and would open another note.
+        const cutShort = Boolean(m[12]) && str[re.lastIndex] === '(';
+        const valid = Boolean(m[9]) || (!cutShort && isNoteAppUri(href));
         parts.push(!valid ? m[0] : (
           <a key={gk++} href={href} target="_blank" rel="noopener noreferrer"
             className="text-blue-400 hover:text-blue-300 underline break-all"

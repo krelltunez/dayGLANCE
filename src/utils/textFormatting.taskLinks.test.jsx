@@ -64,6 +64,8 @@ describe('note app links', () => {
     'trilium://notes/root/parent_1/child-2/AbCdEf123456',
     'obsidian://open?vault=Demo&file=My%20Note',
     'obsidian://open?vault=Demo&file=Plan%20(2024)',
+    'obsidian://open?vault=Demo&file=A%20(b%20(c))',
+    'obsidian://open?vault=Demo&file=(a%20(b)%20(c%20(d)))%20e',
   ])(
     'opens Markdown and bare links without editing for %s', (uri) => {
       for (const text of [`[Note](${uri})`, `See ${uri}.`, `(see ${uri})`]) {
@@ -80,6 +82,22 @@ describe('note app links', () => {
       expect(linkElement('`' + uri + '`')).toBeNull();
     },
   );
+
+  it('leaves a name cut at an unclosed parenthesis as text, never a link to another note', () => {
+    for (const name of ['Plan%20(2024', 'A%20(b%20(c)', 'A%20((((e))))']) {
+      const text = `See obsidian://open?file=${name} today`;
+      expect(linkElement(text)).toBeNull();
+      expect(html(text)).toContain(`${name} today`);
+    }
+    // One complete before it, and prose in parentheses after a space, are not that.
+    expect(linkElement('obsidian://open?file=A (see below)').props.href).toBe('obsidian://open?file=A');
+  });
+
+  it('reads a long run of parentheses at once', () => {
+    const from = performance.now();
+    for (const run of ['(', '(a', '(a)', '((a)', '(((a)))']) html(`obsidian://open?file=${run.repeat(20000)}`);
+    expect(performance.now() - from).toBeLessThan(1500);
+  });
 
   it.each([
     'trilium://notes/', 'trilium://notes/../id', 'trilium://other/id',
