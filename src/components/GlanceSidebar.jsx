@@ -26,6 +26,7 @@ import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { getGlanceHGInstances, isHGSessionReachable } from '../hooks/useHyperGlance.js';
 import { useTranslation } from 'react-i18next';
+import { startsInLabel, timeLeftLabel } from './TimeLeft.jsx';
 import { formatDuration } from '../utils/formatDuration.js';
 import { notBucketed } from '../utils/bucketList.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
@@ -133,7 +134,7 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
     healthPerms,
     isVisibleForUser,
   } = useFeaturesCtx();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   // The filter's popover is placed from its button as it renders: again on a resize.
   const [, placeFilterAgain] = useState(0);
   useViewportResize(!!showMobileTagFilter, () => placeFilterAgain((n) => n + 1), { keyboard: true });
@@ -1069,11 +1070,11 @@ const GlanceSidebar = ({ variant = 'desktop' }) => {
         if (eventSkipped) {
           // Its time alone.
         } else if (diff > 0) {
-          relativeLabel = new Intl.RelativeTimeFormat(i18n.resolvedLanguage || i18n.language, { numeric: 'always', style: 'short' }).format(diff, 'minute');
+          relativeLabel = startsInLabel(diff, t);
         } else if (diff === 0) {
           relativeLabel = t('common.now');
         } else if (nowMin < endMin && !task.completed) {
-          relativeLabel = t('common.inProgress');
+          relativeLabel = timeLeftLabel(endMin - nowMin, t);
           relativeState = 'inProgress';
         } else if (nowMin >= endMin && !task.completed) {
           relativeLabel = t('common.overdue');

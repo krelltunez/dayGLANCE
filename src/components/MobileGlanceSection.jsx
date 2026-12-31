@@ -36,6 +36,7 @@ import { useSyncCtx } from '../context/SyncContext.jsx';
 import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import { getGlanceHGInstances, isHGSessionReachable } from '../hooks/useHyperGlance.js';
 import { useTranslation } from 'react-i18next';
+import { startsInLabel, timeLeftLabel } from './TimeLeft.jsx';
 import { formatDuration } from '../utils/formatDuration.js';
 import { notBucketed } from '../utils/bucketList.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
@@ -159,7 +160,7 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
     healthPerms,
     isVisibleForUser,
   } = useFeaturesCtx();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const calendarFilter = useCalendarFilterSummary();
   const glanceSwipeStartX = useRef(0);
 
@@ -943,11 +944,11 @@ const MobileGlanceSection = ({ bottomClearance = 16 }) => {
         if (eventSkipped) {
           // Its time alone.
         } else if (diff > 0) {
-          relativeLabel = new Intl.RelativeTimeFormat(i18n.resolvedLanguage || i18n.language, { numeric: 'always', style: 'short' }).format(diff, 'minute');
+          relativeLabel = startsInLabel(diff, t);
         } else if (diff === 0) {
           relativeLabel = t('common.now');
         } else if (nowMin < endMin && !task.completed) {
-          relativeLabel = t('common.inProgress');
+          relativeLabel = timeLeftLabel(endMin - nowMin, t);
           relativeState = 'inProgress';
         } else if (nowMin >= endMin && !task.completed) {
           relativeLabel = t('common.overdue');

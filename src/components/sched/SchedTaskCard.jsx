@@ -6,6 +6,7 @@ import TaskPlanHistory from '../TaskPlanHistory.jsx';
 import DoSessionsBadge from '../jobo/DoSessionsBadge.jsx';
 import TaskStarButton from '../TaskStarButton.jsx';
 import LogMissedButton from '../LogMissedButton.jsx';
+import { useTimeLeft } from '../TimeLeft.jsx';
 import SkippedEventOverlay from '../SkippedEventOverlay.jsx';
 import { useDayPlannerCtx } from '../../context/DayPlannerContext.jsx';
 import { useFeaturesCtx } from '../../context/FeaturesContext.jsx';
@@ -116,6 +117,7 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
   // stays in place with a red time label; a calendar event that has ENDED
   // fades like a completed task. All-day items don't go stale until the day
   // ends.
+  const timeLeft = useTimeLeft(task);
   const todayStr = dateToString(currentTime);
   const nowMin = currentTime.getHours() * 60 + currentTime.getMinutes();
   const startMin = task.startTime
@@ -259,7 +261,7 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
         </span>
         {/* Meta row — always rendered on editable tasks so cards stay uniform */}
         {(!isEvent || timeLabel) && (
-          <span className={`text-sm ${textSecondary} flex items-center gap-3 min-w-0`} style={{ minHeight: '1.25rem' }}>
+          <span className={`text-sm ${textSecondary} flex items-center gap-3 min-w-0 ${project ? 'flex-wrap gap-y-1' : ''}`} style={{ minHeight: '1.25rem' }}>
             {/* The row's own date: the scheduled day, or — for an Inbox task in
                 the Overdue section — the deadline that put it there. A
                 scheduled task's deadline is hidden while it is scheduled
@@ -278,8 +280,8 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
                 title={t('sched.happeningNow', 'Happening now')}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                <span className="text-xs font-semibold uppercase tracking-wide text-red-500">
-                  {t('sched.nowLabel', 'Now')}
+                <span className="text-xs font-semibold text-red-500 whitespace-nowrap" data-time-left="running">
+                  {timeLeft?.running ? timeLeft.text : t('sched.nowLabel', 'Now')}
                 </span>
               </span>
             )}
@@ -288,6 +290,9 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
             )}
             {timeLabel && (
               <span className={`flex-shrink-0 ${isPastDueTask ? 'text-red-400 font-medium' : ''}`}>{timeLabel}</span>
+            )}
+            {timeLeft && !timeLeft.running && (
+              <span data-time-left="next" className="flex-shrink-0 whitespace-nowrap font-medium">{timeLeft.text}</span>
             )}
             {continuation && (
               <span data-continuation-from={continuation.fromDate || ''} className="flex items-center gap-0.5 flex-shrink-0 opacity-80">
@@ -364,20 +369,24 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
               </a>
             )}
             {tags.length > 0 && (
-              <span className="italic opacity-75 truncate min-w-0" title={tags.map(t => `#${t}`).join(' ')}>
+              <span className="italic opacity-75 truncate min-w-0 max-w-max flex-[9999_1_3rem]" title={tags.map(t => `#${t}`).join(' ')}>
                 {tags.map(t => `#${t}`).join(' ')}
               </span>
             )}
+            {/* Cut short where the row is full, and on a line of its own where
+                there is no room even for that: on a phone it ran past the card. */}
             {project && (
-              <span
-                className="px-2 py-0.5 rounded-full text-xs font-medium truncate flex-shrink-0 max-w-[12rem] ml-auto"
-                style={{
-                  backgroundColor: hexToRgba(hex, darkMode ? 0.22 : 0.12),
-                  color: hex,
-                }}
-                title={project.title}
-              >
-                {project.title}
+              <span className="flex-[1_1_5rem] min-w-0 flex justify-end">
+                <span
+                  className="px-2 py-0.5 rounded-full text-xs font-medium truncate min-w-0 max-w-[12rem]"
+                  style={{
+                    backgroundColor: hexToRgba(hex, darkMode ? 0.22 : 0.12),
+                    color: hex,
+                  }}
+                  data-sched-project title={project.title}
+                >
+                  {project.title}
+                </span>
               </span>
             )}
           </span>

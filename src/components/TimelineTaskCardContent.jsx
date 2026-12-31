@@ -13,6 +13,7 @@ import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import LastGlanceBadge from './LastGlanceBadge.jsx';
 import TaskPlanHistory from './TaskPlanHistory.jsx';
 import TaskStarButton from './TaskStarButton.jsx';
+import TimeLeft from './TimeLeft.jsx';
 import EventPlace from './EventPlace.jsx';
 import CardSubtasks from './CardSubtasks.jsx';
 import { desktopCardReservedPx } from '../utils/cardSubtasks.js';
@@ -114,7 +115,7 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
     <div className="text-xs opacity-90 min-w-0 whitespace-nowrap flex items-center gap-1">
       {eventSkipped && <span data-skipped-label className="font-bold uppercase tracking-wide text-[10px] mr-1">{t('timeline.skippedEvent')}</span>}
       <Clock size={10} className="flex-shrink-0" />
-      <span className="truncate">{formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}</span>
+      <span className="truncate">{formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}{!isMicroHeight && <TimeLeft task={task} />}</span>
     </div>
   );
 
@@ -441,6 +442,7 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
               <div className="text-xs opacity-90 whitespace-nowrap flex items-center gap-1 mt-0.5">
                 <Clock size={10} />
                 {formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}
+                <TimeLeft task={task} />
               </div>
             )}
             {/* The week popover's actions, on their own row so the title has

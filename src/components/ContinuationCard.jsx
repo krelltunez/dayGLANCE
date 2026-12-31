@@ -7,6 +7,7 @@ import { dateToString, stripWikilinks } from '../utils/taskUtils.js';
 import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import { opensEditorOnDoubleClick } from '../utils/cardDoubleClick.js';
+import TimeLeft from './TimeLeft.jsx';
 import EventRail from './EventRail.jsx';
 import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 
@@ -165,9 +166,10 @@ const ContinuationCard = ({
       {showHeader && !rail && (
         <div
           data-card-head
-          className={`card-head flex items-center gap-1 ${touch && movable ? 'pl-5' : 'pl-2'} pr-2 pt-0.5 min-w-0 overflow-hidden`}
+          className={`card-head ${touch && movable ? 'pl-5' : 'pl-2'} pr-2 pt-0.5 min-w-0 overflow-hidden`}
           style={zoom !== 1 ? { zoom, '--card-zoom': zoom } : undefined}
         >
+          <div className="flex items-center gap-1 min-w-0">
           {completable && (
             <button
               type="button"
@@ -192,6 +194,8 @@ const ContinuationCard = ({
               {t('task.continuesFrom', { day: fromDay })}
             </span>
           )}
+          </div>
+          {height / zoom >= 55 && <div className="text-xs opacity-90 mt-0.5"><TimeLeft task={task} lead /></div>}
         </div>
       )}
       {/* After the title, so it is drawn over it. */}
