@@ -153,10 +153,11 @@ export function registerObsidianHandlers(): void {
 
   // Opens a vault note in the Obsidian app.
   //
-  // The renderer cannot do this itself: window.open('obsidian://…') is caught by
-  // setWindowOpenHandler and dropped by openExternalSafe, which only permits
-  // http/https so a renderer compromise can't launch arbitrary schemes. Keeping
-  // that allowlist intact, the renderer sends only a note NAME and the URL is
+  // The main window may open an obsidian://open link the user wrote in a task's
+  // notes, once isNoteAppUri (noteAppUri.ts) has checked its shape; any other
+  // scheme is held to http/https by openExternalSafe, so a renderer compromise
+  // can't launch arbitrary ones. For a note of the vault the renderer has no
+  // such link to give: it sends only a note NAME and the URL is
   // built here from the vault path we already hold — which is also the only
   // place the real vault name exists (the renderer's handle shim reports the
   // placeholder 'vault').
