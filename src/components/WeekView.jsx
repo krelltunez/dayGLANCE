@@ -30,6 +30,7 @@ import { useFeaturesCtx } from '../context/FeaturesContext.jsx';
 import useWeekViewHourHeight from '../hooks/useWeekViewHourHeight.js';
 import useTimelineZoom from '../hooks/useTimelineZoom.js';
 import { getHGBarsForDate, isHGSessionReachable } from '../hooks/useHyperGlance.js';
+import DayWindowMarkers from './DayWindowMarkers.jsx';
 import { hexToRgba, frameBandBackground, frameColorBorder } from '../utils/colorUtils.js';
 import { formatLocalizedDate } from '../utils/localeFormatting.js';
 import EventRail from './EventRail.jsx';
@@ -226,6 +227,16 @@ const WeekViewColumn = ({ date, dateStr, colIdx, hourHeight, zoom = 1, startHour
           <NowLineMarker />
         </div>
       )}
+
+      {/* Day-window START/END marker lines (#2692), under the chips. One in the
+          hours the week timeline setting hides is not drawn. */}
+      <DayWindowMarkers
+        dateStr={dateStr}
+        minToTop={(m) => (m - startMinute) * hourHeight / 60}
+        clipStartMin={startMinute}
+        clipEndMin={endHour * 60}
+        includeEnd
+      />
 
       {/* GTD Frame background zones — behind everything */}
       {getFrameInstancesForDate(date).map(frame => {

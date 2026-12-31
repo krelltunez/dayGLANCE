@@ -2209,6 +2209,7 @@ const DayPlanner = () => {
 
   // Day-window menu visibility lives here (not in SummaryStrip) so the START/
   // END marker chips on the grid can open the same popover the strip owns.
+  // false, true (the strip's day), or the 'YYYY-MM-DD' of the chip's column.
   const [dayWindowMenuOpen, setDayWindowMenuOpen] = useState(false);
 
   const { pendingPriorities, cyclePriority, getDeadlineTasksForDate } = useDeadlinePriority({
