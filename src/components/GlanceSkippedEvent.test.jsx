@@ -68,13 +68,13 @@ describe.each(['desktop', 'mobile'])('%s GLANCE: a skipped event', (surface) => 
     expect(html).toContain('line-through');
     expect(html).toMatch(/data-skipped-label="true"[^>]*>Skipped</);
     expect(html).toMatch(/09:00\s–\s09:30/);
-    expect(html).not.toMatch(/in 60 min|>now<|In progress|animate-pulse/i);
+    expect(html).not.toMatch(/in 1h|>now<|m left|animate-pulse/i);
   });
 
   it('one not skipped is unchanged', () => {
     const html = render(surface, [event], { now: '09:10', skipped: [] });
     expect(html).not.toContain('data-skipped');
     expect(html).not.toContain('line-through');
-    expect(html).toMatch(/In progress/i);
+    expect(html).toMatch(/\d+m left/i);
   });
 });

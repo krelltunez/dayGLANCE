@@ -23,10 +23,11 @@ import { MOBILE_HOUR_GUTTER_W } from '../constants/timeline.js';
 import ContinuationCard from './ContinuationCard.jsx';
 import TaskEnergyMarker from './TaskEnergyMarker.jsx';
 import CardSubtasks from './CardSubtasks.jsx';
-import { mobileCardReservedPx } from '../utils/cardSubtasks.js';
+import { MOBILE_PROJECT_LINE_MIN_PX, mobileCardReservedPx } from '../utils/cardSubtasks.js';
 import { cardShowsSubtasks, cardTitleClamp, mobileCardTitleLines, mobileTitleExtraPx } from '../utils/cardTitle.js';
 import { overnightSpillMinutes } from '@glance-apps/agenda-core';
 import { continuationLayoutRow } from '../utils/continuations.js';
+import TimeLeft from './TimeLeft.jsx';
 import EventPlace from './EventPlace.jsx';
 import useStickyHeadHeight from '../hooks/useStickyHeadHeight.js';
 import EventRail from './EventRail.jsx';
@@ -381,6 +382,10 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
 
             // Layout tiers (matching desktop logic)
             const isMicroHeight = height <= 40;
+            // The project has a line of its own over the time where both fit; on a
+            // shorter card they share one.
+            const projectOnOwnLine = height >= MOBILE_PROJECT_LINE_MIN_PX;
+            const timeBesideProject = height >= 55 && !projectOnOwnLine;
             const listsSubtasks = showCardSubtasks !== false && task.subtasks?.length > 0;
             const taskWidth = taskWidths[task.id];
             const isMeasured = taskWidth !== undefined;
@@ -564,7 +569,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                     {/* The time under the title, as on a task, then the
                         calendar and location: a phone has no room for them
                         beside the title. */}
-                    {height > 42 && <div className="text-xs text-white/80 mt-0.5 truncate">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}</div>}
+                    {height > 42 && <div className="text-xs text-white/80 mt-0.5 truncate">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}<TimeLeft task={task} /></div>}
                     {height >= 58 && <EventPlace task={task} className="mt-0.5 text-white/75 text-[10px]" />}
                   </div>
                 ) : isImported ? (
@@ -615,23 +620,26 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                     </div>
                     {goalsProjectsEnabled && task.projectId ? (() => {
                       const proj = projects.find(p => p.id === task.projectId);
-                      if (!proj) return height >= 55 ? <div className="text-xs text-white/70 mt-0.5">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}</div> : null;
+                      if (!proj) return height >= 55 ? <div className="text-xs text-white/70 mt-0.5">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}<TimeLeft task={task} /></div> : null;
                       return (
+                        <>
                         <div className="flex items-center gap-1 flex-wrap mt-0.5">
                           <button
                             onClick={(e) => { e.stopPropagation(); const next = projectFilter === task.projectId ? null : task.projectId; setProjectFilter(next); setInboxProjectFilter(next ? [next] : []); if (next) { setInboxPriorityFilter(0); setHideCompletedInbox(false); setHideProjectTasksInbox(false); setHideStandaloneTasksInbox(true); } else { setHideProjectTasksInbox(true); setHideStandaloneTasksInbox(false); } }}
-                            className={`inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-full bg-white/25 active:bg-white/40 text-white font-medium transition-colors flex-shrink-0 ${projectFilter === task.projectId ? 'ring-1 ring-white/60' : ''}`}
+                            className={`truncate max-w-full text-[10px] px-1.5 py-0.5 rounded-full bg-white/25 active:bg-white/40 text-white font-medium transition-colors ${projectFilter === task.projectId ? 'ring-1 ring-white/60' : ''}`}
                             title={projectFilter === task.projectId
                               ? t('sched.clearProjectFilter')
                               : t('sched.filterProject', { project: proj.title, defaultValue: 'Filter: {{project}}' })}
                           >
                             {proj.title}
                           </button>
-                          {height >= 55 && <span className="text-xs text-white/70">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}</span>}
+                          {timeBesideProject && <span className="text-xs text-white/70">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}<TimeLeft task={task} /></span>}
                         </div>
+                        {projectOnOwnLine && <div className="text-xs text-white/70 mt-0.5">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}<TimeLeft task={task} /></div>}
+                        </>
                       );
                     })() : height >= 55 ? (
-                      <div className="text-xs text-white/70 mt-0.5">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}</div>
+                      <div className="text-xs text-white/70 mt-0.5">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}<TimeLeft task={task} /></div>
                     ) : null}
                   </div>
                 ) : (
@@ -659,23 +667,26 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                     </div>
                     {goalsProjectsEnabled && task.projectId ? (() => {
                       const proj = projects.find(p => p.id === task.projectId);
-                      if (!proj) return height >= 55 ? <div className="text-xs text-white/70 mt-0.5">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}</div> : null;
+                      if (!proj) return height >= 55 ? <div className="text-xs text-white/70 mt-0.5">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}<TimeLeft task={task} /></div> : null;
                       return (
-                        <div className="flex items-center gap-1 flex-wrap mt-0.5">
+                        <>
+                        <div className="flex items-center gap-1 mt-0.5 min-w-0">
                           <button
                             onClick={(e) => { e.stopPropagation(); const next = projectFilter === task.projectId ? null : task.projectId; setProjectFilter(next); setInboxProjectFilter(next ? [next] : []); if (next) { setInboxPriorityFilter(0); setHideCompletedInbox(false); setHideProjectTasksInbox(false); setHideStandaloneTasksInbox(true); } else { setHideProjectTasksInbox(true); setHideStandaloneTasksInbox(false); } }}
-                            className={`inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-full bg-white/25 active:bg-white/40 text-white font-medium transition-colors flex-shrink-0 ${projectFilter === task.projectId ? 'ring-1 ring-white/60' : ''}`}
+                            className={`truncate min-w-0 text-[10px] px-1.5 py-0.5 rounded-full bg-white/25 active:bg-white/40 text-white font-medium transition-colors ${projectFilter === task.projectId ? 'ring-1 ring-white/60' : ''}`}
                             title={projectFilter === task.projectId
                               ? t('sched.clearProjectFilter')
                               : t('sched.filterProject', { project: proj.title, defaultValue: 'Filter: {{project}}' })}
                           >
                             {proj.title}
                           </button>
-                          {height >= 55 && <span className="text-xs text-white/70">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}</span>}
+                          {timeBesideProject && <span className="text-xs text-white/70 whitespace-nowrap flex-shrink-0">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}<TimeLeft task={task} /></span>}
                         </div>
+                        {projectOnOwnLine && <div className="text-xs text-white/70 mt-0.5">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}<TimeLeft task={task} /></div>}
+                        </>
                       );
                     })() : height >= 55 ? (
-                      <div className="text-xs text-white/70 mt-0.5">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}</div>
+                      <div className="text-xs text-white/70 mt-0.5">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}<TimeLeft task={task} /></div>
                     ) : null}
                     </div>
                     {/* Subtasks, as many as the card has room for (wide cards

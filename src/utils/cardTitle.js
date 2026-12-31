@@ -16,7 +16,7 @@
 // with the card's double-click hint, where it has one, on a second line.
 
 import { stripWikilinks } from './taskUtils.js';
-import { cardSubtaskLayout, desktopCardReservedPx, mobileCardReservedPx } from './cardSubtasks.js';
+import { cardSubtaskLayout, desktopCardReservedPx, mobileCardBelowTitlePx, mobileCardReservedPx } from './cardSubtasks.js';
 
 // One line of title: text-sm with leading-tight on desktop (14px × 1.25), the
 // plain text-sm line (1.25rem) on the phone.
@@ -104,15 +104,15 @@ export function desktopCardTitleLines({
 }
 
 /**
- * The phone's card (MobileTimeGrid): the project row (which carries the time
- * from 55px), or the time row alone from 55px. `subtasks` are the ones the
+ * The phone's card (MobileTimeGrid): the project row and the time row, as
+ * far as the height has them (mobileCardBelowTitlePx). `subtasks` are the ones the
  * card lists, or none.
  */
 export function mobileCardTitleLines({ height, width, hasProjectRow, subtasks = null }) {
   const lines = cardTitleLines({
     height,
     linePx: MOBILE_TITLE_LINE_PX,
-    belowPx: hasProjectRow ? 20 : (height >= 55 ? 18 : 0),
+    belowPx: mobileCardBelowTitlePx({ height, hasProjectRow }),
     width,
     minWidth: MOBILE_MIN_WRAP_WIDTH_PX,
     maxLines: TIMELINE_MAX_TITLE_LINES,

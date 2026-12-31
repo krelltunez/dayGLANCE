@@ -463,6 +463,17 @@ What floats over a timeline, and what is drawn on a card (#2668,
 - **An event's time is under its title, its calendar and location at the right
   of it** (`EventPlace.jsx`); under the time where the card is narrow, and on
   the phone. A card too short for a second line keeps the time on the right.
+- **Two tasks count down, never all of them** (#2696, `src/utils/timeLeft.js`,
+  `TimeLeft.jsx`): the one running says what it has left, to its real end
+  across midnight, and the next one today when it starts. It goes after a
+  card's time, where the card shows one, and in SCHED takes the place of
+  "Now". A skipped event neither runs nor comes next, and "next" is the next
+  one the calendar shows. GLANCE, a list of what is to come, says it of every
+  row. `test/layout/timeLeft.layout.js` holds each view.
+- **A card's project has a line of its own under the title, from the card's
+  edge as the time is**: never beside the time (the phone's cards from
+  `MOBILE_PROJECT_LINE_MIN_PX`, and SCHED's), never inside the
+  title's column.
 - **A card whose notes are open is not faded** (`src/utils/notesOpenOn.js`).
   Opacity takes in the notes panel, which was read through.
 - **A card's notes panel is placed by its height, never by the hour**

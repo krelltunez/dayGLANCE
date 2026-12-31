@@ -13,6 +13,7 @@ import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import LastGlanceBadge from './LastGlanceBadge.jsx';
 import TaskPlanHistory from './TaskPlanHistory.jsx';
 import TaskStarButton from './TaskStarButton.jsx';
+import TimeLeft from './TimeLeft.jsx';
 import EventPlace from './EventPlace.jsx';
 import CardSubtasks from './CardSubtasks.jsx';
 import { desktopCardReservedPx } from '../utils/cardSubtasks.js';
@@ -114,7 +115,33 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
     <div className="text-xs opacity-90 min-w-0 whitespace-nowrap flex items-center gap-1">
       {eventSkipped && <span data-skipped-label className="font-bold uppercase tracking-wide text-[10px] mr-1">{t('timeline.skippedEvent')}</span>}
       <Clock size={10} className="flex-shrink-0" />
-      <span className="truncate">{formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}</span>
+      <span className="truncate">{formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}{!isMicroHeight && <TimeLeft task={task} />}</span>
+    </div>
+  );
+
+  // The tags and the project, on a line of their own from the card's edge, as
+  // the time under them. On a short card they take the space the title's
+  // buttons leave under it.
+  const metaRow = (extractTags(task.title).length > 0 || (goalsProjectsEnabled && task.projectId)) && (
+    <div data-card-meta className={`flex items-center gap-1 flex-wrap text-xs italic opacity-75 ${isMicroHeight && !isNarrowWidth ? '-mt-[7px]' : ''}`}>
+      {extractTags(task.title).length > 0 && (
+        <span className="truncate">{extractTags(task.title).map(tag => `#${tag}`).join(' ')}</span>
+      )}
+      {goalsProjectsEnabled && task.projectId && (() => {
+        const proj = projects.find(p => p.id === task.projectId);
+        if (!proj) return null;
+        return (
+          <button
+            onClick={(e) => { e.stopPropagation(); const next = projectFilter === task.projectId ? null : task.projectId; setProjectFilter(next); setInboxProjectFilter(next ? [next] : []); if (next) { setInboxPriorityFilter(0); setHideCompletedInbox(false); setHideProjectTasksInbox(false); setHideStandaloneTasksInbox(true); } else { setHideProjectTasksInbox(true); setHideStandaloneTasksInbox(false); } }}
+            className={`not-italic inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-full bg-white/25 hover:bg-white/40 text-white font-medium transition-colors flex-shrink-0 ${projectFilter === task.projectId ? 'ring-1 ring-white/60' : ''}`}
+            title={projectFilter === task.projectId
+              ? t('sched.clearProjectFilter', { defaultValue: 'Clear project filter' })
+              : `${t('sched.filter')}: ${proj.title}`}
+          >
+            {proj.title}
+          </button>
+        );
+      })()}
     </div>
   );
 
@@ -335,36 +362,15 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
                       <TaskEnergyMarker task={task} readOnly={isTablet} />
                     </div>
                   )}
-                  {(extractTags(task.title).length > 0 || (goalsProjectsEnabled && task.projectId)) && (
-                    <div className="flex items-center gap-1 flex-wrap text-xs italic opacity-75">
-                      {extractTags(task.title).length > 0 && (
-                        <span className="truncate">{extractTags(task.title).map(tag => `#${tag}`).join(' ')}</span>
-                      )}
-                      {goalsProjectsEnabled && task.projectId && (() => {
-                        const proj = projects.find(p => p.id === task.projectId);
-                        if (!proj) return null;
-                        return (
-                          <button
-                            onClick={(e) => { e.stopPropagation(); const next = projectFilter === task.projectId ? null : task.projectId; setProjectFilter(next); setInboxProjectFilter(next ? [next] : []); if (next) { setInboxPriorityFilter(0); setHideCompletedInbox(false); setHideProjectTasksInbox(false); setHideStandaloneTasksInbox(true); } else { setHideProjectTasksInbox(true); setHideStandaloneTasksInbox(false); } }}
-                            className={`not-italic inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-full bg-white/25 hover:bg-white/40 text-white font-medium transition-colors flex-shrink-0 ${projectFilter === task.projectId ? 'ring-1 ring-white/60' : ''}`}
-                            title={projectFilter === task.projectId
-                              ? t('sched.clearProjectFilter', { defaultValue: 'Clear project filter' })
-                              : `${t('sched.filter')}: ${proj.title}`}
-                          >
-                            {proj.title}
-                          </button>
-                        );
-                      })()}
-                    </div>
-                  )}
                 </div>
               </div>
+              {metaRow}
             </div>
           </>
         ) : (
           /* WIDE LAYOUT: Title+tags row 1 with action buttons, time row 2 */
           <>
-            <div className={`flex ${titleWraps ? 'items-start' : 'items-center'} justify-between gap-1`}>
+            <div className={`flex ${titleWraps || (isMicroHeight && metaRow) ? 'items-start' : 'items-center'} justify-between gap-1`}>
               <div className={`flex ${titleWraps ? 'items-start' : 'items-center'} gap-1 flex-1 min-w-0`}>
                 {(!isImported || task.isTaskCalendar) && (
                   <button
@@ -402,28 +408,6 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
                       </div>
                     </div>
                   )}
-                  {(extractTags(task.title).length > 0 || (goalsProjectsEnabled && task.projectId)) && (
-                    <div className="flex items-center gap-1 flex-wrap text-xs italic opacity-75">
-                      {extractTags(task.title).length > 0 && (
-                        <span className="truncate">{extractTags(task.title).map(tag => `#${tag}`).join(' ')}</span>
-                      )}
-                      {goalsProjectsEnabled && task.projectId && (() => {
-                        const proj = projects.find(p => p.id === task.projectId);
-                        if (!proj) return null;
-                        return (
-                          <button
-                            onClick={(e) => { e.stopPropagation(); const next = projectFilter === task.projectId ? null : task.projectId; setProjectFilter(next); setInboxProjectFilter(next ? [next] : []); if (next) { setInboxPriorityFilter(0); setHideCompletedInbox(false); setHideProjectTasksInbox(false); setHideStandaloneTasksInbox(true); } else { setHideProjectTasksInbox(true); setHideStandaloneTasksInbox(false); } }}
-                            className={`not-italic inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-full bg-white/25 hover:bg-white/40 text-white font-medium transition-colors flex-shrink-0 ${projectFilter === task.projectId ? 'ring-1 ring-white/60' : ''}`}
-                            title={projectFilter === task.projectId
-                              ? t('sched.clearProjectFilter', { defaultValue: 'Clear project filter' })
-                              : `${t('sched.filter')}: ${proj.title}`}
-                          >
-                            {proj.title}
-                          </button>
-                        );
-                      })()}
-                    </div>
-                  )}
                 </div>
               </div>
               {!isImported && !actionsBelow && (
@@ -437,10 +421,12 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
                 </div>
               )}
             </div>
+            {metaRow}
             {!isImported && height >= 55 && (
               <div className="text-xs opacity-90 whitespace-nowrap flex items-center gap-1 mt-0.5">
                 <Clock size={10} />
                 {formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}
+                <TimeLeft task={task} />
               </div>
             )}
             {/* The week popover's actions, on their own row so the title has

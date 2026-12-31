@@ -79,14 +79,14 @@ const render = (surface, hhmm, opts) => renderToStaticMarkup(tree(surface, hhmm,
 const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 describe.each(['desktop', 'mobile'])('%s GLANCE agenda, the night before’s task (#2278)', (surface) => {
-  it('at 00:08 it is listed first, as its piece from 00:00, from Fri, and in progress', () => {
+  it('at 00:08 it is listed first, as its piece from 00:00, from Fri, with what it has left', () => {
     const html = render(surface, '00:08');
     const words = text(html);
     expect(words).toContain('Two-Hour Task');
     expect(words).toContain('00:00 · 60m');
     expect(html).toContain(`data-continuation-from="${FRI}"`);
     expect(words).toContain('from Fri');
-    expect(words).toContain('In progress');
+    expect(words).toContain('52m left');
     // Listed before the day's own first task.
     expect(words.indexOf('Two-Hour Task')).toBeLessThan(words.indexOf('Breakfast'));
     // Never its own start as if it were tonight's.
