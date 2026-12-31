@@ -43,6 +43,13 @@ consumes the observation stream, add or extend a scenario in
 `scope.scenarios.test.ts` rather than relying on a manual vault test. Obsidian
 Sync timing, real editor buffers, and Templater stay manual.
 
+**The plugin never writes to a note that someone else has just changed**
+(`awaitingQuiet` in `bridge.ts`, ten seconds): Obsidian Sync records a
+delivered version only after writing it, and a write of ours in between made
+it merge from a days-old version and double every line added since
+(`docs/obsidian-buildout-spec.md` 2.10). A new write to an existing note asks
+it first, and goes through `ownWrite`, so the plugin does not wait for itself.
+
 # Layout geometry harness
 
 `test/layout/` opens the app in Chromium (Playwright) at set screen sizes,

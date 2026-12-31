@@ -713,6 +713,7 @@ describe('vault task scope, end to end', () => {
     // (b) task_append and (c) completion_log_append into a CRLF daily note.
     const DAILY = 'Daily/2026-09-10.md';
     await s.write(DAILY, '## Tasks\r\n- [ ] Existing\r\n\r\n## Completed\r\n');
+    await s.advance(10_500); // the note was just changed by hand: the plugin waits (scope 22b)
     await A.emit('task_append', {
       path: DAILY, date: '2026-09-10', heading: '## Tasks', template: '',
       task: { title: 'Water the plants #obsidian', startTime: null, duration: null, isAllDay: true, date: '2026-09-10', blockId: 'cr1f0001' },
@@ -807,6 +808,86 @@ describe('vault task scope, end to end', () => {
     expect(s.text(NOTE)).toContain('Line 9 ^dg-burst0009');
     expect(B.data.bridge!.appliedIds).toHaveLength(1);
     B.shutdown();
+  });
+
+  // OBSIDIAN SYNC, as far as 2026-12-31 needs it: a delivery writes the file
+  // first and records that version as the shared one a moment later. A file
+  // changed in between is merged from the version recorded BEFORE it. The
+  // merge puts each side's added lines in, which is what a line both sides
+  // added since that version comes out of twice.
+  const obsidianSync = (base: string, recordMs = 3000) => {
+    const vault = s.plugin.app.vault as any;
+    const added = (from: string, to: string) => {
+      const a = from.split('\n'), b = to.split('\n');
+      let i = 0; while (i < a.length && a[i] === b[i]) i++;
+      let j = 0; while (j < a.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+      return { at: i, lines: b.slice(i, b.length - j) };
+    };
+    return {
+      deliver: async (remote: string) => {
+        await s.write(NOTE, remote);
+        setTimeout(() => {
+          const local = vault.contents.get(NOTE) as string;
+          if (local === remote) return; // recorded: later edits start from here
+          const mine = added(base, local);
+          const merged = remote.split('\n');
+          merged.splice(mine.at, 0, ...mine.lines);
+          void s.write(NOTE, merged.join('\n'));
+        }, recordMs);
+      },
+    };
+  };
+  const OLD_LINE = '- [ ] Old task ^dg-aaaaaaa1';
+  const MONDAY = `# House\n\n${OLD_LINE}\n\n## Done\n`;
+  const TODAY = `# House\n\n${OLD_LINE}\n- [x] Finished on the other Mac ^dg-aaaaaaa2\n- [ ] Added there ^dg-aaaaaaa3\n- [ ] Ticked on the phone ^dg-aaaaaaa4\n\n## Done\n`;
+  /** This computer was away since Monday: its copy is old, and a completion made elsewhere waits for it. */
+  const wakeWithAnOldCopy = async () => {
+    await bootWithScopedNote(TODAY);
+    const id = A.byPath(NOTE).find((t) => t.title.startsWith('Ticked on the phone'))!.id;
+    (s.plugin.app.vault as any).contents.set(NOTE, MONDAY);
+    A.patch(id, { completed: true, completedAt: new Date().toISOString() });
+    await A.writeback();
+  };
+  const timesOf = (token: string) => (s.text(NOTE)!.match(new RegExp(`\\^dg-${token}`, 'g')) ?? []).length;
+
+  it('22b. WAIT FOR OBSIDIAN SYNC (2026-12-31): a computer back after days gets the note and a waiting completion in the same second; no line is doubled and the completion lands by itself', async () => {
+    await wakeWithAnOldCopy();
+    await obsidianSync(MONDAY).deliver(TODAY);
+    await s.plugin.transport.drain();
+    expect(s.text(NOTE)).toBe(TODAY); // held: Sync has not recorded this version yet
+    expect(s.vault.live(BRIDGE_VAULT_APP).filter((r) => r.entityId.startsWith('int:'))).toHaveLength(1);
+    // Nobody asks for a drain here: the quiet timer does.
+    await s.advance(12_000);
+    for (const t of ['aaaaaaa1', 'aaaaaaa2', 'aaaaaaa3', 'aaaaaaa4']) expect([t, timesOf(t)]).toEqual([t, 1]);
+    expect(s.text(NOTE)).toMatch(/- \[x\] Ticked on the phone .*\^dg-aaaaaaa4/);
+    expect(s.vault.live(BRIDGE_VAULT_APP).filter((r) => r.entityId.startsWith('int:'))).toHaveLength(0);
+  });
+
+  it('22c. the same for several changes to one note, and for a note that changes between the read and the write', async () => {
+    await wakeWithAnOldCopy();
+    const other = A.byPath(NOTE).find((t) => t.title.startsWith('Added there'))!.id;
+    A.patch(other, { completed: true, completedAt: new Date().toISOString() });
+    await A.writeback();
+    const sync = obsidianSync(MONDAY);
+    // Sync's write lands after the plugin has read the note, before it writes.
+    const vault = s.plugin.app.vault as any;
+    const real = vault.process.bind(vault);
+    vault.process = async (...args: unknown[]) => { vault.process = real; await sync.deliver(TODAY); return real(...args); };
+    await s.plugin.transport.drain();
+    await s.advance(15_000);
+    for (const t of ['aaaaaaa1', 'aaaaaaa2', 'aaaaaaa3', 'aaaaaaa4']) expect([t, timesOf(t)]).toEqual([t, 1]);
+    expect(s.text(NOTE)!.match(/- \[x\]/g)).toHaveLength(3);
+  });
+
+  it('22d. the plugin does not wait for itself: two changes from dayGLANCE in a row are both written at once', async () => {
+    await bootWithScopedNote(TODAY);
+    for (const title of ['Added there', 'Ticked on the phone']) {
+      A.patch(A.byPath(NOTE).find((t) => t.title.startsWith(title))!.id, { completed: true, completedAt: new Date().toISOString() });
+      await A.writeback();
+      await s.plugin.transport.drain();
+      expect(s.text(NOTE)).toMatch(new RegExp(`- \\[x\\] ${title}`));
+      await s.advance(500);
+    }
   });
 
   it('23. THE LIVE-COLLISION REFUSAL (2026-09-13): a duplicated tokenized line never overwrites the live task; removing the duplicate resolves it', async () => {
