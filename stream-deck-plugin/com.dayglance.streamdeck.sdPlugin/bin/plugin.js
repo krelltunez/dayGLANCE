@@ -1064,6 +1064,46 @@ function requireBufferUtil () {
 	}
 
 	/**
+	 * Merges an array of buffers into a new unpooled buffer.
+	 *
+	 * @param {Buffer[]} list The array of buffers to concat
+	 * @param {Number} totalLength The total length of buffers in the list
+	 * @return {Buffer} The resulting buffer
+	 * @public
+	 */
+	function concatSlow(list, totalLength) {
+	  if (list.length === 0) return EMPTY_BUFFER;
+	  if (list.length === 1) {
+	    const buf = list[0];
+
+	    if (buf.length === buf.buffer.byteLength) return buf;
+
+	    const target = Buffer.allocUnsafeSlow(buf.length);
+	    target.set(buf);
+	    return target;
+	  }
+
+	  const target = Buffer.allocUnsafeSlow(totalLength);
+	  let offset = 0;
+
+	  for (let i = 0; i < list.length; i++) {
+	    const buf = list[i];
+	    target.set(buf, offset);
+	    offset += buf.length;
+	  }
+
+	  if (offset < totalLength) {
+	    //
+	    // Guard against exposing uninitialized memory if `totalLength` is larger
+	    // than the actual data written. Normally unreachable.
+	    //
+	    return new FastBuffer(target.buffer, target.byteOffset, offset);
+	  }
+
+	  return target;
+	}
+
+	/**
 	 * Masks a buffer using the given mask.
 	 *
 	 * @param {Buffer} source The buffer to mask
@@ -1136,12 +1176,14 @@ function requireBufferUtil () {
 
 	bufferUtil.exports = {
 	  concat,
+	  concatSlow,
 	  mask: _mask,
 	  toArrayBuffer,
 	  toBuffer,
 	  unmask: _unmask
 	};
 
+	/* istanbul ignore else */
 	if (websocketMask) {
 	  bufferUtil.exports.mask = function (source, mask, output, offset, length) {
 	    if (length < 24) _mask(source, mask, output, offset, length);
@@ -1152,7 +1194,7 @@ function requireBufferUtil () {
 	    if (buffer.length < 24) _unmask(buffer, mask);
 	    else websocketUnmask(buffer, mask);
 	  };
-	} /* istanbul ignore else  */ else if (!process.env.WS_NO_BUFFER_UTIL) {
+	} else if (!process.env.WS_NO_BUFFER_UTIL) {
 	  try {
 	    const bufferUtil$1 = require('bufferutil');
 
@@ -1246,7 +1288,7 @@ function requirePermessageDeflate () {
 
 	const bufferUtil = requireBufferUtil();
 	const Limiter = requireLimiter();
-	const { kStatusCode } = requireConstants();
+	const { kStatusCode, NOOP } = requireConstants();
 
 	const FastBuffer = Buffer[Symbol.species];
 	const TRAILER = Buffer.from([0x00, 0x00, 0xff, 0xff]);
@@ -1254,7 +1296,6 @@ function requirePermessageDeflate () {
 	const kTotalLength = Symbol('total-length');
 	const kCallback = Symbol('callback');
 	const kBuffers = Symbol('buffers');
-	const kError = Symbol('error');
 	const windowBitsRegex = /^(?:[89]|1[0-5])$/;
 
 	//
@@ -1453,13 +1494,25 @@ function requirePermessageDeflate () {
 	   * @private
 	   */
 	  acceptAsClient(response) {
+	    if (response.length > 1) {
+	      throw new Error('Multiple extension negotiation responses');
+	    }
+
 	    const params = response[0];
 
-	    if (
-	      this._options.clientNoContextTakeover === false &&
-	      params.client_no_context_takeover
-	    ) {
+	    if (!params.client_no_context_takeover) {
+	      if (this._options.clientNoContextTakeover) {
+	        params.client_no_context_takeover = true;
+	      }
+	    } else if (this._options.clientNoContextTakeover === false) {
 	      throw new Error('Unexpected parameter "client_no_context_takeover"');
+	    }
+
+	    if (
+	      this._options.serverNoContextTakeover &&
+	      !params.server_no_context_takeover
+	    ) {
+	      throw new Error('Missing parameter "server_no_context_takeover"');
 	    }
 
 	    if (!params.client_max_window_bits) {
@@ -1474,6 +1527,14 @@ function requirePermessageDeflate () {
 	      throw new Error(
 	        'Unexpected or invalid parameter "client_max_window_bits"'
 	      );
+	    }
+
+	    if (
+	      typeof this._options.serverMaxWindowBits === 'number' &&
+	      (!params.server_max_window_bits ||
+	        params.server_max_window_bits > this._options.serverMaxWindowBits)
+	    ) {
+	      throw new Error('Missing or invalid parameter "server_max_window_bits"');
 	    }
 
 	    return params;
@@ -1606,19 +1667,28 @@ function requirePermessageDeflate () {
 	    if (fin) this._inflate.write(TRAILER);
 
 	    this._inflate.flush(() => {
-	      const err = this._inflate[kError];
-
-	      if (err) {
-	        this._inflate.close();
-	        this._inflate = null;
-	        callback(err);
+	      if (!this._inflate) {
+	        //
+	        // The inflate stream was closed because the max payload length was
+	        // exceeded.
+	        //
 	        return;
 	      }
 
-	      const data = bufferUtil.concat(
-	        this._inflate[kBuffers],
-	        this._inflate[kTotalLength]
-	      );
+	      //
+	      // The decompressed payload of non final fragments is copied into
+	      // standalone, unpooled buffers to prevent unnecessary memory from being
+	      // retained. As an example consider a fragment payload that is a complete
+	      // raw deflate stream with BFINAL set, followed by one extra byte as in
+	      // https://github.com/websockets/ws/pull/1840#issuecomment-791581713.
+	      // Assume that once decompressed, the result is a small buffer. That
+	      // buffer is a view into the inflate stream output buffer that is retained
+	      // for the lifetime of the view. Because the inflate stream closes
+	      // automatically afterward, repeated payloads like this allocate new
+	      // inflate streams and output buffers each time and pin them as well.
+	      //
+	      const concat = fin ? bufferUtil.concat : bufferUtil.concatSlow;
+	      const data = concat(this._inflate[kBuffers], this._inflate[kTotalLength]);
 
 	      if (this._inflate._readableState.endEmitted) {
 	        this._inflate.close();
@@ -1733,19 +1803,18 @@ function requirePermessageDeflate () {
 	    return;
 	  }
 
-	  this[kError] = new RangeError('Max payload size exceeded');
-	  this[kError].code = 'WS_ERR_UNSUPPORTED_MESSAGE_LENGTH';
-	  this[kError][kStatusCode] = 1009;
 	  this.removeListener('data', inflateOnData);
+	  this.removeListener('error', inflateOnError);
+	  this.on('error', NOOP);
 
-	  //
-	  // The choice to employ `zlib.reset()` over `zlib.close()` is dictated by the
-	  // fact that in Node.js versions prior to 13.10.0, the callback for
-	  // `zlib.flush()` is not called if `zlib.close()` is used. Utilizing
-	  // `zlib.reset()` ensures that either the callback is invoked or an error is
-	  // emitted.
-	  //
-	  this.reset();
+	  this.close();
+	  this[kPerMessageDeflate]._inflate = null;
+
+	  const err = new RangeError('Max payload size exceeded');
+	  err.code = 'WS_ERR_UNSUPPORTED_MESSAGE_LENGTH';
+	  err[kStatusCode] = 1009;
+
+	  this[kCallback](err);
 	}
 
 	/**
@@ -1760,11 +1829,6 @@ function requirePermessageDeflate () {
 	  // closed when an error is emitted.
 	  //
 	  this[kPerMessageDeflate]._inflate = null;
-
-	  if (this[kError]) {
-	    this[kCallback](this[kError]);
-	    return;
-	  }
 
 	  err[kStatusCode] = 1007;
 	  this[kCallback](err);
@@ -1915,11 +1979,12 @@ function requireValidation () {
 	  tokenChars
 	};
 
+	/* istanbul ignore else */
 	if (isUtf8) {
 	  validation.exports.isValidUTF8 = function (buf) {
 	    return buf.length < 24 ? _isValidUTF8(buf) : isUtf8(buf);
 	  };
-	} /* istanbul ignore else  */ else if (!process.env.WS_NO_UTF_8_VALIDATE) {
+	} else if (!process.env.WS_NO_UTF_8_VALIDATE) {
 	  try {
 	    const isValidUTF8 = require('utf-8-validate');
 
@@ -2006,6 +2071,7 @@ function requireReceiver () {
 
 	    this._bufferedBytes = 0;
 	    this._buffers = [];
+	    this._headIndex = 0;
 
 	    this._compressed = false;
 	    this._payloadLength = 0;
@@ -2034,7 +2100,10 @@ function requireReceiver () {
 	   * @private
 	   */
 	  _write(chunk, encoding, cb) {
-	    if (this._opcode === 0x08 && this._state == GET_INFO) return cb();
+	    if (this._errored || (this._opcode === 0x08 && this._state === GET_INFO)) {
+	      cb();
+	      return;
+	    }
 
 	    if (
 	      this._maxBufferedChunks > 0 &&
@@ -2067,30 +2136,64 @@ function requireReceiver () {
 	  consume(n) {
 	    this._bufferedBytes -= n;
 
-	    if (n === this._buffers[0].length) return this._buffers.shift();
+	    const head = this._buffers[this._headIndex];
 
-	    if (n < this._buffers[0].length) {
-	      const buf = this._buffers[0];
-	      this._buffers[0] = new FastBuffer(
-	        buf.buffer,
-	        buf.byteOffset + n,
-	        buf.length - n
-	      );
+	    if (n === head.length) {
+	      this._headIndex++;
 
-	      return new FastBuffer(buf.buffer, buf.byteOffset, n);
+	      if (
+	        !this._fin &&
+	        !this._compressed &&
+	        this._state === GET_DATA &&
+	        head.length !== head.buffer.byteLength
+	      ) {
+	        //
+	        // The payload of non-final fragments is copied into unpooled buffers to
+	        // not retain the whole underlying backing `ArrayBuffer` until the
+	        // message is complete.
+	        //
+	        const dst = Buffer.allocUnsafeSlow(n);
+	        dst.set(head);
+	        return dst;
+	      }
+
+	      return head;
 	    }
 
-	    const dst = Buffer.allocUnsafe(n);
+	    if (n < head.length) {
+	      this._buffers[this._headIndex] = new FastBuffer(
+	        head.buffer,
+	        head.byteOffset + n,
+	        head.length - n
+	      );
+
+	      if (!this._fin && !this._compressed && this._state === GET_DATA) {
+	        const dst = Buffer.allocUnsafeSlow(n);
+	        dst.set(new Uint8Array(head.buffer, head.byteOffset, n));
+	        return dst;
+	      }
+
+	      return new FastBuffer(head.buffer, head.byteOffset, n);
+	    }
+
+	    let dst;
+
+	    if (!this._fin && !this._compressed && this._state === GET_DATA) {
+	      dst = Buffer.allocUnsafeSlow(n);
+	    } else {
+	      dst = Buffer.allocUnsafe(n);
+	    }
 
 	    do {
-	      const buf = this._buffers[0];
+	      const buf = this._buffers[this._headIndex];
 	      const offset = dst.length - n;
 
 	      if (n >= buf.length) {
-	        dst.set(this._buffers.shift(), offset);
+	        dst.set(buf, offset);
+	        this._headIndex++;
 	      } else {
 	        dst.set(new Uint8Array(buf.buffer, buf.byteOffset, n), offset);
-	        this._buffers[0] = new FastBuffer(
+	        this._buffers[this._headIndex] = new FastBuffer(
 	          buf.buffer,
 	          buf.byteOffset + n,
 	          buf.length - n
@@ -2101,6 +2204,18 @@ function requireReceiver () {
 	    } while (n > 0);
 
 	    return dst;
+	  }
+
+	  /**
+	   * Flushes already consumed buffers.
+	   *
+	   * @private
+	   */
+	  flushConsumedBuffers() {
+	    if (this._headIndex === 0) return;
+
+	    this._buffers.splice(0, this._headIndex);
+	    this._headIndex = 0;
 	  }
 
 	  /**
@@ -2131,11 +2246,13 @@ function requireReceiver () {
 	          break;
 	        case INFLATING:
 	        case DEFER_EVENT:
+	          this.flushConsumedBuffers();
 	          this._loop = false;
 	          return;
 	      }
 	    } while (this._loop);
 
+	    this.flushConsumedBuffers();
 	    if (!this._errored) cb();
 	  }
 
@@ -2151,16 +2268,16 @@ function requireReceiver () {
 	      return;
 	    }
 
-	    let buf = this._buffers[0];
+	    let buf = this._buffers[this._headIndex];
 
 	    if (buf.length > 2) {
 	      //
-	      // Only advance `this._buffers[0]` by 2 bytes. The first 2 bytes can
-	      // be read directly from `buf` without allocating another buffer via
-	      // `this.consume(2)`.
+	      // Only advance `this._buffers[this._headIndex]` by 2 bytes. The first 2
+	      // bytes can be read directly from `buf` without allocating another buffer
+	      // via `this.consume(2)`.
 	      //
 	      this._bufferedBytes -= 2;
-	      this._buffers[0] = new FastBuffer(
+	      this._buffers[this._headIndex] = new FastBuffer(
 	        buf.buffer,
 	        buf.byteOffset + 2,
 	        buf.length - 2
@@ -4784,7 +4901,19 @@ function requireWebsocket () {
 	    emitErrorAndClose(websocket, err);
 	  });
 
+	  req.on('information', (info) => {
+	    if (req[kAborted]) return;
+
+	    abortHandshake(
+	      websocket,
+	      req,
+	      `Unexpected server response: ${info.statusCode}`
+	    );
+	  });
+
 	  req.on('response', (res) => {
+	    if (req[kAborted]) return;
+
 	    const location = res.headers.location;
 	    const statusCode = res.statusCode;
 
@@ -4822,6 +4951,8 @@ function requireWebsocket () {
 	  });
 
 	  req.on('upgrade', (res, socket, head) => {
+	    if (req[kAborted]) return;
+
 	    websocket.emit('upgrade', res);
 
 	    //
@@ -5697,8 +5828,10 @@ function requireWebsocketServer () {
 	        const body = http.STATUS_CODES[426];
 
 	        res.writeHead(426, {
+	          Connection: 'Upgrade',
 	          'Content-Length': body.length,
-	          'Content-Type': 'text/plain'
+	          'Content-Type': 'text/plain',
+	          Upgrade: 'websocket'
 	        });
 	        res.end(body);
 	      });
@@ -5843,7 +5976,9 @@ function requireWebsocketServer () {
 
 	    if (req.method !== 'GET') {
 	      const message = 'Invalid HTTP method';
-	      abortHandshakeOrEmitwsClientError(this, req, socket, 405, message);
+	      abortHandshakeOrEmitwsClientError(this, req, socket, 405, message, {
+	        Allow: 'GET'
+	      });
 	      return;
 	    }
 
