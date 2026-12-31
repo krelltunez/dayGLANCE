@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GONE_KEEP_MS, HELD_NOTES_MAX, goneLines, noteDeletedHere, noteLinesSeen, type HeldLines } from './heldLines';
+import { GONE_KEEP_MS, HELD_NOTES_MAX, goneLines, noteDeletedHere, noteLinesSeen, type HeldLines } from '../src/heldLines';
 
 const T = (n: number) => new Date(Date.UTC(2026, 11, 31) + n).toISOString();
 const line = (...tokens: string[]) => tokens.map((t) => `- [ ] x ^dg-${t}`).join('\n');
