@@ -28,7 +28,9 @@
 //                     duration, targetDate?, taskHeading, blockId,
 //                     completedAt, completionFormat}
 //   task_retitle     task_state fields + newRawTitle (a retitle write also
-//                     carries the state — one write, one intent)
+//                     carries the state — one write, one intent);
+//                     titleOnly: true writes the words alone and leaves the
+//                     line's own state (updateTaskLines)
 //   task_append      {path, date, task:{title,startTime,duration,isAllDay,
 //                     date,blockId}, heading, template}
 //   daily_note_write {path, content}
@@ -376,7 +378,9 @@ function textBlocks(text) {
 export function noteContainsBlock(text, body) {
   const want = textBlocks(body);
   if (want.length === 0) return true;
-  const have = textBlocks(text);
+  // Not the frontmatter: a note created from the body has it right above, with
+  // no blank line between, and the two read as one block.
+  const have = textBlocks(String(text ?? '').replace(/^---\r?\n[\s\S]*?\n---[ \t]*(?:\r?\n|$)/, ''));
   for (let i = 0; i + want.length <= have.length; i++) {
     let ok = true;
     for (let j = 0; j < want.length; j++) if (have[i + j] !== want[j]) { ok = false; break; }
@@ -413,6 +417,7 @@ export function applyBridgeIntent(currentText, intent) {
         onTitleConflict: null,
         completedAt: intent.completedAt ?? null,
         completionFormat: intent.completionFormat ?? null,
+        titleOnly: intent.titleOnly === true,
       });
       if (!updated) return { text: currentText, changed: false };
       const finalLines = intent.taskHeading

@@ -59,6 +59,7 @@ import { writebackTargetFor } from '../utils/obsidianWritebackTarget.js';
 const PLACEMENT_PER_PASS = 25;
 import { noteTaskId, withScheduledMetadata, withProjectMetadata, noteTextHash, replaceNoteDescription, mergeNoteDescription, normalizeScope } from '@glance-apps/obsidian-format';
 import { fetchBridgeObservations, applyBridgeObservations, commitBridgeObservationCursor, pendingBridgeObservations, lastBridgeInboundFailure, readBridgeCopies, fetchReportedNoteDescription, fetchReportedNote, reportedNotesAvailability } from '../utils/obsidianBridgeInbound.js';
+import { noteLinkStamp } from '../utils/stampTimestamps.js';
 import { parseTaskNoteLink, knownTaskNotePaths, taskNoteCandidates, resolveReportedTaskNote, indexedTaskNote, newestTaskNote, newNotesFolderOutsideScope } from '../utils/taskNoteSources.js';
 import { resolveIndexedTaskNote } from '../utils/reportedNotePaths.js';
 import { reportedNoteIndexForRead, noteCyclePathListing } from '../utils/reportedNoteIndexStore.js';
@@ -2284,9 +2285,9 @@ export default function useObsidianSync({
         });
         if (!noteQueued) { reportTaskWriteFailure(); continue; }
         const id = taskRow.id;
-        const fields = { notes: '', lastModified: new Date().toISOString() };
         nativeCommits.push(() => {
-          const apply = (t) => (t.id === id ? { ...t, ...fields } : t);
+          // Not a user's edit (utils/stampTimestamps.js, noteLinkStamp).
+          const apply = (t) => (t.id === id ? { ...t, notes: '', lastModified: noteLinkStamp(t) } : t);
           setTasks((prevTasks) => prevTasks.map(apply));
           setUnscheduledTasks((prevTasks) => prevTasks.map(apply));
           recordSentNotes({ id, target: migration.target, body: migration.content });
@@ -2559,6 +2560,9 @@ export default function useObsidianSync({
         startTime: writeStartTime,
         duration: writeDuration,
         ...(rawTitleChanged ? { newRawTitle } : {}),
+        // The note link alone, from a copy that may be out of date: the line
+        // keeps the time and the tick another device may have given it.
+        ...(rawTitleChanged && migration && !stateChanged && !dateChanged && !scheduleChanged ? { titleOnly: true } : {}),
         ...(targetDate ? { targetDate } : {}),
         taskHeading,
         blockId: writeBlockId,
@@ -2624,12 +2628,13 @@ export default function useObsidianSync({
           // so the next pass sees no further change. A re-assert moves the
           // title alone.
           const id = task.id;
-          const now = new Date().toISOString();
           const fields = migration.kind === 'create'
-            ? { title: migration.title, notes: '', obsidianNoteTarget: migration.target, obsidianNoteLinkSeen: null, lastModified: now }
-            : { title: migration.title, lastModified: now };
+            ? { title: migration.title, notes: '', obsidianNoteTarget: migration.target, obsidianNoteLinkSeen: null }
+            : { title: migration.title };
           nativeCommits.push(() => {
-            const apply = (t) => (t.id === id ? { ...t, ...fields } : t);
+            // Not a user's edit: it must not outrank one made elsewhere that
+            // this device has not heard of (utils/stampTimestamps.js).
+            const apply = (t) => (t.id === id ? { ...t, ...fields, lastModified: noteLinkStamp(t) } : t);
             setTasks((prevTasks) => prevTasks.map(apply));
             setUnscheduledTasks((prevTasks) => prevTasks.map(apply));
             const snap = obsidianPrevTaskStateRef.current;

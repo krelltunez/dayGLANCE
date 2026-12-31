@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { splitTasksMetadata, reattachTasksMetadata } from './tasksMetadata.js';
+import { splitTasksMetadata, reattachTasksMetadata, carryScheduleChange } from './tasksMetadata.js';
 
 // The trailing-run grammar and its two invariants: the split is byte-exact
 // (text + metaText === input, always — the retitle-carry's losslessness),
@@ -123,5 +123,18 @@ describe('reattachTasksMetadata — the one comparison/carry space', () => {
     const raw = 'Task ⏳ 2026-09-05 ⏫';
     expect(reattachTasksMetadata('Task ⏳ 2026-09-05 ⏫', raw)).toBe(raw);
     expect(reattachTasksMetadata(reattachTasksMetadata('Task', raw), raw)).toBe(raw);
+  });
+});
+
+describe('carryScheduleChange', () => {
+  const line = 'Oil the lock [[Oil the lock]] [project:: House]';
+  it('puts a new, moved or removed date on the line\'s own title, in the format it came in', () => {
+    expect(carryScheduleChange(line, 'Oil the lock', 'Oil the lock [scheduled:: 2026-09-05]')).toBe(`${line} [scheduled:: 2026-09-05]`);
+    expect(carryScheduleChange(line, 'Oil the lock', 'Oil the lock \u23F3 2026-09-05')).toBe(`${line} \u23F3 2026-09-05`);
+    expect(carryScheduleChange(`${line} \u23F3 2026-09-05`, 'Oil the lock \u23F3 2026-09-05', 'Oil the lock')).toBe(line);
+  });
+  it('leaves the line alone when the date is the one the retitle started from', () => {
+    expect(carryScheduleChange(line, 'Oil the lock', 'Grease the lock')).toBe(line);
+    expect(carryScheduleChange(`${line} \u23F3 2026-09-09`, 'Oil the lock \u23F3 2026-09-05', 'Grease it \u23F3 2026-09-05')).toBe(`${line} \u23F3 2026-09-09`);
   });
 });

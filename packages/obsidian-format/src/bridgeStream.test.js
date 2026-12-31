@@ -517,3 +517,12 @@ describe('REFUSE ON CHANGE at the applier (owner ruling 2026-10-03)', () => {
     expect(applyBridgeIntent(null, { type: 'project_note_description', path: 'x.md', content: 'x', mode: 'replace' })).toEqual({ text: null, changed: false });
   });
 });
+
+describe('noteContainsBlock — a note made from the body', () => {
+  it('finds the body right under the frontmatter, and does not search the frontmatter', () => {
+    const note = '---\ncreated: 2026-09-04\n---\nUse the graphite';
+    expect(noteContainsBlock(note, 'Use the graphite')).toBe(true);
+    expect(noteContainsBlock(note, 'created: 2026-09-04')).toBe(false);
+    expect(noteContainsBlock('One\n\n---\nTwo', 'One')).toBe(true);
+  });
+});

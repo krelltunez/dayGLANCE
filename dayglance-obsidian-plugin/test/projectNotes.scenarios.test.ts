@@ -46,8 +46,9 @@ const { noteTextHash, bridgeNoteDescriptionLoader, importBridgeSubkey, openBridg
 const { readWikiNote, readVaultHeartbeat, vaultHasTasksPlugin } = await import('../../src/obsidian.js');
 const { topProjectOrder, sendToBottomIds, applyProjectReorder, sortByProjectOrder } = await import('../../src/utils/projectOrder.js');
 const { readRetiredTaskIds } = await import('../../src/utils/retiredTaskIds.js');
-const { applyRemoteEntity, makeEntityId } = await import('@glance-apps/dayglance-vault');
+const { applyRemoteEntity, makeEntityId, reconcileCrossList } = await import('@glance-apps/dayglance-vault');
 const { preserveStickyFields } = await import('../../src/utils/preserveStickyFields.js');
+const { stampTimestamps } = await import('../../src/utils/stampTimestamps.js');
 const { buildMcpReadState, handleMcpRequest } = await import('@glance-apps/dayglance-mcp/model');
 const { enrichGoalTreeDescriptions, splitDescriptionWrite, writeLinkedDescription } = await import('../../src/utils/mcpNoteDescriptions.js');
 
@@ -382,6 +383,90 @@ describe('project and goal notes: creation, the maintained map, the project fiel
     const lines = s.text(NOTE)!.split('\n').filter((l) => l.includes('Oil the lock'));
     expect(lines).toHaveLength(2);
     expect(lines.filter((l) => l.startsWith('- [ ] 11:00-11:30'))).toHaveLength(1);
+  });
+
+  it.each([
+    ['the link reaches the note first', ['B', 'A']],
+    ['the drag reaches the note first', ['A', 'B']],
+    ['the drag is made on a phone that writes no note', ['B']],
+  ])('5g. A DRAG HERE, A NOTE LINK THERE (2026-12-31), %s: a device that links a task to its note before it hears the task was scheduled elsewhere does not take the time away; both devices end with the time and the link, on one line', async (_order, order) => {
+    const project = await bootLinked();
+    const B = mountDevice('B', { projects: [{ ...project }] });
+    await B.sync();
+    const D: Record<string, typeof A> = { A, B };
+    A.add({ id: 'uuid-1', title: 'Oil the lock', projectId: 'p1' });
+    await A.writeback();
+    await s.plugin.transport.drain();
+    await s.settle();
+    await A.sync();
+    await B.sync();
+
+    // Each device's save pass, and a pull of the other's rows as the vault tier does it.
+    const saved: Record<string, Row[]> = { A: [], B: [] };
+    const lists = ['tasks', 'inbox'] as const;
+    const save = (d: typeof A) => {
+      for (const l of lists) d.state[l].splice(0, d.state[l].length, ...stampTimestamps(d.state[l], saved[d.name], new Date().toISOString()));
+      saved[d.name] = JSON.parse(JSON.stringify(d.all()));
+    };
+    const pull = (to: typeof A, from: typeof A) => {
+      const data: Row = JSON.parse(JSON.stringify({ tasks: to.state.tasks, unscheduledTasks: to.state.inbox }));
+      for (const [kind, l] of [['tasks', 'tasks'], ['unscheduledTasks', 'inbox']] as const) for (const row of from.state[l]) {
+        const mine = data[kind].find((t: Row) => t.id === row.id);
+        if (mine && Date.parse(mine.lastModified) >= Date.parse(row.lastModified)) continue;
+        applyRemoteEntity(data, { entityId: makeEntityId(kind, row.id), _kind: kind, value: JSON.parse(JSON.stringify(row)) });
+      }
+      reconcileCrossList(data);
+      const before = to.all();
+      to.state.tasks.splice(0, to.state.tasks.length, ...preserveStickyFields(data.tasks, before));
+      to.state.inbox.splice(0, to.state.inbox.length, ...preserveStickyFields(data.unscheduledTasks, before));
+    };
+    const mine = (d: typeof A) => d.all().filter((t) => t.title.startsWith('Oil the lock'));
+    const { id } = mine(A)[0];
+    // The same row on both, with notes typed where nothing could write them.
+    for (const l of lists) for (const t of A.state[l]) if (t.id === id) Object.assign(t, { notes: 'Use the graphite', lastModified: '2026-09-04T12:00:00.000Z' });
+    B.state.tasks.splice(0); B.state.inbox.splice(0, B.state.inbox.length, ...JSON.parse(JSON.stringify(A.state.inbox)));
+    save(A); save(B);
+    await s.advance(5_000);
+
+    // Dragged on A. B, which has not heard, links the notes it holds.
+    const task = A.state.inbox.find((t) => t.id === id)!;
+    A.state.inbox.splice(A.state.inbox.indexOf(task), 1);
+    A.state.tasks.push({ ...task, date: '2026-09-05', startTime: '11:00', duration: 30, lastModified: new Date().toISOString() });
+    save(A);
+    await s.advance(5_000);
+    for (const n of order) { await D[n].writeback(); save(D[n]); await s.plugin.transport.drain(); }
+    expect(mine(B)[0].title).toContain('[[Projects/Oil the lock]]');
+
+    for (let i = 0; i < 4; i++) {
+      pull(A, B); pull(B, A);
+      await s.settle();
+      for (const n of [...order].sort()) { await D[n].sync(); await D[n].writeback(); save(D[n]); await s.plugin.transport.drain(); }
+    }
+    pull(A, B); pull(B, A);
+    for (const d of [A, B]) {
+      expect(mine(d)).toHaveLength(1);
+      expect(d.state.tasks.find((t) => t.id === id)).toMatchObject({ title: 'Oil the lock [[Projects/Oil the lock]] #obsidian', date: '2026-09-05', startTime: '11:00', duration: 30 });
+    }
+    const lines = s.text(NOTE)!.split('\n').filter((l) => l.includes('Oil the lock'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^- \[ \] 11:00-11:30 Oil the lock \[\[Projects\/Oil the lock\]\] .*2026-09-05/);
+    expect(s.text('Projects/Oil the lock.md')!.match(/Use the graphite/g)).toHaveLength(1);
+  });
+
+  it('5h. A LINK WRITE LEAVES A TICK ALONE (2026-12-31): a task completed elsewhere, linked to its note by a device that has not heard, stays ticked in the note', async () => {
+    await bootLinked();
+    A.add({ id: 'uuid-1', title: 'Oil the lock', projectId: 'p1' });
+    await A.writeback();
+    await s.plugin.transport.drain();
+    await s.settle();
+    await A.sync();
+    const done = s.text(NOTE)!.replace('- [ ] Oil the lock', '- [x] 11:00-11:30 Oil the lock');
+    await s.write(NOTE, done);
+    A.patch(A.all().find((t) => t.title.startsWith('Oil the lock'))!.id, { notes: 'Use the graphite' });
+    await A.writeback();
+    await s.advance(12_000); // the note was just changed by someone else
+    await s.plugin.transport.drain();
+    expect(s.text(NOTE)).toMatch(/- \[x\] 11:00-11:30 Oil the lock \[\[Projects\/Oil the lock\]\] /);
   });
 
   it('5b. PLANNER "Send to bottom" (2026-10-11): a quick-add to a linked project is re-ided by the writeback; the offer still finds it through the retired-id record and moves it last, and the order survives the round trip', async () => {
