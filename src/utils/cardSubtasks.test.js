@@ -48,7 +48,9 @@ describe('what the other rows take', () => {
   it('phone: the project row carries the time, else the time row alone', () => {
     expect(mobileCardReservedPx({ height: 50, hasProjectRow: false })).toBe(30);
     expect(mobileCardReservedPx({ height: 120, hasProjectRow: false })).toBe(48);
-    expect(mobileCardReservedPx({ height: 120, hasProjectRow: true })).toBe(50);
+    expect(mobileCardReservedPx({ height: 120, hasProjectRow: true })).toBe(68);
+    // The project and the time share a line where there is no room for two.
+    expect(mobileCardReservedPx({ height: 60, hasProjectRow: true })).toBe(50);
   });
 });
 

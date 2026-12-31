@@ -59,10 +59,22 @@ for (const c of CASES) {
       }, c.at(id));
       const words = locale === 'en' ? { run: '42m left', next: 'in 1h 12m' } : { run: 'Reste 42 min', next: 'dans 1 h 12 min' };
       expect(await read('run')).toEqual({ kind: 'running', text: words.run, inside: true, lines: 1, seen: true });
+      if (c.at === card) {
+        // The project on a line of its own under the title, from the same
+        // edge as the time under it.
+        const lines = await page.evaluate((selector) => {
+          const el = [...document.querySelectorAll(selector)].find((e) => e.getClientRects().length && e.querySelector('[data-card-head]'));
+          const box = (e) => e.getBoundingClientRect();
+          const chip = box([...el.querySelectorAll('button')].find((b) => b.textContent.startsWith('Quarterly report for')));
+          const time = box(el.querySelector('[data-time-left]').parentElement);
+          return { apart: time.top >= chip.bottom - 1, indent: chip.left - time.left };
+        }, card('run'));
+        expect(lines).toEqual({ apart: true, indent: 0 });
+      }
       if (c.at === sched) {
         const [row, pill] = await Promise.all([page.locator(sched('run')), page.locator(`${sched('run')} [data-sched-project]`)].map((l) => l.first().boundingBox()));
         expect(pill.x + pill.width, 'the project stays in its card').toBeLessThanOrEqual(row.x + row.width);
-        expect(pill.width, 'and can be read').toBeGreaterThan(75);
+        expect(pill.width, 'and can be read').toBeGreaterThan(120);
       }
       expect(await read('next')).toEqual({ kind: 'next', text: words.next, inside: true, lines: 1, seen: true });
       expect(await read('later')).toBeNull();
@@ -103,3 +115,20 @@ for (const c of CASES.filter((x) => ['MULTI', 'phone GRID', 'phone SCHED'].inclu
     await context.close();
   });
 }
+
+// The shortest card that shows the project: a quarter of an hour in MULTI.
+test('the project fits in a 15-minute card · MULTI', async ({ browser }) => {
+  const { context, page } = await openApp(browser, { viewport: VIEWPORTS.desktop1600, now: NOW, storage: desktop('multi'), after: seed });
+  await page.evaluate(() => {
+    const tasks = JSON.parse(localStorage.getItem('day-planner-tasks'));
+    localStorage.setItem('day-planner-tasks', JSON.stringify(tasks.map((t) => (t.id === 'run' ? { ...t, duration: 15 } : t))));
+  });
+  await page.reload();
+  await page.locator(`${card('run')} [data-card-meta]`).waitFor();
+  await settle(page);
+  await page.locator(card('run')).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const [box, meta] = await Promise.all([page.locator(card('run')).boundingBox(), page.locator(`${card('run')} [data-card-meta]`).boundingBox()]);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/short.png`, clip: { x: box.x, y: box.y - 20, width: box.width, height: 90 } });
+  expect(meta.y + meta.height).toBeLessThanOrEqual(box.y + box.height + 1);
+  await context.close();
+});

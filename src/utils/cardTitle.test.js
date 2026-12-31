@@ -56,7 +56,7 @@ describe('the desktop and phone cards', () => {
   });
 
   it('phone: the project row (with the time) or, from 55px, the time row alone', () => {
-    expect(mobileCardTitleLines({ height: 100, hasProjectRow: true })).toBe(3);
+    expect(mobileCardTitleLines({ height: 100, hasProjectRow: true })).toBe(2);
     expect(mobileCardTitleLines({ height: 100, hasProjectRow: false })).toBe(3);
     expect(mobileCardTitleLines({ height: 50, hasProjectRow: false })).toBe(2);
   });

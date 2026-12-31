@@ -34,12 +34,20 @@ export const desktopCardReservedPx = ({ height, hasMetaRow }) =>
   8 + 22 + (hasMetaRow ? 18 : 0) + (height >= 55 ? 18 : 0);
 
 /**
- * The phone's wide card (MobileTimeGrid): padding and the title row, then the
- * project row (which carries the time beside the project from 55px), or the
- * time row alone from 55px.
+ * From this height the phone's card gives the project a line of its own over
+ * the time; from 55px up to it they share one.
+ */
+export const MOBILE_PROJECT_LINE_MIN_PX = 68;
+
+/** What the phone's card (MobileTimeGrid) draws under its title: the project and the time. */
+export const mobileCardBelowTitlePx = ({ height, hasProjectRow }) =>
+  (hasProjectRow ? 20 : 0) + (height >= (hasProjectRow ? MOBILE_PROJECT_LINE_MIN_PX : 55) ? 18 : 0);
+
+/**
+ * The phone's wide card: padding and the title row, then what is under it.
  */
 export const mobileCardReservedPx = ({ height, hasProjectRow }) =>
-  8 + 22 + (hasProjectRow ? 20 : (height >= 55 ? 18 : 0));
+  8 + 22 + mobileCardBelowTitlePx({ height, hasProjectRow });
 
 // The device setting (Settings → Appearance → Task cards): on unless turned
 // off. Per device, like the timeline size: a phone and a desktop can differ.

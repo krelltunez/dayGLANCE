@@ -373,12 +373,12 @@ const SchedTaskCard = ({ task, isInbox = false, showProject = false, onEdit = nu
                 {tags.map(t => `#${t}`).join(' ')}
               </span>
             )}
-            {/* Cut short where the row is full, and on a line of its own where
-                there is no room even for that: on a phone it ran past the card. */}
+            {/* On a phone, a line of its own: the row has no room for it. Else at
+                the end of the row, cut short where that is full. */}
             {project && (
-              <span className="flex-[1_1_5rem] min-w-0 flex justify-end">
+              <span className={`min-w-0 flex ${isMobile ? 'basis-full' : 'flex-[1_1_5rem] justify-end'}`}>
                 <span
-                  className="px-2 py-0.5 rounded-full text-xs font-medium truncate min-w-0 max-w-[12rem]"
+                  className={`px-2 py-0.5 rounded-full text-xs font-medium truncate min-w-0 ${isMobile ? '' : 'max-w-[12rem]'}`}
                   style={{
                     backgroundColor: hexToRgba(hex, darkMode ? 0.22 : 0.12),
                     color: hex,
