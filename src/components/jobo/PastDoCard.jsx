@@ -133,10 +133,10 @@ export default function PastDoCard({ item, style, showTime = true, zoom = 1 }) {
       onPointerDown={stop}
       onDragStart={(event) => event.preventDefault()}
       onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); }}
-      className={`absolute pointer-events-auto rounded-lg shadow-md overflow-hidden text-white cursor-pointer hover:brightness-95 ${item.color || NEUTRAL}`}
+      className={`absolute pointer-events-auto rounded-lg shadow-md clip-box text-white cursor-pointer hover:brightness-95 ${item.color || NEUTRAL}`}
       style={{ backgroundImage: DO_STRIPES, ...style }}
     >
-      <div className="px-2 py-1 h-full flex flex-col min-w-0" style={zoom !== 1 ? { zoom } : undefined}>
+      <div data-card-head className="card-head px-2 py-1 min-w-0" style={zoom !== 1 ? { zoom, '--card-zoom': zoom } : undefined}>
         <div className="font-semibold text-sm leading-tight truncate">{renderTitleWithoutTags(item.title)}</div>
         {showTime && (
           <div className="text-xs opacity-90 flex items-center gap-1 min-w-0 whitespace-nowrap">

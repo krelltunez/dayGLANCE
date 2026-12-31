@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  BookOpen, Check, Clock, Repeat, FileText, Inbox, MapPin, MoreHorizontal,
+  BookOpen, Check, Clock, Repeat, FileText, Inbox, MoreHorizontal,
   Pencil, RefreshCw, SkipForward, Trash2,
 } from 'lucide-react';
 import { isNativeAndroid, SOURCE_APPS } from '../native.js';
@@ -13,6 +13,7 @@ import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import LastGlanceBadge from './LastGlanceBadge.jsx';
 import TaskPlanHistory from './TaskPlanHistory.jsx';
 import TaskStarButton from './TaskStarButton.jsx';
+import EventPlace from './EventPlace.jsx';
 import CardSubtasks from './CardSubtasks.jsx';
 import { desktopCardReservedPx } from '../utils/cardSubtasks.js';
 import { cardShowsSubtasks, cardTitleClamp, cardTitleTooltip, desktopCardTitleLines, desktopTitleExtraPx } from '../utils/cardTitle.js';
@@ -31,6 +32,9 @@ const POPOVER_ACTIONS_ROW_PX = 26;
 // A narrow card's "..." menu, with the summary chips under it: with less than
 // this to the foot of the window it opens upwards.
 const MENU_ROOM_PX = 200;
+
+// An event card with room for a third line.
+const EVENT_THREE_LINES_PX = 58;
 
 const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notesRoom, popover = false }) => {
   const { t } = useTranslation();
@@ -103,6 +107,16 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
     color: task.color,
     darkMode,
   };
+
+  const listsSubtasks = !isImported && !isNarrowWidth && showCardSubtasks !== false && task.subtasks?.length > 0;
+  const placeBeside = !isNarrowWidth && !popover;
+  const eventTime = isCalendarEvent && (
+    <div className="text-xs opacity-90 min-w-0 whitespace-nowrap flex items-center gap-1">
+      {eventSkipped && <span data-skipped-label className="font-bold uppercase tracking-wide text-[10px] mr-1">{t('timeline.skippedEvent')}</span>}
+      <Clock size={10} className="flex-shrink-0" />
+      <span className="truncate">{formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}</span>
+    </div>
+  );
 
   const NotesButton = ({ inMenu = false }) => (
     <button
@@ -214,20 +228,28 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
 
   return (
     <>
-      <div className="px-2 py-1 flex-1 min-w-0 h-full flex flex-col">
+      <div className={`px-2 py-1 flex-1 min-w-0 h-full flex flex-col ${listsSubtasks ? 'isolate' : ''}`}>
+        {/* What stays in view on a scrolled card (`.card-head`, index.css).
+            Subtasks pass under it, so over them it is drawn on the card's
+            own colour. */}
+        <div data-card-head className={`${popover ? '' : 'card-head -mt-1 pt-1'} flex-shrink-0 min-w-0 ${expandedTaskMenu === task.id ? 'z-20' : ''} ${listsSubtasks && !popover ? `z-10 -mx-2 px-2 rounded-t-lg ${task.color || ''}` : ''}`}>
         {isImported && !isCalendarEvent ? null : isCalendarEvent ? (
-          /* IMPORTED EVENT LAYOUT: the time on the right of the title. On a
-             narrow card (overlapping events side by side, #2522) the title
-             keeps the row and the time goes under it, or is left out on a
-             card too short for a second line, as on the phone. */
-          <div className="flex flex-col h-full justify-start gap-0.5">
+          /* IMPORTED EVENT LAYOUT: the title and, where it leaves room, the
+             calendar and location on its right; the time under it, as on a
+             task. A card too narrow for both beside each other (overlapping
+             events, #2522) and the week popover give the place a line of its
+             own; one too short for a second line keeps the time on the right,
+             unless it is narrow too. */
+          <>
             <div className="flex items-center justify-between gap-2">
               <div
-                className={`font-semibold text-sm leading-tight truncate flex-1 min-w-0 ${eventSkipped ? 'line-through' : ''}`}
+                className={`font-semibold text-sm leading-tight truncate min-w-0 ${eventSkipped ? 'line-through' : ''}`}
                 title={eventSkipped ? `${stripWikilinks(task.title)} · ${t('timeline.skippedEvent')}` : stripWikilinks(task.title)}
               >
                 {renderTitleWithoutWikilinks(task.title)}
               </div>
+              {/* It gives way to a long title, down to a third of the row. */}
+              {!isMicroHeight && placeBeside && <EventPlace task={task} className="text-xs opacity-75 ml-auto justify-end min-w-[30%] [flex-shrink:9999]" />}
               <div className="flex items-center gap-1 flex-shrink-0">
                 {/* The calendar's description, your own note, or (faint)
                     room to add one, as a task's notes button does. */}
@@ -243,29 +265,12 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
                     <FileText size={12} />
                   </button>
                 )}
-                {!isNarrowWidth && (
-                  <div className="text-xs opacity-90 whitespace-nowrap flex items-center gap-1">
-                    {eventSkipped && <span data-skipped-label className="font-bold uppercase tracking-wide text-[10px] mr-1">{t('timeline.skippedEvent')}</span>}
-                    <Clock size={10} />
-                    {formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}
-                  </div>
-                )}
+                {isMicroHeight && !isNarrowWidth && eventTime}
               </div>
             </div>
-            {isNarrowWidth && !isMicroHeight && (
-              <div className="text-xs opacity-90 truncate flex items-center gap-1">
-                <Clock size={10} className="flex-shrink-0" />
-                <span className="truncate">{formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}</span>
-              </div>
-            )}
-            {!isMicroHeight && (task.calendarName || task.location) && (
-              <div className="text-xs opacity-75 truncate flex items-center gap-1">
-                {task.calendarName && <span className="truncate max-w-[50%]">{task.calendarName}</span>}
-                {task.calendarName && task.location && <span className="opacity-50">·</span>}
-                {task.location && <><MapPin size={9} /><span className="truncate">{task.location}</span></>}
-              </div>
-            )}
-          </div>
+            {!isMicroHeight && eventTime}
+            {!placeBeside && height >= EVENT_THREE_LINES_PX && <EventPlace task={task} className="text-xs opacity-75" />}
+          </>
         ) : isNarrowWidth ? (
           /* NARROW LAYOUT: overflow menu + checkbox + title + tags */
           <>
@@ -276,7 +281,7 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
                   setMenuUp(e.currentTarget.getBoundingClientRect().bottom + MENU_ROOM_PX > window.innerHeight);
                   setExpandedTaskMenu(expandedTaskMenu === task.id ? null : task.id);
                 }}
-                className="task-menu-container absolute top-0.5 right-0.5 hover:bg-white/20 rounded p-0.5 transition-colors z-10"
+                className="task-menu-container absolute -top-0.5 -right-1.5 hover:bg-white/20 rounded p-0.5 transition-colors z-10"
               >
                 <MoreHorizontal size={14} />
                 {expandedTaskMenu === task.id && (
@@ -448,19 +453,20 @@ const CardContent = ({ task, height, width, isNarrowWidth, flipNotesPanel, notes
                 <ActionButtons />
               </div>
             )}
-            {/* Subtasks, as many as the card has room for (wide cards only;
-                a repeating task's are ticked per occurrence, CardSubtasks.jsx). */}
-            {!isImported && showCardSubtasks !== false && task.subtasks?.length > 0 && (
-              <CardSubtasks
-                task={task}
-                height={height}
-                reservedPx={desktopCardReservedPx({ height, hasMetaRow })
-                  + (actionsBelow ? POPOVER_ACTIONS_ROW_PX : desktopTitleExtraPx(titleLines))}
-                onToggle={(subtaskId) => toggleSubtask(task.id, subtaskId, false)}
-                onMore={() => setExpandedNotesTaskId(task.id)}
-              />
-            )}
           </>
+        )}
+        </div>
+        {/* Subtasks, as many as the card has room for (wide cards only;
+            a repeating task's are ticked per occurrence, CardSubtasks.jsx). */}
+        {listsSubtasks && (
+          <CardSubtasks
+            task={task}
+            height={height}
+            reservedPx={desktopCardReservedPx({ height, hasMetaRow })
+              + (actionsBelow ? POPOVER_ACTIONS_ROW_PX : desktopTitleExtraPx(titleLines))}
+            onToggle={(subtaskId) => toggleSubtask(task.id, subtaskId, false)}
+            onMore={() => setExpandedNotesTaskId(task.id)}
+          />
         )}
       </div>
       {/* Notes panel - below the card, or above it (CardNotesPopout.jsx).
@@ -518,7 +524,7 @@ const TimelineTaskCardContent = ({ zoom = 1, height, width, rail = false, notesR
       : zoom === 1
       ? <CardContent height={height} width={width} notesRoom={notesRoom} {...props} />
       : (
-        <div data-card-zoom={zoom} className="relative flex-1 min-w-0 h-full flex" style={{ zoom }}>
+        <div data-card-zoom={zoom} className="relative flex-1 min-w-0 h-full flex" style={{ zoom, '--card-zoom': zoom }}>
           <CardContent height={height / zoom} width={width === undefined ? undefined : width / zoom} notesRoom={notesRoom && { above: notesRoom.above / zoom, below: notesRoom.below / zoom }} {...props} />
         </div>
       )}

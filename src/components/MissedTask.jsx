@@ -206,11 +206,11 @@ export default function MissedCard({ item, style, showTime = true, zoom = 1, con
         {...host}
         data-missed-card
         title={`${label} · ${planned}`}
-        className={`absolute pointer-events-auto shadow-sm overflow-hidden text-white cursor-pointer hover:brightness-95 ${continued ? 'rounded-b-lg' : 'rounded-lg'} ${missedColor(item)}`}
+        className={`absolute pointer-events-auto shadow-sm clip-box text-white cursor-pointer hover:brightness-95 ${continued ? 'rounded-b-lg' : 'rounded-lg'} ${missedColor(item)}`}
         style={style}
       >
         <MissedOverlay />
-        <div className="relative px-2 py-1 h-full flex flex-col min-w-0" style={zoom !== 1 ? { zoom } : undefined}>
+        <div data-card-head className="card-head px-2 py-1 min-w-0" style={zoom !== 1 ? { zoom, '--card-zoom': zoom } : undefined}>
           <div className="font-semibold text-sm leading-tight truncate">
             {continued && <ChevronUp size={12} className="inline -mt-0.5 mr-0.5" aria-hidden="true" />}
             <span className="line-through">{renderTitleWithoutTags(item.title)}</span>

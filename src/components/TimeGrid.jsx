@@ -13,6 +13,7 @@ import { isHeldByTaskCalendar } from '../utils/taskCalendarItems.js';
 import SuggestionAutocomplete from './SuggestionAutocomplete.jsx';
 import NotesSubtasksPanel from './NotesSubtasksPanel.jsx';
 import TimelineTaskCardContent from './TimelineTaskCardContent.jsx';
+import useStickyHeadHeight from '../hooks/useStickyHeadHeight.js';
 import { useDayPlannerCtx } from '../context/DayPlannerContext.jsx';
 import DayWindowMarkers from './DayWindowMarkers.jsx';
 import ResizeGuides from './ResizeGuides.jsx';
@@ -46,7 +47,7 @@ const TimeGrid = () => {
   const {
     isTablet,
     hours, visibleDates,
-    currentTimeRef, timeGridRef, calendarRef,
+    currentTimeRef, timeGridRef, calendarRef, stickyHeaderRef,
     editingInputRef, longPressTimerRef, longPressTriggeredRef,
     darkMode, use24HourClock,
     borderClass, cardBg, textPrimary, textSecondary, hoverBg,
@@ -140,10 +141,13 @@ const TimeGrid = () => {
     placeOnNewRows();
   }, [z]);
 
+  const headHeight = useStickyHeadHeight(stickyHeaderRef);
+
   return (
 <div
   ref={timeGridRef}
   className="relative"
+  style={{ '--timeline-head': `${headHeight}px` }}
   onDragLeave={(e) => {
     // Clear preview when leaving the calendar grid entirely
     if (!e.currentTarget.contains(e.relatedTarget)) {
@@ -586,7 +590,7 @@ const TimeGrid = () => {
                 {isTablet && (!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isHeldByTaskCalendar(task) && !conflictPos.rail && !eventSkipped && (
                   <div
                     data-drag-handle
-                    className={`${task.isTaskCalendar || task.nativeCalendarColor ? '' : task.color} rounded-l-lg flex items-center pl-px cursor-grab active:opacity-70 text-white/70 flex-shrink-0 relative`}
+                    className={`${task.isTaskCalendar || task.nativeCalendarColor ? '' : task.color} rounded-l-lg flex items-center pl-px cursor-grab active:opacity-70 text-white/70 flex-shrink-0 card-tab`}
                     style={{ width: '20px', height: '24px', marginTop: '3px', marginRight: '-8px', touchAction: 'none', zIndex: 10, ...(task.isTaskCalendar ? { backgroundColor: darkMode ? '#4b5563' : '#6b7280' } : task.nativeCalendarColor ? { backgroundColor: task.nativeCalendarColor } : {}) }}
                     onTouchStart={(e) => handleMobileTaskTouchStart(e, task, 'timeline')}
                     onTouchMove={(e) => handleMobileTaskTouchMove(e)}

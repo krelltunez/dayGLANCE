@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import useStickyHeadHeight from '../../hooks/useStickyHeadHeight.js';
 import NowLineMarker, { NOW_DOT_CLASS } from '../NowLineMarker.jsx';
 import { AlertTriangle, ArrowLeftRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -59,6 +60,8 @@ const PHONE_HOUR_PX = 161;
 // The divider between the sides, blue (the app's accent, Tailwind blue-500)
 // so the boundary between Plan and Do reads at a glance.
 const DIVIDER_COLOR = 'rgb(59 130 246)';
+// The Plan/Do row (h-7), which sticks under the date header.
+const SIDES_ROW_PX = 28;
 
 const reducedMotion = () => typeof window !== 'undefined'
   && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -242,17 +245,7 @@ export default function MobileJoboView({ stickyHeaderRef, gutterW = HOUR_GUTTER_
   }, [timeGridRef, hourPx, width, joboLoaded]);
 
   // The layout's sticky date header: the Plan/Do row sticks just under it.
-  const [stickyTop, setStickyTop] = useState(0);
-  useLayoutEffect(() => {
-    const el = stickyHeaderRef?.current;
-    if (!el) return undefined;
-    const measure = () => setStickyTop(el.offsetHeight);
-    measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [stickyHeaderRef]);
+  const stickyTop = useStickyHeadHeight(stickyHeaderRef);
 
   // The swap slides: the wide side narrows as the other widens. The side
   // arriving at full width is laid out at that width from the start and
@@ -366,7 +359,7 @@ export default function MobileJoboView({ stickyHeaderRef, gutterW = HOUR_GUTTER_
         </div>
       </div>
 
-      <div className="relative flex items-start">
+      <div className="relative flex items-start" style={{ '--timeline-head': `${stickyTop + SIDES_ROW_PX}px` }}>
         {/* The Do side's now dot, drawn from here because that side clips
             its content (it slides): on the divider, over the dot the Do
             side draws itself, at the Do side's 1px top border below. */}
@@ -385,7 +378,7 @@ export default function MobileJoboView({ stickyHeaderRef, gutterW = HOUR_GUTTER_
         {/* Plan: the phone timeline (hour gutter included), as cards or bars. */}
         <div
           data-jobo-plan
-          className="flex-shrink-0 overflow-hidden"
+          className="flex-shrink-0 clip-box"
           style={{ width: `${gutterW + sides.plan}px`, transition: motion }}
           // Capture: the timeline's cards stop their own clicks.
           onClickCapture={planCards ? (event) => {
@@ -419,7 +412,7 @@ export default function MobileJoboView({ stickyHeaderRef, gutterW = HOUR_GUTTER_
 
         {/* Do: the Do column as cards, or as bars. The 1px top border
             matches the timeline's first row. */}
-        <div data-jobo-do className={`flex-1 min-w-0 overflow-hidden border-t ${ctx.borderClass}`} style={{ borderLeft: `${DIVIDER_PX}px solid ${DIVIDER_COLOR}` }}>
+        <div data-jobo-do className={`flex-1 min-w-0 clip-box border-t ${ctx.borderClass}`} style={{ borderLeft: `${DIVIDER_PX}px solid ${DIVIDER_COLOR}` }}>
           <div style={doCards ? { width: doInner, ...fadeIn('do') } : { width: doInner }}>
             {!doCards ? (
               <DoBars items={doItems} date={date} hourPx={hourPx} selectedTaskId={selectedTaskId} onTap={onLaneTap} ctx={ctx} t={t} />

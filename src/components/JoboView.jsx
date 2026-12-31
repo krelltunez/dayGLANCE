@@ -10,6 +10,7 @@ import useJoboDay from '../hooks/useJoboDay.js';
 import useJoboPreference from '../hooks/useJoboPreference.js';
 import useJoboRefocus from '../hooks/useJoboRefocus.js';
 import RefocusTimelineToast from './RefocusTimelineToast.jsx';
+import useStickyHeadHeight from '../hooks/useStickyHeadHeight.js';
 import useTimelineZoom from '../hooks/useTimelineZoom.js';
 import { SCROLLING_HOUR_PX } from '../utils/timelineZoom.js';
 import JoboNotesSidebar from './jobo/JoboNotesSidebar.jsx';
@@ -220,6 +221,7 @@ export default function JoboView() {
   // Refocus timeline, as in MULTI: on today, when the now line is out of
   // view, and on its own at every :00 and :30.
   const headerRef = useRef(null);
+  const headHeight = useStickyHeadHeight(headerRef);
   const nowMinute = currentTime.getHours() * 60 + currentTime.getMinutes();
   const refocus = useJoboRefocus({
     scrollRef,
@@ -393,7 +395,7 @@ export default function JoboView() {
             </div>
           </div>
         </div>
-        <div ref={gridRef} className={GRID}>
+        <div ref={gridRef} className={GRID} style={{ '--timeline-head': `${headHeight}px` }}>
           {/* `contents` keeps DAY's column the grid cell; the wrapper only
               listens, and scopes the outline rule to the Plan side. */}
           <div

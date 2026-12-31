@@ -27,6 +27,8 @@ import { mobileCardReservedPx } from '../utils/cardSubtasks.js';
 import { cardShowsSubtasks, cardTitleClamp, mobileCardTitleLines, mobileTitleExtraPx } from '../utils/cardTitle.js';
 import { overnightSpillMinutes } from '@glance-apps/agenda-core';
 import { continuationLayoutRow } from '../utils/continuations.js';
+import EventPlace from './EventPlace.jsx';
+import useStickyHeadHeight from '../hooks/useStickyHeadHeight.js';
 import EventRail from './EventRail.jsx';
 import SkippedEventOverlay from './SkippedEventOverlay.jsx';
 import { frameBandLabel } from '../utils/busyFrames.js';
@@ -51,7 +53,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
   const { t } = useTranslation();
   const {
     visibleDates, hours,
-    calendarRef, timeGridRef, currentTimeRef,
+    calendarRef, timeGridRef, currentTimeRef, mobileDateHeaderRef,
     longPressTimerRef, longPressTriggeredRef,
     darkMode, use24HourClock,
     borderClass, textSecondary,
@@ -100,8 +102,11 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
     aiConfig, aiSubtasksLoadingForTask, generateAISubtasks,
   } = useFeaturesCtx();
 
+  // JOBO has a row of its own under the date header, and sets the height itself.
+  const headHeight = useStickyHeadHeight(mobileDateHeaderRef);
+
   return (
-<div ref={timeGridRef} className="relative">
+<div ref={timeGridRef} className="relative" style={planOnly ? undefined : { '--timeline-head': `${headHeight}px` }}>
   {hours.map((hour, index) => (
     <div key={hour} className="relative">
       <div className={`flex border-b ${index === 0 ? `border-t` : ''} ${borderClass} ${index % 2 === 1 ? (darkMode ? 'bg-white/[0.04]' : 'bg-stone-100/50') : ''}`}>
@@ -376,6 +381,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
 
             // Layout tiers (matching desktop logic)
             const isMicroHeight = height <= 40;
+            const listsSubtasks = showCardSubtasks !== false && task.subtasks?.length > 0;
             const taskWidth = taskWidths[task.id];
             const isMeasured = taskWidth !== undefined;
             const isNarrowWidth = taskWidth < 180;
@@ -500,7 +506,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                 {(!isImported || task.isTaskCalendar || !!task.nativeEventId) && !isHeldByTaskCalendar(task) && !conflictPos.rail && !eventSkipped && (
                   <div
                     data-drag-handle
-                    className={`${task.isTaskCalendar ? '' : task.color || ''} rounded-l-lg flex items-center pl-px cursor-grab active:opacity-70 text-white/70 flex-shrink-0 relative`}
+                    className={`${task.isTaskCalendar ? '' : task.color || ''} rounded-l-lg flex items-center pl-px cursor-grab active:opacity-70 text-white/70 flex-shrink-0 card-tab`}
                     style={{ width: '20px', height: '24px', marginTop: '3px', marginRight: '-8px', touchAction: 'none', zIndex: 10, ...(task.isTaskCalendar ? { backgroundColor: darkMode ? '#4b5563' : '#6b7280' } : !task.color && task.nativeCalendarColor ? { backgroundColor: task.nativeCalendarColor } : {}) }}
                     onTouchStart={(e) => handleMobileTaskTouchStart(e, task, 'timeline')}
                     onTouchMove={(e) => handleMobileTaskTouchMove(e)}
@@ -512,7 +518,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                     <GripVertical size={14} />
                   </div>
                 )}
-                <div className={`flex-1 min-w-0 h-full rounded-lg ${expandedTaskMenu === task.id ? 'overflow-visible z-30' : 'overflow-hidden'}`}>
+                <div className={`flex-1 min-w-0 h-full rounded-lg ${expandedTaskMenu === task.id ? 'overflow-visible z-30' : 'clip-box'}`}>
                 {/* Task content with swipe + drag touch handlers */}
                 <div
                   className={`relative h-full select-none ${task.isTaskCalendar ? '' : task.color} rounded-lg shadow-sm ${task.isTaskCalendar ? '' : 'border border-white/20'}`}
@@ -524,13 +530,11 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                 {/* Flex wrapper: content fills full width */}
                 <div className="flex h-full">
                 <div className="flex-1 min-w-0 h-full">
-                {/* A skipped event, as a card or a rail (#2554). */}
-                {isCalendarEvent && <SkippedEventOverlay task={task} />}
                 {isCalendarEvent && conflictPos.rail ? (
                   // An event a task overlaps is a rail: its name down the strip (#2554).
                   <EventRail task={task} />
                 ) : isCalendarEvent ? (
-                  <div className="h-full px-2 py-1 flex flex-col justify-start text-white overflow-hidden">
+                  <div data-card-head className="card-head px-2 py-1 text-white">
                     <div className="flex items-start gap-1 min-w-0">
                       <span className={`text-sm font-semibold truncate flex-1 min-w-0 leading-tight ${isEventSkipped?.(task) ? 'line-through' : ''}`}>
                         {renderTitle(task.title)}
@@ -548,7 +552,8 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                             <FileText size={11} />
                           </button>
                         )}
-                        {!isNarrowWidth && (
+                        {/* Beside the title only where there is no second line. */}
+                        {!isNarrowWidth && height <= 42 && (
                           <div className="text-xs opacity-90 whitespace-nowrap flex items-center gap-1 ml-1">
                             <Clock size={10} />
                             {formatTime(task.startTime)} • {formatTaskDuration(task.duration, t)}
@@ -556,15 +561,14 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                         )}
                       </div>
                     </div>
-                    {height > 42 && (task.calendarName || task.location) && (
-                      <div className="flex flex-col mt-0.5 text-white/75 text-[10px]">
-                        {task.calendarName && <span className="truncate">{task.calendarName}</span>}
-                        {task.location && <span className="truncate">{task.location}</span>}
-                      </div>
-                    )}
+                    {/* The time under the title, as on a task, then the
+                        calendar and location: a phone has no room for them
+                        beside the title. */}
+                    {height > 42 && <div className="text-xs text-white/80 mt-0.5 truncate">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}</div>}
+                    {height >= 58 && <EventPlace task={task} className="mt-0.5 text-white/75 text-[10px]" />}
                   </div>
                 ) : isImported ? (
-                  <div className="h-full px-2 py-1.5 flex items-start gap-1.5 text-white">
+                  <div data-card-head className="card-head px-2 py-1.5 flex items-start gap-1.5 text-white">
                     <button
                       onClick={() => toggleComplete(task.id)}
                       className={`rounded flex-shrink-0 ${task.completed ? 'bg-white/40' : 'bg-white/20'} border-2 border-white w-3.5 h-3.5 flex items-center justify-center`}
@@ -583,7 +587,7 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                   </div>
                 ) : isNarrowWidth ? (
                   /* NARROW: overflow menu + checkbox + title */
-                  <div className="h-full px-2 py-1 flex flex-col text-white">
+                  <div data-card-head className={`card-head px-2 py-1 text-white ${expandedTaskMenu === task.id ? 'z-20' : ''}`}>
                     <button
                       onClick={() => setExpandedTaskMenu(expandedTaskMenu === task.id ? null : task.id)}
                       className="task-menu-container absolute top-0.5 right-0.5 hover:bg-white/20 rounded p-0.5 transition-colors z-10"
@@ -632,7 +636,9 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                   </div>
                 ) : (
                   /* WIDE: checkbox + title + action buttons + time row */
-                  <div className="h-full px-2 py-1 flex flex-col text-white">
+                  <div className={`h-full px-2 py-1 flex flex-col text-white ${listsSubtasks ? 'isolate' : ''}`}>
+                    {/* Subtasks pass under it (TimelineTaskCardContent). */}
+                    <div data-card-head className={`card-head -mt-1 pt-1 flex-shrink-0 min-w-0 ${listsSubtasks ? `z-10 -mx-2 px-2 rounded-t-lg ${task.color || ''}` : ''}`}>
                     <div className={`flex ${titleWraps ? 'items-start' : 'items-center'} justify-between gap-1`}>
                       <div className={`flex ${titleWraps ? 'items-start' : 'items-center'} gap-1.5 min-w-0 flex-1`}>
                         <button
@@ -671,9 +677,10 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                     })() : height >= 55 ? (
                       <div className="text-xs text-white/70 mt-0.5">{formatTime(task.startTime)} · {formatTaskDuration(task.duration, t)}</div>
                     ) : null}
+                    </div>
                     {/* Subtasks, as many as the card has room for (wide cards
                         only; a repeating task's are ticked per occurrence). */}
-                    {showCardSubtasks !== false && task.subtasks?.length > 0 && (
+                    {listsSubtasks && (
                       <CardSubtasks
                         task={task}
                         height={height}
@@ -687,6 +694,8 @@ const MobileTimeGrid = ({ barsMode = false, barsOverlay = null, onLaneTap, planO
                     )}
                   </div>
                 )}
+                {/* A skipped event, as a card or a rail (#2554): over the title. */}
+                {isCalendarEvent && <SkippedEventOverlay task={task} />}
                 </div>{/* end content */}
                 </div>{/* end flex wrapper */}
                 </div>{/* end swipe content */}

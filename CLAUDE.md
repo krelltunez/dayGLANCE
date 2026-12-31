@@ -454,6 +454,15 @@ What floats over a timeline, and what is drawn on a card (#2668,
   column, never by the scroll, so no width changes while scrolling. DAY,
   MULTI and ONE take it as `foot` in `calculateConflictPosition`; JOBO's Do
   side through `blocksBesideFabs`, not with the notes sidebar open.
+- **A card's title row stays in view while the card is scrolled off the top**,
+  and leaves with it (`.card-head` in `src/index.css`), on every timeline that
+  scrolls. The scroller's own header is measured (`useStickyHeadHeight`) and
+  handed down as `--timeline-head`. No box between the title and the scroller
+  may be `overflow-hidden`: the title then sticks to that box. Use `clip-box`.
+  `test/layout/cardTitlesInView.layout.js` holds each view.
+- **An event's time is under its title, its calendar and location at the right
+  of it** (`EventPlace.jsx`); under the time where the card is narrow, and on
+  the phone. A card too short for a second line keeps the time on the right.
 - **A card whose notes are open is not faded** (`src/utils/notesOpenOn.js`).
   Opacity takes in the notes panel, which was read through.
 - **A card's notes panel is placed by its height, never by the hour**

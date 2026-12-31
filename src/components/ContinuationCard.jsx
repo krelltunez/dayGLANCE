@@ -150,7 +150,7 @@ const ContinuationCard = ({
       {touch && movable && !rail && (
         <div
           data-drag-handle
-          className="absolute left-0 top-0 w-5 h-6 flex items-center justify-center text-white/70 cursor-grab"
+          className="card-tab w-5 h-6 -mb-6 flex items-center justify-center text-white/70 cursor-grab"
           style={{ touchAction: 'none', zIndex: 10 }}
           onTouchStart={(e) => handleMobileTaskTouchStart(e, task, 'timeline', { anchor: { startTime: '00:00', date: dateStr } })}
           onTouchMove={(e) => handleMobileTaskTouchMove(e)}
@@ -162,11 +162,11 @@ const ContinuationCard = ({
         </div>
       )}
       {rail && <EventRail task={task} />}
-      {isCalendarEvent && <SkippedEventOverlay task={task} />}
       {showHeader && !rail && (
         <div
-          className={`flex items-center gap-1 ${touch && movable ? 'pl-5' : 'pl-2'} pr-2 pt-0.5 min-w-0 overflow-hidden`}
-          style={zoom !== 1 ? { zoom } : undefined}
+          data-card-head
+          className={`card-head flex items-center gap-1 ${touch && movable ? 'pl-5' : 'pl-2'} pr-2 pt-0.5 min-w-0 overflow-hidden`}
+          style={zoom !== 1 ? { zoom, '--card-zoom': zoom } : undefined}
         >
           {completable && (
             <button
@@ -194,6 +194,8 @@ const ContinuationCard = ({
           )}
         </div>
       )}
+      {/* After the title, so it is drawn over it. */}
+      {isCalendarEvent && <SkippedEventOverlay task={task} />}
       {resizeHandle}
     </div>
   );

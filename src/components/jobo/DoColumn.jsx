@@ -183,11 +183,10 @@ function DoCard({ item, besideFabs = false, hourHeight, zoom = 1, offsetMin = 0,
       data-jobo-estimate={item.estimate ? 'true' : undefined}
       data-jobo-continues-from={continuesFrom ? record.date : undefined}
       data-jobo-continues-next={continuesNext ? 'true' : undefined}
-      className={`absolute pointer-events-auto ${continuesFrom ? (continuesNext ? '' : 'rounded-b-lg') : continuesNext ? 'rounded-t-lg' : 'rounded-lg'} overflow-hidden text-white ${color}
+      className={`absolute pointer-events-auto ${continuesFrom ? (continuesNext ? '' : 'rounded-b-lg') : continuesNext ? 'rounded-t-lg' : 'rounded-lg'} ${notesOpen ? 'overflow-visible z-30' : 'clip-box'} text-white ${color}
         ${item.estimate ? 'bg-opacity-60 border-2 border-dashed border-white/80' : 'shadow-md'}
         ${movable ? (item.estimate ? 'cursor-grab active:cursor-grabbing' : 'cursor-ns-resize') : 'cursor-pointer'}
-        ${pending ? 'opacity-60' : ''}
-        ${notesOpen ? 'overflow-visible z-30' : ''}`}
+        ${pending ? 'opacity-60' : ''}`}
       style={{
         top, height, touchAction: movable ? 'none' : undefined,
         ...(besideFabs
@@ -210,7 +209,7 @@ function DoCard({ item, besideFabs = false, hourHeight, zoom = 1, offsetMin = 0,
       {/* Midnight edges: dashed, as on the Plan side's pieces. */}
       {continuesFrom && <div className="absolute top-0 left-0 right-0 border-t-2 border-dashed border-white/60 pointer-events-none" aria-hidden="true" />}
       {continuesNext && <div className="absolute bottom-0 left-0 right-0 border-b-2 border-dashed border-white/60 pointer-events-none" aria-hidden="true" />}
-      <div className="px-2 py-1 h-full flex flex-col min-w-0" style={zoom !== 1 ? { zoom } : undefined}>
+      <div data-card-head className="card-head px-2 py-1 min-w-0" style={zoom !== 1 ? { zoom, '--card-zoom': zoom } : undefined}>
         <div className="flex items-center gap-1 min-w-0">
           {item.point && <CheckCircle2 size={12} className="flex-shrink-0 opacity-90" aria-hidden="true" />}
           {continuesFrom && <ChevronUp size={12} className="flex-shrink-0 opacity-75" aria-hidden="true" />}
