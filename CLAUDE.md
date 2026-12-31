@@ -43,6 +43,12 @@ consumes the observation stream, add or extend a scenario in
 `scope.scenarios.test.ts` rather than relying on a manual vault test. Obsidian
 Sync timing, real editor buffers, and Templater stay manual.
 
+A task placed in a project's note gets ONE token whichever device places it
+(`placementTokenOwner` in `src/utils/retiredTaskIds.js`, scenarios 5a to 5d of
+`projectNotes.scenarios.test.ts`): derived from its title without the schedule,
+whose format is each device's own, and never a second one while the first may be
+this same task's, placed elsewhere with the rename still on its way.
+
 # Layout geometry harness
 
 `test/layout/` opens the app in Chromium (Playwright) at set screen sizes,

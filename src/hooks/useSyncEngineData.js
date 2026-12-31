@@ -24,7 +24,7 @@ import { dropResurrectedTasks } from '../utils/dropResurrectedTasks.js';
 import { preserveStickyFields } from '../utils/preserveStickyFields.js';
 import { stripProjectRefs, stripGoalRefs, resolveDeletedIds, repairTaskRows } from '../utils/referentialIntegrity.js';
 import { rescueUnsyncedTasks } from '../utils/rescueUnsyncedTasks.js';
-import { readRetiredTaskIds, applyTaskRetirements, RETIRED_TASK_IDS_STORAGE_KEY } from '../utils/retiredTaskIds.js';
+import { readRetiredTaskIds, applyTaskRetirements, applyRetirementsToTaskLists, RETIRED_TASK_IDS_STORAGE_KEY } from '../utils/retiredTaskIds.js';
 import { dropTombstonedObsidianTasks, dropTombstonedObsidianNotes } from '../utils/obsidianDeletions.js';
 import { containObsidianGhostRows, persistDerivedGhostRetirements } from '../utils/obsidianGhostRows.js';
 import { ICS_CALENDARS_KEY, loadIcsCalendars, stripIcsCalendarCredentials, applyRemoteIcsCalendars, PRIMARY_CAL_META_KEY, injectPrimaryStub, splitPrimaryStub } from '../utils/icsFeedSync.js';
@@ -342,8 +342,15 @@ export default function useSyncEngineData(deps) {
       ...(normalizedUnsched || unscheduledLiveRef.current || []),
       ...(data.recycleBin || recycleBin || []),
     ].filter(Boolean).map(t => String(t.id)));
-    if (normalizedTasks) normalizedTasks = applyTaskRetirements(normalizedTasks, retiredRecord, retiredLiveIds);
-    if (normalizedUnsched) normalizedUnsched = applyTaskRetirements(normalizedUnsched, retiredRecord, retiredLiveIds);
+    if (normalizedTasks && normalizedUnsched) {
+      // Both lists together: the newer edit under the old id can be a move
+      // from one to the other.
+      ({ tasks: normalizedTasks, unscheduledTasks: normalizedUnsched } = applyRetirementsToTaskLists(
+        { tasks: normalizedTasks, unscheduledTasks: normalizedUnsched, recycleBin: data.recycleBin || recycleBin }, retiredRecord));
+    } else {
+      if (normalizedTasks) normalizedTasks = applyTaskRetirements(normalizedTasks, retiredRecord, retiredLiveIds);
+      if (normalizedUnsched) normalizedUnsched = applyTaskRetirements(normalizedUnsched, retiredRecord, retiredLiveIds);
+    }
 
     // Symmetric enforcement of deletedObsidianKeys at the APPLY boundary
     // (utils/obsidianDeletions.js — the shared gate both tiers use). The

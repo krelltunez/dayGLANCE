@@ -214,9 +214,40 @@ export function isTombstonedRemint(record, taskId, successorId, tombstoneBundles
   return false;
 }
 
+/** How long a task waits when its token is live and nothing says whose it is. */
+export const PLACEMENT_COLLISION_HOLD_MS = 3 * 60 * 1000;
+
+/**
+ * Whose token is it? A task on its way into a linked note derives
+ * `successorId`; another device may have placed this same task already.
+ *
+ *   'free'   nobody holds it: use it
+ *   'taken'  another task was given it (its retirement names that task, or this
+ *            pass just did): this one needs a token of its own
+ *   'wait'   it is live, and nothing says whose. The line another device wrote
+ *            for THIS task reaches us through the plugin's report, often before
+ *            the sync brings the rename: a second token here put the task in
+ *            the note twice. The rename settles it; after
+ *            PLACEMENT_COLLISION_HOLD_MS the caller takes it as another task.
+ */
+export function placementTokenOwner(record, taskId, successorId, liveIds, mintedNow = new Set()) {
+  const successor = String(successorId);
+  if (mintedNow.has(successor)) return 'taken';
+  for (const [oldId, entry] of Object.entries(record || {})) {
+    if (oldId !== String(taskId) && validEntry(entry) && String(entry.successor) === successor) return 'taken';
+  }
+  return isLiveCollisionMint(taskId, successor, liveIds) ? 'wait' : 'free';
+}
+
 // Fields that belong to the successor's IDENTITY and must survive a content
 // redirect: everything else on the retired copy is user content and moves.
-const IDENTITY_FIELDS = ['id', 'importSource', 'obsidianBlockId', 'obsidianLegacyId', 'obsidianRawTitle', 'obsidianFileDate'];
+// The note the line is in, and the task's own note, are part of it: without the
+// path the task read as outside its project's note, and its next edit was
+// written to a daily note that has no such line.
+const IDENTITY_FIELDS = [
+  'id', 'importSource', 'obsidianBlockId', 'obsidianLegacyId', 'obsidianRawTitle', 'obsidianFileDate',
+  'obsidianNotePath', 'obsidianNoteTarget', 'obsidianNoteLinkSeen', 'obsidianNoteLinkSeenAt',
+];
 
 /**
  * Apply the retirement record to one task list.
@@ -273,6 +304,31 @@ export function applyTaskRetirements(list, record, liveIds) {
 }
 
 /**
+ * A newer edit under a retired id can be the MOVE itself: a task dragged from
+ * the Inbox to the timeline while another device was renaming it. Its successor
+ * is then in the other list, where the redirect above does not look, and the
+ * drag was dropped with the old id. The successor goes to the list the newer
+ * copy is in, and is redirected onto there. Same arrays when nothing moves.
+ */
+function bringSuccessorsAcross(tasks, inbox, record) {
+  let lists = [tasks, inbox];
+  for (const [to, from] of [[0, 1], [1, 0]]) {
+    for (const t of lists[to]) {
+      const successor = t && resolveRetirement(record, t.id);
+      if (!successor || successor === String(t.id)) continue;
+      const is = (x) => x && String(x.id) === successor;
+      const row = lists[from].find(is);
+      if (!row || lists[to].some(is) || !(ts(t.lastModified) > ts(row.lastModified))) continue;
+      const next = [...lists];
+      next[from] = lists[from].filter((x) => !is(x));
+      next[to] = [...lists[to], row];
+      lists = next;
+    }
+  }
+  return lists;
+}
+
+/**
  * Convenience wrapper for a { tasks, unscheduledTasks } pair: builds the
  * cross-list live-id set and applies the record to both lists. `recycleBin`
  * (and any other task-shaped list passed) contributes to the LIVE set only:
@@ -287,8 +343,9 @@ export function applyRetirementsToTaskLists({ tasks, unscheduledTasks, recycleBi
   const b = Array.isArray(recycleBin) ? recycleBin : [];
   if (!record || Object.keys(record).length === 0) return { tasks: t, unscheduledTasks: u };
   const liveIds = new Set([...t, ...u, ...b].filter(Boolean).map((x) => String(x.id)));
+  const [t2, u2] = bringSuccessorsAcross(t, u, record);
   return {
-    tasks: applyTaskRetirements(t, record, liveIds),
-    unscheduledTasks: applyTaskRetirements(u, record, liveIds),
+    tasks: applyTaskRetirements(t2, record, liveIds),
+    unscheduledTasks: applyTaskRetirements(u2, record, liveIds),
   };
 }

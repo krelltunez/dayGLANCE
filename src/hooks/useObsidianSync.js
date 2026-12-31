@@ -36,6 +36,8 @@ import {
   recordRetirements as recordRetirementEntries,
   isTombstonedRemint,
   isLiveCollisionMint,
+  placementTokenOwner,
+  PLACEMENT_COLLISION_HOLD_MS,
   RETIRED_TASK_IDS_STORAGE_KEY,
   RETIRED_ID_DUAL_WRITE,
   resolveRetirement,
@@ -598,6 +600,8 @@ export default function useObsidianSync({
   const writebackPendingRef = useRef(false);
   // (task id)>(token) pairs whose re-mint refusal has been logged this session.
   const remintRefusalLoggedRef = useRef(new Set());
+  // Tasks waiting to learn whose token theirs is (placementTokenOwner): {id → since}.
+  const placementHoldRef = useRef(new Map());
   // Line writes sent and not yet seen back (utils/obsidianOwnWrites.js).
   const ownWritesRef = useRef(null);
   if (!ownWritesRef.current) ownWritesRef.current = createOwnWriteRegistry();
@@ -2080,6 +2084,7 @@ export default function useObsidianSync({
       const reappended = readLineReappends();
       let reappendedDirty = false;
       let budget = PLACEMENT_PER_PASS;
+      const mintedNow = new Set();
       for (const task of [...tasks, ...unscheduledTasks]) {
         if (budget <= 0) break;
         if (!task || task.archived || task.recurrence || task.recurringTemplateId) continue;
@@ -2103,24 +2108,41 @@ export default function useObsidianSync({
         const baseRaw = isVault ? task.obsidianRawTitle : String(task.title || '').replace(/\s*#obsidian\b/gi, '').trim();
         const rawTitle = wantsMove || reappend ? withScheduledMetadata(withProjectMetadata(baseRaw, null), task.date || null, schedFmt) : null;
 
+        const undatedTitle = withScheduledMetadata(withProjectMetadata(baseRaw, null), null, schedFmt);
         let blockId = task.obsidianBlockId || null;
         let minted = null;
         if (wantsMove && !blockId) {
-          minted = deriveBlockId(home, rawTitle);
+          // From the title WITHOUT its schedule. Two devices can place one
+          // task, one before it was scheduled and one after, or in different
+          // date formats (⏳ where the Tasks plugin is seen, else a Dataview
+          // field); hashed with the date, each made a token of its own and the
+          // note got the task twice.
+          minted = deriveBlockId(home, undatedTitle);
           if (isTombstonedRemint(remintRecord, task.id, appIdForBlockId(minted), remintTombstoneBundles, writebackLiveIds)) {
             logRemintRefusalOnce(task.id, minted, `Obsidian: REFUSING to re-mint ^dg-${minted} for ${task.id} while placing it in ${home} (retire/tombstone oscillation guard).`);
             continue;
           }
           // LIVE COLLISION (spec 2.8, the app half): a second app task with
           // the same title entering the same note derives the first task's
-          // token. Two distinct tasks get two tokens: the second derives
+          // token (placementTokenOwner tells the two apart from one task
+          // another device has already placed, which waits). Two distinct tasks get two tokens: the second derives
           // from the title AND its own app id, deterministic on every
           // device, written onto the line with the append so it never
           // exists untagged. The alternative, the identity move onto the
           // live task, merged the two silently.
-          if (isLiveCollisionMint(task.id, appIdForBlockId(minted), writebackLiveIds)) {
-            minted = deriveBlockId(home, `${rawTitle}\u0000${task.id}`);
+          const owner = placementTokenOwner(remintRecord, task.id, appIdForBlockId(minted), writebackLiveIds, mintedNow);
+          if (owner === 'wait') {
+            const since = placementHoldRef.current.get(String(task.id)) ?? Date.now();
+            placementHoldRef.current.set(String(task.id), since);
+            if (Date.now() - since < PLACEMENT_COLLISION_HOLD_MS) {
+              budget++;
+              writebackPendingRef.current = true; // the next cycle runs this pass again
+              continue;
+            }
           }
+          placementHoldRef.current.delete(String(task.id));
+          if (owner !== 'free') minted = deriveBlockId(home, `${undatedTitle}\u0000${task.id}`);
+          mintedNow.add(appIdForBlockId(minted));
           remintRefusalLoggedRef.current.delete(`${task.id}>${minted}`);
           blockId = minted;
         }
@@ -2143,6 +2165,17 @@ export default function useObsidianSync({
               isAllDay: !!task.isAllDay,
               blockId,
             },
+          });
+        }
+        // The append does nothing when another device's line for this task is
+        // there already, perhaps without the time this copy has: say the time
+        // on the line itself too. The same text again is no write.
+        if (ok && minted && task.date) {
+          ok = !!emitBridgeIntent('task_retitle', {
+            path: home, date: null, obsidianRawTitle: undatedTitle, newRawTitle: rawTitle, completed: false,
+            startTime: task.isAllDay ? null : (task.startTime || null),
+            duration: task.isAllDay ? null : (task.duration || null),
+            taskHeading: null, blockId, completedAt: null, completionFormat: null,
           });
         }
         if (!ok) { reportTaskWriteFailure(); continue; }
