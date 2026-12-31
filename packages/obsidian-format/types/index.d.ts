@@ -57,6 +57,8 @@ export function updateTaskLines(lines: string[], opts: {
   onTitleConflict?: ((info: { lineTitle: string }) => void) | null;
   completedAt?: string | null;
   completionFormat?: 'tasks' | 'dataview' | null;
+  /** Only the words change: the line keeps its own state. */
+  titleOnly?: boolean;
 }): boolean;
 /** A task's line to `- [-]` (cancelled) or back to `- [ ]`; only the checkbox changes. Mutates `lines`. */
 export function setTaskLineCancelled(lines: string[], opts: {

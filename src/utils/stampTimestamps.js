@@ -94,6 +94,23 @@
 // like `planTrail`. `subtaskCompletionsTimestamps`, the same record for the
 // subtasks ticked per occurrence, likewise: the ticks themselves
 // (`subtaskCompletions`) are the user's edit and stamp the row.
+// THE NOTE LINK IS NOT THE USER'S EDIT (utils/taskNoteName.js). A device moves
+// a task's notes into a note of its own by itself, and may do it to a copy it
+// has not yet heard is out of date. Stamped `now`, that copy outranked the
+// drag made elsewhere and the task's time was lost. It is stamped one
+// millisecond past the copy it changes instead: ahead of that copy, behind any
+// edit made since. The save pass knows it by that exact step and leaves it.
+const NOTE_LINK_FIELDS = new Set(['title', 'notes', 'obsidianNoteTarget', 'obsidianRawTitle']);
+
+/** The stamp for a note-link write to this copy of a task. */
+export function noteLinkStamp(task) {
+  const at = Date.parse(task?.lastModified ?? '');
+  return Number.isFinite(at) ? new Date(at + 1).toISOString() : new Date().toISOString();
+}
+
+const isNoteLinkWrite = (prev, curr) => curr.importSource === 'obsidian' && Date.parse(curr.lastModified) === Date.parse(prev.lastModified) + 1
+  && diffKeys(prev, curr).every((k) => NOTE_LINK_FIELDS.has(k));
+
 function normalizeField(task) {
   // obsidianClearedTime is bookkeeping for the inbox merge (utils/inboxMove.js):
   // set by the move that already stamps, and cleared when the line is next
@@ -164,6 +181,7 @@ export function stampTimestamps(currentTasks, prevTasks, now, onRestamp) {
       if (normalizedForCompare(prevTask) === normalizedForCompare(t)) {
         return { ...t, lastModified: prevTask.lastModified };
       }
+      if (isNoteLinkWrite(prevTask, t)) return t;
       if (onRestamp) {
         try { onRestamp({ id: t.id, changedKeys: diffKeys(prevTask, t) }); } catch { /* diagnostic must never throw */ }
       }

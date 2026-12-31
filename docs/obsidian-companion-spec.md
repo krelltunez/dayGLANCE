@@ -1304,6 +1304,29 @@ unlink in Obsidian and in dayGLANCE, create with notes in one call), the
 `taskNoteName`, `mergeObsidianTasks` and journal unit tests, and the
 applier's block-guard tests.
 
+#### The note link that took the time away (2026-12-31)
+
+A device moves a project task's notes into a note of their own, and links it
+from the title, by itself. Made on a copy that had not yet heard the task was
+scheduled elsewhere, that write lost the schedule in three ways, all
+reproduced with two devices:
+
+- the row was stamped now, so the stale copy outranked the drag. It is now
+  stamped one millisecond past the copy it changes (`noteLinkStamp`), which the
+  save pass recognises and leaves;
+- the line's words had moved (the link), so the drag's retitle was refused by
+  the title guard, and the scheduled date with it. A date a retitle changes is
+  now written onto the line's own words (`carryScheduleChange`);
+- the link's own write carried the stale copy's time and tick onto the line.
+  It is now `titleOnly`: the line keeps its state, and takes the link only if
+  its words are the ones the link was added to. An older plugin ignores the
+  flag and writes the state as before.
+
+An Obsidian edit of the words still wins. A note created from the body is also
+now recognised as holding it (`noteContainsBlock` read the frontmatter and the
+first paragraph as one block), so two devices moving the same notes leave one
+copy. Pinned by scenarios 5g and 5h of `projectNotes.scenarios.test.ts`.
+
 #### The re-append (owner, 2026-09-16): a record that wins existence gets its line back
 
 Ruling 6 (§3.10) decides existence between a note and a record by the

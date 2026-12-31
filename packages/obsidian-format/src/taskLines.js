@@ -19,7 +19,7 @@ import {
   noteTaskId,
 } from './identity.js';
 import { splitCompletionMarker, completionMarkerSuffix } from './completionMarkers.js';
-import { splitTasksMetadata } from './tasksMetadata.js';
+import { splitTasksMetadata, carryScheduleChange, reattachTasksMetadata } from './tasksMetadata.js';
 
 /**
  * Build a sort key for a task line so tasks can be ordered chronologically.
@@ -233,9 +233,14 @@ export function splitNoteLines(content) {
  * Updating all occurrences within a match pass mirrors the historical
  * title-dedup behavior.
  *
+ * `titleOnly` is a write that adds the task's note link and changes nothing
+ * else (the app makes it by itself, possibly from a copy that is out of date):
+ * a tagged line keeps its own checkbox, date, time, metadata and marker, and
+ * takes the new words only if its own are still the ones the link was added to.
+ *
  * @returns {boolean} whether any line was updated
  */
-export function updateTaskLines(lines, { obsidianRawTitle, completed, startTime, newRawTitle, duration, targetDate, blockId = null, onTitleConflict = null, completedAt = null, completionFormat = null, noteDate = null }) {
+export function updateTaskLines(lines, { obsidianRawTitle, completed, startTime, newRawTitle, duration, targetDate, blockId = null, onTitleConflict = null, completedAt = null, completionFormat = null, noteDate = null, titleOnly = false }) {
   const timeStr = buildTimePrefix(startTime, duration);
   const writtenTitle = newRawTitle !== undefined ? newRawTitle : obsidianRawTitle;
   // When targetDate is provided (task rescheduled to a different day), write
@@ -284,6 +289,18 @@ export function updateTaskLines(lines, { obsidianRawTitle, completed, startTime,
       // retitle.
       const bodySansMarker = splitCompletionMarker(body).text;
       const { bareTitle, datePrefix } = stripLinePrefixes(bodySansMarker);
+      if (titleOnly) {
+        const words = (t) => splitTasksMetadata(t).text.trimEnd();
+        updated = true;
+        if (words(bareTitle) !== words(obsidianRawTitle)) {
+          if (bareTitle !== writtenTitle) onTitleConflict?.({ lineTitle: bareTitle });
+          continue;
+        }
+        // Its title ends where the marker and the token begin.
+        const at = lines[i].length - m[3].length + bodySansMarker.trimEnd().length - bareTitle.length;
+        lines[i] = lines[i].slice(0, at) + reattachTasksMetadata(words(writtenTitle), bareTitle) + lines[i].slice(at + bareTitle.length);
+        continue;
+      }
       // WRITE-TIME TITLE GUARD (the two-sided retitle policy's funnel —
       // utils/obsidianTitleConflict.js). The line's CURRENT title is the
       // vault's truth; app state was built from obsidianRawTitle, our last
@@ -302,7 +319,10 @@ export function updateTaskLines(lines, { obsidianRawTitle, completed, startTime,
       // Forced suffix: a line that already carried this id keeps it
       // unconditionally — the foreign-block-ref guard only applies to
       // FIRST-TIME stamping, never to preserving established identity.
-      rewrite(i, m[1], datePrefix, ` ^dg-${blockId}`, lineDiverged ? bareTitle : writtenTitle);
+      // The schedule a retitle carries is state, not words: it is written onto
+      // the line's own title.
+      const kept = newRawTitle !== undefined ? carryScheduleChange(bareTitle, obsidianRawTitle, newRawTitle) : bareTitle;
+      rewrite(i, m[1], datePrefix, ` ^dg-${blockId}`, lineDiverged ? kept : writtenTitle);
       updated = true;
     }
     if (updated) return true;

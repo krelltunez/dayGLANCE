@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { parseTasksFromMarkdown, legacyObsidianId, updateTaskLines, stampUntaggedTaskLines, planStampInsertions, splitNoteLines, setTaskLineCancelled, applyBridgeIntent } from './index.js';
 
 // Tasks-metadata PARSE-MAPPING pins, beside the grammar (moved from
@@ -229,5 +229,30 @@ describe('setTaskLineCancelled and the task_cancel intent', () => {
     const crlf = '## Tasks\r\n  - [ ] Morning run ^dg-aaaa1111\r\n- [ ] Other\r\n';
     const out = applyBridgeIntent(crlf, cancel());
     expect(out.text).toBe('## Tasks\r\n  - [-] Morning run ^dg-aaaa1111\r\n- [ ] Other\r\n');
+  });
+});
+
+describe('updateTaskLines — the note link alone (titleOnly)', () => {
+  const link = (line, over = {}) => {
+    const lines = [line];
+    updateTaskLines(lines, { obsidianRawTitle: 'Oil the lock', newRawTitle: 'Oil the lock [[Oil]]', completed: false, startTime: null, blockId: 'aaaaaaaa', titleOnly: true, ...over });
+    return lines[0];
+  };
+  it('keeps the time, date, tick, metadata and marker the line has', () => {
+    expect(link('- [ ] Oil the lock ^dg-aaaaaaaa')).toBe('- [ ] Oil the lock [[Oil]] ^dg-aaaaaaaa');
+    expect(link('  - [x] 2026-09-05 11:00-11:30 Oil the lock [scheduled:: 2026-09-05] \u2705 2026-09-05 ^dg-aaaaaaaa'))
+      .toBe('  - [x] 2026-09-05 11:00-11:30 Oil the lock [[Oil]] [scheduled:: 2026-09-05] \u2705 2026-09-05 ^dg-aaaaaaaa');
+  });
+  it('a title that also occurs in the token is still the title', () => {
+    expect(link('- [ ] a ^dg-aaaaaaaa', { obsidianRawTitle: 'a', newRawTitle: 'a [[A]]' })).toBe('- [ ] a [[A]] ^dg-aaaaaaaa');
+  });
+  it('leaves words edited in Obsidian alone, and says so; a link already there is no conflict', () => {
+    const onTitleConflict = vi.fn();
+    const edited = '- [ ] 11:00 Grease the lock ^dg-aaaaaaaa';
+    expect(link(edited, { onTitleConflict })).toBe(edited);
+    expect(onTitleConflict).toHaveBeenCalledTimes(1);
+    const linked = '- [ ] Oil the lock [[Oil]] ^dg-aaaaaaaa';
+    expect(link(linked, { onTitleConflict })).toBe(linked);
+    expect(onTitleConflict).toHaveBeenCalledTimes(1);
   });
 });

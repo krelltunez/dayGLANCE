@@ -178,6 +178,21 @@ export function withScheduledMetadata(rawTitle, dateStr, format = 'tasks') {
 }
 
 /**
+ * A line's own title with the SCHEDULE a retitle brings, for a line whose
+ * words moved off the retitle's base (updateTaskLines' title guard). The
+ * guard keeps the line's words, and the schedule rides in the same raw title,
+ * so it was refused with them: the time was written, the date was not, and a
+ * timed line with no date in a project note reads as an Inbox task. Only a
+ * date the retitle CHANGES is carried; nothing else of its text is.
+ */
+export function carryScheduleChange(lineTitle, baseRawTitle, newRawTitle) {
+  const next = splitTasksMetadata(newRawTitle);
+  const date = next.fields.scheduled;
+  if (date === splitTasksMetadata(baseRawTitle).fields.scheduled) return lineTitle;
+  return withScheduledMetadata(lineTitle, date, /\[scheduled::/.test(next.metaText) ? 'dataview' : 'tasks');
+}
+
+/**
  * Write a project reference INTO a line's metadata run (companion §4.3,
  * ruling G as amended): `[project:: [[Projects/House|House]]]` for a
  * project with a linked note, `[project:: House]` for one without, removed

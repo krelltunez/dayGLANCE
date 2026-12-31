@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { stampTimestamps } from './stampTimestamps.js';
+import { stampTimestamps, noteLinkStamp } from './stampTimestamps.js';
 import { mergeTaskArrays } from '../mergeSync.js';
 
 const ISO = (minutesAgo) => new Date(Date.now() - minutesAgo * 60000).toISOString();
@@ -439,5 +439,23 @@ describe('stampTimestamps — explicit file-import restoration stamps', () => {
     for (const lastModified of ['invalid', '2026-10-01T12:00:00.000Z']) {
       expect(stampTimestamps([{ ...stored, title: 'changed', lastModified }], [stored], now)[0].lastModified).toBe(restored);
     }
+  });
+});
+
+describe('a note link the app adds by itself (2026-12-31)', () => {
+  const NOW = '2026-12-31T12:00:00.000Z';
+  const prev = { id: 't1', importSource: 'obsidian', title: 'Oil the lock', notes: 'Graphite', lastModified: '2026-12-30T08:00:00.000Z' };
+  const linked = { ...prev, title: 'Oil the lock [[Oil the lock]]', notes: '', obsidianNoteTarget: 'Oil the lock', lastModified: noteLinkStamp(prev) };
+  it('stays just ahead of the copy it changed, behind any edit made since', () => {
+    expect(stampTimestamps([linked], [prev], NOW)[0].lastModified).toBe('2026-12-30T08:00:00.001Z');
+    expect(stampTimestamps([linked], [linked], NOW)[0].lastModified).toBe('2026-12-30T08:00:00.001Z');
+  });
+  it('is stamped as an edit when anything else changed with it, or it has another stamp', () => {
+    expect(stampTimestamps([{ ...linked, completed: true }], [prev], NOW)[0].lastModified).toBe(NOW);
+    expect(stampTimestamps([{ ...linked, lastModified: prev.lastModified }], [prev], NOW)[0].lastModified).toBe(NOW);
+    expect(stampTimestamps([{ ...linked, importSource: undefined }], [{ ...prev, importSource: undefined }], NOW)[0].lastModified).toBe(NOW);
+  });
+  it('a copy with no stamp gets one of now', () => {
+    expect(Date.parse(noteLinkStamp({}))).toBeGreaterThan(0);
   });
 });

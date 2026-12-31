@@ -60,6 +60,12 @@ A task placed in a project's note gets ONE token whichever device places it
 never its title or schedule, so two tasks with one name are two lines, and a
 row that has the token already is this same task.
 
+**A note link the app adds to a task by itself is not the user's edit.** Its
+stamp is `noteLinkStamp` (`src/utils/stampTimestamps.js`), one millisecond past
+the copy it changes, so it never outranks an edit made elsewhere; and its line
+write is `titleOnly`, which leaves the line's time, tick and metadata alone
+(scenarios 5g and 5h of `projectNotes.scenarios.test.ts`).
+
 # Layout geometry harness
 
 `test/layout/` opens the app in Chromium (Playwright) at set screen sizes,
