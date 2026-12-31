@@ -36,6 +36,7 @@ import {
   recordRetirements as recordRetirementEntries,
   isTombstonedRemint,
   isLiveCollisionMint,
+  placementToken,
   RETIRED_TASK_IDS_STORAGE_KEY,
   RETIRED_ID_DUAL_WRITE,
   resolveRetirement,
@@ -2103,26 +2104,37 @@ export default function useObsidianSync({
         const baseRaw = isVault ? task.obsidianRawTitle : String(task.title || '').replace(/\s*#obsidian\b/gi, '').trim();
         const rawTitle = wantsMove || reappend ? withScheduledMetadata(withProjectMetadata(baseRaw, null), task.date || null, schedFmt) : null;
 
+        const undatedTitle = withScheduledMetadata(withProjectMetadata(baseRaw, null), null, schedFmt);
         let blockId = task.obsidianBlockId || null;
         let minted = null;
         if (wantsMove && !blockId) {
-          minted = deriveBlockId(home, rawTitle);
+          // From the task's own id, never its title or its schedule
+          // (placementToken): one task is one line whichever device writes
+          // it, and two tasks with one name are two.
+          minted = placementToken(home, task.id);
           if (isTombstonedRemint(remintRecord, task.id, appIdForBlockId(minted), remintTombstoneBundles, writebackLiveIds)) {
             logRemintRefusalOnce(task.id, minted, `Obsidian: REFUSING to re-mint ^dg-${minted} for ${task.id} while placing it in ${home} (retire/tombstone oscillation guard).`);
             continue;
           }
-          // LIVE COLLISION (spec 2.8, the app half): a second app task with
-          // the same title entering the same note derives the first task's
-          // token. Two distinct tasks get two tokens: the second derives
-          // from the title AND its own app id, deterministic on every
-          // device, written onto the line with the append so it never
-          // exists untagged. The alternative, the identity move onto the
-          // live task, merged the two silently.
-          if (isLiveCollisionMint(task.id, appIdForBlockId(minted), writebackLiveIds)) {
-            minted = deriveBlockId(home, `${rawTitle}\u0000${task.id}`);
-          }
           remintRefusalLoggedRef.current.delete(`${task.id}>${minted}`);
           blockId = minted;
+        }
+
+        // The token is this task's alone, so a row that has it already is this
+        // task, placed by another device and read from the note (or synced)
+        // before the rename got here. The newer copy is kept, as one row.
+        const twinId = minted ? appIdForBlockId(minted) : null;
+        const twin = twinId ? [...tasks, ...unscheduledTasks].find(t => t && String(t.id) === twinId) : null;
+        if (twin && Date.parse(twin.lastModified || 0) > Date.parse(task.lastModified || 0)) {
+          const oldId = task.id;
+          nativeCommits.push(() => {
+            const drop = prev => prev.filter(t => t.id !== oldId);
+            setTasks(drop);
+            setUnscheduledTasks(drop);
+            delete obsidianPrevTaskStateRef.current[oldId];
+            recordRetirements([oldId], twinId);
+          });
+          continue;
         }
 
         // The old line goes, then the new one lands. The two notes'
@@ -2143,6 +2155,17 @@ export default function useObsidianSync({
               isAllDay: !!task.isAllDay,
               blockId,
             },
+          });
+        }
+        // The append does nothing when another device's line for this task is
+        // there already, perhaps without the time this copy has: say the time
+        // on the line itself too. The same text again is no write.
+        if (ok && minted && task.date) {
+          ok = !!emitBridgeIntent('task_retitle', {
+            path: home, date: null, obsidianRawTitle: undatedTitle, newRawTitle: rawTitle, completed: false,
+            startTime: task.isAllDay ? null : (task.startTime || null),
+            duration: task.isAllDay ? null : (task.duration || null),
+            taskHeading: null, blockId, completedAt: null, completionFormat: null,
           });
         }
         if (!ok) { reportTaskWriteFailure(); continue; }
@@ -2169,8 +2192,9 @@ export default function useObsidianSync({
           : { importSource: null, obsidianRawTitle: null, obsidianNotePath: null, obsidianFileDate: undefined };
         nativeCommits.push(() => {
           const apply = t => (t.id === oldId ? { ...t, ...fields } : t);
-          setTasks(prevTasks => prevTasks.map(apply));
-          setUnscheduledTasks(prevTasks => prevTasks.map(apply));
+          const withoutTwin = prev => (twin ? prev.filter(t => t.id !== newId) : prev);
+          setTasks(prevTasks => withoutTwin(prevTasks).map(apply));
+          setUnscheduledTasks(prevTasks => withoutTwin(prevTasks).map(apply));
           const snap = obsidianPrevTaskStateRef.current;
           delete snap[oldId];
           if (wantsMove) {

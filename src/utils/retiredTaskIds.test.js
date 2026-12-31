@@ -225,3 +225,31 @@ describe('AUDIT FIX M9 — the fuse extension: an aged retirement outlives the c
     expect(pruneRetiredTaskIds(rec, cutoff, [{ S: T1 }])).toEqual({ fresh: entry(T1, 'S') });
   });
 });
+
+describe('placementToken: the token of a task on its way into a note', async () => {
+  const { placementToken } = await import('./retiredTaskIds.js');
+  it('is one per task and note, the same on every device, for ever', () => {
+    expect(placementToken('Projects/House.md', 'u1')).toBe('reqs3vic');
+    expect(placementToken('Projects/House.md', 'u2')).not.toBe(placementToken('Projects/House.md', 'u1'));
+    expect(placementToken('Projects/Boat.md', 'u1')).not.toBe(placementToken('Projects/House.md', 'u1'));
+  });
+});
+
+describe('a move made under the retired id', async () => {
+  const { applyRetirementsToTaskLists } = await import('./retiredTaskIds.js');
+  const T = 'obsidian-dg-aaaa1111';
+  const record = { u1: { retiredAt: '2026-12-31T10:00:00.000Z', successor: T } };
+  const placed = { id: T, title: 'Oil the lock #obsidian', importSource: 'obsidian', obsidianBlockId: 'aaaa1111', obsidianNotePath: 'Projects/House.md', lastModified: '2026-12-31T10:00:00.000Z' };
+  const dragged = (lastModified) => ({ id: 'u1', title: 'Oil the lock', date: '2026-12-31', startTime: '11:00', lastModified });
+
+  it('takes the successor along to the timeline, still in its note', () => {
+    const out = applyRetirementsToTaskLists({ tasks: [dragged('2026-12-31T10:01:00.000Z')], unscheduledTasks: [placed] }, record);
+    expect(out.unscheduledTasks).toEqual([]);
+    expect(out.tasks).toHaveLength(1);
+    expect(out.tasks[0]).toMatchObject({ id: T, startTime: '11:00', obsidianNotePath: 'Projects/House.md', importSource: 'obsidian' });
+  });
+  it('leaves the successor where it is when the old copy is not newer', () => {
+    const out = applyRetirementsToTaskLists({ tasks: [dragged('2026-12-31T09:00:00.000Z')], unscheduledTasks: [placed] }, record);
+    expect(out).toEqual({ tasks: [], unscheduledTasks: [placed] });
+  });
+});
