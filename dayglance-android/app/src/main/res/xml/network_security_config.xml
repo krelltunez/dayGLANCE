@@ -14,8 +14,8 @@
 
   Trust anchors: system CAs only, the platform default, written out so nobody
   adds src="user" here. User-installed CAs (needed for a self-signed or
-  private-CA LAN server) are trusted per connection, for LAN hosts only, by
-  bridge/LanTrust.kt; added here they would apply to every host, so a work
+  private-CA server) are trusted per connection by bridge/LanTrust.kt, for LAN
+  hosts and the servers the user switched it on for (InstalledCaHosts.kt); added here they would apply to every host, so a work
   profile's or MDM's CA could intercept traffic to public sync servers.
 -->
 <network-security-config>

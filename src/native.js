@@ -35,6 +35,8 @@ export {
   UPDATED_FIELDS,
 } from '@glance-apps/intents';
 
+import { withCertificateError } from './sync/certificateErrors.js';
+
 const DEVICE_ID_KEY = 'dayglance_device_id';
 
 /**
@@ -684,8 +686,11 @@ const pendingNativeHttp = new Map();
 
 const parseNativeHttpResult = (raw) => {
   if (raw == null) return null;
-  if (typeof raw === 'object') return raw;
-  try { return JSON.parse(raw); } catch { return null; }
+  let result = raw;
+  if (typeof raw !== 'object') {
+    try { result = JSON.parse(raw); } catch { return null; }
+  }
+  return withCertificateError(result);
 };
 
 // Android: the shell runs the request on a worker thread and answers through

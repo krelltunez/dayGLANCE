@@ -1169,6 +1169,28 @@ to the browser or the native shells, in `src/sync/vaultEventStream.js`
 a real loopback `/events` stream with Node's fetch; extend it when the nudge
 path changes.
 
+# Certificates on Android
+
+The app trusts the system's certificate authorities, and ones the user
+installed only where `LanHostPolicy.usesInstalledCas` says so: a LAN host, or a
+host the user switched on under its address in the sync settings (#2695). The
+rules:
+
+- **It is one host's answer, never everyone's, and off until pressed.** Never
+  add `src="user"` to `network_security_config.xml`: a work profile's CA could
+  then read every connection. There is no "ignore certificate errors", and the
+  certificate must still name the host.
+- **The shell keeps the answer** (`InstalledCaHosts.kt`), so HttpBridge, the
+  vault's SSE reader and the headless refresh read one. Each bridge loads it
+  when built; not loaded is no host. The settings form drops every host that is
+  not a saved server's (`keepInstalledCaTrust`).
+- **A host that uses installed CAs is not followed through a redirect**
+  (`mayFollowRedirects`): the trust would go with it.
+- **A refused certificate is named by exception type** (`TlsFailure.kt`) and
+  worded once, in `native.js` (`src/sync/certificateErrors.js`): every surface
+  shows the bridge's `error`. It reads the phone's CAs again at the next
+  request, so one just installed works without a restart.
+
 # Headless refresh
 
 `src/headless/` is the root the Android shell mounts, in a WebView with no

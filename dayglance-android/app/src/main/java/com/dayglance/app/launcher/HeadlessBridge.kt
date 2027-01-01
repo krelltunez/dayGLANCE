@@ -4,6 +4,7 @@ import android.content.Context
 import android.webkit.JavascriptInterface
 import com.dayglance.app.bridge.CryptoKeyBridge
 import com.dayglance.app.bridge.HttpBridge
+import com.dayglance.app.bridge.InstalledCaHosts
 import com.dayglance.app.data.SharedDataStore
 import org.json.JSONObject
 
@@ -28,6 +29,9 @@ class HeadlessBridge(
     private val http = HttpBridge()
     private val cryptoKey = CryptoKeyBridge(context)
     private val store = SharedDataStore(context)
+
+    // The servers the user allowed installed CAs for: a run must reach them too.
+    init { InstalledCaHosts.load(context) }
 
     // ── The sync transports ───────────────────────────────────────────────────
 

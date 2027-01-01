@@ -13,6 +13,8 @@
 // the "Test Connection" result is the one sync surface that stays English until
 // the package grows a code there — handled at that call site, not here.
 
+import { certificateTextIn } from './certificateErrors.js';
+
 /**
  * @param {(key: string, opts?: object) => string} t  i18next translator
  * @param {string|null} message  engine-provided English message (fallback)
@@ -22,6 +24,8 @@
  */
 export function syncErrorText(t, message, code) {
   if (!message) return null;
+  const certificate = certificateTextIn(message);
+  if (certificate) return certificate;
   // `detail` lets a code's string quote the engine's message (SYNC_FAILED does);
   // strings that don't reference it ignore it.
   if (code) return t(`sync.errors.${code}`, { defaultValue: message, detail: message, size: sizeIn(message) });

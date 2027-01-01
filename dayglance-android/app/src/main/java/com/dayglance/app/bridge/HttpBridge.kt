@@ -28,7 +28,9 @@ class HttpBridge {
      * @param url         Full URL to request
      * @param headersJson JSON object of request headers, e.g. {"Authorization":"Basic xxx"}
      * @param body        Request body (empty string if none)
-     * @return JSON string: { status: number, ok: boolean, body: string, error?: string }
+     * @return JSON string: { status: number, ok: boolean, body: string, error?: string }.
+     *         A certificate failure also carries errorCode (TlsFailure) and
+     *         installedCas, whether this request trusted the phone's installed CAs.
      */
     @JavascriptInterface
     fun request(method: String, url: String, headersJson: String, body: String): String {
@@ -102,9 +104,15 @@ class HttpBridge {
                 })
             }.toString()
         } catch (e: Exception) {
-            errorResult(e.message ?: "Network error")
+            val code = TlsFailure.codeOf(e) ?: return errorResult(e.message ?: "Network error")
+            // The user's next step is to install the CA: the next request must see it.
+            LanTrust.forgetCas()
+            certificateErrorResult(e.message ?: "Certificate error", code, usedInstalledCas(url))
         }
     }
+
+    private fun usedInstalledCas(url: String): Boolean =
+        try { LanHostPolicy.usesInstalledCas(URL(url)) } catch (_: Exception) { false }
 
     companion object {
         /**
@@ -124,5 +132,11 @@ class HttpBridge {
             put("body", "")
             put("error", message)
         }.toString()
+
+        private fun certificateErrorResult(message: String, code: String, installedCas: Boolean): String =
+            JSONObject(errorResult(message)).apply {
+                put("errorCode", code)
+                put("installedCas", installedCas)
+            }.toString()
     }
 }

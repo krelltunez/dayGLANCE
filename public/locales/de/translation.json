@@ -182,6 +182,13 @@
       "failed": "Obsidian-Synchronisierung fehlgeschlagen",
       "tapToDismiss": "Zum Schließen tippen",
       "dismissError": "Synchronisierungsfehler schließen"
+    },
+    "certificate": {
+      "trustInstalled": "Auf diesem Telefon installierten Zertifikaten vertrauen",
+      "trustInstalledHint": "Für Ihren eigenen Server, wenn sein Zertifikat von Ihrer eigenen Zertifizierungsstelle stammt (zum Beispiel der internen von Caddy). Installieren Sie zuerst deren Stammzertifikat in den Android-Einstellungen. Gilt nur für {{host}} und sofort. Wer Zertifikate auf diesem Telefon hinzufügen kann, etwa ein Arbeitgeber, der es verwaltet, könnte diese Verbindung dann mitlesen.",
+      "untrusted": "Das Telefon vertraut dem Zertifikat dieses Servers nicht. Wenn es Ihr eigener Server ist, installieren Sie sein Stammzertifikat in den Android-Einstellungen und aktivieren Sie dann „{{setting}}“ unter der Serveradresse in den Sync-Einstellungen",
+      "notInstalled": "Die Zertifizierungsstelle hinter dem Zertifikat dieses Servers ist auf diesem Telefon nicht installiert. Installieren Sie ihr Stammzertifikat (nicht das Zertifikat des Servers) in den Android-Einstellungen als CA-Zertifikat",
+      "wrongHost": "Das Zertifikat des Servers gilt für eine andere Adresse. Verwenden Sie den Namen, für den es ausgestellt wurde, oder erstellen Sie eines für diese Adresse"
     }
   },
   "subscription": {
