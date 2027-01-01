@@ -10,6 +10,8 @@
 // HTTP bridge reach a private server directly), so there is no inspector and
 // every helper here is a no-op.
 
+import { certificateTextIn } from './certificateErrors.js';
+
 // The desktop proxy's private-address inspector, or null off desktop.
 export const defaultInspectProxyTrust = () =>
   (typeof window !== 'undefined' && window.electronAPI?.proxyTrust?.inspect)
@@ -61,5 +63,8 @@ export async function testFileTierConnection(config, { provider, probe, inspectP
   const url = providerServerUrl(provider, config);
   const blocked = url ? await inspectPrivateAddress(url, inspectProxyTrust) : null;
   if (blocked) return { success: false, code: BLOCKED_PRIVATE_ADDRESS, ...blocked };
-  return probe(config);
+  const result = await probe(config);
+  // "Unexpected response: 0 …" around a refused certificate is not an answer.
+  const certificate = result?.success ? null : certificateTextIn(result?.error);
+  return certificate ? { ...result, error: certificate } : result;
 }

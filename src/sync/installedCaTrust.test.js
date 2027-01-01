@@ -3,6 +3,8 @@ import i18n from 'i18next';
 import en from '../../public/locales/en/translation.json';
 import { installedCaHost, isInstalledCaTrusted, keepInstalledCaTrust, setInstalledCaTrusted } from './installedCaTrust.js';
 import { nativeHttpRequest } from '../native.js';
+import { syncErrorText } from './syncErrors.js';
+import { testFileTierConnection } from './proxyTrustPreflight.js';
 import { testVaultConnection } from './vaultConnectionTest.js';
 
 // A shell as InstalledCaHosts.kt keeps it: one answer per https host.
@@ -87,6 +89,19 @@ describe('a certificate the phone refused', () => {
   it('leaves every other failure and every answer as it was', async () => {
     window.DayGlanceNative = refuse({});
     expect((await nativeHttpRequest('GET', 'https://h')).error).toBe('Trust anchor for certification path not found.');
+  });
+
+  it('is what a failed sync shows, not "check your connection"', () => {
+    const t = i18n.t.bind(i18n);
+    const text = en.sync.certificate.notInstalled;
+    expect(syncErrorText(t, `Download failed: 0 ${text}`, 'NETWORK_ERROR')).toBe(text);
+    expect(syncErrorText(t, 'Failed to fetch', 'NETWORK_ERROR')).toBe(en.sync.errors.NETWORK_ERROR);
+  });
+
+  it('is all a WebDAV Test Connection says', async () => {
+    const text = en.sync.certificate.notInstalled;
+    const probe = async () => ({ success: false, error: `Unexpected response: 0 ${text}` });
+    expect((await testFileTierConnection({}, { probe })).error).toBe(text);
   });
 
   it('reaches the vault\'s Test Connection', async () => {
