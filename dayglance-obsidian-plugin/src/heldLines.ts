@@ -63,3 +63,9 @@ export function noteLinesSeen(held: HeldLines, path: string, text: string, at: s
 export function noteDeletedHere(held: HeldLines, path: string, at: string): HeldLines {
   return held[path] ? noteLinesSeen(held, path, '', at) : held;
 }
+
+/** Whether this copy has, or has had, the line with `token` in the note. False also for a note it has not reported. */
+export function everHeld(held: HeldLines, path: string, token: string): boolean {
+  const note = held[path];
+  return !!note && (note.has.includes(token) || token in note.gone);
+}

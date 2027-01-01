@@ -879,6 +879,52 @@ describe('vault task scope, end to end', () => {
     expect(s.text(NOTE)!.match(/- \[x\]/g)).toHaveLength(3);
   });
 
+  it('22f. A CHANGE WAITS FOR ITS LINE (2026-12-31): a completion that reaches a computer before Obsidian Sync has brought the line is kept, and ticks the line once it is there', async () => {
+    await wakeWithAnOldCopy(); // the completion waits; this copy has no such line
+    (s.plugin.transport as any).heldLines = {}; // and never had: it was added while this computer slept
+    const waiting = () => s.vault.live(BRIDGE_VAULT_APP).filter((r) => r.entityId.startsWith('int:')).length;
+    await s.plugin.transport.drain();
+    await s.advance(60_000);
+    await s.plugin.transport.drain();
+    expect(s.text(NOTE)).toBe(MONDAY);
+    expect(waiting()).toBe(1);
+    await obsidianSync(MONDAY).deliver(TODAY);
+    await s.plugin.transport.drain(); // the 30-second tick; the quiet timer follows it
+    await s.advance(12_000);
+    expect(s.text(NOTE)).toMatch(/- \[x\] Ticked on the phone .*\^dg-aaaaaaa4/);
+    for (const t of ['aaaaaaa1', 'aaaaaaa2', 'aaaaaaa3', 'aaaaaaa4']) expect([t, timesOf(t)]).toEqual([t, 1]);
+    expect(waiting()).toBe(0);
+    await A.sync();
+    expect(A.byPath(NOTE).find((t) => t.title.startsWith('Ticked on the phone'))!.completed).toBe(true);
+  });
+
+  it('22g. it does not wait for a line removed on this computer, nor for ever for one that never comes; other changes to the note go through meanwhile', async () => {
+    const waiting = () => s.vault.live(BRIDGE_VAULT_APP).filter((r) => r.entityId.startsWith('int:')).length;
+    await bootWithScopedNote(TODAY);
+    const complete = async (title: string) => {
+      A.patch(A.byPath(NOTE).find((t) => t.title.startsWith(title))!.id, { completed: true, completedAt: new Date().toISOString() });
+      await A.writeback();
+    };
+    await complete('Ticked on the phone');
+    await s.write(NOTE, MONDAY); // removed by hand: this copy held it
+    await s.advance(12_000);
+    await s.plugin.transport.drain();
+    expect(waiting()).toBe(0);
+
+    await A.emit('task_state', { path: NOTE, date: null, blockId: 'neverhere', obsidianRawTitle: 'Never here', completed: true, startTime: null, duration: null });
+    await A.emit('task_state', { path: NOTE, date: null, blockId: 'aaaaaaa1', obsidianRawTitle: 'Old task', completed: true, startTime: null, duration: null });
+    await s.plugin.transport.drain();
+    expect(s.text(NOTE)).toContain('- [x] Old task');
+    expect(waiting()).toBe(1);
+    for (const [minutes, left] of [[50, 1], [15, 0]]) {
+      vi.setSystemTime(Date.now() + minutes * 60_000);
+      await s.plugin.transport.drain();
+      await s.advance(5000); // the applier lease lapsed in the jump: claimed again, and settled
+      await s.plugin.transport.drain();
+      expect(waiting()).toBe(left);
+    }
+  });
+
   it('22d. the plugin does not wait for itself: two changes from dayGLANCE in a row are both written at once', async () => {
     await bootWithScopedNote(TODAY);
     for (const title of ['Added there', 'Ticked on the phone']) {

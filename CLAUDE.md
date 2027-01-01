@@ -52,7 +52,9 @@ it first, and goes through `ownWrite`, so the plugin does not wait for itself.
 
 **A line missing from a report is a deletion only where that copy of the vault
 had it** (`dayglance-obsidian-plugin/src/heldLines.ts`, `gone` on a report,
-buildout spec 2.11): a computer back from sleep reports notes days behind.
+buildout spec 2.11): a computer back from sleep reports notes days behind. And
+a change whose line that copy has never had waits for it, an hour at most
+(`waitingForTheirLine` in `bridge.ts`, 2.12, scenarios 22f and 22g).
 
 A task placed in a project's note gets ONE token whichever device places it
 (`placementToken` in `src/utils/retiredTaskIds.js`, scenarios 5a to 5f of
