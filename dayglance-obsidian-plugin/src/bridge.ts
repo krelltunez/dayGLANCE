@@ -73,7 +73,7 @@ import {
 } from '@glance-apps/obsidian-format';
 import { createVaultClient, type VaultClient } from '@glance-apps/sync/src/vaultClient.js';
 import type { BridgePairing } from './pairing';
-import { goneLines, noteDeletedHere, noteLinesSeen, type HeldLines } from './heldLines';
+import { everHeld, goneLines, noteDeletedHere, noteLinesSeen, type HeldLines } from './heldLines';
 import { asText } from './text';
 
 // The slice of Node's http(s) module the live-sync stream uses. Typed here
@@ -219,6 +219,13 @@ interface ApplierLease { deviceId: string; claimedAt: number; until: number }
 // changes data.json (onExternalSettingsChange), so a re-pair reaches every
 // running copy without a restart.
 const UNREADABLE_INTENT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// A CHANGE WAITS FOR ITS LINE (buildout spec 2.12). A computer back from
+// sleep may be handed a change to a line Obsidian Sync has not brought yet.
+// Applied then it did nothing and was gone, and the line arrived unticked.
+// It is held while this copy has never had the line, for this long at most:
+// a line deleted elsewhere never comes.
+const LINE_WAIT_MS = 60 * 60 * 1000;
+const LINE_INTENT_TYPES = new Set(['task_state', 'task_retitle', 'task_remove', 'task_cancel']);
 export interface StalePairing { generation: string; pairedAt: string | null }
 // The COPY STATUS row (the fleet-wide half): what this copy tells every
 // dayGLANCE device about itself. Renewed hourly so readers can age out a
@@ -906,7 +913,10 @@ export class BridgeTransport {
     const out = new Map<string, ApplyOutcome>();
     const groups = new Map<string, PendingIntent[]>();
     const singles: PendingIntent[] = [];
+    const early = await this.waitingForTheirLine(items);
+    for (const id of early) out.set(id, 'deferred');
     for (const it of items) {
+      if (early.has(it.intentId)) continue;
       const type = asText(it.intent.type);
       const path = typeof it.intent.path === 'string' && it.intent.path ? normalizePath(it.intent.path) : '';
       if (COALESCED_INTENT_TYPES.has(type) && path) {
@@ -924,6 +934,34 @@ export class BridgeTransport {
     }
     return out;
   }
+
+  /** The intents whose line has not reached this copy of the vault (LINE_WAIT_MS). */
+  private async waitingForTheirLine(items: PendingIntent[]): Promise<Set<string>> {
+    const early = new Set<string>();
+    const since = new Map<string, number>(); // rebuilt each time: an intent no longer waiting is forgotten
+    const added = new Set<string>(); // lines this same batch puts there first
+    const adapter = this.host.app.vault.adapter;
+    for (const { intent, intentId } of items) {
+      const path = asText(intent.path) && normalizePath(asText(intent.path));
+      if (intent.type === 'task_append') added.add(`${path}\n${asText((intent.task as { blockId?: unknown } | null)?.blockId)}`);
+      const token = asText(intent.blockId);
+      if (!path || !token || !LINE_INTENT_TYPES.has(asText(intent.type))) continue;
+      if (added.has(`${path}\n${token}`) || everHeld(this.heldLines, path, token)) continue;
+      let text: string | null;
+      try { text = (await adapter.exists(path)) ? await adapter.read(path) : null; } catch { continue; }
+      if (text?.includes(`^dg-${token}`)) continue;
+      const r = applyBridgeIntent(text, intent); // a line without its token is found by its title
+      if ('unsupported' in r || 'error' in r || r.changed) continue;
+      const first = this.lineWaitSince.get(intentId) ?? Date.now();
+      if (Date.now() - first >= LINE_WAIT_MS) continue;
+      since.set(intentId, first);
+      early.add(intentId);
+    }
+    this.lineWaitSince = since;
+    return early;
+  }
+
+  private lineWaitSince = new Map<string, number>();
 
   private async safeApplyOne(intent: Record<string, unknown>): Promise<ApplyOutcome> {
     try {

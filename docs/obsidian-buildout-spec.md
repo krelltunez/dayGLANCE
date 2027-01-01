@@ -618,6 +618,21 @@ every copy that had it), the task stays. That is the side to be wrong on.
 Pinned by scope scenario 22e, `heldLines.test.ts` and
 `obsidianNoteScopedDeletions.test.js`.
 
+### 2.12 A change waits for its line (2026-12-31)
+
+The other half of 2.11, reproduced in the harness. A completion made in
+dayGLANCE that reached a computer before Obsidian Sync had brought the line
+found nothing to tick, counted as applied, and its row was deleted; the line
+then arrived unticked and stayed so.
+
+**The rule (built).** A change to a tagged line (state, retitle, removal,
+cancel) that finds no such line is held, as one to a note being typed in is,
+if this copy has never had the line (`everHeld`, from 2.11's record). A line
+this copy had is removed, and the change is spent as before. The wait ends
+after an hour (`LINE_WAIT_MS`), counted from when this session first met the
+change: a line deleted elsewhere never comes. Changes to other lines of the
+note go through meanwhile. Pinned by scope scenarios 22f and 22g.
+
 ## 3. Decisions of record
 
 These were arrived at rather than being obvious, and are recorded so they are not relitigated by accident.
