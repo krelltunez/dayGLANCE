@@ -56,6 +56,8 @@ class NativeBridge(
     private val http = HttpBridge()
     private val cryptoKey = CryptoKeyBridge(context)
 
+    init { InstalledCaHosts.load(context) }
+
     private var mediaRecorder: MediaRecorder? = null
     private var recordingFile: File? = null
 
@@ -415,6 +417,27 @@ class NativeBridge(
     /** Capability probe: the renderer uses httpRequestAsync only when this is true. */
     @JavascriptInterface
     fun supportsAsyncHttp(): Boolean = onHttpResult != null
+
+    // ── Installed CAs for a sync server (#2695, InstalledCaHosts) ─────────────
+
+    /** Whether the user switched on "Trust certificates installed on this phone" for [url]'s host. */
+    @JavascriptInterface
+    fun isInstalledCaTrusted(url: String): Boolean =
+        InstalledCaHosts.isTrusted(url)
+
+    /** Switches it on or off for [url]'s host. Returns whether it was stored. */
+    @JavascriptInterface
+    fun setInstalledCaTrusted(url: String, trusted: Boolean): Boolean {
+        LanTrust.forgetCas()
+        return InstalledCaHosts.set(context, url, trusted)
+    }
+
+    /** [urlsJson]: a JSON array of the saved sync servers' URLs. Any other host is forgotten. */
+    @JavascriptInterface
+    fun keepInstalledCaTrust(urlsJson: String) {
+        val urls = try { org.json.JSONArray(urlsJson) } catch (_: Exception) { return }
+        InstalledCaHosts.keepOnly(context, List(urls.length()) { urls.optString(it) })
+    }
 
     // ── GLANCEvault native SSE (Path 2) ───────────────────────────────────────
 

@@ -15,6 +15,8 @@ import { classifyVaultUrl } from '../sync/vaultUrlPolicy.js';
 import { classifyWebdavUrl } from '../sync/webdavUrlPolicy.js';
 import { normalizeSyncFolder } from '../utils/syncFolder.js';
 import { useTranslation } from 'react-i18next';
+import InstalledCaTrustToggle from './InstalledCaTrustToggle.jsx';
+import { keepInstalledCaTrust } from '../sync/installedCaTrust.js';
 import SyncUnreadableRemoteNotice from './SyncUnreadableRemoteNotice.jsx';
 
 // Cloud sync settings form (extracted to avoid hooks-in-conditional issues)
@@ -53,6 +55,16 @@ const CloudSyncSettingsForm = ({ darkMode, textPrimary, textSecondary, borderCla
   // The STORED config, paused or not: a paused connection is shown so it can be
   // resumed or disconnected (sync/vaultConfig.js, "Paused is not forgotten").
   const [vaultOriginal] = useState(() => getStoredVaultConfig());
+  // Installed certificates stay trusted for the saved servers alone (Android,
+  // sync/installedCaTrust.js): a host switched on and then never saved, or no
+  // longer synced with, is forgotten the next time this form opens.
+  React.useEffect(() => {
+    keepInstalledCaTrust([
+      vaultOriginal?.vaultUrl,
+      ...Object.values(cloudSyncProviders).map((p) => providerServerUrl(p, cloudSyncConfig)),
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, against what was saved when the form opened
+  }, []);
   const [vaultEnabled, setVaultEnabled] = useState(() => !!vaultOriginal?.enabled);
   const [vaultUrl, setVaultUrl] = useState(() => vaultOriginal?.vaultUrl || '');
   const [vaultToken, setVaultToken] = useState(() => vaultOriginal?.vaultToken || '');
@@ -695,6 +707,9 @@ const CloudSyncSettingsForm = ({ darkMode, textPrimary, textSecondary, borderCla
                   <p className={`text-xs mt-0.5 ${urlCheck.level === 'danger' ? 'text-red-500' : 'text-amber-500'}`}>{t(urlCheck.messageKey)}</p>
                 );
               })()}
+              {field.type === 'url' && (
+                <InstalledCaTrustToggle url={formData[field.key]} textPrimary={textPrimary} textSecondary={textSecondary} />
+              )}
             </div>
           ))}
 
@@ -880,6 +895,7 @@ const CloudSyncSettingsForm = ({ darkMode, textPrimary, textSecondary, borderCla
               {vaultUrl.trim() && vaultUrlCheck.ok && vaultUrlCheck.warning && (
                 <p className="text-xs text-amber-500 mt-0.5">{t(vaultUrlCheck.messageKey)}</p>
               )}
+              <InstalledCaTrustToggle url={vaultUrl} textPrimary={textPrimary} textSecondary={textSecondary} />
             </div>
             <div>
               <label className={`block text-sm ${textSecondary} mb-1`}>{t('sync.form.deviceTokenLabel')}</label>

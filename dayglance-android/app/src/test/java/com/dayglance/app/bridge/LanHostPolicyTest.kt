@@ -52,15 +52,15 @@ class LanHostPolicyTest {
 
     @Test
     fun `user-installed CAs are trusted only for https to a LAN host`() {
-        assertTrue(LanHostPolicy.usesLanTrust(URL("https://10.10.10.2:18800/webdav/")))
-        assertTrue(LanHostPolicy.usesLanTrust(URL("https://nas.local/dav")))
-        assertTrue(LanHostPolicy.usesLanTrust(URL("https://localhost:8443/")))
+        assertTrue(LanHostPolicy.usesInstalledCas(URL("https://10.10.10.2:18800/webdav/")))
+        assertTrue(LanHostPolicy.usesInstalledCas(URL("https://nas.local/dav")))
+        assertTrue(LanHostPolicy.usesInstalledCas(URL("https://localhost:8443/")))
         // Public hosts keep system-only trust: a user-store CA must not be able
         // to intercept a public sync server or GLANCEvault.
-        assertFalse(LanHostPolicy.usesLanTrust(URL("https://vault.example.com/")))
-        assertFalse(LanHostPolicy.usesLanTrust(URL("https://8.8.8.8/")))
+        assertFalse(LanHostPolicy.usesInstalledCas(URL("https://vault.example.com/")))
+        assertFalse(LanHostPolicy.usesInstalledCas(URL("https://8.8.8.8/")))
         // http has no TLS to trust.
-        assertFalse(LanHostPolicy.usesLanTrust(URL("http://10.10.10.2/")))
+        assertFalse(LanHostPolicy.usesInstalledCas(URL("http://10.10.10.2/")))
     }
 
     @Test
@@ -76,5 +76,23 @@ class LanHostPolicyTest {
     @Test
     fun `other schemes are refused`() {
         assertFalse(LanHostPolicy.isSecureOrLanUrl(URL("ftp://10.0.0.1/")))
+    }
+
+    private val own: (URL) -> Boolean = { it.host == "vault.home.arpa" }
+
+    @Test
+    fun `a server the user named trusts installed CAs, and only that one`() {
+        assertTrue(LanHostPolicy.usesInstalledCas(URL("https://vault.home.arpa/"), own))
+        assertFalse(LanHostPolicy.usesInstalledCas(URL("https://other.home.arpa/"), own))
+        assertFalse(LanHostPolicy.usesInstalledCas(URL("https://vault.home.arpa.example.com/"), own))
+        assertFalse(LanHostPolicy.usesInstalledCas(URL("http://vault.home.arpa/"), own))
+        // The switch is about certificates: it never lets http out to a public name.
+        assertFalse(LanHostPolicy.isSecureOrLanUrl(URL("http://vault.home.arpa/")))
+    }
+
+    @Test
+    fun `a server the user named is not followed to another host`() {
+        assertFalse(LanHostPolicy.mayFollowRedirects(URL("https://vault.home.arpa/"), own))
+        assertTrue(LanHostPolicy.mayFollowRedirects(URL("https://other.home.arpa/"), own))
     }
 }

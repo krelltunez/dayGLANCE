@@ -196,6 +196,13 @@
       "failed": "Synchronizacja Obsidian nie powiodła się",
       "tapToDismiss": "Dotknij, aby zamknąć",
       "dismissError": "Zamknij błąd synchronizacji"
+    },
+    "certificate": {
+      "trustInstalled": "Ufaj certyfikatom zainstalowanym na tym telefonie",
+      "trustInstalledHint": "Dla własnego serwera, gdy jego certyfikat pochodzi z własnego urzędu certyfikacji (na przykład wewnętrznego w Caddy). Najpierw zainstaluj jego certyfikat główny w ustawieniach Androida. Dotyczy tylko {{host}} i działa od razu. Każdy, kto może dodawać certyfikaty do tego telefonu, na przykład zarządzający nim pracodawca, mógłby wtedy odczytać to połączenie.",
+      "untrusted": "Telefon nie ufa certyfikatowi tego serwera. Jeśli to Twój własny serwer, zainstaluj jego certyfikat główny w ustawieniach Androida, a potem włącz „{{setting}}” pod adresem serwera w ustawieniach synchronizacji",
+      "notInstalled": "Urząd certyfikacji, który wydał certyfikat tego serwera, nie jest zainstalowany na tym telefonie. Zainstaluj jego certyfikat główny (nie certyfikat samego serwera) w ustawieniach Androida jako certyfikat CA",
+      "wrongHost": "Certyfikat serwera jest wystawiony dla innego adresu. Użyj nazwy, dla której go utworzono, albo utwórz certyfikat dla tego adresu"
     }
   },
   "subscription": {

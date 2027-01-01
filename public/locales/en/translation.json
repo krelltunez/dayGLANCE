@@ -182,6 +182,13 @@
       "failed": "Obsidian sync failed",
       "tapToDismiss": "Tap to dismiss",
       "dismissError": "Dismiss sync error"
+    },
+    "certificate": {
+      "trustInstalled": "Trust certificates installed on this phone",
+      "trustInstalledHint": "For your own server, when its certificate comes from your own certificate authority (Caddy's internal one, for example). Install the authority's root certificate in Android's settings first. Applies to {{host}} only, at once. Anyone able to add certificates to this phone, such as an employer that manages it, could then read this connection.",
+      "untrusted": "The phone does not trust this server's certificate. If it is your own server, install its root certificate in Android's settings, then turn on “{{setting}}” under the server's address in Sync settings",
+      "notInstalled": "The certificate authority behind this server's certificate is not installed on this phone. Install its root certificate (not the server's own certificate) in Android's settings, as a CA certificate",
+      "wrongHost": "The server's certificate is for a different address. Use the name the certificate was made for, or make one for this address"
     }
   },
   "subscription": {

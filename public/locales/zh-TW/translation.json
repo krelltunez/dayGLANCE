@@ -182,6 +182,13 @@
       "failed": "Obsidian 同步失敗",
       "tapToDismiss": "點一下即可關閉",
       "dismissError": "關閉同步錯誤"
+    },
+    "certificate": {
+      "trustInstalled": "信任此手機上安裝的憑證",
+      "trustInstalledHint": "適用於您自己的伺服器，且其憑證由您自己的憑證授權單位簽發（例如 Caddy 的內部單位）。請先在 Android 設定中安裝該單位的根憑證。僅對 {{host}} 生效，立即生效。能夠在此手機上新增憑證的人（例如管理此手機的雇主）屆時可能讀取此連線的內容。",
+      "untrusted": "手機不信任此伺服器的憑證。如果這是您自己的伺服器，請在 Android 設定中安裝其根憑證，然後在同步設定的伺服器位址下方開啟「{{setting}}」",
+      "notInstalled": "簽發此伺服器憑證的憑證授權單位未安裝在此手機上。請在 Android 設定中將其根憑證（不是伺服器本身的憑證）安裝為 CA 憑證",
+      "wrongHost": "伺服器的憑證屬於另一個位址。請使用憑證所對應的名稱，或為此位址建立憑證"
     }
   },
   "subscription": {

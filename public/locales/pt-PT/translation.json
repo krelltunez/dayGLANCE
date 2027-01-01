@@ -182,6 +182,13 @@
       "failed": "Falha na sincronização com o Obsidian",
       "tapToDismiss": "Toque para dispensar",
       "dismissError": "Dispensar o erro de sincronização"
+    },
+    "certificate": {
+      "trustInstalled": "Confiar nos certificados instalados neste telemóvel",
+      "trustInstalledHint": "Para o seu próprio servidor, quando o certificado provém da sua própria autoridade de certificação (a interna do Caddy, por exemplo). Instale primeiro o certificado de raiz nas definições do Android. Aplica-se apenas a {{host}}, de imediato. Quem puder adicionar certificados a este telemóvel, como uma empresa que o gere, poderá ler esta ligação.",
+      "untrusted": "O telemóvel não confia no certificado deste servidor. Se for o seu próprio servidor, instale o certificado de raiz nas definições do Android e depois ative “{{setting}}” por baixo do endereço do servidor nas definições de sincronização",
+      "notInstalled": "A autoridade de certificação do certificado deste servidor não está instalada neste telemóvel. Instale o certificado de raiz (não o do próprio servidor) nas definições do Android, como certificado de AC",
+      "wrongHost": "O certificado do servidor é de outro endereço. Use o nome para o qual foi criado ou crie um para este endereço"
     }
   },
   "subscription": {

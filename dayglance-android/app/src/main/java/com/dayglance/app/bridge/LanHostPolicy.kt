@@ -10,8 +10,9 @@ import java.net.URL
  * res/xml/network_security_config.xml permits cleartext app-wide because the
  * platform cannot scope it to IP ranges, so this check is what keeps http:// to
  * a public host refused. The same limit is why user-installed CAs are trusted
- * in code, for LAN hosts only (LanTrust). Every native request path must go
- * through isSecureOrLanUrl, mayFollowRedirects and LanTrust.applyTo.
+ * in code (LanTrust), for LAN hosts and for the servers the user named
+ * (InstalledCaHosts). Every native request path must go through
+ * isSecureOrLanUrl, mayFollowRedirects and LanTrust.applyTo.
  */
 object LanHostPolicy {
 
@@ -25,13 +26,14 @@ object LanHostPolicy {
 
     /**
      * Whether an https request to [url] also trusts user-installed CAs (see
-     * LanTrust). Only LAN hosts do: that is what makes a self-signed or
-     * private-CA LAN server usable, without letting a user-store CA (a work
-     * profile's, an MDM's, one a user was talked into) intercept traffic to
-     * public sync servers or GLANCEvault.
+     * LanTrust). By itself only a LAN host does: that is what makes a
+     * self-signed or private-CA LAN server usable, without letting a user-store
+     * CA (a work profile's, an MDM's, one a user was talked into) intercept
+     * traffic to public sync servers or GLANCEvault. Any other host does only
+     * when the user switched it on for that host ([optedIn], #2695).
      */
-    fun usesLanTrust(url: URL): Boolean =
-        (url.protocol ?: "").lowercase() == "https" && isLocalOrLanHost(url.host ?: "")
+    fun usesInstalledCas(url: URL, optedIn: (URL) -> Boolean = InstalledCaHosts::contains): Boolean =
+        (url.protocol ?: "").lowercase() == "https" && (isLocalOrLanHost(url.host ?: "") || optedIn(url))
 
     /**
      * Whether a request to [url] may follow redirects. Every check here sees
@@ -39,14 +41,14 @@ object LanHostPolicy {
      *  - http: HttpURLConnection follows http → http redirects to any host, so
      *    a LAN http server (or anyone rewriting its plaintext traffic) could
      *    bounce a request, credentials included, to a public http host.
-     *  - https to a LAN host: the connection carries LanTrust's socket factory
-     *    into the redirect, so a redirect to a public host would extend
-     *    user-CA trust to it.
-     * Only https to a public host follows: the platform never downgrades an
+     *  - https to a host that uses installed CAs: the connection carries
+     *    LanTrust's socket factory into the redirect, so a redirect to another
+     *    host would extend user-CA trust to it.
+     * Only https on the system's trust follows: the platform never downgrades an
      * https redirect to http, and that chain keeps the system-only trust.
      */
-    fun mayFollowRedirects(url: URL): Boolean =
-        (url.protocol ?: "").lowercase() == "https" && !usesLanTrust(url)
+    fun mayFollowRedirects(url: URL, optedIn: (URL) -> Boolean = InstalledCaHosts::contains): Boolean =
+        (url.protocol ?: "").lowercase() == "https" && !usesInstalledCas(url, optedIn)
 
     /** True for loopback / private-LAN / *.local hosts, where cleartext http is ok. */
     fun isLocalOrLanHost(rawHost: String): Boolean {

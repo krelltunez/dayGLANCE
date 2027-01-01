@@ -182,6 +182,13 @@
       "failed": "Échec de la synchronisation Obsidian",
       "tapToDismiss": "Touchez pour ignorer",
       "dismissError": "Ignorer l’erreur de synchronisation"
+    },
+    "certificate": {
+      "trustInstalled": "Faire confiance aux certificats installés sur ce téléphone",
+      "trustInstalledHint": "Pour votre propre serveur, lorsque son certificat provient de votre propre autorité de certification (celle, interne, de Caddy par exemple). Installez d'abord son certificat racine dans les paramètres d'Android. S'applique uniquement à {{host}}, immédiatement. Toute personne pouvant ajouter des certificats à ce téléphone, comme un employeur qui le gère, pourrait alors lire cette connexion.",
+      "untrusted": "Le téléphone ne fait pas confiance au certificat de ce serveur. S'il s'agit de votre propre serveur, installez son certificat racine dans les paramètres d'Android, puis activez « {{setting}} » sous l'adresse du serveur dans les paramètres de synchronisation",
+      "notInstalled": "L'autorité de certification du certificat de ce serveur n'est pas installée sur ce téléphone. Installez son certificat racine (et non celui du serveur) dans les paramètres d'Android, en tant que certificat d'autorité de certification",
+      "wrongHost": "Le certificat du serveur est destiné à une autre adresse. Utilisez le nom pour lequel il a été créé, ou créez-en un pour cette adresse"
     }
   },
   "subscription": {
